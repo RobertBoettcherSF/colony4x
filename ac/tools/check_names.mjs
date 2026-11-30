@@ -1,0 +1,19 @@
+// Box only: checks that none of the page's original names equals a name
+// in a real alphax.txt (case-insensitive). Reads the file locally and
+// prints only counts. Usage: node tools/check_names.mjs ALPHAX DUMP
+// (DUMP = `ac_check rules ALPHAX` output, for the name offsets).
+import { readFileSync } from "node:fs";
+const [ax, dump] = process.argv.slice(2);
+const bytes = readFileSync(ax), dec = new TextDecoder("windows-1252");
+const theirs = new Set();
+for (const l of readFileSync(dump, "utf8").split("\n")) {
+  const p = l.split(" ");
+  if (p[0] === "L" && +p[5] > 0) theirs.add(dec.decode(bytes.subarray(+p[4], +p[4] + +p[5])).trim().toLowerCase());
+}
+const html = readFileSync(new URL("../web/template.html", import.meta.url), "utf8");
+const block = html.slice(html.indexOf("const slots ="), html.indexOf("const KIND_NUM"));
+const ORIGINAL = new Function(block + "; return ORIGINAL;")();
+let n = 0, clash = 0;
+for (const list of Object.values(ORIGINAL)) for (const name of list) { n++; if (theirs.has(name.toLowerCase())) { clash++; console.error("same as the original game: " + name); } }
+console.log(`names ${clash ? "CLASH" : "ok"}: ${n} original names, ${clash} equal to a name in the file`);
+process.exit(clash ? 1 : 0);

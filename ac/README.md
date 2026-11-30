@@ -4,11 +4,18 @@ A fresh Ada core that recreates Sid Meier's Alpha Centauri: Alien Crossfire
 step by step. The plan is in [`../docs/AC-DESIGN.md`](../docs/AC-DESIGN.md).
 The v0.9 JavaScript game at the repo root stays as it is and serves as the oracle.
 
-**Item 1 (this build):** the Ada/wasm core (RNG and FNV-1a matching `game.js`,
+**Item 1:** the Ada/wasm core (RNG and FNV-1a matching `game.js`,
 one `Act` entry point, an action log and events). The page has End turn,
 Autoplay, an F9 / Debug report (`poncelet-report` v1), a build stamp, and a
 one-time pick of a zip of your own SMAC folder. The zip is checked in the
 browser and cached in IndexedDB; it is never uploaded.
+
+**Item 2 (this build):** rule tables read from `alphax.txt` by an Ada
+parser (numbers only; a bad line becomes a warning with its line number,
+never a crash), a read-only Rules panel with one tab per section, and the
+rule numbers in the F9 report. Without your zip the game uses a built-in
+copy of the Alien Crossfire numbers (`src/ac-rules-builtin.adb`, numbers
+only) with our own original names.
 
 ## Your SMAC files
 
@@ -21,6 +28,12 @@ original-name mode with the same rule numbers.
 
     ./run-tests.sh   # native: oracle vs game.js (10,000 draws x 5 seeds), smoke, inflater
     ./build.sh       # AdaWebPack 24 wasm build, native = wasm check, writes index.html + version.txt
+
+Box only, with your own `alphax.txt` (never committed):
+`SMAC_ALPHAX=/path/to/alphax.txt ./build.sh` also checks that its numbers
+equal the built-in copy, native = wasm. `tools/gen_builtin.py` rebuilds
+the built-in copy from `ac_check rules` output, and
+`tools/check_names.mjs` checks that no original name equals a game name.
 
 Optional browser check (needs `playwright-core`):
 `node tests/browser_test.mjs`. It uses a synthetic zip with made-up contents.

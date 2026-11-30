@@ -1,14 +1,17 @@
 --  Native check (runs with contracts on, -gnata). Prints the canonical
 --  lines that tools/js_oracle.mjs (game.js) and tools/wasm_check.mjs
 --  (the wasm build) must reproduce exactly, then a small smoke.
---  Usage: ac_check oracle | ac_check game
+--  Usage: ac_check oracle | game | builtin | rules FILE | fuzz FILE
 
 with Ada.Command_Line;
+with Ada.Streams.Stream_IO;
 with Ada.Text_IO;
 with AC;
 with AC.Game;
 with AC.Hash;
 with AC.Random;
+with AC.Rules;
+with AC.Rules.Builtin;
 
 procedure AC_Check is
    use Ada.Text_IO;
@@ -122,11 +125,125 @@ procedure AC_Check is
       end loop;
    end Game_Lines;
 
+   --  Rule tables: the same lines as tools/wasm_check.mjs rules|builtin.
+   Rules : AC.Rules.Rule_Set;
+   Buf   : AC.Rules.Byte_Array (0 .. AC.Rules.Max_Text - 1) := [others => 0];
+   Rules_Len : Natural := 0;
+
+   procedure Dump is
+      use AC.Rules;
+      N : Natural;
+   begin
+      pragma Assert (Well_Formed (Rules));
+      for S in Section_Id loop
+         N := Section_Id'Pos (S) + 1;
+         Put_Line ("S " & Img (N) & " rows=" & Img (Rules.Rows (S))
+                   & " declared=" & Img (Rules.Declared (S))
+                   & " hash=" & Hex (Section_Hash (Rules, S)));
+         for I in 1 .. Rules.Rows (S) loop
+            Put ("R " & Img (N) & " " & Img (I - 1));
+            for C in 1 .. Col_Counts (S) loop
+               Put (" " & Img (Value (Rules, S, I, C)));
+            end loop;
+            New_Line;
+            Put_Line ("L " & Img (N) & " " & Img (I - 1) & " "
+                      & Img (Rules.Lines (S, I)) & " "
+                      & Img (Rules.Names (S, I).Off) & " "
+                      & Img (Rules.Names (S, I).Len));
+         end loop;
+      end loop;
+      for I in 1 .. Rules.Warn_Count loop
+         Put_Line ("W " & Img (Rules.Warns (I).Line) & " "
+                   & Img (Rules.Warns (I).Code) & " "
+                   & Img (Section_Id'Pos (Rules.Warns (I).Section) + 1) & " "
+                   & Img (Rules.Warns (I).Field));
+      end loop;
+      Put_Line ("T source=" & Img (Rules.Source)
+                & " warnings=" & Img (Rules.Warn_Count)
+                & " dropped=" & Img (Rules.Warn_Dropped)
+                & " hash=" & Hex (Table_Hash (Rules)));
+   end Dump;
+
+   procedure Parse_File (Name : String) is
+      use Ada.Streams.Stream_IO;
+      use type Ada.Streams.Stream_Element_Offset;
+      F    : Ada.Streams.Stream_IO.File_Type;
+      Len  : Natural := 0;
+      B    : Ada.Streams.Stream_Element_Array (1 .. 1);
+      Last : Ada.Streams.Stream_Element_Offset;
+   begin
+      Open (F, In_File, Name);
+      while not End_Of_File (F) and then Len < Buf'Length loop
+         Read (F, B, Last);
+         exit when Last < 1;
+         Buf (Len) := AC.U8 (B (1));
+         Len := Len + 1;
+      end loop;
+      Close (F);
+      Rules_Len := Len;
+      AC.Rules.Parse (Buf, Len, Rules);
+   end Parse_File;
+
+   --  Mutate a file many times (seeded) and parse each copy with all
+   --  checks on: the parser must never fail a check, and every result
+   --  must be Well_Formed.
+   procedure Fuzz (Name : String) is
+      Len   : Natural;
+      G     : AC.Random.Generator;
+      K, P, C : Natural;
+      Total : Natural := 0;
+      Picks : constant array (0 .. 11) of AC.U8 :=
+        [44, 59, 35, 10, 13, 45, 57, 42, 32, 48, 49, 65];
+   begin
+      Parse_File (Name);
+      Len := Rules_Len;
+      AC.Random.Reset (G, 20261130);
+      for Iter in 1 .. 2_000 loop
+         declare
+            Copy : AC.Rules.Byte_Array := Buf;
+            N    : Natural := Len;
+         begin
+            AC.Random.Below (G, 12, K);
+            for M in 0 .. K loop
+               pragma Unreferenced (M);
+               exit when N = 0;
+               AC.Random.Below (G, Natural'Min (N, AC.Random.Max_Below), P);
+               AC.Random.Below (G, 13, C);
+               if C = 12 then
+                  N := P;
+               else
+                  Copy (P) := Picks (C);
+               end if;
+            end loop;
+            AC.Rules.Parse (Copy, N, Rules);
+            pragma Assert (AC.Rules.Well_Formed (Rules));
+            Total := Total + Rules.Warn_Count;
+            if Iter = 2_000 then
+               Put_Line ("F iterations=" & Img (Iter) & " warnings=" & Img (Total) & " ok");
+            end if;
+         end;
+      end loop;
+   end Fuzz;
+
 begin
-   if Ada.Command_Line.Argument_Count = 1
+   if Ada.Command_Line.Argument_Count = 2
+     and then Ada.Command_Line.Argument (1) = "fuzz"
+   then
+      Fuzz (Ada.Command_Line.Argument (2));
+   elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "oracle"
    then
       Oracle;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "builtin"
+   then
+      AC.Rules.Builtin.Load (Rules);
+      Dump;
+   elsif Ada.Command_Line.Argument_Count = 2
+     and then Ada.Command_Line.Argument (1) = "rules"
+   then
+      Parse_File (Ada.Command_Line.Argument (2));
+      Dump;
    else
       Game_Lines;
    end if;

@@ -3,10 +3,18 @@
 --  list. Strings never cross; the host maps codes to words.
 
 with AC.Game;
+with AC.Rules;
 
 package AC.API is
 
-   The_Game : AC.Game.State;
+   The_Game  : AC.Game.State;
+   The_Rules : AC.Rules.Rule_Set;
+
+   --  The host writes a file's bytes here, then calls ac_rules_parse.
+   --  Exported under a name build.sh does not list, so the compiler keeps
+   --  every read of it.
+   Text : AC.Rules.Byte_Array (0 .. AC.Rules.Max_Text - 1)
+   with Export, Convention => Ada, External_Name => "colony_ac_text";
 
    function Ready return Integer
    with Export, Convention => C, External_Name => "ac_ready";
@@ -50,5 +58,55 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_check_value";
    function Check_Colony_Hash (Rs : Integer) return U32
    with Export, Convention => C, External_Name => "ac_check_colony_hash";
+
+   --  Rule tables (item 2). Sections are numbered from 1 (see
+   --  AC.Rules.Section_Id); rows, columns and warnings from 0. Bad
+   --  arguments return 0.
+   function Text_Buffer return U32
+   with Export, Convention => C, External_Name => "ac_text_buffer";
+   function Text_Capacity return Integer
+   with Export, Convention => C, External_Name => "ac_text_capacity";
+   --  Parse the first Len bytes of Text. Returns the warning count, or
+   --  -1 if Len is negative.
+   function Rules_Parse (Len : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_parse";
+   function Rules_Builtin return Integer
+   with Export, Convention => C, External_Name => "ac_rules_builtin";
+   function Rules_Source return Integer
+   with Export, Convention => C, External_Name => "ac_rules_source";
+   function Rules_Hash return U32
+   with Export, Convention => C, External_Name => "ac_rules_hash";
+   function Rules_Sections return Integer
+   with Export, Convention => C, External_Name => "ac_rules_sections";
+   function Rules_Section_Hash (Sec : Integer) return U32
+   with Export, Convention => C, External_Name => "ac_rules_section_hash";
+   function Rules_Rows (Sec : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_rows";
+   function Rules_Cols (Sec : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_cols";
+   function Rules_Declared (Sec : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_declared";
+   function Rules_Value (Sec, Row, Col : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_value";
+   function Rules_Line (Sec, Row : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_line";
+   function Rules_Name_Off (Sec, Row : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_name_off";
+   function Rules_Name_Len (Sec, Row : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_name_len";
+   --  Column metadata: kind (AC.Rules.Col_Kind'Pos) and range.
+   function Rules_Col_Kind (Sec, Col : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_col_kind";
+   function Rules_Col_Lo (Sec, Col : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_col_lo";
+   function Rules_Col_Hi (Sec, Col : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_col_hi";
+   function Rules_Warn_Count return Integer
+   with Export, Convention => C, External_Name => "ac_rules_warn_count";
+   --  Field 0 line, 1 code, 2 section, 3 field.
+   function Rules_Warn (I, Field : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_rules_warn";
+   function Rules_Warn_Dropped return Integer
+   with Export, Convention => C, External_Name => "ac_rules_warn_dropped";
 
 end AC.API;

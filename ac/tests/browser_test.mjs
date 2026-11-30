@@ -15,7 +15,7 @@ execFileSync("python3", ["-c", `
 import zipfile
 top = "Sid Meier's Alpha Centauri/"
 with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr(top + "AlphaX.TXT", "; synthetic fixture, invented text\\n#RULES\\n1, 2, 3\\n#TECHNOLOGY\\nInvented Tech, IT01, 1\\n" * 50)
+    z.writestr(top + "AlphaX.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-alphax.txt"))}, "rb").read())
     z.writestr(top + "TERRANX.EXE", b"MZ synthetic stand-in")
     z.writestr(top + "Units.pcx", b"\\x0a\\x05" + bytes(200))
     z.writestr(top + "fx/beep.wav", b"RIFF synthetic")
@@ -30,6 +30,8 @@ const server = createServer((req, res) => {
 }).listen(0);
 const base = `http://127.0.0.1:${server.address().port}/`;
 const stamp = readFileSync(path.join(ac, "version.txt"), "utf8").trim();
+const lastHash = (f) => readFileSync(path.join(ac, "obj", f), "utf8").trim().split("\n").pop().replace(/.*hash=/, "");
+const sampleHash = lastHash("native-sample.txt"), builtinHash = lastHash("native-builtin.txt");
 const exe = { webkit: process.env.PW_WEBKIT, firefox: process.env.PW_FIREFOX, chromium: process.env.PW_CHROMIUM };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", "firefox", "chromium"];
 let failed = 0;
@@ -51,18 +53,31 @@ for (const name of names) {
       await page.setInputFiles("#zipInput", zipPath);
       await page.waitForFunction(() => /Alien Crossfire found/.test(document.getElementById("verdict").textContent), null, { timeout: 15000 });
       const facts = await page.textContent("#zipFacts");
-      if (!/2 sections/.test(facts) && !/100 sections/.test(facts)) throw new Error("alphax sections not read: " + facts);
+      if (!/14 sections/.test(facts)) throw new Error("alphax sections not read: " + facts);
       if (!/cached/.test(facts) || /cachedno/.test(facts)) throw new Error("not cached: " + facts);
       const deflate = (facts.match(/deflate(.+?)from cache/) || [])[1];
       await page.reload();
       await page.waitForFunction(() => /re-read ok/.test(document.getElementById("zipFacts").textContent), null, { timeout: 15000 });
       await page.click("#continueBtn");
+      await page.waitForFunction(() => !document.getElementById("game").hidden);
+      const rs = await page.textContent("#rulesSummary");
+      if (!rs.includes("alphax.txt") || !rs.includes("32 rows") || !rs.includes("3 warnings") || !rs.includes(sampleHash)) throw new Error("rules summary (file): " + rs);
+      await page.click("#rulesBtn"); await page.click('#rulesTabs button[data-sec="technology"]');
+      if (await page.getAttribute("#rulesPanel", "data-rows") !== "3") throw new Error("technology tab rows");
+      if (await page.locator("#rulesWarn .warn").count() !== 3) throw new Error("warning list");
+      const cell = await page.textContent("#rulesTable tbody tr:nth-child(2) td:nth-child(2)");
+      if (cell !== "Beta Study") throw new Error("name from file: " + cell);
       await page.click("#endTurnBtn");
       const turn = await page.textContent("#turn");
       if (turn !== "2") throw new Error("turn after End turn = " + turn);
       const eng = await page.textContent("#engineCheck");
       if (!/^ok/.test(eng)) throw new Error("engine check: " + eng);
       await page.click("#backBtn"); await page.click("#cleanBtn");
+      await page.waitForFunction(() => !document.getElementById("game").hidden);
+      const rc = await page.textContent("#rulesSummary");
+      if (!rc.includes("built-in") || !rc.includes("445 rows") || !rc.includes("0 warnings") || !rc.includes(builtinHash)) throw new Error("rules summary (built-in): " + rc);
+      const named = await page.evaluate(() => Object.keys(ORIGINAL).map((k) => [k, ORIGINAL[k].length, rulesInfo.tables[k].length]));
+      for (const [k, n, rows] of named) if (n !== rows) throw new Error(`original names for ${k}: ${n} names, ${rows} rows`);
       await page.goto(base + "?autoplay=1&seed=42");
       await page.waitForFunction(() => +document.getElementById("turn").textContent >= 4, null, { timeout: 15000 });
       await page.keyboard.press("F9");
@@ -73,6 +88,9 @@ for (const name of names) {
         if (!(k in rep)) throw new Error("report missing " + k);
       if (rep.schema !== "poncelet-report" || rep.schema_version !== "v1" || rep.stamp !== stamp || !rep.custom.col_feedback || rep.custom.assets.verdict !== "ac_found") throw new Error("report header/custom wrong");
       if (rep.custom.host_log[0].kind !== "open") throw new Error("host log does not start at page open");
+      const rr = rep.custom.rules;
+      if (!rr || rr.source !== "file" || rr.hash !== sampleHash || rr.tables.technology.length !== 3 || rr.warnings.length !== 3 || rr.warnings[0].line !== 43) throw new Error("report rules");
+      if (!rr.tables.facilities.every((row) => row.every(Number.isInteger))) throw new Error("report rules not integers");
       if (errs.length) throw new Error("page errors: " + errs.join(" | "));
       console.log(`${label}: ok (deflate ${deflate}, autoplay to turn ${rep.custom.col_feedback.turn}, report ${rep.action_log.length} actions)`);
     } catch (e) { failed++; console.error(`${label}: FAIL ${e.message}`); }
@@ -83,7 +101,7 @@ for (const name of names) {
     try {
       await page.goto("file://" + path.join(ac, "index.html"));
       await page.waitForFunction(() => typeof window.acReport === "function");
-      await page.click("#cleanBtn"); await page.click("#endTurnBtn");
+      await page.click("#cleanBtn"); await page.waitForFunction(() => !document.getElementById("game").hidden); await page.click("#endTurnBtn");
       if (await page.textContent("#turn") !== "2") throw new Error("turn");
       console.log(`${name} file://: ok`);
     } catch (e) { failed++; console.error(`${name} file://: FAIL ${e.message}`); }

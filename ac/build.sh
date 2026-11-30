@@ -35,5 +35,15 @@ node tools/wasm_check.mjs obj/wasm/ac.wasm game > obj/wasm-game.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm oracle > obj/wasm-oracle.txt
 cmp -s obj/native-game.txt obj/wasm-game.txt || { echo "native and wasm game hashes differ" >&2; diff obj/native-game.txt obj/wasm-game.txt >&2; exit 1; }
 cmp -s obj/native-oracle.txt obj/wasm-oracle.txt || { echo "native and wasm oracle lines differ" >&2; exit 1; }
-echo "native = wasm: $(wc -l < obj/wasm-game.txt) game hashes, $(wc -l < obj/wasm-oracle.txt) oracle lines"
+node tools/wasm_check.mjs obj/wasm/ac.wasm builtin > obj/wasm-builtin.txt
+node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-alphax.txt > obj/wasm-sample.txt
+cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm built-in rules differ" >&2; exit 1; }
+cmp -s obj/native-sample.txt obj/wasm-sample.txt || { echo "native and wasm sample parse differ" >&2; diff obj/native-sample.txt obj/wasm-sample.txt | head -5 >&2; exit 1; }
+RULES_LINES="sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
+if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
+  node tools/wasm_check.mjs obj/wasm/ac.wasm rules "$SMAC_ALPHAX" > obj/wasm-smac.txt
+  cmp -s obj/native-smac.txt obj/wasm-smac.txt || { echo "native and wasm parse of the real alphax.txt differ" >&2; exit 1; }
+  RULES_LINES="$RULES_LINES, real alphax.txt"
+fi
+echo "native = wasm: $(wc -l < obj/wasm-game.txt) game hashes, $(wc -l < obj/wasm-oracle.txt) oracle lines, $RULES_LINES"
 python3 tools/embed.py obj/wasm/ac.wasm web/template.html index.html version.txt

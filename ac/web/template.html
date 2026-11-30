@@ -17,7 +17,7 @@ button:disabled { opacity: .5; cursor: default; }
 button.main { background: #2f6b4b; font-weight: 600; }
 .flags button { padding: .2rem .45rem; }
 .flags button[aria-pressed="true"] { outline: 2px solid #8fd3a8; }
-main { max-width: 860px; margin: 0 auto; padding: 1rem; }
+main { max-width: 1100px; margin: 0 auto; padding: 1rem; }
 .card { background: #13201a; border: 1px solid #284235; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
 .row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
 .ok { color: #8fe0a8; font-weight: 600; }
@@ -34,6 +34,13 @@ dialog::backdrop { background: rgba(0,0,0,.6); }
 textarea { width: 100%; min-height: 4rem; font: inherit; background: #0b120f; color: inherit; border: 1px solid #3c6b52; border-radius: 6px; }
 .big { font-size: 1.6rem; font-weight: 700; }
 small { color: #9fb8a8; }
+.tabs button { padding: .25rem .55rem; font-size: 13px; }
+.tabs button[aria-selected="true"] { background: #2f6b4b; outline: 2px solid #8fd3a8; }
+.tablewrap { overflow: auto; max-height: 65vh; border: 1px solid #284235; border-radius: 6px; }
+#rulesTable { border-collapse: collapse; font: 12px ui-monospace, monospace; width: 100%; }
+#rulesTable th { position: sticky; top: 0; background: #1a2c23; text-align: left; }
+#rulesTable th, #rulesTable td { padding: .15rem .45rem; border-bottom: 1px solid #1f3328; white-space: nowrap; }
+#rulesTable td:nth-child(2) { font-family: system-ui, sans-serif; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -75,16 +82,24 @@ small { color: #9fb8a8; }
       <dt data-i18n="hash"></dt><dd id="hash"></dd>
       <dt data-i18n="actions"></dt><dd id="actions"></dd>
       <dt data-i18n="engine"></dt><dd id="engineCheck"></dd>
+      <dt data-i18n="rules"></dt><dd id="rulesSummary">–</dd>
     </dl>
     <div class="row">
       <button id="endTurnBtn" class="main" data-i18n="end_turn"></button>
       <button id="autoBtn"></button>
       <button id="speedBtn"></button>
       <button id="newBtn" data-i18n="new_game"></button>
+      <button id="rulesBtn" data-i18n="rules_btn"></button>
       <button id="backBtn" data-i18n="back"></button>
     </div>
     <p><small data-i18n="item1_note"></small></p>
     <div id="log" aria-live="polite"></div>
+  </section>
+  <section id="rulesPanel" class="card" hidden>
+    <div class="row"><strong data-i18n="rules_title"></strong> <small id="rulesSource"></small> <button id="rulesClose" data-i18n="close"></button></div>
+    <div id="rulesTabs" class="row tabs" role="tablist"></div>
+    <div id="rulesWarn"></div>
+    <div class="tablewrap"><table id="rulesTable"></table></div>
   </section>
 </main>
 
@@ -160,6 +175,55 @@ const L = {
     report_title: "Rapport", expected_help: "Qu'attendiez-vous ?", download_report: "Télécharger le rapport", cancel: "Annuler",
     newer: "Une version plus récente est sur GitHub :", turn_ended: "Début du tour {a}", refused: "Action {a} refusée (raison {b})", started: "Nouvelle partie, graine {a}" },
 };
+// Item 2 words (our own UI text).
+const L2 = {
+  en: { rules: "Rules", rules_btn: "Rules", rules_title: "Rules (read-only)", close: "Close", rules_from_file: "from your {a}", rules_builtin: "built-in AC numbers",
+    rows: "rows", warnings: "warnings", rule_n: "Rule {a}", const_n: "Constant {a}", ref_none: "none", ref_disabled: "disabled", ref_unknown: "unknown", line: "Line", field: "field", name: "Name",
+    item1_note: "Item 2: the rule tables. With your zip they come from your alphax.txt; without it, from the built-in AC numbers. Map and units arrive in the next items.",
+    w1: "section missing", w2: "not a number", w3: "out of range", w4: "too few fields", w5: "unknown tech", w6: "unknown name", w7: "bad flags", w8: "table full", w9: "count line does not match", w10: "file too long",
+    sec_rules: "Rules", sec_terrain: "Terraforming", sec_resources: "Yields", sec_world_builder: "World builder", sec_world_size: "Planet sizes", sec_technology: "Technologies",
+    sec_chassis: "Chassis", sec_reactors: "Reactors", sec_weapons: "Weapons", sec_defenses: "Armour", sec_units: "Units", sec_facilities: "Facilities", sec_factions: "Factions",
+    col_n: "values", col_is_tech: "tech?", col_v1: "1", col_v2: "2", col_v3: "3", col_v4: "4", col_v5: "5", col_v6: "6", col_tech: "tech", col_sea_tech: "sea tech", col_turns: "turns",
+    col_nutrients: "nutrients", col_minerals: "minerals", col_energy: "energy", col_unused: "unused", col_width: "width", col_height: "height",
+    col_mil: "military", col_comp: "computing", col_expl: "exploring", col_build: "building", col_prereq1: "needs 1", col_prereq2: "needs 2", col_flags: "flags",
+    col_speed: "speed", col_triad: "triad", col_range: "range", col_missile: "missile", col_cargo: "cargo", col_cost: "cost", col_prereq: "needs", col_power: "power",
+    col_attack: "attack", col_mode: "mode", col_icon: "icon", col_armour: "armour", col_chassis: "chassis", col_weapon: "weapon", col_plan: "plan", col_carry: "carry", col_abilities: "abilities",
+    col_upkeep: "upkeep", col_free_tech: "old free tech", col_project: "project", col_ai_fight: "AI fight", col_ai_mil: "AI military", col_ai_tech: "AI tech", col_ai_infra: "AI build", col_ai_colony: "AI colony", col_is_new: "Crossfire" },
+  de: { rules: "Regeln", rules_btn: "Regeln", rules_title: "Regeln (nur lesen)", close: "Schließen", rules_from_file: "aus deiner {a}", rules_builtin: "eingebaute AC-Zahlen",
+    rows: "Zeilen", warnings: "Warnungen", rule_n: "Regel {a}", const_n: "Konstante {a}", ref_none: "keine", ref_disabled: "gesperrt", ref_unknown: "unbekannt", line: "Zeile", field: "Feld", name: "Name",
+    item1_note: "Punkt 2: die Regeltabellen. Mit deiner ZIP kommen sie aus deiner alphax.txt, sonst aus den eingebauten AC-Zahlen. Karte und Einheiten folgen.",
+    w1: "Abschnitt fehlt", w2: "keine Zahl", w3: "außerhalb des Bereichs", w4: "zu wenige Felder", w5: "unbekannte Technologie", w6: "unbekannter Name", w7: "ungültige Flags", w8: "Tabelle voll", w9: "Anzahlzeile passt nicht", w10: "Datei zu lang",
+    sec_rules: "Regeln", sec_terrain: "Terraforming", sec_resources: "Erträge", sec_world_builder: "Weltgenerator", sec_world_size: "Planetengrößen", sec_technology: "Technologien",
+    sec_chassis: "Fahrgestelle", sec_reactors: "Reaktoren", sec_weapons: "Waffen", sec_defenses: "Panzerung", sec_units: "Einheiten", sec_facilities: "Gebäude", sec_factions: "Fraktionen",
+    col_n: "Werte", col_is_tech: "Tech?", col_tech: "Tech", col_sea_tech: "Tech See", col_turns: "Runden", col_nutrients: "Nahrung", col_minerals: "Mineralien", col_energy: "Energie", col_unused: "ungenutzt",
+    col_width: "Breite", col_height: "Höhe", col_mil: "Militär", col_comp: "Rechnen", col_expl: "Erkunden", col_build: "Bauen", col_prereq1: "braucht 1", col_prereq2: "braucht 2", col_flags: "Flags",
+    col_speed: "Tempo", col_triad: "Triade", col_range: "Reichweite", col_missile: "Rakete", col_cargo: "Fracht", col_cost: "Kosten", col_prereq: "braucht", col_power: "Leistung",
+    col_attack: "Angriff", col_mode: "Modus", col_icon: "Symbol", col_armour: "Panzerung", col_chassis: "Fahrgestell", col_weapon: "Waffe", col_plan: "Plan", col_carry: "Ladung", col_abilities: "Fähigkeiten",
+    col_upkeep: "Unterhalt", col_free_tech: "alte Gratis-Tech", col_project: "Projekt", col_ai_fight: "KI Kampf", col_ai_mil: "KI Militär", col_ai_tech: "KI Tech", col_ai_infra: "KI Bau", col_ai_colony: "KI Siedeln", col_is_new: "Crossfire" },
+  es: { rules: "Reglas", rules_btn: "Reglas", rules_title: "Reglas (solo lectura)", close: "Cerrar", rules_from_file: "de tu {a}", rules_builtin: "números de AC integrados",
+    rows: "filas", warnings: "avisos", rule_n: "Regla {a}", const_n: "Constante {a}", ref_none: "ninguna", ref_disabled: "desactivada", ref_unknown: "desconocida", line: "Línea", field: "campo", name: "Nombre",
+    item1_note: "Punto 2: las tablas de reglas. Con tu zip salen de tu alphax.txt; sin él, de los números de AC integrados. Mapa y unidades llegan después.",
+    w1: "falta la sección", w2: "no es un número", w3: "fuera de rango", w4: "faltan campos", w5: "tecnología desconocida", w6: "nombre desconocido", w7: "indicadores no válidos", w8: "tabla llena", w9: "la línea de cantidad no coincide", w10: "archivo demasiado largo",
+    sec_rules: "Reglas", sec_terrain: "Terraformación", sec_resources: "Rendimientos", sec_world_builder: "Generador", sec_world_size: "Tamaños", sec_technology: "Tecnologías",
+    sec_chassis: "Chasis", sec_reactors: "Reactores", sec_weapons: "Armas", sec_defenses: "Blindaje", sec_units: "Unidades", sec_facilities: "Instalaciones", sec_factions: "Facciones",
+    col_n: "valores", col_is_tech: "¿tec.?", col_tech: "tec.", col_sea_tech: "tec. mar", col_turns: "turnos", col_nutrients: "nutrientes", col_minerals: "minerales", col_energy: "energía", col_unused: "sin uso",
+    col_width: "ancho", col_height: "alto", col_mil: "militar", col_comp: "cálculo", col_expl: "explorar", col_build: "construir", col_prereq1: "requiere 1", col_prereq2: "requiere 2", col_flags: "indicadores",
+    col_speed: "velocidad", col_triad: "tríada", col_range: "alcance", col_missile: "misil", col_cargo: "carga", col_cost: "coste", col_prereq: "requiere", col_power: "potencia",
+    col_attack: "ataque", col_mode: "modo", col_icon: "icono", col_armour: "blindaje", col_chassis: "chasis", col_weapon: "arma", col_plan: "plan", col_carry: "capacidad", col_abilities: "habilidades",
+    col_upkeep: "mantenimiento", col_free_tech: "tec. gratis antigua", col_project: "proyecto", col_ai_fight: "IA combate", col_ai_mil: "IA militar", col_ai_tech: "IA tec.", col_ai_infra: "IA obras", col_ai_colony: "IA colonias", col_is_new: "Crossfire" },
+  fr: { rules: "Règles", rules_btn: "Règles", rules_title: "Règles (lecture seule)", close: "Fermer", rules_from_file: "de votre {a}", rules_builtin: "nombres AC intégrés",
+    rows: "lignes", warnings: "avertissements", rule_n: "Règle {a}", const_n: "Constante {a}", ref_none: "aucune", ref_disabled: "désactivée", ref_unknown: "inconnue", line: "Ligne", field: "champ", name: "Nom",
+    item1_note: "Étape 2 : les tables de règles. Avec votre zip, elles viennent de votre alphax.txt ; sinon, des nombres AC intégrés. Carte et unités suivent.",
+    w1: "section absente", w2: "pas un nombre", w3: "hors limites", w4: "trop peu de champs", w5: "technologie inconnue", w6: "nom inconnu", w7: "indicateurs invalides", w8: "table pleine", w9: "la ligne de nombre ne correspond pas", w10: "fichier trop long",
+    sec_rules: "Règles", sec_terrain: "Terraformation", sec_resources: "Rendements", sec_world_builder: "Générateur", sec_world_size: "Tailles", sec_technology: "Technologies",
+    sec_chassis: "Châssis", sec_reactors: "Réacteurs", sec_weapons: "Armes", sec_defenses: "Blindage", sec_units: "Unités", sec_facilities: "Bâtiments", sec_factions: "Factions",
+    col_n: "valeurs", col_is_tech: "tech ?", col_tech: "tech", col_sea_tech: "tech mer", col_turns: "tours", col_nutrients: "nourriture", col_minerals: "minerais", col_energy: "énergie", col_unused: "inutilisé",
+    col_width: "largeur", col_height: "hauteur", col_mil: "militaire", col_comp: "calcul", col_expl: "exploration", col_build: "construction", col_prereq1: "requiert 1", col_prereq2: "requiert 2", col_flags: "indicateurs",
+    col_speed: "vitesse", col_triad: "triade", col_range: "portée", col_missile: "missile", col_cargo: "cargaison", col_cost: "coût", col_prereq: "requiert", col_power: "puissance",
+    col_attack: "attaque", col_mode: "mode", col_icon: "icône", col_armour: "blindage", col_chassis: "châssis", col_weapon: "arme", col_plan: "plan", col_carry: "capacité", col_abilities: "capacités",
+    col_upkeep: "entretien", col_free_tech: "ancienne tech gratuite", col_project: "projet", col_ai_fight: "IA combat", col_ai_mil: "IA militaire", col_ai_tech: "IA tech", col_ai_infra: "IA travaux", col_ai_colony: "IA colonies", col_is_new: "Crossfire" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -168,7 +232,7 @@ function applyLang() {
   document.documentElement.lang = lang === "en" ? "en-GB" : lang;
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("#flags button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
-  refreshButtons(); if (zipInfo) showZip(zipInfo); if (ada) refresh();
+  refreshButtons(); if (zipInfo) showZip(zipInfo); if (ada) refresh(); if (typeof rulesInfo !== "undefined" && rulesInfo) renderRules();
 }
 const flagsEl = document.getElementById("flags");
 for (const [code, flag] of FLAGS) {
@@ -269,8 +333,8 @@ document.getElementById("autoBtn").onclick = () => (autoTimer ? stopAuto() : sta
 document.getElementById("speedBtn").onclick = () => { speedIx = (speedIx + 1) % SPEEDS.length; if (autoTimer) startAuto(); refreshButtons(); };
 document.getElementById("newBtn").onclick = () => { stopAuto(); newGame((Math.random() * 1e9) | 0); };
 document.getElementById("backBtn").onclick = () => { stopAuto(); show("start"); };
-function show(which) { document.getElementById("start").hidden = which !== "start"; document.getElementById("game").hidden = which !== "game"; }
-function enterGame(m) { mode = m; show("game"); newGame(params.has("seed") ? +params.get("seed") : 7919); if (params.get("autoplay") === "1") startAuto(); }
+function show(which) { document.getElementById("start").hidden = which !== "start"; document.getElementById("game").hidden = which !== "game"; if (which !== "game") document.getElementById("rulesPanel").hidden = true; }
+async function enterGame(m) { mode = m; document.getElementById("rulesPanel").hidden = true; await loadRules(m); show("game"); newGame(params.has("seed") ? +params.get("seed") : 7919); if (params.get("autoplay") === "1") startAuto(); }
 
 // ---------- SMAC zip: index, inflate, cache (JS host; nothing uploaded) ----------
 const KEEP_FULL = /\.(txt|pcx|wav|ttf)$/i, KEEP_MIN = /\.(txt|pcx|ttf)$/i;
@@ -487,6 +551,153 @@ document.getElementById("forgetBtn").onclick = async () => { try { await idbDo("
 document.getElementById("continueBtn").onclick = () => enterGame("ac");
 document.getElementById("cleanBtn").onclick = () => enterGame("clean");
 
+// ---------- rule tables (item 2): numbers from Ada, names from the host ----------
+// Sections in AC.Rules.Section_Id order (host numbers them from 1).
+const SECTIONS = [
+  ["rules", ["n", "is_tech", "v1", "v2", "v3", "v4", "v5", "v6"]],
+  ["terrain", ["tech", "sea_tech", "turns"]],
+  ["resources", ["nutrients", "minerals", "energy", "unused"]],
+  ["world_builder", ["n", "is_tech", "v1", "v2", "v3", "v4", "v5", "v6"]],
+  ["world_size", ["width", "height"]],
+  ["technology", ["mil", "comp", "expl", "build", "prereq1", "prereq2", "flags"]],
+  ["chassis", ["speed", "triad", "range", "missile", "cargo", "cost", "prereq"]],
+  ["reactors", ["power", "prereq"]],
+  ["weapons", ["attack", "mode", "cost", "icon", "prereq"]],
+  ["defenses", ["armour", "mode", "cost", "prereq"]],
+  ["units", ["chassis", "weapon", "armour", "plan", "cost", "carry", "prereq", "icon", "abilities"]],
+  ["facilities", ["cost", "upkeep", "prereq", "free_tech", "project", "ai_fight", "ai_mil", "ai_tech", "ai_infra", "ai_colony"]],
+  ["factions", ["is_new"]],
+];
+// Our own original names for original-name mode: no SMAC or AC text.
+const slots = (n, from, word) => Array.from({ length: n }, (_, i) => word + " " + (from + i));
+const ORIGINAL = {
+  terrain: ["Field", "Soil Booster", "Quarry", "Sun Panel", "Woodland", "Track", "Lev Rail", "Blockhouse", "Airstrip", "Watch Array", "Clear Native Growth", "Seed Native Growth",
+    "Rain Tower", "Sun Mirror", "Heat Shaft", "Spring Well", "Lift Land", "Sink Land", "Flatten Land", "Ancient Spire"],
+  resources: ["Sea tile", "Base tile", "Rich tile", "Wood tile", "Recycler", "Worked land", "Worked sea", "Spire tile", "Heat shaft tile"],
+  world_size: ["Very small world", "Small world", "Medium world", "Big world", "Very big world"],
+  technology: ["Cell Lore", "Workshop Basics", "Signal Webs", "Field Physics", "Group Minds", "Rapid March", "Native Ecology", "Cold Conduction", "Chaos Calculus", "Lightspeed Studies",
+    "Star Fire", "Spun Metal", "Deep Particle Theory", "Hot Chemistry", "Slick Surfaces", "Tiny Forging", "Strand Theory", "War Logic", "Single-Pole Lodestones", "Dense Matter",
+    "One Field", "Weight Waves", "Shifting Code", "Lift Engineering", "Unused tech slot 25", "Shell Energy", "Pinpoint Mechanics", "Tamed Pinpoint", "Clockwork of Time", "Odds Engineering",
+    "Near-Mind Logic", "Tough Lattices", "World Web", "Woken Code", "Thinking Engines", "Naval Drive", "Sea Tactics", "Honest Inquiry", "Brewed Fuels", "Sky Tactics",
+    "Light Waves", "Neural Link", "Shrinking Craft", "Oath Tactics", "Moral Arithmetic", "Factory Trade", "Self-Running Works", "Native Stillness", "Inner Mind Riddles", "Gene Weaving",
+    "Living Design", "Flesh Engines", "Nerve Grafts", "Machine Ethics", "Good Life", "Drive to Rule", "Edge of Ascent", "Matter Beaming", "Native Kinship", "Green Ledger",
+    "Land Shaping", "World Trade", "Deep Land Shaping", "Native Mindsong", "Riddles of the Star", "Riddles of Origin", "Deep Orbit Flight", "Next Humans", "Living Oil", "Shell Machines",
+    "Unused tech slot 71", "Matter Rewriting", "Light Computing", "Swarm Factories", "Native Genes", "Thinking Markets", "Virus Craft", "First Orbit", "Elder Minds", "Field Tuning",
+    "Shifting Tactics", "Shifting Trade", "Living Echo", "Thinking Echo", "Riddles of the Folds", "Folded Space", "Strand Echo", "Custom tech slot", "Ascended Thought"],
+  chassis: ["Foot", "Runner", "Hover Tank", "Skiff", "Warship", "Jet", "Rotorcraft", "Lifter", "Rocket"],
+  reactors: ["Split Core", "Star Core", "Shell Core", "Point Core"],
+  weapons: ["Rifles", "Light Beam", "Particle Gun", "Rotary Beam", "Rocket Pod", "Chaos Cannon", "Fusion Beam", "Fast Bolt", "Plasma Spike", "Shell Beam", "Weight Gun", "Point Beam",
+    "Echo Beam", "Echo Bolt", "Strand Breaker", "Mind Strike", "World Breaker", "Settler Kit", "Shaping Kit", "Troop Bay", "Freight Bay", "Spy Kit", "Relic", "Blast Payload",
+    "Quake Payload", "Growth Payload"],
+  defenses: ["Bare", "Alloy Plate", "Plasma Plate", "Woven Plate", "Light Wall", "Odds Field", "Dense Plate", "Mirror Plate", "Still Field", "Mind Shield", "Pulse Plate 3", "Echo Plate 3",
+    "Pulse Plate 8", "Echo Plate 8"],
+  units: ["Settlers", "Shapers", "Patrol", "Troop Skiff", "Sea Shapers", "Freight Crawler", "Spy Team", "Relic", "Mindcrawlers", "Deep Leviathan", "Sky Swarm", "Ark Rover", "Ark Rotorcraft",
+    "Ark Skiff", "Sea Stalker", "Spore Mortar", "War Golem I", "War Golem II", "War Golem III", "Growth Tower", "Ark Cutter Beam", "Escape Raft", "Ark Gunboat"],
+  facilities: ["Capitol", "Nursery", "Recycler", "Wall Ring", "Fast Field", "Leisure Hall", "Treasury", "Data Hub", "Life Lab", "Prototype Shop", "Light Theatre", "Sky Garden", "Orchard",
+    "Mixed Grove", "Star Lab", "Shell Lab", "Clinic", "Tiny Clinic", "Robot Works", "Copier Works", "Shell Converter", "Gene Works", "Calm Sphere", "Housing Block", "Housing Dome",
+    "Sealed Dome", "Command Post", "Dockyard", "Sky Yard", "Training Centre", "Native Reserve", "Shrine of the World", "Mind Gate", "Spy Office", "Breeding Pit", "Sea Farm", "Sea Mine",
+    "Sea Heat Plant", "Dart Shield", "Rift Engine", "Survey Satellite", ...slots(23, 42, "Unused facility slot"),
+    "Sky Farm", "Moon Mine", "Power Satellite", "Shield Satellite", "Bank Energy",
+    "Gene Map Project", "Command Web", "Climate Control", "Trade Hall", "Kinship Guild", "Home Guard", "Dream World", "World Transit", "Kinship Dome", "Mind Amplifier", "Sea Command",
+    "World Datalinks", "Great Collider", "Plain Virtues", "Long-Life Serum", "Tracker Code", "Mutation Agent", "Golem Foundry", "Final Theory", "Dream Weaver", "Common Tongue", "Data Spine",
+    "Tiny Foundry", "Bio Refinery", "Growth Tanks", "Thinking Town", "Endless Life", "Sky Tether", "Point Forge", "Mass Beamer", "Mind Lattice", "World Song", "Final Ascent", "Fold Harmony",
+    "Breach Terminal", "Sky Academy", "World Power Grid", ...slots(27, 38, "Unused project slot")],
+  factions: ["Verdant Covenant", "Iron Meridian", "Lumen Collective", "Free Drift Syndicate", "Steel Vanguard", "Choir of the Dawn", "Concord Assembly", "Circuit Union", "Tidewake Raiders",
+    "Foundry Commune", "Veil Network", "Spore Kin", "Wardens of the Root", "Ascendant Host"],
+};
+const KIND_NUM = 0, KIND_TECH = 1, KIND_FLAGS = 2, KIND_CHASSIS = 3, KIND_WEAPON = 4, KIND_DEFENSE = 5;
+const REF_SECTION = { [KIND_TECH]: 6, [KIND_CHASSIS]: 7, [KIND_WEAPON]: 9, [KIND_DEFENSE]: 10 };
+let rulesText = null, rulesFile = "", rulesInfo = null, rulesTab = 6;
+const cp1252 = new TextDecoder("windows-1252");
+async function loadRules(m) {
+  rulesText = null; rulesFile = "";
+  if (m === "ac" && zipIndex) {
+    const e = zipIndex.find((x) => x.key === "alphax.txt") || zipIndex.find((x) => x.key === "alpha.txt");
+    if (e) {
+      try {
+        const d = await readEntry(await sourceFor(e), e);
+        const n = Math.min(d.length, ada.ac_text_capacity());
+        new Uint8Array(ada.memory.buffer, ada.ac_text_buffer(), n).set(d.subarray(0, n));
+        const w = ada.ac_rules_parse(d.length);
+        rulesText = d.subarray(0, n); rulesFile = e.key;
+        hlog("rules", "parsed " + e.key + " (" + d.length + " bytes), " + w + " warnings");
+      } catch (err) { hlog("rules", "could not read " + e.key + ": " + err); errors.push({ kind: "rules", file: e.key, line: 0, detail: String(err) }); }
+    }
+  }
+  if (!rulesText) { ada.ac_rules_builtin(); hlog("rules", "built-in numbers"); }
+  rulesInfo = collectRules();
+  renderRules();
+}
+function collectRules() {
+  const sections = [], tables = {};
+  for (let s = 1; s <= ada.ac_rules_sections(); s++) {
+    const key = SECTIONS[s - 1][0], rows = ada.ac_rules_rows(s), cols = ada.ac_rules_cols(s), tb = [];
+    for (let r = 0; r < rows; r++) { const row = []; for (let c = 0; c < cols; c++) row.push(ada.ac_rules_value(s, r, c)); tb.push(row); }
+    tables[key] = tb;
+    sections.push({ id: s, key, rows, declared: ada.ac_rules_declared(s), hash: hex(ada.ac_rules_section_hash(s)) });
+  }
+  const warnings = [];
+  for (let i = 0; i < ada.ac_rules_warn_count(); i++) warnings.push({ line: ada.ac_rules_warn(i, 0), code: ada.ac_rules_warn(i, 1), section: ada.ac_rules_warn(i, 2), field: ada.ac_rules_warn(i, 3) });
+  const src = ada.ac_rules_source();
+  return { source: src === 2 ? "file" : src === 1 ? "builtin" : "none", file: rulesFile, hash: hex(ada.ac_rules_hash()),
+    rows_total: sections.reduce((a, x) => a + x.rows, 0), sections, warnings, warnings_dropped: ada.ac_rules_warn_dropped(), tables };
+}
+function rowName(s, r) {
+  const key = SECTIONS[s - 1][0];
+  if (rulesText) { const off = ada.ac_rules_name_off(s, r), len = ada.ac_rules_name_len(s, r); if (len > 0 && off + len <= rulesText.length) return cp1252.decode(rulesText.subarray(off, off + len)); }
+  if (key === "rules") return t("rule_n", { a: r + 1 });
+  if (key === "world_builder") return t("const_n", { a: r + 1 });
+  return (ORIGINAL[key] && ORIGINAL[key][r]) || "#" + r;
+}
+function cellText(s, r, c, v) {
+  let kind = ada.ac_rules_col_kind(s, c);
+  const key = SECTIONS[s - 1][0];
+  if ((key === "rules" || key === "world_builder") && c === 2 && ada.ac_rules_value(s, r, 1) === 1) kind = KIND_TECH;
+  if ((key === "rules" || key === "world_builder") && c >= 2 && c - 2 >= ada.ac_rules_value(s, r, 0)) return "";
+  if (REF_SECTION[kind]) {
+    if (v === -1) return t("ref_none"); if (v === -2) return t("ref_disabled"); if (v === -3) return t("ref_unknown");
+    return rowName(REF_SECTION[kind], v) + " (" + v + ")";
+  }
+  if (kind === KIND_FLAGS) return v.toString(2);
+  return String(v);
+}
+function renderRules() {
+  const panel = document.getElementById("rulesPanel");
+  const sum = document.getElementById("rulesSummary");
+  if (!rulesInfo) { sum.textContent = "–"; return; }
+  sum.textContent = t(rulesInfo.source === "file" ? "rules_from_file" : "rules_builtin", { a: rulesInfo.file }) + " · " + rulesInfo.rows_total + " " + t("rows") + " · " +
+    rulesInfo.warnings.length + " " + t("warnings") + " · " + rulesInfo.hash;
+  document.getElementById("rulesSource").textContent = sum.textContent;
+  const tabs = document.getElementById("rulesTabs"); tabs.innerHTML = "";
+  for (const sec of rulesInfo.sections) {
+    const b = document.createElement("button"); b.setAttribute("role", "tab"); b.setAttribute("aria-selected", String(sec.id === rulesTab));
+    b.dataset.sec = sec.key; b.textContent = t("sec_" + sec.key) + " (" + sec.rows + ")";
+    b.onclick = () => { rulesTab = sec.id; hlog("ui", "rules tab " + sec.key); renderRules(); };
+    tabs.appendChild(b);
+  }
+  const wl = document.getElementById("rulesWarn"); wl.innerHTML = "";
+  for (const w of rulesInfo.warnings) {
+    const p = document.createElement("div"); p.className = "warn";
+    p.textContent = (w.line ? t("line") + " " + w.line + ": " : "") + t("w" + w.code) + " · " + t("sec_" + SECTIONS[w.section - 1][0]) + (w.field ? " · " + t("field") + " " + w.field : "");
+    wl.appendChild(p);
+  }
+  if (rulesInfo.warnings_dropped) { const p = document.createElement("div"); p.className = "warn"; p.textContent = "+" + rulesInfo.warnings_dropped; wl.appendChild(p); }
+  const s = rulesTab, cols = SECTIONS[s - 1][1], tb = document.getElementById("rulesTable");
+  tb.innerHTML = "";
+  const head = tb.createTHead().insertRow();
+  for (const h of ["#", t("name"), ...cols.map((c) => t("col_" + c))]) { const th = document.createElement("th"); th.textContent = h; head.appendChild(th); }
+  const body = tb.createTBody();
+  rulesInfo.tables[SECTIONS[s - 1][0]].forEach((row, r) => {
+    const tr = body.insertRow();
+    tr.insertCell().textContent = r;
+    tr.insertCell().textContent = rowName(s, r);
+    row.forEach((v, c) => { tr.insertCell().textContent = cellText(s, r, c, v); });
+  });
+  panel.dataset.rows = String(rulesInfo.tables[SECTIONS[s - 1][0]].length);
+}
+document.getElementById("rulesBtn").onclick = () => { const p = document.getElementById("rulesPanel"); p.hidden = !p.hidden; hlog("ui", "rules panel " + (p.hidden ? "closed" : "open")); if (!p.hidden) renderRules(); };
+document.getElementById("rulesClose").onclick = () => { document.getElementById("rulesPanel").hidden = true; };
+
 // ---------- F9 / Debug report: poncelet-report v1 (D-007, D-017) ----------
 const dlg = document.getElementById("reportDlg"), expected = document.getElementById("expected");
 let wasAuto = false;
@@ -503,7 +714,8 @@ function buildReport(exp, reason) {
   const env = { user_agent: navigator.userAgent, url: location.href, viewport: innerWidth + "x" + innerHeight, language: navigator.language, ui_language: lang,
     reduced_motion: matchMedia("(prefers-reduced-motion: reduce)").matches, sound: soundOn, decompression_stream: typeof DecompressionStream === "function",
     indexeddb: typeof indexedDB !== "undefined", abi: ada ? ada.ac_abi_version() : 0, engine_check: engineCheck, page_ms: Math.round(performance.now() - T0) };
-  const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + mode + " seed=" + seed + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount];
+  const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + mode + " seed=" + seed + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount
+    + (rulesInfo ? " rules=" + rulesInfo.source + ":" + rulesInfo.hash + " rows=" + rulesInfo.rows_total + " warnings=" + rulesInfo.warnings.length : "")];
   return {
     schema: "poncelet-report", schema_version: "v1", stamp: STAMP, seeds: { map: seed, ai: seed }, test_key: reason, expected: exp,
     action_log: actions, state_hash: h, events: eventLines.slice(-200), events_dropped: ada ? ada.ac_events_dropped() : 0, errors: errors.slice(-50), environment: env,
@@ -513,6 +725,7 @@ function buildReport(exp, reason) {
         summary: { mode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode, autoplay: params.get("autoplay") === "1" },
         errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
       assets: zipInfo ? Object.assign({ mode }, zipInfo) : { mode, verdict: "none" },
+      rules: rulesInfo,   // row counts, warnings and every parsed number, integers only
       host_log: hostLog.slice(-400),
     },
   };

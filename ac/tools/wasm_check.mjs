@@ -1,12 +1,13 @@
-// Prints the same lines as `ac_check game|oracle`, through the wasm build.
+// Prints the same lines as `ac_check game|oracle|builtin|rules FILE`,
+// through the wasm build.
 // build.sh compares them byte for byte with the native output.
 import { readFileSync } from "node:fs";
-const [file, mode] = process.argv.slice(2);
+const [file, mode, textFile] = process.argv.slice(2);
 const { instance } = await WebAssembly.instantiate(readFileSync(file), {
   env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
 });
 const x = instance.exports;
-if (x.ac_ready() !== 1 || x.ac_abi_version() !== 1) { console.error("engine did not start"); process.exit(1); }
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 2) { console.error("engine did not start"); process.exit(1); }
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
@@ -38,6 +39,25 @@ if (mode === "oracle") {
       if (b[i - 1] !== want) { console.error(`Below mismatch n=${n} i=${i}`); process.exit(1); }
     }
   }
+} else if (mode === "builtin" || mode === "rules") {
+  if (mode === "builtin") x.ac_rules_builtin();
+  else {
+    const bytes = readFileSync(textFile);
+    const n = Math.min(bytes.length, x.ac_text_capacity());
+    new Uint8Array(x.memory.buffer, x.ac_text_buffer(), n).set(bytes.subarray(0, n));
+    x.ac_rules_parse(bytes.length);
+  }
+  for (let s = 1; s <= x.ac_rules_sections(); s++) {
+    out.push(`S ${s} rows=${x.ac_rules_rows(s)} declared=${x.ac_rules_declared(s)} hash=${hex(x.ac_rules_section_hash(s))}`);
+    for (let r = 0; r < x.ac_rules_rows(s); r++) {
+      const v = [];
+      for (let c = 0; c < x.ac_rules_cols(s); c++) v.push(x.ac_rules_value(s, r, c));
+      out.push(`R ${s} ${r} ${v.join(" ")}`);
+      out.push(`L ${s} ${r} ${x.ac_rules_line(s, r)} ${x.ac_rules_name_off(s, r)} ${x.ac_rules_name_len(s, r)}`);
+    }
+  }
+  for (let i = 0; i < x.ac_rules_warn_count(); i++) out.push(`W ${[0, 1, 2, 3].map((f) => x.ac_rules_warn(i, f)).join(" ")}`);
+  out.push(`T source=${x.ac_rules_source()} warnings=${x.ac_rules_warn_count()} dropped=${x.ac_rules_warn_dropped()} hash=${hex(x.ac_rules_hash())}`);
 } else {
   for (const s of seeds) {
     x.ac_new(s);

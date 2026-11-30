@@ -7,7 +7,7 @@ const a = page.indexOf("function inflateJS"), b = page.indexOf("async function r
 const { inflateJS, crc32 } = new Function(page.slice(a, b) + "; return { inflateJS, crc32 };")();
 let seed = 7919; const rnd = () => ((seed = (seed * 1103515245 + 12345) >>> 0) >>> 16) & 255;
 const cases = [];
-const text = Buffer.from("#TECHNOLOGY\n" + "Centauri Ecology, Ecology, 1, 0, None, None, 000000000\n".repeat(400));
+const text = Buffer.from("#TECHNOLOGY\n" + "Invented Study, Invent, 1, 0, None, None, 000000000\n".repeat(400));
 const noise = Buffer.from(Array.from({ length: 70000 }, rnd));
 for (const level of [0, 1, 6, 9]) for (const [name, buf] of [["text", text], ["noise", noise], ["empty", Buffer.alloc(0)], ["one", Buffer.from("x")]])
   cases.push([name + "/L" + level, buf, zlib.deflateRawSync(buf, { level })]);

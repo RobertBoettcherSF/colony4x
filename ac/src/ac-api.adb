@@ -1,5 +1,7 @@
 with AC.Hash;
 with AC.Random;
+with AC.Rules.Builtin;
+with System.Storage_Elements;
 
 package body AC.API is
 
@@ -89,5 +91,94 @@ package body AC.API is
 
    function Check_Colony_Hash (Rs : Integer) return U32 is
      (AC.Hash.Colony_Empty_State (Rs));
+
+   ------------------------------------------------------------------
+   --  Rule tables.
+
+   use AC.Rules;
+
+   function Sec_Ok (Sec : Integer) return Boolean is
+     (Sec in 1 .. Section_Id'Pos (Section_Id'Last) + 1);
+   function To_Sec (Sec : Integer) return Section_Id is
+     (Section_Id'Val (Sec - 1))
+   with Pre => Sec_Ok (Sec);
+   function Row_Ok (Sec, Row : Integer) return Boolean is
+     (Sec_Ok (Sec) and then Row in 0 .. The_Rules.Rows (To_Sec (Sec)) - 1);
+   function Col_Ok (Sec, Col : Integer) return Boolean is
+     (Sec_Ok (Sec) and then Col in 0 .. Col_Counts (To_Sec (Sec)) - 1);
+
+   function Text_Buffer return U32 is
+     (U32'Mod (System.Storage_Elements.To_Integer (Text'Address)));
+   function Text_Capacity return Integer is (Max_Text);
+
+   function Rules_Parse (Len : Integer) return Integer is
+   begin
+      if Len < 0 then
+         return -1;
+      end if;
+      Parse (Text, Integer'Min (Len, Max_Text), The_Rules);
+      if Len > Max_Text then
+         Add_Warning (The_Rules, (0, W_Text_Too_Long, Sec_Rules, 0));
+      end if;
+      return The_Rules.Warn_Count;
+   end Rules_Parse;
+
+   function Rules_Builtin return Integer is
+   begin
+      AC.Rules.Builtin.Load (The_Rules);
+      return OK;
+   end Rules_Builtin;
+
+   function Rules_Source return Integer is (The_Rules.Source);
+   function Rules_Hash return U32 is (Table_Hash (The_Rules));
+   function Rules_Sections return Integer is
+     (Section_Id'Pos (Section_Id'Last) + 1);
+   function Rules_Section_Hash (Sec : Integer) return U32 is
+     (if Sec_Ok (Sec) then Section_Hash (The_Rules, To_Sec (Sec)) else 0);
+   function Rules_Rows (Sec : Integer) return Integer is
+     (if Sec_Ok (Sec) then The_Rules.Rows (To_Sec (Sec)) else 0);
+   function Rules_Cols (Sec : Integer) return Integer is
+     (if Sec_Ok (Sec) then Col_Counts (To_Sec (Sec)) else 0);
+   function Rules_Declared (Sec : Integer) return Integer is
+     (if Sec_Ok (Sec) then The_Rules.Declared (To_Sec (Sec)) else 0);
+   function Rules_Value (Sec, Row, Col : Integer) return Integer is
+     (if Row_Ok (Sec, Row) and then Col_Ok (Sec, Col)
+      then The_Rules.Cells (To_Sec (Sec), Row + 1, Col + 1) else 0);
+   function Rules_Line (Sec, Row : Integer) return Integer is
+     (if Row_Ok (Sec, Row) then The_Rules.Lines (To_Sec (Sec), Row + 1)
+      else 0);
+   function Rules_Name_Off (Sec, Row : Integer) return Integer is
+     (if Row_Ok (Sec, Row) then The_Rules.Names (To_Sec (Sec), Row + 1).Off
+      else 0);
+   function Rules_Name_Len (Sec, Row : Integer) return Integer is
+     (if Row_Ok (Sec, Row) then The_Rules.Names (To_Sec (Sec), Row + 1).Len
+      else 0);
+   function Rules_Col_Kind (Sec, Col : Integer) return Integer is
+     (if Col_Ok (Sec, Col)
+      then Col_Kind'Pos (Columns (To_Sec (Sec)) (Col + 1).Kind) else 0);
+   function Rules_Col_Lo (Sec, Col : Integer) return Integer is
+     (if Col_Ok (Sec, Col) then Columns (To_Sec (Sec)) (Col + 1).Lo else 0);
+   function Rules_Col_Hi (Sec, Col : Integer) return Integer is
+     (if Col_Ok (Sec, Col) then Columns (To_Sec (Sec)) (Col + 1).Hi else 0);
+   function Rules_Warn_Count return Integer is (The_Rules.Warn_Count);
+
+   function Rules_Warn (I, Field : Integer) return Integer is
+   begin
+      if I not in 0 .. The_Rules.Warn_Count - 1 then
+         return 0;
+      end if;
+      declare
+         W : constant Warning := The_Rules.Warns (I + 1);
+      begin
+         return (case Field is
+                    when 0 => W.Line,
+                    when 1 => W.Code,
+                    when 2 => Section_Id'Pos (W.Section) + 1,
+                    when 3 => W.Field,
+                    when others => 0);
+      end;
+   end Rules_Warn;
+
+   function Rules_Warn_Dropped return Integer is (The_Rules.Warn_Dropped);
 
 end AC.API;
