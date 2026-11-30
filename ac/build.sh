@@ -39,7 +39,9 @@ node tools/wasm_check.mjs obj/wasm/ac.wasm builtin > obj/wasm-builtin.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-alphax.txt > obj/wasm-sample.txt
 cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm built-in rules differ" >&2; exit 1; }
 cmp -s obj/native-sample.txt obj/wasm-sample.txt || { echo "native and wasm sample parse differ" >&2; diff obj/native-sample.txt obj/wasm-sample.txt | head -5 >&2; exit 1; }
-RULES_LINES="sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
+node tools/wasm_check.mjs obj/wasm/ac.wasm map > obj/wasm-map.txt
+cmp -s obj/native-map.txt obj/wasm-map.txt || { echo "native and wasm maps differ" >&2; diff obj/native-map.txt obj/wasm-map.txt | head -5 >&2; exit 1; }
+RULES_LINES="$(grep -c 'result=0' obj/wasm-map.txt) map hashes, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
 if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
   node tools/wasm_check.mjs obj/wasm/ac.wasm rules "$SMAC_ALPHAX" > obj/wasm-smac.txt
   cmp -s obj/native-smac.txt obj/wasm-smac.txt || { echo "native and wasm parse of the real alphax.txt differ" >&2; exit 1; }

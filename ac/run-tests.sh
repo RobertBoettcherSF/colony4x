@@ -60,4 +60,19 @@ if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
   echo "real alphax.txt = built-in: $(grep -c '^R ' obj/smac-cells.txt) rows, $(grep -c '^W ' obj/native-smac.txt) warnings, same hash"
   ./obj/native/ac_check fuzz "$SMAC_ALPHAX"
 fi
+# Maps (item 3): every seed and size twice (same hash), the counts per
+# terrain class, and a pinned copy so a generator change is never silent.
+./obj/native/ac_check map > obj/native-map.txt
+if ! cmp -s obj/native-map.txt tests/fixtures/map-hashes.expect; then
+  echo "map hashes differ from tests/fixtures/map-hashes.expect:" >&2
+  diff tests/fixtures/map-hashes.expect obj/native-map.txt | head -6 >&2
+  exit 1
+fi
+# Land share per ocean setting inside AC's bands: little ocean 50-70 %
+# land, average 30-50 %, much ocean 10-30 % (setting = 1st of 4 digits).
+awk '/result=0/ { split($0, a, "counts="); split(a[2], c, ","); split($0, t, "tiles="); n = t[2] + 0;
+  land = 100 * (c[4] + c[5] + c[6] + c[7]) / n; o = substr($4, 1, 1);
+  lo = (o == 0) ? 50 : (o == 1) ? 30 : 10; if (land < lo || land > lo + 20) { print "land share " land "% outside band: " $0; bad = 1 } }
+  END { exit bad }' obj/native-map.txt >&2 || exit 1
+echo "maps ok: $(grep -c 'result=0' obj/native-map.txt) maps repeat exactly and match the pinned hashes"
 echo "smoke ok"

@@ -267,6 +267,12 @@ Sizes: S ≈ one session, M ≈ 2–3 sessions, L ≈ 4+ sessions. The working m
      - The same seed gives the same map native and wasm.
      - The land/ocean share and the elevation, rainfall and rockiness bands for each world setting fall inside the ranges the `#WORLDBUILDER` numbers imply (fixture table).
      - SMAC mode draws his terrain art.
+   - *Status:* shipped 30 Nov 2026 (v0.12).
+     - As built: one Pure package `AC.Map` (tile record, generator, yields, counts, hash); no separate `AC.Map.Gen`. The tile record has the improvement bits, an underground field and an owner, all unused for now.
+     - The generator reads `#WORLDBUILDER` (land, continents, hills, plateaus, rivers, cloud mass, rainfall, depth bands, fungus, continent ratio per size, islands) and `#WORLDSIZE`. It is our own reading of those numbers; the comments in `ac-map.adb` say which number drives which step.
+     - Tests: 26 maps (4 seeds x 5 sizes, plus setting variants and two refusals) repeat exactly, are equal native and wasm, and are pinned in `tests/fixtures/map-hashes.expect`; the land share per ocean setting stays inside AC's bands.
+     - Renderer: diamonds with horizontal wrap, drag, wheel/+/− zoom, click for terrain and yields. SMAC mode draws terrain from his `texture.pcx` (decoded in the browser); clean mode draws its own tiles. Rivers and monoliths are our own drawing in both modes.
+     - Not yet: `ter1.pcx` sprites, unity pods, landmarks, forest. Yields are an assumption until the tech items (land: nutrients by rainfall, minerals on rolling/rocky, energy on rivers; at most 2 each).
    - The Colony4X `genMap` port is no longer needed. `game.js` stays the oracle only for RNG, hash, replay and fog.
 4. **Factions, first units, movement, basic Autoplay (M).**
    - *Scope:*

@@ -181,4 +181,62 @@ package body AC.API is
 
    function Rules_Warn_Dropped return Integer is (The_Rules.Warn_Dropped);
 
+   ------------------------------------------------------------------
+   --  Map.
+
+   function Map_New (Seed, Size, Ocean, Erosion, Life, Clouds : Integer)
+     return Integer
+   is
+      R : Integer;
+   begin
+      if The_Rules.Source = Source_None then
+         AC.Rules.Builtin.Load (The_Rules);
+      end if;
+      AC.Map.Generate (The_Map, The_Rules, Seed, Size, Ocean, Erosion, Life, Clouds, R);
+      return R;
+   end Map_New;
+
+   function Map_Width return Integer is (The_Map.Width);
+   function Map_Rows return Integer is (The_Map.Rows);
+   function Map_Tiles return Integer is (The_Map.Count);
+   function Map_Seed return Integer is (The_Map.Seed);
+   function Map_Size return Integer is (The_Map.Size);
+   function Map_Hash return U32 is (AC.Map.Hash (The_Map));
+
+   function Map_Tile (I, Field : Integer) return Integer is
+      use type AC.U32;
+   begin
+      if I < 0 or else I >= The_Map.Count then
+         return 0;
+      end if;
+      declare
+         T : constant AC.Map.Tile := The_Map.Tiles (I);
+      begin
+         return (case Field is
+                    when 0 => AC.Map.X_Of (The_Map, I),
+                    when 1 => AC.Map.Y_Of (The_Map, I),
+                    when 2 => T.Elev,
+                    when 3 => AC.Map.Level_Of (T.Elev),
+                    when 4 => T.Rain,
+                    when 5 => T.Rock,
+                    when 6 => Integer (T.Features mod 2 ** 30),
+                    when 7 => Integer (T.Improvements mod 2 ** 30),
+                    when 8 => T.Under,
+                    when 9 => T.Owner,
+                    when others => 0);
+      end;
+   end Map_Tile;
+
+   function Map_Index (X, Y : Integer) return Integer is
+     (AC.Map.Index_Of (The_Map, X, Y));
+
+   function Map_Yield (I, K : Integer) return Integer is
+     (if I in 0 .. The_Map.Count - 1 and then K in AC.Map.Yield_Kind
+      then AC.Map.Yield (The_Map, The_Rules, I, K) else 0);
+
+   function Map_Count (Class : Integer) return Integer is
+     (if Class in AC.Map.Count_Class then AC.Map.Count_Of (The_Map, Class) else 0);
+
+   function Map_Classes return Integer is (AC.Map.C_Bonus_Energy + 1);
+
 end AC.API;

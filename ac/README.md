@@ -10,12 +10,22 @@ Autoplay, an F9 / Debug report (`poncelet-report` v1), a build stamp, and a
 one-time pick of a zip of your own SMAC folder. The zip is checked in the
 browser and cached in IndexedDB; it is never uploaded.
 
-**Item 2 (this build):** rule tables read from `alphax.txt` by an Ada
+**Item 2:** rule tables read from `alphax.txt` by an Ada
 parser (numbers only; a bad line becomes a warning with its line number,
 never a crash), a read-only Rules panel with one tab per section, and the
 rule numbers in the F9 report. Without your zip the game uses a built-in
 copy of the Alien Crossfire numbers (`src/ac-rules-builtin.adb`, numbers
 only) with our own original names.
+
+**Item 3 (this build):** the planet. `AC.Map` generates land and ocean,
+elevation, rainfall, rockiness, rivers, native growth, monoliths and
+bonus squares from the `#WORLDBUILDER` and `#WORLDSIZE` numbers; the same
+seed always gives the same map. The page draws it as diamonds that wrap
+round the planet: drag to scroll, wheel or +/− to zoom, click a tile for
+its terrain and yields. With your zip it uses the terrain art of your
+`texture.pcx`; without it, our own drawn tiles. New map takes a size, a
+seed and the four world settings. F9 records the map seed, size, hash
+and tile counts.
 
 ## Your SMAC files
 
@@ -26,7 +36,7 @@ original-name mode with the same rule numbers.
 
 ## Build and test (developers)
 
-    ./run-tests.sh   # native: oracle vs game.js (10,000 draws x 5 seeds), smoke, inflater
+    ./run-tests.sh   # native: oracle vs game.js (10,000 draws x 5 seeds), smoke, inflater, rules, maps
     ./build.sh       # AdaWebPack 24 wasm build, native = wasm check, writes index.html + version.txt
 
 Box only, with your own `alphax.txt` (never committed):

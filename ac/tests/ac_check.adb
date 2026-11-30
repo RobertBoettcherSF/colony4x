@@ -1,7 +1,7 @@
 --  Native check (runs with contracts on, -gnata). Prints the canonical
 --  lines that tools/js_oracle.mjs (game.js) and tools/wasm_check.mjs
 --  (the wasm build) must reproduce exactly, then a small smoke.
---  Usage: ac_check oracle | game | builtin | rules FILE | fuzz FILE
+--  Usage: ac_check oracle | game | builtin | rules FILE | fuzz FILE | map
 
 with Ada.Command_Line;
 with Ada.Streams.Stream_IO;
@@ -9,6 +9,7 @@ with Ada.Text_IO;
 with AC;
 with AC.Game;
 with AC.Hash;
+with AC.Map;
 with AC.Random;
 with AC.Rules;
 with AC.Rules.Builtin;
@@ -225,8 +226,60 @@ procedure AC_Check is
       end loop;
    end Fuzz;
 
+   --  Maps: the same lines as tools/wasm_check.mjs map. Every seed and
+   --  size twice: the second run must give the same hash.
+   Map_A, Map_B : AC.Map.Map_State;
+   Map_Seeds : constant array (1 .. 4) of Integer := [1, 7919, -5, 2_147_483_647];
+
+   procedure Map_Line (Seed, Size, O, E, L, C : Integer) is
+      Res, Res2 : Integer;
+   begin
+      AC.Map.Generate (Map_A, Rules, Seed, Size, O, E, L, C, Res);
+      AC.Map.Generate (Map_B, Rules, Seed, Size, O, E, L, C, Res2);
+      pragma Assert (Res = Res2 and then AC.Map.Hash (Map_A) = AC.Map.Hash (Map_B));
+      Put ("M " & Img (Seed) & " " & Img (Size) & " " & Img (O) & Img (E) & Img (L) & Img (C)
+           & " result=" & Img (Res) & " w=" & Img (Map_A.Width) & " rows=" & Img (Map_A.Rows)
+           & " tiles=" & Img (Map_A.Count) & " hash=" & Hex (AC.Map.Hash (Map_A)) & " counts=");
+      for K in AC.Map.Count_Class loop
+         Put ((if K > 0 then "," else "") & Img (AC.Map.Count_Of (Map_A, K)));
+      end loop;
+      if Map_A.Count > 0 then
+         declare
+            Y : Natural := 0;
+         begin
+            for I in 0 .. Map_A.Count - 1 loop
+               for K in AC.Map.Yield_Kind loop
+                  Y := Y + AC.Map.Yield (Map_A, Rules, I, K);
+               end loop;
+            end loop;
+            Put (" yields=" & Img (Y));
+         end;
+      end if;
+      New_Line;
+   end Map_Line;
+
+   procedure Map_Lines is
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for S of Map_Seeds loop
+         for Z in 0 .. 4 loop
+            Map_Line (S, Z, 1, 1, 1, 1);
+         end loop;
+      end loop;
+      for O in 0 .. 2 loop
+         Map_Line (42, 2, O, 2 - O, O, 1);
+         Map_Line (42, 2, 1, 1, O, O);
+      end loop;
+      Map_Line (42, 9, 1, 1, 1, 1);    --  no such size
+      Map_Line (42, 2, 3, 1, 1, 1);    --  bad setting
+   end Map_Lines;
+
 begin
-   if Ada.Command_Line.Argument_Count = 2
+   if Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "map"
+   then
+      Map_Lines;
+   elsif Ada.Command_Line.Argument_Count = 2
      and then Ada.Command_Line.Argument (1) = "fuzz"
    then
       Fuzz (Ada.Command_Line.Argument (2));

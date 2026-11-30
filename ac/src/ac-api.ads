@@ -3,12 +3,14 @@
 --  list. Strings never cross; the host maps codes to words.
 
 with AC.Game;
+with AC.Map;
 with AC.Rules;
 
 package AC.API is
 
    The_Game  : AC.Game.State;
    The_Rules : AC.Rules.Rule_Set;
+   The_Map   : AC.Map.Map_State;
 
    --  The host writes a file's bytes here, then calls ac_rules_parse.
    --  Exported under a name build.sh does not list, so the compiler keeps
@@ -108,5 +110,35 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_rules_warn";
    function Rules_Warn_Dropped return Integer
    with Export, Convention => C, External_Name => "ac_rules_warn_dropped";
+
+   --  The map (item 3). ac_map_new generates from the loaded rules (the
+   --  built-in numbers if none are loaded). Tiles are numbered from 0.
+   function Map_New (Seed, Size, Ocean, Erosion, Life, Clouds : Integer)
+     return Integer
+   with Export, Convention => C, External_Name => "ac_map_new";
+   function Map_Width return Integer
+   with Export, Convention => C, External_Name => "ac_map_width";
+   function Map_Rows return Integer
+   with Export, Convention => C, External_Name => "ac_map_rows";
+   function Map_Tiles return Integer
+   with Export, Convention => C, External_Name => "ac_map_tiles";
+   function Map_Seed return Integer
+   with Export, Convention => C, External_Name => "ac_map_seed";
+   function Map_Size return Integer
+   with Export, Convention => C, External_Name => "ac_map_size";
+   function Map_Hash return U32
+   with Export, Convention => C, External_Name => "ac_map_hash";
+   --  Field 0 x, 1 y, 2 elevation (m), 3 level, 4 rain, 5 rock,
+   --  6 features, 7 improvements, 8 under, 9 owner.
+   function Map_Tile (I, Field : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_map_tile";
+   function Map_Index (X, Y : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_map_index";
+   function Map_Yield (I, K : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_map_yield";
+   function Map_Count (Class : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_map_count";
+   function Map_Classes return Integer
+   with Export, Convention => C, External_Name => "ac_map_classes";
 
 end AC.API;
