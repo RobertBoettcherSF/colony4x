@@ -1,0 +1,546 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Colony4X – Alien Crossfire edition</title>
+<style>
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+body { margin: 0; font: 15px/1.45 system-ui, sans-serif; background: #0d1512; color: #d8e6dc; }
+header { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; padding: .5rem .8rem; background: #14211b; border-bottom: 1px solid #284235; }
+header h1 { font-size: 1.05rem; margin: 0 auto 0 0; }
+#stamp { font: 12px ui-monospace, monospace; color: #9fb8a8; }
+button, .filebtn { font: inherit; background: #1f3a2d; color: #e6f2ea; border: 1px solid #3c6b52; border-radius: 6px; padding: .45rem .8rem; cursor: pointer; }
+button:hover, .filebtn:hover { background: #2a4d3c; }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: #2f6b4b; font-weight: 600; }
+.flags button { padding: .2rem .45rem; }
+.flags button[aria-pressed="true"] { outline: 2px solid #8fd3a8; }
+main { max-width: 860px; margin: 0 auto; padding: 1rem; }
+.card { background: #13201a; border: 1px solid #284235; border-radius: 10px; padding: 1rem; margin-bottom: 1rem; }
+.row { display: flex; flex-wrap: wrap; gap: .5rem; align-items: center; margin: .5rem 0; }
+.ok { color: #8fe0a8; font-weight: 600; }
+.warn { color: #f0c674; font-weight: 600; }
+.bad { color: #f08a7a; font-weight: 600; }
+dl { display: grid; grid-template-columns: max-content 1fr; gap: .15rem 1rem; margin: .5rem 0; }
+dt { color: #9fb8a8; }
+dd { margin: 0; font-family: ui-monospace, monospace; word-break: break-all; }
+#log { max-height: 16rem; overflow: auto; font: 13px ui-monospace, monospace; background: #0b120f; padding: .5rem; border-radius: 6px; white-space: pre-wrap; }
+#banner { background: #5a4a12; color: #fff3c4; padding: .4rem .8rem; }
+#crash { background: #5a1a12; color: #ffd9d2; padding: .6rem .8rem; }
+dialog { background: #13201a; color: #d8e6dc; border: 1px solid #3c6b52; border-radius: 10px; max-width: 30rem; }
+dialog::backdrop { background: rgba(0,0,0,.6); }
+textarea { width: 100%; min-height: 4rem; font: inherit; background: #0b120f; color: inherit; border: 1px solid #3c6b52; border-radius: 6px; }
+.big { font-size: 1.6rem; font-weight: 700; }
+small { color: #9fb8a8; }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1 data-i18n="title"></h1>
+  <span id="stamp">v0.10 b20261130-1920 6e67bb2</span>
+  <span class="flags" id="flags"></span>
+  <button id="soundBtn"></button>
+  <button id="debugBtn" data-i18n="debug"></button>
+</header>
+<div id="banner" hidden></div>
+<div id="crash" hidden></div>
+<main>
+  <section id="start" class="card">
+    <h2 data-i18n="start_title"></h2>
+    <p data-i18n="start_help"></p>
+    <div class="row">
+      <label class="filebtn main" for="zipInput" data-i18n="pick_zip"></label>
+      <input id="zipInput" type="file" accept=".zip,application/zip" hidden>
+      <button id="cleanBtn" data-i18n="play_clean"></button>
+    </div>
+    <div id="zipResult" hidden>
+      <p id="verdict" class="big"></p>
+      <dl id="zipFacts"></dl>
+      <div class="row">
+        <button id="continueBtn" class="main" data-i18n="continue_ac"></button>
+        <button id="forgetBtn" data-i18n="forget_zip"></button>
+      </div>
+    </div>
+    <p><small data-i18n="privacy"></small></p>
+  </section>
+
+  <section id="game" class="card" hidden>
+    <div class="row"><strong data-i18n="mode"></strong> <span id="modeBadge"></span></div>
+    <dl>
+      <dt data-i18n="turn"></dt><dd id="turn"></dd>
+      <dt data-i18n="seed"></dt><dd id="seed"></dd>
+      <dt data-i18n="hash"></dt><dd id="hash"></dd>
+      <dt data-i18n="actions"></dt><dd id="actions"></dd>
+      <dt data-i18n="engine"></dt><dd id="engineCheck"></dd>
+    </dl>
+    <div class="row">
+      <button id="endTurnBtn" class="main" data-i18n="end_turn"></button>
+      <button id="autoBtn"></button>
+      <button id="speedBtn"></button>
+      <button id="newBtn" data-i18n="new_game"></button>
+      <button id="backBtn" data-i18n="back"></button>
+    </div>
+    <p><small data-i18n="item1_note"></small></p>
+    <div id="log" aria-live="polite"></div>
+  </section>
+</main>
+
+<dialog id="reportDlg">
+  <h3 data-i18n="report_title"></h3>
+  <p data-i18n="expected_help"></p>
+  <textarea id="expected" maxlength="300"></textarea>
+  <div class="row">
+    <button id="reportGo" class="main" data-i18n="download_report"></button>
+    <button id="reportCancel" data-i18n="cancel"></button>
+  </div>
+</dialog>
+
+<script>
+"use strict";
+const STAMP = document.getElementById("stamp").textContent;
+const T0 = performance.now();
+const hostLog = [];        // logging starts at page open
+const errors = [];
+function hlog(kind, msg) {
+  hostLog.push({ t: Math.round(performance.now() - T0), kind, msg: String(msg).slice(0, 300) });
+  if (hostLog.length > 2000) hostLog.splice(0, hostLog.length - 2000);
+}
+window.addEventListener("error", (e) => { errors.push({ kind: "js", file: e.filename || "", line: e.lineno || 0, detail: String(e.message) }); hlog("error", e.message); });
+window.addEventListener("unhandledrejection", (e) => { errors.push({ kind: "promise", file: "", line: 0, detail: String(e.reason) }); hlog("error", e.reason); });
+for (const k of ["warn", "error"]) { const f = console[k].bind(console); console[k] = (...a) => { hlog("console." + k, a.join(" ")); f(...a); }; }
+hlog("open", location.href);
+
+// ---------- i18n (D-025): our own UI text only ----------
+const L = {
+  en: { title: "Colony4X – Alien Crossfire edition", debug: "Debug", sound_on: "Sound: on", sound_off: "Sound: off",
+    start_title: "Start", start_help: "Pick ONE zip of your Sid Meier's Alpha Centauri folder (in the Files app: right-click the folder, Compress…, .zip). It is checked here, kept in this browser only, and never uploaded. Or play without it.",
+    pick_zip: "Pick SMAC zip…", play_clean: "Play without SMAC files (original names)", continue_ac: "Continue with my SMAC files", forget_zip: "Forget SMAC zip",
+    privacy: "Your files stay on this computer. The page reads them in the browser and stores them in this browser's own storage.",
+    ac_found: "Alien Crossfire found", smac_only: "SMAC only (no Alien Crossfire)", not_smac: "Not a SMAC zip", reading: "Reading zip…",
+    mode: "Mode:", mode_ac: "Alien Crossfire (your files)", mode_clean: "Original names (no SMAC files)",
+    turn: "Turn", seed: "Seed", hash: "State hash", actions: "Actions logged", engine: "Engine check",
+    end_turn: "End turn", auto_on: "Autoplay: on", auto_off: "Autoplay: off", speed: "Speed", new_game: "New game", back: "Back to start",
+    item1_note: "Item 1: the Ada engine, turns, logging and your SMAC zip. Map, units and rules arrive in the next items.",
+    report_title: "Feedback report", expected_help: "What did you expect?", download_report: "Download report", cancel: "Cancel",
+    newer: "A newer build is on GitHub:", turn_ended: "Turn {a} begins", refused: "Action {a} refused (reason {b})", started: "New game, seed {a}" },
+  de: { title: "Colony4X – Alien-Crossfire-Ausgabe", debug: "Debug", sound_on: "Ton: an", sound_off: "Ton: aus",
+    start_title: "Start", start_help: "Wähle EINE ZIP-Datei deines Sid-Meier's-Alpha-Centauri-Ordners (im Dateimanager: Rechtsklick auf den Ordner, Komprimieren…, .zip). Sie wird hier geprüft, nur in diesem Browser gespeichert und nie hochgeladen. Oder spiele ohne.",
+    pick_zip: "SMAC-ZIP wählen…", play_clean: "Ohne SMAC-Dateien spielen (eigene Namen)", continue_ac: "Mit meinen SMAC-Dateien weiter", forget_zip: "SMAC-ZIP vergessen",
+    privacy: "Deine Dateien bleiben auf diesem Rechner. Die Seite liest sie im Browser und speichert sie im Speicher dieses Browsers.",
+    ac_found: "Alien Crossfire gefunden", smac_only: "Nur SMAC (ohne Alien Crossfire)", not_smac: "Keine SMAC-ZIP", reading: "ZIP wird gelesen…",
+    mode: "Modus:", mode_ac: "Alien Crossfire (deine Dateien)", mode_clean: "Eigene Namen (ohne SMAC-Dateien)",
+    turn: "Runde", seed: "Startwert", hash: "Zustands-Hash", actions: "Protokollierte Aktionen", engine: "Engine-Prüfung",
+    end_turn: "Runde beenden", auto_on: "Autoplay: an", auto_off: "Autoplay: aus", speed: "Tempo", new_game: "Neues Spiel", back: "Zurück zum Start",
+    item1_note: "Punkt 1: Ada-Engine, Runden, Protokoll und deine SMAC-ZIP. Karte, Einheiten und Regeln folgen.",
+    report_title: "Feedback-Bericht", expected_help: "Was hattest du erwartet?", download_report: "Bericht herunterladen", cancel: "Abbrechen",
+    newer: "Auf GitHub gibt es einen neueren Build:", turn_ended: "Runde {a} beginnt", refused: "Aktion {a} abgelehnt (Grund {b})", started: "Neues Spiel, Startwert {a}" },
+  es: { title: "Colony4X – edición Alien Crossfire", debug: "Depurar", sound_on: "Sonido: sí", sound_off: "Sonido: no",
+    start_title: "Inicio", start_help: "Elige UN zip de tu carpeta de Sid Meier's Alpha Centauri (en Archivos: clic derecho en la carpeta, Comprimir…, .zip). Se comprueba aquí, se guarda solo en este navegador y nunca se sube. O juega sin él.",
+    pick_zip: "Elegir zip de SMAC…", play_clean: "Jugar sin archivos de SMAC (nombres propios)", continue_ac: "Seguir con mis archivos de SMAC", forget_zip: "Olvidar zip de SMAC",
+    privacy: "Tus archivos se quedan en este ordenador. La página los lee en el navegador y los guarda en su almacenamiento.",
+    ac_found: "Alien Crossfire encontrado", smac_only: "Solo SMAC (sin Alien Crossfire)", not_smac: "No es un zip de SMAC", reading: "Leyendo zip…",
+    mode: "Modo:", mode_ac: "Alien Crossfire (tus archivos)", mode_clean: "Nombres propios (sin archivos de SMAC)",
+    turn: "Turno", seed: "Semilla", hash: "Hash del estado", actions: "Acciones registradas", engine: "Prueba del motor",
+    end_turn: "Terminar turno", auto_on: "Autojuego: sí", auto_off: "Autojuego: no", speed: "Velocidad", new_game: "Partida nueva", back: "Volver al inicio",
+    item1_note: "Punto 1: motor Ada, turnos, registro y tu zip de SMAC. Mapa, unidades y reglas llegan después.",
+    report_title: "Informe", expected_help: "¿Qué esperabas?", download_report: "Descargar informe", cancel: "Cancelar",
+    newer: "Hay una versión más nueva en GitHub:", turn_ended: "Empieza el turno {a}", refused: "Acción {a} rechazada (motivo {b})", started: "Partida nueva, semilla {a}" },
+  fr: { title: "Colony4X – édition Alien Crossfire", debug: "Débogage", sound_on: "Son : oui", sound_off: "Son : non",
+    start_title: "Départ", start_help: "Choisissez UN zip de votre dossier Sid Meier's Alpha Centauri (dans Fichiers : clic droit sur le dossier, Compresser…, .zip). Il est vérifié ici, gardé dans ce navigateur seulement et jamais envoyé. Ou jouez sans.",
+    pick_zip: "Choisir le zip SMAC…", play_clean: "Jouer sans fichiers SMAC (noms originaux)", continue_ac: "Continuer avec mes fichiers SMAC", forget_zip: "Oublier le zip SMAC",
+    privacy: "Vos fichiers restent sur cet ordinateur. La page les lit dans le navigateur et les garde dans son stockage.",
+    ac_found: "Alien Crossfire trouvé", smac_only: "SMAC seul (sans Alien Crossfire)", not_smac: "Pas un zip SMAC", reading: "Lecture du zip…",
+    mode: "Mode :", mode_ac: "Alien Crossfire (vos fichiers)", mode_clean: "Noms originaux (sans fichiers SMAC)",
+    turn: "Tour", seed: "Graine", hash: "Hash d'état", actions: "Actions enregistrées", engine: "Test du moteur",
+    end_turn: "Fin du tour", auto_on: "Jeu auto : oui", auto_off: "Jeu auto : non", speed: "Vitesse", new_game: "Nouvelle partie", back: "Retour au départ",
+    item1_note: "Étape 1 : moteur Ada, tours, journal et votre zip SMAC. Carte, unités et règles suivent.",
+    report_title: "Rapport", expected_help: "Qu'attendiez-vous ?", download_report: "Télécharger le rapport", cancel: "Annuler",
+    newer: "Une version plus récente est sur GitHub :", turn_ended: "Début du tour {a}", refused: "Action {a} refusée (raison {b})", started: "Nouvelle partie, graine {a}" },
+};
+const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
+let lang = localStorage.getItem("ac.lang") || "en";
+if (!L[lang]) lang = "en";
+const t = (k, v) => (L[lang][k] || L.en[k] || k).replace("{a}", v && v.a).replace("{b}", v && v.b);
+function applyLang() {
+  document.documentElement.lang = lang === "en" ? "en-GB" : lang;
+  document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll("#flags button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
+  refreshButtons(); if (zipInfo) showZip(zipInfo); if (ada) refresh();
+}
+const flagsEl = document.getElementById("flags");
+for (const [code, flag] of FLAGS) {
+  const b = document.createElement("button"); b.textContent = flag; b.dataset.lang = code; b.title = code;
+  b.onclick = () => { lang = code; localStorage.setItem("ac.lang", code); hlog("ui", "lang " + code); applyLang(); };
+  flagsEl.appendChild(b);
+}
+
+// ---------- sound (soft, with a visible toggle) ----------
+let soundOn = localStorage.getItem("ac.sound") !== "off";
+let audio = null;
+function unlockAudio() { if (!audio && (window.AudioContext || window.webkitAudioContext)) audio = new (window.AudioContext || window.webkitAudioContext)(); }
+window.addEventListener("pointerdown", unlockAudio, { once: true });
+function blip(freq) {
+  if (!soundOn || !audio || document.hidden) return;
+  const o = audio.createOscillator(), g = audio.createGain();
+  o.frequency.value = freq; g.gain.setValueAtTime(0.05, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.15);
+  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.16);
+}
+document.getElementById("soundBtn").onclick = () => { soundOn = !soundOn; localStorage.setItem("ac.sound", soundOn ? "on" : "off"); hlog("ui", "sound " + soundOn); refreshButtons(); };
+
+// ---------- the Ada engine (wasm, integer ABI) ----------
+let ada = null, engineCheck = "not run", crashInfo = null;
+function b64bytes(s) { const bin = atob(s); const u = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i); return u; }
+function cString(addr) { if (!ada || !addr) return ""; const m = new Uint8Array(ada.memory.buffer); let e = addr; while (e < m.length && m[e] !== 0 && e - addr < 300) e++; return new TextDecoder().decode(m.subarray(addr, e)); }
+const imports = { env: new Proxy({
+  ac_host_crash: (addr, line) => {
+    crashInfo = { file: cString(addr >>> 0), line };
+    errors.push({ kind: "ada-last-chance", file: crashInfo.file, line, detail: "Ada check failed" });
+    const c = document.getElementById("crash"); c.hidden = false; c.textContent = "Engine stopped: " + crashInfo.file + ":" + line + " (press F9 to save a report)";
+    stopAuto(); throw new Error("Ada last-chance " + crashInfo.file + ":" + line);
+  },
+}, { get(target, name) { if (name in target) return target[name]; hlog("import-missing", String(name)); return () => 0; } }) };
+async function startEngine() {
+  const bytes = b64bytes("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");
+  const { instance } = await WebAssembly.instantiate(bytes, imports);   // from bytes, not MIME streaming
+  ada = instance.exports;
+  if (ada.ac_ready() !== 1) throw new Error("engine not ready");
+  // Self-check: Ada mulberry32 against the game.js formula, 1000 draws.
+  let S = 7919 | 0, ok = ada.ac_check_rng_fill(7919, 1000, 0) === 1000;
+  for (let i = 1; ok && i <= 1000; i++) {
+    let x = (S = (S + 0x6D2B79F5) | 0); x = Math.imul(x ^ (x >>> 15), 1 | x); x = (x + Math.imul(x ^ (x >>> 7), 61 | x)) ^ x;
+    if (((x ^ (x >>> 14)) >>> 0) !== (ada.ac_check_value(i) >>> 0)) ok = false;
+  }
+  engineCheck = ok ? "ok (1000 draws match game.js)" : "MISMATCH";
+  hlog("engine", "abi " + ada.ac_abi_version() + ", " + engineCheck);
+}
+
+// ---------- game loop ----------
+const params = new URLSearchParams(location.search);
+let mode = "clean", seed = 0, autoTimer = null, speedIx = 0, eventLines = [], turnSummaries = [], refusedCount = 0, autoTurns = 0;
+const SPEEDS = [600, 150, 30];
+const MAX_AUTO_TURN = 300;
+const hex = (v) => (v >>> 0).toString(16);
+function newGame(s) {
+  seed = s | 0; ada.ac_new(seed); eventLines = []; turnSummaries = []; refusedCount = 0; autoTurns = 0;
+  hlog("game", "new seed " + seed + " mode " + mode); drainEvents(); refresh();
+}
+function drainEvents() {
+  const n = ada.ac_event_count();
+  for (let i = 1; i <= n; i++) {
+    const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : "refused";
+    eventLines.push({ turn, kind, a, b, key });
+  }
+  if (eventLines.length > 500) eventLines.splice(0, eventLines.length - 500);
+  ada.ac_events_clear();
+}
+function act(code, a = 0, b = 0, c = 0, who = "player") {
+  const t1 = performance.now();
+  const r = ada.ac_act(code, a, b, c);
+  if (r !== 0) refusedCount++;
+  if (code === 1 && r === 0) { turnSummaries.push({ turn: ada.ac_turn() - 1, hash: hex(ada.ac_hash()), by: who, ms: +(performance.now() - t1).toFixed(2) }); if (turnSummaries.length > 400) turnSummaries.shift(); blip(who === "player" ? 520 : 380); }
+  hlog("act", who + " code " + code + " -> " + r);
+  drainEvents(); refresh(); return r;
+}
+function refresh() {
+  if (!ada) return;
+  document.getElementById("turn").textContent = ada.ac_turn();
+  document.getElementById("seed").textContent = seed;
+  document.getElementById("hash").textContent = hex(ada.ac_hash());
+  document.getElementById("actions").textContent = ada.ac_log_count();
+  document.getElementById("engineCheck").textContent = engineCheck;
+  document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
+  const logEl = document.getElementById("log");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, { a: e.a, b: e.b })).join("\n");
+}
+function refreshButtons() {
+  document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
+  document.getElementById("autoBtn").textContent = t(autoTimer ? "auto_on" : "auto_off");
+  document.getElementById("speedBtn").textContent = t("speed") + " " + "▶".repeat(speedIx + 1);
+}
+function autoStep() { if (ada.ac_turn() >= MAX_AUTO_TURN) { stopAuto(); return; } act(1, 0, 0, 0, "autoplay"); autoTurns++; }
+function startAuto() { stopAuto(); autoTimer = setInterval(autoStep, SPEEDS[speedIx]); hlog("ui", "autoplay on"); refreshButtons(); }
+function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; hlog("ui", "autoplay off"); } refreshButtons(); }
+document.getElementById("endTurnBtn").onclick = () => act(1);
+document.getElementById("autoBtn").onclick = () => (autoTimer ? stopAuto() : startAuto());
+document.getElementById("speedBtn").onclick = () => { speedIx = (speedIx + 1) % SPEEDS.length; if (autoTimer) startAuto(); refreshButtons(); };
+document.getElementById("newBtn").onclick = () => { stopAuto(); newGame((Math.random() * 1e9) | 0); };
+document.getElementById("backBtn").onclick = () => { stopAuto(); show("start"); };
+function show(which) { document.getElementById("start").hidden = which !== "start"; document.getElementById("game").hidden = which !== "game"; }
+function enterGame(m) { mode = m; show("game"); newGame(params.has("seed") ? +params.get("seed") : 7919); if (params.get("autoplay") === "1") startAuto(); }
+
+// ---------- SMAC zip: index, inflate, cache (JS host; nothing uploaded) ----------
+const KEEP_FULL = /\.(txt|pcx|wav|ttf)$/i, KEEP_MIN = /\.(txt|pcx|ttf)$/i;
+let zipInfo = null, zipBlob = null, zipIndex = null;
+const u16 = (d, o) => d.getUint16(o, true), u32 = (d, o) => d.getUint32(o, true);
+const u64 = (d, o) => d.getUint32(o, true) + d.getUint32(o + 4, true) * 4294967296;
+async function bytesOf(blob, a, b) { return new DataView(await blob.slice(a, b).arrayBuffer()); }
+async function readZipIndex(file) {
+  const size = file.size, tailLen = Math.min(size, 65557 + 20), tailAt = size - tailLen;
+  const tail = await bytesOf(file, tailAt, size);
+  let eo = -1;
+  for (let i = tailLen - 22; i >= 0; i--) if (u32(tail, i) === 0x06054b50) { eo = i; break; }
+  if (eo < 0) throw new Error("no zip directory found");
+  let count = u16(tail, eo + 10), cdSize = u32(tail, eo + 12), cdOff = u32(tail, eo + 16), zip64 = false;
+  if (eo >= 20 && u32(tail, eo - 20) === 0x07064b50) {
+    const z = await bytesOf(file, u64(tail, eo - 12), u64(tail, eo - 12) + 56);
+    if (u32(z, 0) === 0x06064b50) { count = u64(z, 32); cdSize = u64(z, 40); cdOff = u64(z, 48); zip64 = true; }
+  }
+  const cd = await bytesOf(file, cdOff, cdOff + cdSize);
+  const utf8 = new TextDecoder("utf-8"), latin = new TextDecoder("windows-1252");
+  const list = [];
+  for (let p = 0, k = 0; k < count && p + 46 <= cd.byteLength; k++) {
+    if (u32(cd, p) !== 0x02014b50) throw new Error("bad zip directory entry " + k);
+    const flags = u16(cd, p + 8), method = u16(cd, p + 10), crc = u32(cd, p + 16);
+    let csize = u32(cd, p + 20), usize = u32(cd, p + 24), off = u32(cd, p + 42);
+    const nl = u16(cd, p + 28), xl = u16(cd, p + 30), cl = u16(cd, p + 32);
+    const nameBytes = new Uint8Array(cd.buffer, cd.byteOffset + p + 46, nl);
+    const name = ((flags & 0x800) ? utf8 : latin).decode(nameBytes);
+    for (let x = p + 46 + nl; x + 4 <= p + 46 + nl + xl;) {   // zip64 extra field
+      const id = u16(cd, x), len = u16(cd, x + 2); let q = x + 4;
+      if (id === 1) { if (usize === 0xffffffff) { usize = u64(cd, q); q += 8; } if (csize === 0xffffffff) { csize = u64(cd, q); q += 8; } if (off === 0xffffffff) { off = u64(cd, q); } }
+      x += 4 + len;
+    }
+    list.push({ name, method, crc, csize, usize, off });
+    p += 46 + nl + xl + cl;
+  }
+  // Strip one shared top folder ("Sid Meier's Alpha Centauri/").
+  const firsts = new Set(list.map((e) => e.name.split("/")[0]));
+  const top = firsts.size === 1 && list.some((e) => e.name.includes("/")) ? [...firsts][0] : "";
+  for (const e of list) { e.key = (top ? e.name.slice(top.length + 1) : e.name).toLowerCase(); }
+  return { list, top, cdOff, zip64 };
+}
+let inflatePath = "none";
+async function inflateRaw(u8) {
+  if (typeof DecompressionStream === "function") {
+    try {
+      const ds = new DecompressionStream("deflate-raw");
+      const out = await new Response(new Blob([u8]).stream().pipeThrough(ds)).arrayBuffer();
+      inflatePath = "DecompressionStream"; return new Uint8Array(out);
+    } catch (e) { hlog("inflate", "DecompressionStream failed: " + e); }
+  }
+  inflatePath = "built-in"; return inflateJS(u8);
+}
+// Small RFC 1951 inflater (stored, fixed and dynamic Huffman blocks).
+function inflateJS(src) {
+  let pos = 0, bit = 0, out = new Uint8Array(Math.max(1024, src.length * 4)), n = 0;
+  const need = (k) => { if (n + k > out.length) { let m = out.length * 2; while (m < n + k) m *= 2; const o = new Uint8Array(m); o.set(out.subarray(0, n)); out = o; } };
+  const bits = (k) => { let v = 0; for (let i = 0; i < k; i++) { if (pos >= src.length) throw new Error("inflate: input ends early"); v |= ((src[pos] >> bit) & 1) << i; if (++bit === 8) { bit = 0; pos++; } } return v; };
+  function table(lengths) {
+    const count = new Uint16Array(16), offs = new Uint16Array(16), sym = new Uint16Array(lengths.length);
+    for (const l of lengths) count[l]++; count[0] = 0;
+    for (let i = 1; i < 16; i++) offs[i] = offs[i - 1] + count[i - 1];
+    for (let s = 0; s < lengths.length; s++) if (lengths[s]) sym[offs[lengths[s]]++] = s;
+    return { count, sym };
+  }
+  function decode(tb) { let code = 0, first = 0, index = 0; for (let len = 1; len < 16; len++) { code |= bits(1); const c = tb.count[len]; if (code - c < first) return tb.sym[index + (code - first)]; index += c; first += c; first <<= 1; code <<= 1; } throw new Error("inflate: bad code"); }
+  const LB = [3,4,5,6,7,8,9,10,11,13,15,17,19,23,27,31,35,43,51,59,67,83,99,115,131,163,195,227,258], LE = [0,0,0,0,0,0,0,0,1,1,1,1,2,2,2,2,3,3,3,3,4,4,4,4,5,5,5,5,0];
+  const DB = [1,2,3,4,5,7,9,13,17,25,33,49,65,97,129,193,257,385,513,769,1025,1537,2049,3073,4097,6145,8193,12289,16385,24577], DE = [0,0,0,0,1,1,2,2,3,3,4,4,5,5,6,6,7,7,8,8,9,9,10,10,11,11,12,12,13,13];
+  let fixedL = null, fixedD = null, last = 0;
+  do {
+    last = bits(1); const type = bits(2);
+    if (type === 0) {
+      if (bit) { bit = 0; pos++; }
+      if (pos + 4 > src.length) throw new Error("inflate: stored header");
+      const len = src[pos] | (src[pos + 1] << 8); pos += 4;
+      if (pos + len > src.length) throw new Error("inflate: stored data");
+      need(len); out.set(src.subarray(pos, pos + len), n); n += len; pos += len;
+      continue;
+    }
+    let lt, dt;
+    if (type === 1) {
+      if (!fixedL) { const l = new Uint8Array(288); l.fill(8, 0, 144); l.fill(9, 144, 256); l.fill(7, 256, 280); l.fill(8, 280, 288); fixedL = table(l); fixedD = table(new Uint8Array(30).fill(5)); }
+      lt = fixedL; dt = fixedD;
+    } else if (type === 2) {
+      const hl = bits(5) + 257, hd = bits(5) + 1, hc = bits(4) + 4, ORD = [16,17,18,0,8,7,9,6,10,5,11,4,12,3,13,2,14,1,15];
+      const cl = new Uint8Array(19); for (let i = 0; i < hc; i++) cl[ORD[i]] = bits(3);
+      const ct = table(cl), lens = new Uint8Array(hl + hd);
+      for (let i = 0; i < hl + hd;) {
+        const s = decode(ct);
+        if (s < 16) lens[i++] = s;
+        else { let rep = 0, val = 0; if (s === 16) { if (!i) throw new Error("inflate: repeat"); val = lens[i - 1]; rep = 3 + bits(2); } else if (s === 17) rep = 3 + bits(3); else rep = 11 + bits(7); while (rep--) lens[i++] = val; }
+      }
+      lt = table(lens.subarray(0, hl)); dt = table(lens.subarray(hl));
+    } else throw new Error("inflate: bad block type");
+    for (;;) {
+      const s = decode(lt);
+      if (s < 256) { need(1); out[n++] = s; }
+      else if (s === 256) break;
+      else {
+        const li = s - 257; if (li >= 29) throw new Error("inflate: bad length");
+        const len = LB[li] + bits(LE[li]); const di = decode(dt); if (di >= 30) throw new Error("inflate: bad distance");
+        const dist = DB[di] + bits(DE[di]); if (dist > n) throw new Error("inflate: distance too far");
+        need(len); for (let i = 0; i < len; i++, n++) out[n] = out[n - dist];
+      }
+    }
+  } while (!last);
+  return out.subarray(0, n);
+}
+const CRC = (() => { const c = new Uint32Array(256); for (let n = 0; n < 256; n++) { let k = n; for (let i = 0; i < 8; i++) k = k & 1 ? 0xedb88320 ^ (k >>> 1) : k >>> 1; c[n] = k >>> 0; } return c; })();
+function crc32(u8) { let c = 0xffffffff; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
+async function readEntry(blob, e) {
+  const h = await bytesOf(blob, e.off, e.off + 30);
+  if (u32(h, 0) !== 0x04034b50) throw new Error("bad local header for " + e.key);
+  const at = e.off + 30 + u16(h, 26) + u16(h, 28);
+  const raw = new Uint8Array(await blob.slice(at, at + e.csize).arrayBuffer());
+  const data = e.method === 0 ? raw : e.method === 8 ? await inflateRaw(raw) : null;
+  if (!data) throw new Error("unsupported zip method " + e.method);
+  if (data.length !== e.usize || crc32(data) !== e.crc) throw new Error("CRC or size mismatch in " + e.key);
+  return data;
+}
+// IndexedDB: an index record plus one ArrayBuffer per kept entry (its local
+// header and data, as in the zip). Plain buffers, not Blobs: WebKit refuses
+// Blobs in IndexedDB in some sessions.
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open("colony4x-ac", 2); r.onupgradeneeded = () => { for (const n of ["smac", "files"]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+async function idbDo(store, fn) {
+  const db = await idb();
+  return new Promise((res, rej) => {
+    let out; const tx = db.transaction(store, "readwrite");
+    try { const r = fn(tx.objectStore(store)); if (r) r.onsuccess = () => { out = r.result; }; } catch (e) { rej(e); return; }
+    tx.oncomplete = () => res(out); tx.onerror = tx.onabort = () => rej(tx.error || new Error("IndexedDB transaction aborted"));
+  });
+}
+async function cacheZip(file, idx, info) {
+  // Keep only what later items read (text, PCX, WAV, fonts); fall back to
+  // text, PCX and fonts if the browser runs out of room.
+  const byOff = idx.list.slice().sort((a, b) => a.off - b.off);
+  let lastErr = "";
+  for (const keep of [KEEP_FULL, KEEP_MIN]) {
+    const set = keep === KEEP_FULL ? "txt,pcx,wav,ttf" : "txt,pcx,ttf";
+    try {
+      await idbDo("files", (st) => st.clear()); await idbDo("smac", (st) => st.delete("zip"));
+      const index = []; let bytes = 0;
+      for (let i = 0; i < byOff.length; i++) {
+        const e = byOff[i]; if (!keep.test(e.key)) continue;
+        const end = i + 1 < byOff.length ? byOff[i + 1].off : idx.cdOff;
+        const buf = await file.slice(e.off, end).arrayBuffer();
+        await idbDo("files", (st) => st.put(buf, e.key));
+        index.push({ key: e.key, name: e.name, method: e.method, crc: e.crc, csize: e.csize, usize: e.usize, off: 0 }); bytes += buf.byteLength;
+      }
+      await idbDo("smac", (st) => st.put({ index, info: Object.assign({}, info, { cached: true, cached_bytes: bytes, cached_set: set }) }, "zip"));
+      return { ok: true, bytes, set, index };
+    } catch (e) { lastErr = String((e && (e.name || e.message)) || e); hlog("cache", "store failed (" + set + "): " + lastErr); }
+  }
+  try { await idbDo("files", (st) => st.clear()); } catch (e) { /* nothing cached */ }
+  return { ok: false, error: lastErr };
+}
+// A cached entry is its own small zip fragment starting at offset 0.
+const cachedSource = { cached: true };
+async function sourceFor(e) {
+  if (zipBlob !== cachedSource) return zipBlob;
+  const buf = await idbDo("files", (st) => st.get(e.key));
+  if (!buf) throw new Error("not in cache: " + e.key);
+  return new Blob([buf]);
+}
+async function loadCached() {
+  try {
+    const rec = await idbDo("smac", (st) => st.get("zip"));
+    if (rec && rec.index) { zipBlob = cachedSource; zipIndex = rec.index; zipInfo = Object.assign({}, rec.info, { from_cache: true }); hlog("cache", "loaded index, " + rec.info.cached_bytes + " bytes cached");
+      const ax = zipIndex.find((e) => e.key === "alphax.txt");
+      if (ax) { try { await readEntry(await sourceFor(ax), ax); zipInfo.cache_read_ok = true; } catch (e) { zipInfo.cache_read_ok = false; zipInfo.alphax_error = String(e); } }
+      showZip(zipInfo); }
+  } catch (e) { hlog("cache", "read failed: " + e); }
+}
+async function examine(blob, idx, extra) {
+  const find = (name) => idx.list.find((e) => e.key === name);
+  const ax = find("alphax.txt"), tx = find("terranx.exe"), a = find("alpha.txt"), te = find("terran.exe");
+  const verdict = ax && tx ? "ac_found" : a && te ? "smac_only" : "not_smac";
+  const info = Object.assign({ verdict, entries: idx.list.length, top_folder: idx.top, zip64: idx.zip64,
+    alphax_size: ax ? ax.usize : 0, terranx_size: tx ? tx.usize : 0 }, extra);
+  if (ax) {   // read the rules file once: proves zip + deflate work here
+    try { const d = await readEntry(blob, ax); const txt = new TextDecoder("windows-1252").decode(d);
+      info.alphax_sections = (txt.match(/^#[A-Z]/gm) || []).length; info.inflate_path = inflatePath; info.alphax_crc_ok = true;
+    } catch (e) { info.alphax_error = String(e); hlog("zip", e); }
+  }
+  return info;
+}
+function showZip(info) {
+  document.getElementById("zipResult").hidden = false;
+  const v = document.getElementById("verdict"); v.textContent = t(info.verdict); v.className = "big " + (info.verdict === "ac_found" ? "ok" : info.verdict === "smac_only" ? "warn" : "bad");
+  const facts = [["zip", (info.zip_name || "") + (info.zip_size ? " (" + (info.zip_size / 1048576).toFixed(1) + " MB)" : "")], ["entries", info.entries], ["top folder", info.top_folder || "–"],
+    ["alphax.txt", info.alphax_size ? info.alphax_size + " bytes, " + (info.alphax_sections || 0) + " sections" : "missing"], ["terranx.exe", info.terranx_size ? info.terranx_size + " bytes" : "missing"],
+    ["deflate", info.inflate_path || "–"], ["from cache", info.from_cache ? (info.cache_read_ok ? "yes, alphax.txt re-read ok" : "yes, re-read FAILED") : "no"], ["cached", info.cached === false ? "no: " + info.cache_error : info.cached_bytes ? (info.cached_bytes / 1048576).toFixed(1) + " MB (" + info.cached_set + ")" : "–"]];
+  if (info.alphax_error) facts.push(["error", info.alphax_error]);
+  document.getElementById("zipFacts").innerHTML = "";
+  for (const [k, val] of facts) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = String(val); document.getElementById("zipFacts").append(dt, dd); }
+  document.getElementById("continueBtn").disabled = info.verdict === "not_smac";
+}
+document.getElementById("zipInput").onchange = async (ev) => {
+  const file = ev.target.files && ev.target.files[0]; if (!file) return;
+  hlog("zip", "picked " + file.name + " " + file.size);
+  document.getElementById("zipResult").hidden = false; document.getElementById("verdict").textContent = t("reading");
+  try {
+    const idx = await readZipIndex(file);
+    let info = await examine(file, idx, { zip_name: file.name, zip_size: file.size });
+    if (info.verdict !== "not_smac") {
+      const c = await cacheZip(file, idx, info);
+      info = Object.assign(info, c.ok ? { cached: true, cached_bytes: c.bytes, cached_set: c.set } : { cached: false, cache_error: c.error });
+      zipBlob = file; zipIndex = idx.list;
+    }
+    zipInfo = info; hlog("zip", JSON.stringify(info)); showZip(info);
+  } catch (e) { zipInfo = { verdict: "not_smac", zip_name: file.name, zip_size: file.size, alphax_error: String(e) }; hlog("zip", e); showZip(zipInfo); }
+};
+document.getElementById("forgetBtn").onclick = async () => { try { await idbDo("smac", (st) => st.delete("zip")); await idbDo("files", (st) => st.clear()); } catch (e) { hlog("cache", e); } zipInfo = zipBlob = zipIndex = null; document.getElementById("zipResult").hidden = true; hlog("ui", "forget zip"); };
+document.getElementById("continueBtn").onclick = () => enterGame("ac");
+document.getElementById("cleanBtn").onclick = () => enterGame("clean");
+
+// ---------- F9 / Debug report: poncelet-report v1 (D-007, D-017) ----------
+const dlg = document.getElementById("reportDlg"), expected = document.getElementById("expected");
+let wasAuto = false;
+function openReport() { wasAuto = !!autoTimer; stopAuto(); hlog("ui", "report opened"); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); expected.focus(); }
+function closeReport() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); if (wasAuto) startAuto(); }
+document.getElementById("debugBtn").onclick = openReport;
+document.addEventListener("keydown", (e) => { if (e.key === "F9" || e.code === "F9") { e.preventDefault(); openReport(); } });
+document.getElementById("reportCancel").onclick = closeReport;
+document.getElementById("reportGo").onclick = () => { downloadReport(expected.value.trim(), "manual"); closeReport(); };
+function buildReport(exp, reason) {
+  const actions = [];
+  if (ada) for (let i = 1; i <= ada.ac_log_count(); i++) actions.push({ turn: ada.ac_log(i, 0), code: ada.ac_log(i, 1), a: ada.ac_log(i, 2), b: ada.ac_log(i, 3), c: ada.ac_log(i, 4), result: ada.ac_log(i, 5) });
+  const turn = ada ? ada.ac_turn() : 0, h = ada ? hex(ada.ac_hash()) : "";
+  const env = { user_agent: navigator.userAgent, url: location.href, viewport: innerWidth + "x" + innerHeight, language: navigator.language, ui_language: lang,
+    reduced_motion: matchMedia("(prefers-reduced-motion: reduce)").matches, sound: soundOn, decompression_stream: typeof DecompressionStream === "function",
+    indexeddb: typeof indexedDB !== "undefined", abi: ada ? ada.ac_abi_version() : 0, engine_check: engineCheck, page_ms: Math.round(performance.now() - T0) };
+  const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + mode + " seed=" + seed + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount];
+  return {
+    schema: "poncelet-report", schema_version: "v1", stamp: STAMP, seeds: { map: seed, ai: seed }, test_key: reason, expected: exp,
+    action_log: actions, state_hash: h, events: eventLines.slice(-200), events_dropped: ada ? ada.ac_events_dropped() : 0, errors: errors.slice(-50), environment: env,
+    custom: {
+      summary,
+      col_feedback: { format: "col-feedback", version: "ac-" + STAMP.split(" ")[0], seed, turn, reason, exportedAt: new Date().toISOString(),
+        summary: { mode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode, autoplay: params.get("autoplay") === "1" },
+        errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
+      assets: zipInfo ? Object.assign({ mode }, zipInfo) : { mode, verdict: "none" },
+      host_log: hostLog.slice(-400),
+    },
+  };
+}
+function downloadReport(exp, reason) {
+  const r = buildReport(exp, reason);
+  const name = "colony4x-ac-report-" + STAMP.replace(/[^0-9a-zA-Z.+-]+/g, "_") + "-seed" + seed + "-t" + (ada ? ada.ac_turn() : 0) + ".json";
+  const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(r, null, 1)], { type: "application/json" })); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  hlog("report", "downloaded " + name);
+}
+window.acReport = buildReport;   // for the browser test
+
+// ---------- stamp checks (D-005) ----------
+function checkVersions() {
+  fetch("version.txt", { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).then((v) => hlog("stamp", "sibling version.txt " + (v.trim() === STAMP ? "matches" : "differs: " + v.trim()))).catch(() => hlog("stamp", "sibling version.txt not readable"));
+  fetch("https://raw.githubusercontent.com/RobertBoettcherSF/colony4x/main/ac/version.txt", { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")).then((v) => {
+    v = v.trim(); const when = (x) => (x.match(/b(\d{8}-\d{4})/) || ["", ""])[1]; if (v && v !== STAMP && when(v) > when(STAMP)) { const b = document.getElementById("banner"); b.hidden = false; b.textContent = t("newer") + " " + v; }
+  }).catch(() => {});
+}
+
+// ---------- boot ----------
+applyLang(); refreshButtons();
+startEngine().then(async () => {
+  await loadCached();
+  checkVersions();
+  if (params.get("autoplay") === "1") enterGame(zipInfo && zipInfo.verdict !== "not_smac" ? "ac" : "clean");
+}).catch((e) => { errors.push({ kind: "engine-start", file: "", line: 0, detail: String(e) }); const c = document.getElementById("crash"); c.hidden = false; c.textContent = "Engine failed to start: " + e; hlog("engine", e); });
+</script>
+</body>
+</html>
