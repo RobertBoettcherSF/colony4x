@@ -1,0 +1,55 @@
+// Prints the same lines as `ac_check game|oracle`, through the wasm build.
+// build.sh compares them byte for byte with the native output.
+import { readFileSync } from "node:fs";
+const [file, mode] = process.argv.slice(2);
+const { instance } = await WebAssembly.instantiate(readFileSync(file), {
+  env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
+});
+const x = instance.exports;
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 1) { console.error("engine did not start"); process.exit(1); }
+const seeds = [1, 7919, -5, 2147483647, 0];
+const out = [];
+const hex = (v) => (v >>> 0).toString(16);
+if (mode === "oracle") {
+  for (const s of seeds) {
+    x.ac_check_rng_fill(s, 10000, 0);
+    for (let i = 1; i <= 10000; i++) out.push(`R ${s} ${i} ${x.ac_check_value(i) >>> 0}`);
+    // B: n changes every draw, so apply ri's integer form to the Ada raw
+    // stream here; the fixed-n Ada Below path is checked further down.
+    const bs = [];
+    x.ac_check_rng_fill(s, 10000, 0);
+    for (let i = 1; i <= 10000; i++) {
+      const n = 1 + (i * 37) % 1009;
+      const raw = BigInt(x.ac_check_value(i) >>> 0);
+      bs.push(`B ${s} ${i} ${n} ${Number((raw * BigInt(n)) >> 32n)}`);
+    }
+    out.push(...bs);
+    // H: state after i draws is the running sum of the mulberry32 increment.
+    let rs = s | 0;
+    for (let i = 1; i <= 10000; i++) { rs = (rs + 0x6D2B79F5) | 0; out.push(`H ${s} ${i} ${hex(x.ac_check_colony_hash(rs))}`); }
+  }
+  // Fixed-n path through the Ada Below: must agree with the raw formula.
+  for (const n of [1, 6, 1000, 1048576]) {
+    x.ac_check_rng_fill(7919, 10000, n);
+    const b = Array.from({ length: 10000 }, (_, k) => x.ac_check_value(k + 1) >>> 0);
+    x.ac_check_rng_fill(7919, 10000, 0);
+    for (let i = 1; i <= 10000; i++) {
+      const want = Number((BigInt(x.ac_check_value(i) >>> 0) * BigInt(n)) >> 32n);
+      if (b[i - 1] !== want) { console.error(`Below mismatch n=${n} i=${i}`); process.exit(1); }
+    }
+  }
+} else {
+  for (const s of seeds) {
+    x.ac_new(s);
+    for (let t = 0; t < 25; t++) if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused");
+    if (x.ac_act(99, 0, 0, 0) !== 1 || x.ac_act(1, 1, 0, 0) !== 2) throw new Error("refusal codes");
+    const log = [];
+    for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
+    const line = `G ${s} turn=${x.ac_turn()} actions=${x.ac_log_count()} events=${x.ac_event_count()} dropped=${x.ac_events_dropped()} hash=${hex(x.ac_hash())}`;
+    const h = x.ac_hash() >>> 0;
+    x.ac_new(s);
+    for (const [c, a, b, cc, r] of log) if (x.ac_act(c, a, b, cc) !== r) throw new Error("replay result differs");
+    out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
+  }
+}
+process.stdout.write(out.join("\n") + "\n");
