@@ -117,8 +117,10 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
       <button id="zoomOut" aria-label="zoom out">−</button>
       <button id="zoomIn" aria-label="zoom in">+</button>
       <button id="artBtn" hidden></button>
+      <button id="labelsBtn"></button>
       <small data-i18n="map_help"></small>
     </div>
+    <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
     <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
@@ -289,7 +291,34 @@ const L3 = {
     arid: "aride", moist: "humide", rainy: "pluvieux", flat: "plat", rolling: "vallonné", rocky: "rocheux", river: "rivière", fungus: "végétation indigène",
     bonus_n: "riche en nutriments", bonus_m: "riche en minéraux", bonus_e: "riche en énergie", yields: "nutriments / minéraux / énergie : {a}" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k]);
+// Item 3b words (our own UI text).
+const L4 = {
+  en: { item1_note: "Item 3b: relief shading, named places and landmarks, and your own planet maps (SMAC mode). Units and bases arrive in the next items.",
+    map_file_std: "Planet map – your {a}", map_file_huge: "Huge planet map – your {a}", map_hint: "Your planet maps are not in this browser yet: pick your SMAC zip once more on the start screen.",
+    labels_on: "Names: on", labels_off: "Names: off", places_n: "{a} named places", pod: "supply pod", forest: "woods",
+    lm_crater: "crater", lm_volcano: "volcano", lm_jungle: "jungle", lm_uranium: "radiant flats", lm_sargasso: "weed sea", lm_ruins: "ruins", lm_dunes: "dunes",
+    lm_fresh: "fresh water", lm_mesa: "mesa", lm_canyon: "canyon", lm_geothermal: "hot shallows", lm_ridge: "ridge", lm_borehole: "heat wells", lm_nexus: "ancient circle",
+    lm_unity: "wreck", lm_fossil: "fossil ridge" },
+  de: { item1_note: "Punkt 3b: Reliefschattierung, benannte Orte und Landmarken sowie deine eigenen Planetenkarten (SMAC-Modus). Einheiten und Basen folgen.",
+    map_file_std: "Planetenkarte – deine {a}", map_file_huge: "Riesige Planetenkarte – deine {a}", map_hint: "Deine Planetenkarten sind noch nicht in diesem Browser: wähle deine SMAC-ZIP auf dem Startbildschirm noch einmal.",
+    labels_on: "Namen: an", labels_off: "Namen: aus", places_n: "{a} benannte Orte", pod: "Versorgungskapsel", forest: "Wald",
+    lm_crater: "Krater", lm_volcano: "Vulkan", lm_jungle: "Dschungel", lm_uranium: "strahlende Ebene", lm_sargasso: "Tangmeer", lm_ruins: "Ruinen", lm_dunes: "Dünen",
+    lm_fresh: "Süßwasser", lm_mesa: "Tafelberg", lm_canyon: "Schlucht", lm_geothermal: "heiße Untiefen", lm_ridge: "Grat", lm_borehole: "Hitzequellen", lm_nexus: "alter Kreis",
+    lm_unity: "Wrack", lm_fossil: "Fossiliengrat" },
+  es: { item1_note: "Punto 3b: relieve sombreado, lugares con nombre y lugares notables, y tus propios mapas del planeta (modo SMAC). Unidades y bases llegan después.",
+    map_file_std: "Mapa del planeta – tu {a}", map_file_huge: "Mapa enorme del planeta – tu {a}", map_hint: "Tus mapas del planeta aún no están en este navegador: elige otra vez tu zip de SMAC en la pantalla de inicio.",
+    labels_on: "Nombres: sí", labels_off: "Nombres: no", places_n: "{a} lugares con nombre", pod: "cápsula", forest: "bosque",
+    lm_crater: "cráter", lm_volcano: "volcán", lm_jungle: "selva", lm_uranium: "llanura radiante", lm_sargasso: "mar de algas", lm_ruins: "ruinas", lm_dunes: "dunas",
+    lm_fresh: "agua dulce", lm_mesa: "meseta", lm_canyon: "cañón", lm_geothermal: "bajíos calientes", lm_ridge: "cresta", lm_borehole: "pozos de calor", lm_nexus: "círculo antiguo",
+    lm_unity: "restos", lm_fossil: "cresta fósil" },
+  fr: { item1_note: "Étape 3b : relief ombré, lieux nommés et sites remarquables, et vos propres cartes de la planète (mode SMAC). Unités et bases suivent.",
+    map_file_std: "Carte de la planète – votre {a}", map_file_huge: "Carte géante de la planète – votre {a}", map_hint: "Vos cartes de la planète ne sont pas encore dans ce navigateur : choisissez de nouveau votre zip SMAC sur l'écran de départ.",
+    labels_on: "Noms : oui", labels_off: "Noms : non", places_n: "{a} lieux nommés", pod: "capsule", forest: "forêt",
+    lm_crater: "cratère", lm_volcano: "volcan", lm_jungle: "jungle", lm_uranium: "plaine radieuse", lm_sargasso: "mer d'algues", lm_ruins: "ruines", lm_dunes: "dunes",
+    lm_fresh: "eau douce", lm_mesa: "mesa", lm_canyon: "canyon", lm_geothermal: "hauts-fonds chauds", lm_ridge: "crête", lm_borehole: "puits de chaleur", lm_nexus: "cercle ancien",
+    lm_unity: "épave", lm_fossil: "crête fossile" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -404,7 +433,7 @@ function show(which) { document.getElementById("start").hidden = which !== "star
 async function enterGame(m) { mode = m; document.getElementById("rulesPanel").hidden = true; await loadRules(m); show("game"); newGame(params.has("seed") ? +params.get("seed") : 7919); await enterMap(); if (params.get("autoplay") === "1") startAuto(); }
 
 // ---------- SMAC zip: index, inflate, cache (JS host; nothing uploaded) ----------
-const KEEP_FULL = /\.(txt|pcx|wav|ttf)$/i, KEEP_MIN = /\.(txt|pcx|ttf)$/i;
+const KEEP_FULL = /\.(txt|pcx|wav|ttf|mp)$/i, KEEP_MIN = /\.(txt|pcx|ttf|mp)$/i;
 let zipInfo = null, zipBlob = null, zipIndex = null;
 const u16 = (d, o) => d.getUint16(o, true), u32 = (d, o) => d.getUint32(o, true);
 const u64 = (d, o) => d.getUint32(o, true) + d.getUint32(o + 4, true) * 4294967296;
@@ -540,7 +569,7 @@ async function cacheZip(file, idx, info) {
   const byOff = idx.list.slice().sort((a, b) => a.off - b.off);
   let lastErr = "";
   for (const keep of [KEEP_FULL, KEEP_MIN]) {
-    const set = keep === KEEP_FULL ? "txt,pcx,wav,ttf" : "txt,pcx,ttf";
+    const set = keep === KEEP_FULL ? "txt,pcx,wav,ttf,mp" : "txt,pcx,ttf,mp";
     try {
       await idbDo("files", (st) => st.clear()); await idbDo("smac", (st) => st.delete("zip"));
       const index = []; let bytes = 0;
@@ -770,8 +799,17 @@ document.getElementById("rulesClose").onclick = () => { document.getElementById(
 // them as diamonds. SMAC mode uses the terrain art of your texture.pcx
 // (decoded here, never stored elsewhere); clean mode draws its own tiles.
 const MAP_CLASSES = ["trench", "ocean", "shelf", "low", "m1000", "m2000", "m3000", "arid", "moist", "rainy", "flat", "rolling", "rocky",
-  "river", "fungus_land", "fungus_sea", "monolith", "bonus_nutrient", "bonus_mineral", "bonus_energy"];
-const F_RIVER = 1, F_FUNGUS = 2, F_MONOLITH = 4, F_BN = 8, F_BM = 16, F_BE = 32;
+  "river", "fungus_land", "fungus_sea", "monolith", "bonus_nutrient", "bonus_mineral", "bonus_energy", "pod", "forest", "landmark"];
+const F_RIVER = 1, F_FUNGUS = 2, F_MONOLITH = 4, F_BN = 8, F_BM = 16, F_BE = 32, F_FOREST = 64, F_POD = 128;
+// Kinds of named places (AC.Map landmark kinds, then sea and land).
+const PLACE_KINDS = ["crater", "volcano", "jungle", "uranium", "sargasso", "ruins", "dunes", "fresh", "mesa", "canyon", "geothermal", "ridge",
+  "borehole", "nexus", "unity", "fossil", "sea", "land"];
+// Our own original names for generated maps (checked: none equals a name
+// in the SMAC files).
+const PLACE_LANDMARKS = ["Hollow Ring Basin", "Ash Crown", "Steamwood Tangle", "Glowstone Plain", "Drift Weed Gyre", "Silent Spires", "Shifting Sands",
+  "Sweetwater Basin", "Table Rock", "Deep Cut Gorge", "Steam Vent Shoals", "Spine of Embers", "Heat Wells", "Old Gate Circle", "Starfall Wreck", "Bone Shelf Ridge"];
+const PLACE_SEAS = ["Outer Deep", "Quiet Expanse", "Bright Water", "Long Sound"];
+const PLACE_LANDS = ["First Shore", "Highland Reach", "Far Coast", "Lone Isle"];
 const ZOOMS = [0.25, 0.35, 0.5, 0.7, 1, 1.4, 2];
 let mapReady = false, mapData = null, mapInfo = null, mapSel = -1, zoomIx = 3, camX = 0, camY = 0, atlas = null, atlasNote = "not loaded", artMode = "drawn";
 let mapSettings = { ocean: 1, erosion: 1, life: 1, clouds: 1 };
@@ -826,6 +864,7 @@ function smacLayers(t) {   // t = { base, rock, fungus, v } with v in 0..15
   const L = [];
   if (t.base === "shelf") L.push([280, 79]);
   else if (t.base === "ocean" || t.base === "trench") L.push([280, 136]);
+  else if (t.dunes) L.push([229, 1]);
   else if (t.base === "arid") L.push([1, 58]);
   else L.push(cellAt(1, t.base === "rainy" ? 343 : 115, t.v % 4, (t.v >> 2) % 4));
   if (t.rock === 1) L.push(cellAt(1, 1, (t.v % 2) * 2, 0));
@@ -853,8 +892,8 @@ function drawnCell(g, kind, v) {
 const diamondCache = new Map();
 function diamond(i) {
   const d = mapData, kind = d.kind[i], v = d.vari[i];
-  const lt = { base: d.level[i] < 0 ? ["trench", "ocean", "shelf"][d.level[i] + 3] : ["arid", "moist", "rainy"][d.rain[i]], rock: d.level[i] < 0 ? 0 : d.rock[i], fungus: (d.feat[i] & F_FUNGUS) !== 0, v };
-  const key = artMode === "smac" && atlas ? "s:" + lt.base + ":" + lt.rock + ":" + lt.fungus + ":" + v : "d:" + kind + ":" + (v % 4);
+  const lt = { base: d.level[i] < 0 ? ["trench", "ocean", "shelf"][d.level[i] + 3] : ["arid", "moist", "rainy"][d.rain[i]], rock: d.level[i] < 0 ? 0 : d.rock[i], fungus: (d.feat[i] & F_FUNGUS) !== 0, v, dunes: d.level[i] >= 0 && (d.lm[i] & 64) !== 0 };
+  const key = artMode === "smac" && atlas ? "s:" + lt.base + ":" + lt.rock + ":" + lt.fungus + ":" + lt.dunes + ":" + v : "d:" + kind + ":" + (v % 4);
   let cv = diamondCache.get(key);
   if (cv) return cv;
   cv = document.createElement("canvas"); cv.width = 2 * CELL; cv.height = CELL;
@@ -881,23 +920,51 @@ function tileKind(i) {
 function readMap() {
   const n = ada.ac_map_tiles();
   const d = { n, w: ada.ac_map_width(), rows: ada.ac_map_rows(), x: new Int16Array(n), y: new Int16Array(n), elev: new Int16Array(n), level: new Int8Array(n),
-    rain: new Int8Array(n), rock: new Int8Array(n), feat: new Int32Array(n), kind: new Array(n), vari: new Uint8Array(n) };
+    rain: new Int8Array(n), rock: new Int8Array(n), feat: new Int32Array(n), lm: new Int32Array(n), kind: new Array(n), vari: new Uint8Array(n),
+    corner: [new Float32Array(n), new Float32Array(n), new Float32Array(n), new Float32Array(n)] };
   for (let i = 0; i < n; i++) {
     d.x[i] = ada.ac_map_tile(i, 0); d.y[i] = ada.ac_map_tile(i, 1); d.elev[i] = ada.ac_map_tile(i, 2); d.level[i] = ada.ac_map_tile(i, 3);
-    d.rain[i] = ada.ac_map_tile(i, 4); d.rock[i] = ada.ac_map_tile(i, 5); d.feat[i] = ada.ac_map_tile(i, 6);
+    d.rain[i] = ada.ac_map_tile(i, 4); d.rock[i] = ada.ac_map_tile(i, 5); d.feat[i] = ada.ac_map_tile(i, 6); d.lm[i] = ada.ac_map_tile(i, 10);
     d.vari[i] = Math.imul(d.x[i] * 73856093 ^ d.y[i] * 19349663, 2654435761) >>> 28;
   }
   mapData = d;
   for (let i = 0; i < n; i++) d.kind[i] = tileKind(i);
+  // Relief: the height of each corner (N, E, S, W) is the mean of the
+  // tiles that meet there.
+  for (let i = 0; i < n; i++) for (let c = 0; c < 4; c++) {
+    let sum = d.elev[i], cnt = 1;
+    for (const [dx, dy] of CORNERS[c]) { const j = ada_index(d.x[i] + dx, d.y[i] + dy); if (j >= 0) { sum += d.elev[j]; cnt++; } }
+    d.corner[c][i] = sum / cnt;
+  }
+  readPlaces();
+}
+const CORNERS = [[[-1, -1], [1, -1], [0, -2]], [[1, -1], [1, 1], [2, 0]], [[-1, 1], [1, 1], [0, 2]], [[-1, -1], [-1, 1], [-2, 0]]];
+// Named places: from the map file's own names, or our original names for
+// the kind (generated maps).
+let mapPlaces = [], mapFileBytes = null, mapFileKey = "", showLabels = true;
+function placeName(kind, off, len) {
+  if (len > 0 && mapFileBytes && off + len <= mapFileBytes.length) return cp1252.decode(mapFileBytes.subarray(off, off + len));
+  const list = kind === 16 ? PLACE_SEAS : kind === 17 ? PLACE_LANDS : [PLACE_LANDMARKS[kind]];
+  return list[off % list.length] || "?";
+}
+function readPlaces() {
+  mapPlaces = [];
+  for (let k = 0; k < ada.ac_map_labels(); k++) {
+    const p = { x: ada.ac_map_label(k, 0), y: ada.ac_map_label(k, 1), kind: ada.ac_map_label(k, 2) };
+    p.name = placeName(p.kind, ada.ac_map_label(k, 3), ada.ac_map_label(k, 4));
+    if (!mapPlaces.some((q) => q.name === p.name && q.x === p.x && q.y === p.y)) mapPlaces.push(p);
+  }
 }
 function newMap(s, size) {
   const r = ada.ac_map_new(s | 0, size, mapSettings.ocean, mapSettings.erosion, mapSettings.life, mapSettings.clouds);
   if (r !== 0) { hlog("map", "refused: result " + r + " size " + size); return false; }
+  mapFileBytes = null; mapFileKey = "";
   readMap();
   const counts = {};
   for (let k = 0; k < ada.ac_map_classes(); k++) counts[MAP_CLASSES[k] || "c" + k] = ada.ac_map_count(k);
   mapInfo = { seed: ada.ac_map_seed(), size: ada.ac_map_size(), width: mapData.w, rows: mapData.rows, tiles: mapData.n,
-    hash: hex(ada.ac_map_hash()), settings: Object.assign({}, mapSettings), counts, art: artMode, texture: atlasNote };
+    hash: hex(ada.ac_map_hash()), settings: Object.assign({}, mapSettings), counts, art: artMode, texture: atlasNote, file: "",
+    places: mapPlaces.map((p) => ({ x: p.x, y: p.y, kind: PLACE_KINDS[p.kind], name: p.name })) };
   hlog("map", "new seed " + mapInfo.seed + " size " + size + " hash " + mapInfo.hash);
   mapSel = -1; document.getElementById("mapSeed").value = String(mapInfo.seed);
   centreOn(Math.floor(mapData.w / 2), Math.floor(mapData.rows / 2));
@@ -908,6 +975,7 @@ function mapFacts() {
   if (!mapInfo) return;
   const c = mapInfo.counts, land = c.low + c.m1000 + c.m2000 + c.m3000;
   document.getElementById("mapFacts").textContent = t("map_facts", { a: mapInfo.width / 2 + "×" + mapInfo.rows + " = " + mapInfo.tiles, b: Math.round((100 * land) / mapInfo.tiles) }) + " · " + t("hash") + " " + mapInfo.hash;
+  if (mapInfo.file) document.getElementById("mapFacts").textContent += " · " + mapInfo.file + " · " + t("places_n", { a: mapInfo.places.length });
   document.getElementById("mapCard").dataset.hash = mapInfo.hash;
 }
 
@@ -941,7 +1009,6 @@ function paint() {
   g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#05090a"; g.fillRect(0, 0, vw, vh);
   const y0 = Math.max(0, Math.floor((camY - h) / (h / 2))), y1 = Math.min(d.rows - 1, Math.ceil((camY + vh + h) / (h / 2)));
   const x0 = Math.floor((camX - w) / (w / 2)), x1 = Math.ceil((camX + vw + w) / (w / 2));
-  const shade = ["", "rgba(255,255,255,0.07)", "rgba(255,255,255,0.15)", "rgba(255,255,255,0.26)"];
   const rivers = [], marks = [];
   for (let y = y0; y <= y1; y++) {
     for (let x = x0 + ((x0 + y) & 1); x <= x1; x += 2) {
@@ -949,8 +1016,7 @@ function paint() {
       if (i < 0) continue;
       const cx = (x * w) / 2 - camX, cy = (y * h) / 2 - camY;
       g.drawImage(diamond(i), cx - w / 2 - 0.5, cy - h / 2 - 0.5, w + 1, h + 1);
-      const lv = d.level[i];
-      if (lv > 0) { g.fillStyle = shade[lv]; diamondPath(g, cx, cy, w, h); g.fill(); }
+      relief(g, d, i, cx, cy, w, h);
       if (d.feat[i] & F_RIVER) rivers.push([i, x, y, cx, cy]);
       if (d.feat[i] & (F_MONOLITH | F_BN | F_BM | F_BE)) marks.push([i, cx, cy]);
     }
@@ -960,6 +1026,20 @@ function paint() {
   // E, W, NE, NW, SE, SW order); half a line into the sea.
   g.strokeStyle = "#5fb4f0"; g.lineWidth = Math.max(1.5, w / 18); g.lineCap = "round";
   for (const [i, x, y, cx, cy] of rivers) {
+    if (mapFileBytes) {
+      // Map files: a river joins the river tiles on its four diagonals
+      // (half a line from each side), and runs into a diagonal sea tile.
+      let joined = false, mouth = null;
+      for (const [dx, dy] of [[1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const j = ada_index(x + dx, y + dy);
+        if (j < 0) continue;
+        if (d.feat[j] & F_RIVER) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + (dx * w) / 4, cy + (dy * h) / 4); g.stroke(); joined = true; }
+        else if (d.level[j] < 0 && !mouth) mouth = [dx, dy];
+      }
+      if (mouth) { g.beginPath(); g.moveTo(cx, cy); g.lineTo(cx + (mouth[0] * w) / 4, cy + (mouth[1] * h) / 4); g.stroke(); joined = true; }
+      if (!joined) { g.beginPath(); g.arc(cx, cy, Math.max(1.5, w / 16), 0, 7); g.fillStyle = "#5fb4f0"; g.fill(); }
+      continue;
+    }
     let best = -1, bdx = 0, bdy = 0;
     for (const [dx, dy] of RIVER_DIRS) { const j = ada_index(x + dx, y + dy); if (j >= 0 && (best < 0 || d.elev[j] < d.elev[best])) { best = j; bdx = dx; bdy = dy; } }
     g.beginPath(); g.moveTo(cx, cy);
@@ -977,10 +1057,49 @@ function paint() {
       g.beginPath(); g.arc(cx, cy, Math.max(2, w / 12), 0, 7); g.fill(); g.stroke();
     }
   }
+  drawPlaces(g, w, h, vw, vh);
   if (mapSel >= 0) {
     for (const k of [-1, 0, 1]) {
       const sx = (d.x[mapSel] * w) / 2 - camX + k * worldW(), sy = (d.y[mapSel] * h) / 2 - camY;
       g.strokeStyle = "#ffe66b"; g.lineWidth = 2; diamondPath(g, sx, sy, w, h); g.stroke();
+    }
+  }
+}
+// Relief: each tile is four triangles (centre and two corners), lit by a
+// sun in the north-west; deeper sea is darker, higher land a little paler.
+const TRI = [[0, 1, -1 / 3], [1, 2, -1], [2, 3, 1 / 3], [3, 0, 1]];   // corners, facing the sun
+function relief(g, d, i, cx, cy, w, h) {
+  const e = d.elev[i], P = [[cx, cy - h / 2], [cx + w / 2, cy], [cx, cy + h / 2], [cx - w / 2, cy]];
+  if (e < 0) { g.fillStyle = "rgba(0,8,28," + Math.min(0.6, (-e / 3000) * 0.6).toFixed(3) + ")"; diamondPath(g, cx, cy, w, h); g.fill(); }
+  else if (e > 900) { g.fillStyle = "rgba(255,250,235," + Math.min(0.2, (e / 3500) * 0.2).toFixed(3) + ")"; diamondPath(g, cx, cy, w, h); g.fill(); }
+  // The slope of the whole tile (from its corners) sets the light; the
+  // four triangles add a little of their own for texture.
+  const k = e < 0 ? 0.25 : 1, C = d.corner;
+  const tilt = (((C[1][i] - C[3][i]) * 0.5 + (C[2][i] - C[0][i])) * k) / 900;
+  const tv = Math.max(-0.5, Math.min(0.5, tilt));
+  if (Math.abs(tv) >= 0.02) { g.fillStyle = tv > 0 ? "rgba(255,246,215," + (tv * 0.55).toFixed(3) + ")" : "rgba(0,0,0," + (-tv * 0.7).toFixed(3) + ")"; diamondPath(g, cx, cy, w, h); g.fill(); }
+  for (const [a, b, face] of TRI) {
+    const mid = (C[a][i] + C[b][i]) / 2;
+    const v = Math.max(-0.25, Math.min(0.25, ((e - mid) * face * k) / 1400));
+    if (Math.abs(v) < 0.03) continue;
+    g.fillStyle = v > 0 ? "rgba(255,246,215," + (v * 0.5).toFixed(3) + ")" : "rgba(0,0,0," + (-v * 0.6).toFixed(3) + ")";
+    g.beginPath(); g.moveTo(cx, cy); g.lineTo(P[a][0], P[a][1]); g.lineTo(P[b][0], P[b][1]); g.closePath(); g.fill();
+  }
+}
+function drawPlaces(g, w, h, vw, vh) {
+  if (!showLabels || !mapPlaces.length) return;
+  const fs = Math.max(10, Math.min(15, Math.round(w / 4)));
+  g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
+  for (const p of mapPlaces) {
+    for (const k of [-1, 0, 1]) {
+      const sx = (p.x * w) / 2 - camX + k * worldW(), sy = (p.y * h) / 2 - camY;
+      if (sx < -200 || sx > vw + 200 || sy < -20 || sy > vh + 20) continue;
+      const sea = p.kind === 16, land = p.kind === 17;
+      g.font = (sea ? "italic " : land ? "600 " : "bold ") + (land ? fs + 1 : fs) + "px system-ui, sans-serif";
+      if (!sea && !land) { g.fillStyle = "#ffd75e"; g.strokeStyle = "#000"; g.lineWidth = 1; g.beginPath(); g.moveTo(sx, sy - 5); g.lineTo(sx + 5, sy); g.lineTo(sx, sy + 5); g.lineTo(sx - 5, sy); g.closePath(); g.fill(); g.stroke(); }
+      const ty = sea || land ? sy : sy - fs;
+      g.strokeStyle = "rgba(0,0,0,0.8)"; g.lineWidth = 3; g.strokeText(p.name, sx, ty);
+      g.fillStyle = sea ? "#bfe6ff" : land ? "#ffffff" : "#ffe9a8"; g.fillText(p.name, sx, ty);
     }
   }
 }
@@ -997,6 +1116,12 @@ function showTile() {
   if (d.feat[i] & F_FUNGUS) parts.push(t("fungus"));
   if (d.feat[i] & F_MONOLITH) parts.push(rowName(2, 19));
   if (d.feat[i] & F_BN) parts.push(t("bonus_n")); if (d.feat[i] & F_BM) parts.push(t("bonus_m")); if (d.feat[i] & F_BE) parts.push(t("bonus_e"));
+  if (d.feat[i] & F_POD) parts.push(t("pod"));
+  if (d.feat[i] & F_FOREST) parts.push(t("forest"));
+  for (let k = 0; k < 16; k++) if (d.lm[i] & (1 << k)) {
+    const near = mapPlaces.find((p) => p.kind === k) || null;
+    parts.push(t("lm_" + PLACE_KINDS[k]) + (near ? " (" + near.name + ")" : ""));
+  }
   const y = [0, 1, 2].map((k) => ada.ac_map_yield(i, k));
   el.textContent = parts.join(" · ") + "  —  " + t("yields", { a: y.join(" / ") });
   el.dataset.tile = i + ":" + y.join(",");
@@ -1006,8 +1131,20 @@ function fillMapControls(reset) {
   sel.textContent = "";
   // Without a #WORLDSIZE section the engine uses the standard five sizes.
   const sizes = rulesInfo && rulesInfo.tables.world_size.length ? rulesInfo.tables.world_size : [[24, 48], [32, 64], [40, 80], [44, 90], [64, 128]];
-  sizes.forEach((row, z) => { const o = document.createElement("option"); o.value = String(z); o.textContent = rowName(5, z) + " (" + row[0] * row[1] + ")"; sel.appendChild(o); });
-  sel.value = cur && +cur < sizes.length ? cur : String(Math.min(2, sizes.length - 1));
+  sizes.forEach((row, z) => { const o = document.createElement("option"); o.value = String(z); o.textContent = rowName(5, z).split("|")[0].trim() + " (" + row[0] * row[1] + ")"; sel.appendChild(o); });
+  // Planet maps from your own SMAC files (SMAC mode only): the Alien
+  // Crossfire copy (x...) first.
+  mapFiles = [];
+  if (mode === "ac" && zipIndex) {
+    for (const [base, word] of [["planet.mp", "map_file_std"], ["planetx.mp", "map_file_huge"]]) {
+      const find = (name) => zipIndex.find((x) => x.key === name || x.key.endsWith("/" + name));
+      const e = find("x" + base) || find(base);
+      if (e) { mapFiles.push(e); const o = document.createElement("option"); o.value = "f:" + e.key; o.textContent = t(word, { a: e.key.replace(/^.*\//, "") }); sel.appendChild(o); }
+    }
+  }
+  document.getElementById("mapHint").hidden = !(mode === "ac" && zipIndex && !mapFiles.length);
+  sel.value = cur && (cur.startsWith("f:") ? mapFiles.some((e) => "f:" + e.key === cur) : +cur < sizes.length) ? cur : String(Math.min(2, sizes.length - 1));
+  syncMapInputs();
   for (const k of ["ocean", "erosion", "life", "clouds"]) {
     const s = document.getElementById("map_" + k); const v = s.value || String(mapSettings[k]); s.textContent = "";
     for (let j = 0; j < 3; j++) { const o = document.createElement("option"); o.value = String(j); o.textContent = t(k + "_" + j); s.appendChild(o); }
@@ -1015,7 +1152,41 @@ function fillMapControls(reset) {
   }
   const ab = document.getElementById("artBtn"); ab.hidden = !atlas; ab.textContent = t(artMode === "smac" ? "art_smac" : "art_drawn");
 }
-function mapLang() { fillMapControls(); mapFacts(); showTile(); }
+function mapLang() { fillMapControls(); mapFacts(); readPlacesNames(); showTile(); drawMap(); }
+function readPlacesNames() { if (mapData && ada.ac_map_tiles() === mapData.n) readPlaces(); }
+let mapFiles = [];
+function syncMapInputs() {
+  const file = document.getElementById("mapSize").value.startsWith("f:");
+  for (const id of ["mapSeed", "map_ocean", "map_erosion", "map_life", "map_clouds", "randSeedBtn"]) document.getElementById(id).disabled = file;
+  document.getElementById("labelsBtn").textContent = t(showLabels ? "labels_on" : "labels_off");
+}
+document.getElementById("mapSize").onchange = syncMapInputs;
+document.getElementById("labelsBtn").onclick = () => { showLabels = !showLabels; hlog("ui", "labels " + showLabels); syncMapInputs(); drawMap(); };
+// Load one of your planet maps: the bytes go to the Ada reader as they are.
+async function loadMapFile(key) {
+  const e = mapFiles.find((x) => x.key === key);
+  if (!e) return false;
+  let data;
+  try { data = await readEntry(await sourceFor(e), e); }
+  catch (err) { hlog("map", "cannot read " + key + ": " + err); errors.push({ kind: "map-file", file: key, line: 0, detail: String(err) }); document.getElementById("mapHint").hidden = false; return false; }
+  const n = Math.min(data.length, ada.ac_map_file_capacity());
+  new Uint8Array(ada.memory.buffer, ada.ac_map_file_buffer(), n).set(data.subarray(0, n));
+  const r = ada.ac_map_load(n);
+  if (r !== 0) { hlog("map", key + " refused: result " + r); errors.push({ kind: "map-file", file: key, line: 0, detail: "result " + r }); return false; }
+  mapFileBytes = data.slice(0, n); mapFileKey = key;
+  readMap();
+  const counts = {};
+  for (let k = 0; k < ada.ac_map_classes(); k++) counts[MAP_CLASSES[k] || "c" + k] = ada.ac_map_count(k);
+  const warnings = [];
+  for (let k = 0; k < ada.ac_map_warn_count(); k++) warnings.push({ code: ada.ac_map_warn(k, 0), pos: ada.ac_map_warn(k, 1), value: ada.ac_map_warn(k, 2) });
+  mapInfo = { seed: ada.ac_map_seed(), size: "file", width: mapData.w, rows: mapData.rows, tiles: mapData.n, hash: hex(ada.ac_map_hash()), settings: null, counts,
+    art: artMode, texture: atlasNote, file: key, bytes: n, warnings, warnings_dropped: ada.ac_map_warn_dropped(),
+    places: mapPlaces.map((p) => ({ x: p.x, y: p.y, kind: PLACE_KINDS[p.kind], name: p.name })) };
+  hlog("map", "loaded " + key + " hash " + mapInfo.hash + ", " + mapPlaces.length + " places, " + warnings.length + " warnings");
+  mapSel = -1; centreOn(Math.floor(mapData.w / 2), Math.floor(mapData.rows / 2));
+  showTile(); mapFacts(); drawMap();
+  return true;
+}
 async function enterMap() {
   await loadAtlas();
   artMode = atlas ? "smac" : "drawn"; diamondCache.clear();
@@ -1024,12 +1195,15 @@ async function enterMap() {
   const size = params.has("mapsize") ? +params.get("mapsize") : +document.getElementById("mapSize").value;
   document.getElementById("mapSize").value = String(size);
   newMap(params.has("mapseed") ? +params.get("mapseed") : 7919, size);
+  syncMapInputs();
 }
 document.getElementById("newMapBtn").onclick = () => {
   for (const k of ["ocean", "erosion", "life", "clouds"]) mapSettings[k] = +document.getElementById("map_" + k).value;
   const raw = document.getElementById("mapSeed").value.trim();
   const s = raw === "" || !/^-?\d+$/.test(raw) ? (Math.random() * 2147483647) | 0 : Number(BigInt.asIntN(32, BigInt(raw)));
-  hlog("ui", "new map"); newMap(s, +document.getElementById("mapSize").value);
+  hlog("ui", "new map");
+  const v = document.getElementById("mapSize").value;
+  if (v.startsWith("f:")) loadMapFile(v.slice(2)); else newMap(s, +v);
 };
 document.getElementById("randSeedBtn").onclick = () => { document.getElementById("mapSeed").value = String((Math.random() * 2147483647) | 0); document.getElementById("newMapBtn").click(); };
 document.getElementById("artBtn").onclick = () => { artMode = artMode === "smac" ? "drawn" : "smac"; if (mapInfo) mapInfo.art = artMode; hlog("ui", "art " + artMode); fillMapControls(); drawMap(); };
@@ -1082,7 +1256,7 @@ function buildReport(exp, reason) {
     indexeddb: typeof indexedDB !== "undefined", abi: ada ? ada.ac_abi_version() : 0, engine_check: engineCheck, page_ms: Math.round(performance.now() - T0) };
   const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + mode + " seed=" + seed + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount
     + (rulesInfo ? " rules=" + rulesInfo.source + ":" + rulesInfo.hash + " rows=" + rulesInfo.rows_total + " warnings=" + rulesInfo.warnings.length : "")
-    + (mapInfo ? " map=" + mapInfo.size + ":" + mapInfo.seed + ":" + mapInfo.hash + " tiles=" + mapInfo.tiles + " art=" + mapInfo.art : "")];
+    + (mapInfo ? " map=" + (mapInfo.file || mapInfo.size) + ":" + mapInfo.seed + ":" + mapInfo.hash + " tiles=" + mapInfo.tiles + " art=" + mapInfo.art + " places=" + mapInfo.places.length : "")];
   return {
     schema: "poncelet-report", schema_version: "v1", stamp: STAMP, seeds: { map: seed, ai: seed }, test_key: reason, expected: exp,
     action_log: actions, state_hash: h, events: eventLines.slice(-200), events_dropped: ada ? ada.ac_events_dropped() : 0, errors: errors.slice(-50), environment: env,

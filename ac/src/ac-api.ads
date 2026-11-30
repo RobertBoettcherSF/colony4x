@@ -4,6 +4,7 @@
 
 with AC.Game;
 with AC.Map;
+with AC.Map.File;
 with AC.Rules;
 
 package AC.API is
@@ -129,7 +130,8 @@ package AC.API is
    function Map_Hash return U32
    with Export, Convention => C, External_Name => "ac_map_hash";
    --  Field 0 x, 1 y, 2 elevation (m), 3 level, 4 rain, 5 rock,
-   --  6 features, 7 improvements, 8 under, 9 owner.
+   --  6 features, 7 improvements, 8 under, 9 owner, 10 landmarks,
+   --  11 region.
    function Map_Tile (I, Field : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_map_tile";
    function Map_Index (X, Y : Integer) return Integer
@@ -140,5 +142,30 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_map_count";
    function Map_Classes return Integer
    with Export, Convention => C, External_Name => "ac_map_classes";
+
+   --  Map files (item 3b). The host copies a .MP file into the map file
+   --  buffer and calls ac_map_load with its length.
+   Map_File : AC.Rules.Byte_Array (0 .. AC.Map.File.Max_File - 1)
+   with Export, Convention => Ada, External_Name => "colony_ac_map_file";
+   function Map_File_Buffer return U32
+   with Export, Convention => C, External_Name => "ac_map_file_buffer";
+   function Map_File_Capacity return Integer
+   with Export, Convention => C, External_Name => "ac_map_file_capacity";
+   function Map_Load (Len : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_map_load";
+   function Map_Source return Integer
+   with Export, Convention => C, External_Name => "ac_map_source";
+   --  Named places: field 0 x, 1 y, 2 kind, 3 name offset, 4 name length.
+   function Map_Labels return Integer
+   with Export, Convention => C, External_Name => "ac_map_labels";
+   function Map_Label (I, Field : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_map_label";
+   --  Warnings: field 0 code, 1 position, 2 value.
+   function Map_Warn_Count return Integer
+   with Export, Convention => C, External_Name => "ac_map_warn_count";
+   function Map_Warn (I, Field : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_map_warn";
+   function Map_Warn_Dropped return Integer
+   with Export, Convention => C, External_Name => "ac_map_warn_dropped";
 
 end AC.API;

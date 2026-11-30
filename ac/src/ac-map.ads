@@ -11,6 +11,10 @@
 --  driven by the #WORLDBUILDER numbers; how each number is used is
 --  written next to it in the body. GLSMAC and public descriptions of the
 --  file formats were read for ideas only; no code was copied.
+--
+--  Maps can also come from a SMAC map file (.MP, see AC.Map.File and
+--  docs/MP-FORMAT.md). Such a map carries landmarks and named places;
+--  the generator places the same kinds of landmarks on its own maps.
 
 with AC.Rules;
 
@@ -44,9 +48,30 @@ package AC.Map with Pure is
    F_Bonus_Nutrient : constant := 8;
    F_Bonus_Mineral  : constant := 16;
    F_Bonus_Energy   : constant := 32;
-   F_Forest         : constant := 64;    --  reserved, not generated yet
-   F_Pod            : constant := 128;   --  reserved (supply pods)
-   F_Landmark       : constant := 256;   --  reserved (AC landmarks)
+   F_Forest         : constant := 64;    --  from map files; not generated yet
+   F_Pod            : constant := 128;   --  supply or unity pod
+   F_Landmark       : constant := 256;   --  part of a landmark (see Landmarks)
+
+   --  Landmark kinds: bit K of Tile.Landmarks. The order is the one of the
+   --  SMAC map files. Effects (Yield): crater +1 mineral, volcano +1
+   --  mineral +1 energy, jungle +1 nutrient, uranium +1 energy, fresh
+   --  water +1 nutrient (sea only), canyon +1 mineral, geothermal +1
+   --  energy, ridge +1 energy, fossil +1 mineral. Ruins carry monoliths,
+   --  the sargasso sea fungus and pods, the borehole cluster thermal
+   --  boreholes, the wreckage pods; dunes, mesa and nexus give no yield
+   --  (the nexus effect comes with the faction items).
+   LM_Crater     : constant := 0;   LM_Volcano    : constant := 1;
+   LM_Jungle     : constant := 2;   LM_Uranium    : constant := 3;
+   LM_Sargasso   : constant := 4;   LM_Ruins      : constant := 5;
+   LM_Dunes      : constant := 6;   LM_Fresh      : constant := 7;
+   LM_Mesa       : constant := 8;   LM_Canyon     : constant := 9;
+   LM_Geothermal : constant := 10;  LM_Ridge      : constant := 11;
+   LM_Borehole   : constant := 12;  LM_Nexus      : constant := 13;
+   LM_Unity      : constant := 14;  LM_Fossil     : constant := 15;
+   subtype Landmark_Kind is Natural range 0 .. 15;
+
+   --  #TERRAIN rows used as improvement bits by map files and landmarks.
+   Imp_Borehole : constant := 14;
 
    --  One tile. Improvements has one bit per #TERRAIN row (bit 0 = row
    --  0, ...); nothing sets it yet. Under and Owner are reserved for the
@@ -59,10 +84,46 @@ package AC.Map with Pure is
       Improvements : U32 := 0;
       Under        : Integer range -1 .. 255 := 0;
       Owner        : Integer range -1 .. 31 := -1;
+      Landmarks    : U32 := 0;                 --  bit K = Landmark_Kind K
+      Region       : Natural range 0 .. 255 := 0;  --  from map files
    end record;
    type Tile_Array is array (Tile_Index) of Tile;
 
    subtype Setting is Natural range 0 .. 2;
+
+   --  Named places shown on the map. Kind is a landmark kind, or a sea or
+   --  a land region. A name from a map file is Name_Len bytes at Name_Off
+   --  in that file; a generated place has Name_Len = 0 and Name_Off is a
+   --  number the host turns into one of its own names for that kind.
+   Kind_Sea  : constant := 16;
+   Kind_Land : constant := 17;
+   subtype Label_Kind is Natural range 0 .. Kind_Land;
+   Max_Labels : constant := 64;
+   type Label is record
+      X, Y     : Natural := 0;
+      Kind     : Label_Kind := Kind_Sea;
+      Name_Off : Natural := 0;
+      Name_Len : Natural range 0 .. 32 := 0;
+   end record;
+   type Label_Array is array (1 .. Max_Labels) of Label;
+
+   --  Warnings from a map file: code, the byte offset or tile index it
+   --  is about, and the value found.
+   W_Altitude    : constant := 1;   --  altitude 7: read as 3000 m
+   W_Rainfall    : constant := 2;   --  both rain bits: read as moist
+   W_Rockiness   : constant := 3;   --  both rock bits: read as rocky
+   W_Label_Off   : constant := 4;   --  named place outside the map: dropped
+   W_Label_Name  : constant := 5;   --  name with control bytes: cut there
+   W_Label_Count : constant := 6;   --  more than 64 named places: cut
+   W_Trailing    : constant := 7;   --  bytes after the map: ignored
+   Max_Warnings : constant := 32;
+   type Map_Warning is record
+      Code, Pos, Value : Integer := 0;
+   end record;
+   type Warning_Array is array (1 .. Max_Warnings) of Map_Warning;
+
+   Source_Generated : constant := 0;
+   Source_File      : constant := 1;
 
    type Map_State is record
       Width   : Natural range 0 .. Max_Width := 0;
@@ -75,10 +136,29 @@ package AC.Map with Pure is
       Life    : Setting := 1;  --  native life: 0 rare .. 2 abundant
       Clouds  : Setting := 1;  --  cloud cover: 0 sparse .. 2 dense
       Tiles   : Tile_Array := [others => <>];
+      Source  : Natural range Source_Generated .. Source_File := Source_Generated;
+      Labels  : Label_Array := [others => <>];
+      Label_Count : Natural range 0 .. Max_Labels := 0;
+      Warnings    : Warning_Array := [others => <>];
+      Warn_Count  : Natural range 0 .. Max_Warnings := 0;
+      Warn_Dropped : Natural := 0;
    end record;
 
    function Valid (M : Map_State) return Boolean is
-     (M.Width mod 2 = 0 and then M.Count = M.Width / 2 * M.Rows);
+     (M.Width mod 2 = 0 and then M.Count = M.Width / 2 * M.Rows
+      and then (for all K in 1 .. M.Label_Count =>
+                  M.Labels (K).X < Integer'Max (1, M.Width)
+                  and then M.Labels (K).Y < Integer'Max (1, M.Rows)));
+
+   --  Empty the map (no tiles, labels or warnings) without a map-sized
+   --  temporary.
+   procedure Clear (M : out Map_State)
+   with Post => Valid (M) and then M.Count = 0;
+
+   procedure Add_Warning (M : in out Map_State; Code, Pos, Value : Integer)
+   with Post => M.Count = M.Count'Old and then M.Width = M.Width'Old
+                and then M.Rows = M.Rows'Old and then M.Label_Count = M.Label_Count'Old
+                and then M.Labels = M.Labels'Old;
 
    --  Results of Generate.
    Map_OK          : constant := 0;
@@ -132,12 +212,13 @@ package AC.Map with Pure is
    C_Fungus_Land : constant := 14;  C_Fungus_Sea : constant := 15;
    C_Monolith    : constant := 16;  C_Bonus_Nutrient : constant := 17;
    C_Bonus_Mineral : constant := 18;  C_Bonus_Energy : constant := 19;
-   subtype Count_Class is Natural range C_Trench .. C_Bonus_Energy;
+   C_Pod : constant := 20;  C_Forest : constant := 21;  C_Landmark : constant := 22;
+   subtype Count_Class is Natural range C_Trench .. C_Landmark;
 
    function Count_Of (M : Map_State; C : Count_Class) return Tile_Count
    with Pre => Valid (M);
 
-   --  FNV-1a over size, seed and every tile field.
+   --  FNV-1a over size, seed, every tile field and the named places.
    function Hash (M : Map_State) return U32
    with Pre => Valid (M);
 

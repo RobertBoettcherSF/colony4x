@@ -17,7 +17,7 @@ rule numbers in the F9 report. Without your zip the game uses a built-in
 copy of the Alien Crossfire numbers (`src/ac-rules-builtin.adb`, numbers
 only) with our own original names.
 
-**Item 3 (this build):** the planet. `AC.Map` generates land and ocean,
+**Item 3:** the planet. `AC.Map` generates land and ocean,
 elevation, rainfall, rockiness, rivers, native growth, monoliths and
 bonus squares from the `#WORLDBUILDER` and `#WORLDSIZE` numbers; the same
 seed always gives the same map. The page draws it as diamonds that wrap
@@ -26,6 +26,14 @@ its terrain and yields. With your zip it uses the terrain art of your
 `texture.pcx`; without it, our own drawn tiles. New map takes a size, a
 seed and the four world settings. F9 records the map seed, size, hash
 and tile counts.
+
+**Item 3b (this build):** relief shading (light from the north-west,
+deeper sea darker), named places and landmarks on the map, and in SMAC
+mode your own planet maps from the zip (standard and huge), read by an
+Ada reader (`AC.Map.File`, format in `../docs/MP-FORMAT.md`). Generated
+maps get the same kinds of landmarks with our own names. If your planet
+maps are missing, pick your zip once more: older caches did not keep
+`.mp` files.
 
 ## Your SMAC files
 
@@ -41,7 +49,9 @@ original-name mode with the same rule numbers.
 
 Box only, with your own `alphax.txt` (never committed):
 `SMAC_ALPHAX=/path/to/alphax.txt ./build.sh` also checks that its numbers
-equal the built-in copy, native = wasm. `tools/gen_builtin.py` rebuilds
+equal the built-in copy, native = wasm, and
+`SMAC_MAPS=/path/to/maps` checks that your `.MP` files read with no
+warnings, native = wasm. `tools/gen_builtin.py` rebuilds
 the built-in copy from `ac_check rules` output, and
 `tools/check_names.mjs` checks that no original name equals a game name.
 

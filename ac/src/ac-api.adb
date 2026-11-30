@@ -223,6 +223,8 @@ package body AC.API is
                     when 7 => Integer (T.Improvements mod 2 ** 30),
                     when 8 => T.Under,
                     when 9 => T.Owner,
+                    when 10 => Integer (T.Landmarks mod 2 ** 30),
+                    when 11 => T.Region,
                     when others => 0);
       end;
    end Map_Tile;
@@ -237,6 +239,51 @@ package body AC.API is
    function Map_Count (Class : Integer) return Integer is
      (if Class in AC.Map.Count_Class then AC.Map.Count_Of (The_Map, Class) else 0);
 
-   function Map_Classes return Integer is (AC.Map.C_Bonus_Energy + 1);
+   function Map_Classes return Integer is (AC.Map.C_Landmark + 1);
+
+   function Map_File_Buffer return U32 is
+     (U32'Mod (System.Storage_Elements.To_Integer (Map_File'Address)));
+   function Map_File_Capacity return Integer is (AC.Map.File.Max_File);
+
+   function Map_Load (Len : Integer) return Integer is
+      R : Integer;
+   begin
+      if The_Rules.Source = Source_None then
+         AC.Rules.Builtin.Load (The_Rules);
+      end if;
+      AC.Map.File.Read (Map_File, Integer'Max (0, Integer'Min (Len, AC.Map.File.Max_File)),
+                        The_Map, R);
+      return R;
+   end Map_Load;
+
+   function Map_Source return Integer is (The_Map.Source);
+   function Map_Labels return Integer is (The_Map.Label_Count);
+
+   function Map_Label (I, Field : Integer) return Integer is
+   begin
+      if I < 0 or else I >= The_Map.Label_Count then
+         return 0;
+      end if;
+      declare
+         L : constant AC.Map.Label := The_Map.Labels (I + 1);
+      begin
+         return (case Field is
+                    when 0 => L.X, when 1 => L.Y, when 2 => L.Kind,
+                    when 3 => L.Name_Off, when 4 => L.Name_Len, when others => 0);
+      end;
+   end Map_Label;
+
+   function Map_Warn_Count return Integer is (The_Map.Warn_Count);
+
+   function Map_Warn (I, Field : Integer) return Integer is
+     (if I in 0 .. The_Map.Warn_Count - 1
+      then (case Field is
+               when 0 => The_Map.Warnings (I + 1).Code,
+               when 1 => The_Map.Warnings (I + 1).Pos,
+               when 2 => The_Map.Warnings (I + 1).Value,
+               when others => 0)
+      else 0);
+
+   function Map_Warn_Dropped return Integer is (The_Map.Warn_Dropped);
 
 end AC.API;

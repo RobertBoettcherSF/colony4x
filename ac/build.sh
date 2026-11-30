@@ -41,7 +41,17 @@ cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm bu
 cmp -s obj/native-sample.txt obj/wasm-sample.txt || { echo "native and wasm sample parse differ" >&2; diff obj/native-sample.txt obj/wasm-sample.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm map > obj/wasm-map.txt
 cmp -s obj/native-map.txt obj/wasm-map.txt || { echo "native and wasm maps differ" >&2; diff obj/native-map.txt obj/wasm-map.txt | head -5 >&2; exit 1; }
-RULES_LINES="$(grep -c 'result=0' obj/wasm-map.txt) map hashes, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
+node tools/wasm_check.mjs obj/wasm/ac.wasm mapfile tests/fixtures/sample-map.mp > obj/wasm-mapfile.txt
+cmp -s obj/native-mapfile.txt obj/wasm-mapfile.txt || { echo "native and wasm map-file reads differ" >&2; exit 1; }
+if [ -n "${SMAC_MAPS:-}" ] && [ -d "$SMAC_MAPS" ]; then
+  for F in "$SMAC_MAPS"/*.[mM][pP]; do
+    B=$(basename "$F" | tr 'A-Z' 'a-z')
+    node tools/wasm_check.mjs obj/wasm/ac.wasm mapfile "$F" > "obj/wasm-smac-$B.txt"
+    cmp -s "obj/native-smac-$B.txt" "obj/wasm-smac-$B.txt" || { echo "native and wasm differ on $B" >&2; exit 1; }
+  done
+  MAPS_LINE=", real map files $(ls "$SMAC_MAPS"/*.[mM][pP] | wc -l)"
+fi
+RULES_LINES="$(grep -c 'result=0' obj/wasm-map.txt) map hashes, map file fixture${MAPS_LINE:-}, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
 if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
   node tools/wasm_check.mjs obj/wasm/ac.wasm rules "$SMAC_ALPHAX" > obj/wasm-smac.txt
   cmp -s obj/native-smac.txt obj/wasm-smac.txt || { echo "native and wasm parse of the real alphax.txt differ" >&2; exit 1; }

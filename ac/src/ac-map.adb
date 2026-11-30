@@ -35,6 +35,43 @@ package body AC.Map is
       return Y * (M.Width / 2) + Xw / 2;
    end Index_Of;
 
+   procedure Clear (M : out Map_State) is
+   begin
+      --  Field by field: no map-sized temporary on the (wasm) stack.
+      M.Width := 0;
+      M.Rows := 0;
+      M.Count := 0;
+      M.Seed := 0;
+      M.Size := 0;
+      M.Ocean := 1;
+      M.Erosion := 1;
+      M.Life := 1;
+      M.Clouds := 1;
+      for J in Tile_Index loop
+         M.Tiles (J) := Blank;
+      end loop;
+      M.Source := Source_Generated;
+      for K in M.Labels'Range loop
+         M.Labels (K) := (others => <>);
+      end loop;
+      M.Label_Count := 0;
+      for K in M.Warnings'Range loop
+         M.Warnings (K) := (others => <>);
+      end loop;
+      M.Warn_Count := 0;
+      M.Warn_Dropped := 0;
+   end Clear;
+
+   procedure Add_Warning (M : in out Map_State; Code, Pos, Value : Integer) is
+   begin
+      if M.Warn_Count < Max_Warnings then
+         M.Warn_Count := M.Warn_Count + 1;
+         M.Warnings (M.Warn_Count) := (Code => Code, Pos => Pos, Value => Value);
+      elsif M.Warn_Dropped < Integer'Last then
+         M.Warn_Dropped := M.Warn_Dropped + 1;
+      end if;
+   end Add_Warning;
+
    function Next_To (M : Map_State; I : Tile_Index; D : Dir) return Integer
    is (Index_Of (M, X_Of (M, I) + DX (D), Y_Of (M, I) + DY (D)))
    with Pre => Valid (M) and then I < M.Count and then M.Width > 0,
@@ -182,20 +219,261 @@ package body AC.Map is
       Centres : Centre_List := [others => 0];
       Land_Target, Sea, T1, T2, T3, Top : Integer;
       S1, S2, S3, Land_Count : Integer;
+
+      ------------------------------------------------------------------
+      --  Landmarks and named regions (item 3b).
+
+      procedure Add_Label (I : Tile_Index; K : Label_Kind; Nr : Natural) is
+      begin
+         if M.Label_Count < Max_Labels then
+            M.Label_Count := M.Label_Count + 1;
+            M.Labels (M.Label_Count) :=
+              (X => X_Of (M, I), Y => Y_Of (M, I), Kind => K, Name_Off => Nr, Name_Len => 0);
+         end if;
+      end Add_Label;
+
+      function Fits (I : Tile_Index; K : Landmark_Kind) return Boolean is
+         T  : constant Tile := M.Tiles (I);
+         Yy : constant Natural := Y_Of (M, I);
+      begin
+         if T.Landmarks /= 0 or else Yy < 2 or else Yy + 2 >= M.Rows then
+            return False;
+         end if;
+         return (case K is
+                    when LM_Sargasso | LM_Fresh => T.Elev in -1999 .. -1,
+                    when LM_Geothermal => T.Elev in -999 .. -1,
+                    when others => T.Elev >= 0
+                                   and then (T.Features and F_Monolith) = 0);
+      end Fits;
+
+      procedure Mark (I : Tile_Index; K : Landmark_Kind; First : Boolean) is
+         T : Tile renames M.Tiles (I);
+      begin
+         T.Landmarks := T.Landmarks or U32 (2 ** K);
+         T.Features := T.Features or F_Landmark;
+         case K is
+            when LM_Crater =>
+               --  A rocky rim round a flat floor.
+               T.Rock := (if First then 0 else 2);
+               if not First then
+                  T.Elev := Clamp (T.Elev + 600, 0, 3500);
+               end if;
+               T.Features := T.Features and not F_Fungus;
+            when LM_Volcano =>
+               T.Elev := (if First then 3400 else Integer'Max (T.Elev, 2200));
+               T.Rock := 2;
+               T.Features := T.Features and not F_Fungus;
+            when LM_Ruins =>
+               if not First then
+                  T.Features := (T.Features or F_Monolith)
+                    and not (F_Fungus or F_Bonus_Nutrient or F_Bonus_Mineral or F_Bonus_Energy);
+               end if;
+            when LM_Jungle =>
+               T.Rain := 2;
+               T.Features := T.Features and not F_Fungus;
+            when LM_Uranium | LM_Dunes =>
+               T.Rain := 0;
+               T.Rock := 0;
+               T.Features := T.Features and not F_Fungus;
+            when LM_Sargasso =>
+               T.Features := T.Features or F_Fungus;
+            when LM_Mesa =>
+               T.Elev := Integer'Max (T.Elev, 1200);
+               T.Rock := 0;
+            when LM_Ridge =>
+               T.Elev := Integer'Max (T.Elev, 1600);
+               T.Rock := 1;
+            when LM_Fossil =>
+               T.Elev := Integer'Max (T.Elev, 1100);
+               T.Rock := 1;
+            when LM_Borehole =>
+               T.Improvements := T.Improvements or U32 (2 ** Imp_Borehole);
+               T.Features := T.Features and not F_Fungus;
+            when LM_Unity | LM_Nexus =>
+               T.Features := T.Features and not F_Fungus;
+            when LM_Fresh | LM_Geothermal | LM_Canyon =>
+               null;
+         end case;
+      end Mark;
+
+      --  One landmark: a fitting start tile, then a ring (crater, volcano,
+      --  ruins), a straight line (ridge, fossil ridge) or a random walk
+      --  over fitting tiles.
+      procedure Place (K : Landmark_Kind; Size : Positive) is
+         Start : Tile_Index := 0;
+         Found : Boolean := False;
+         Cur   : Tile_Index;
+         J     : Integer;
+         Done  : Natural := 1;
+         D     : Natural;
+      begin
+         for Try in 1 .. 600 loop
+            pragma Unreferenced (Try);
+            Pick_Tile (Start);
+            if Fits (Start, K) then
+               Found := True;
+               for E in Dir loop   --  room round it
+                  J := Next_To (M, Start, E);
+                  if J < 0 or else not Fits (J, K) then
+                     Found := False;
+                  end if;
+               end loop;
+            end if;
+            exit when Found;
+         end loop;
+         if not Found then
+            return;
+         end if;
+         Mark (Start, K, True);
+         Add_Label (Start, K, 0);
+         case K is
+            when LM_Crater | LM_Volcano | LM_Ruins =>
+               for E in Dir loop
+                  J := Next_To (M, Start, E);
+                  if J >= 0 then
+                     Mark (J, K, False);
+                  end if;
+               end loop;
+            when LM_Ridge | LM_Fossil =>
+               Roll (8, D);
+               Cur := Start;
+               for Step_Nr in 2 .. Size loop
+                  pragma Unreferenced (Step_Nr);
+                  J := Next_To (M, Cur, Dir (D));
+                  exit when J < 0 or else not Fits (J, K);
+                  Cur := J;
+                  Mark (Cur, K, False);
+               end loop;
+            when others =>
+               Cur := Start;
+               for Try in 1 .. Size * 8 loop
+                  pragma Unreferenced (Try);
+                  exit when Done >= Size;
+                  Roll (8, D);
+                  J := Next_To (M, Cur, Dir (D));
+                  if J >= 0 and then (Fits (J, K)
+                                      or else (M.Tiles (J).Landmarks and U32 (2 ** K)) /= 0)
+                  then
+                     Cur := J;
+                     if (M.Tiles (Cur).Landmarks and U32 (2 ** K)) = 0 then
+                        Mark (Cur, K, False);
+                        Done := Done + 1;
+                        if K in LM_Sargasso | LM_Unity and then Done mod 4 = 0 then
+                           M.Tiles (Cur).Features := M.Tiles (Cur).Features or F_Pod;
+                        end if;
+                     end if;
+                  end if;
+               end loop;
+         end case;
+      end Place;
+
+      --  The largest seas and land masses get a name each: the tile of
+      --  each that lies farthest from the other kind of terrain.
+      procedure Name_Regions is
+         Far  : constant Integer := Integer'Last;
+         Head, Tail, Sz, Best, C : Natural;
+         K    : Integer;
+         Land : Boolean;
+         type Top is record Size : Natural := 0; Tile : Tile_Index := 0; end record;
+         type Top_List is array (0 .. 3) of Top;
+         Seas, Lands : Top_List;
+         procedure Keep (L : in out Top_List; S : Natural; T : Tile_Index) is
+            Pos : Integer := -1;
+         begin
+            for P in reverse Top_List'Range loop
+               if S > L (P).Size then
+                  Pos := P;
+               end if;
+            end loop;
+            if Pos >= 0 then
+               for P in reverse Pos + 1 .. Top_List'Last loop
+                  L (P) := L (P - 1);
+               end loop;
+               L (Pos) := (Size => S, Tile => T);
+            end if;
+         end Keep;
+      begin
+         --  Distance to the coast.
+         Tail := 0;
+         for J in 0 .. N - 1 loop
+            Acc (J) := Far;
+            for E in Dir loop
+               K := Next_To (M, J, E);
+               if K >= 0 and then (M.Tiles (K).Elev >= 0) /= (M.Tiles (J).Elev >= 0) then
+                  Acc (J) := 0;
+               end if;
+            end loop;
+            if Acc (J) = 0 then
+               Queue (Tail) := J;
+               Tail := Tail + 1;
+            end if;
+         end loop;
+         Head := 0;
+         while Head < Tail loop
+            for E in Dir loop
+               K := Next_To (M, Queue (Head), E);
+               if K >= 0 and then Acc (K) = Far and then Tail < N
+                 and then (M.Tiles (K).Elev >= 0) = (M.Tiles (Queue (Head)).Elev >= 0)
+               then
+                  Acc (K) := Acc (Queue (Head)) + 1;
+                  Queue (Tail) := K;
+                  Tail := Tail + 1;
+               end if;
+            end loop;
+            Head := Head + 1;
+         end loop;
+         --  Connected seas and land masses.
+         Dist := [others => -1];
+         for J in 0 .. N - 1 loop
+            if Dist (J) < 0 then
+               Land := M.Tiles (J).Elev >= 0;
+               Dist (J) := J;
+               Queue (0) := J;
+               Head := 0;
+               Tail := 1;
+               Best := J;
+               while Head < Tail loop
+                  C := Queue (Head);
+                  if Acc (C) /= Far and then (Acc (Best) = Far or else Acc (C) > Acc (Best)) then
+                     Best := C;
+                  end if;
+                  for E in Dir loop
+                     K := Next_To (M, C, E);
+                     if K >= 0 and then Dist (K) < 0 and then Tail < N
+                       and then (M.Tiles (K).Elev >= 0) = Land
+                     then
+                        Dist (K) := J;
+                        Queue (Tail) := K;
+                        Tail := Tail + 1;
+                     end if;
+                  end loop;
+                  Head := Head + 1;
+               end loop;
+               Sz := Tail;
+               if Sz >= 12 then
+                  if Land then
+                     Keep (Lands, Sz, Best);
+                  else
+                     Keep (Seas, Sz, Best);
+                  end if;
+               end if;
+            end if;
+         end loop;
+         for P in Top_List'Range loop
+            if Seas (P).Size > 0 then
+               Add_Label (Seas (P).Tile, Kind_Sea, P);
+            end if;
+         end loop;
+         for P in Top_List'Range loop
+            if Lands (P).Size > 0 then
+               Add_Label (Lands (P).Tile, Kind_Land, P);
+            end if;
+         end loop;
+      end Name_Regions;
+
    begin
-      --  Field by field: no map-sized temporary on the (wasm) stack.
-      M.Width := 0;
-      M.Rows := 0;
-      M.Count := 0;
+      Clear (M);
       M.Seed := Seed;
-      M.Size := 0;
-      M.Ocean := 1;
-      M.Erosion := 1;
-      M.Life := 1;
-      M.Clouds := 1;
-      for J in Tile_Index loop
-         M.Tiles (J) := Blank;
-      end loop;
       Result := Map_OK;
 
       if Ocean not in Setting or else Erosion not in Setting
@@ -584,6 +862,26 @@ package body AC.Map is
                             when others => F_Bonus_Energy);
          end if;
       end loop;
+
+      --  12. Landmarks, the AC way: one of each kind the AC generator
+      --  places (the canyon only comes from map files), in a fixed order
+      --  so the same seed gives the same places. Then the named regions.
+      Place (LM_Volcano, 9);
+      Place (LM_Crater, 9);
+      Place (LM_Ruins, 9);
+      Place (LM_Jungle, 24);
+      Place (LM_Uranium, 16);
+      Place (LM_Dunes, 20);
+      Place (LM_Mesa, 9);
+      Place (LM_Ridge, 10);
+      Place (LM_Fossil, 8);
+      Place (LM_Borehole, 3);
+      Place (LM_Nexus, 4);
+      Place (LM_Unity, 4);
+      Place (LM_Sargasso, 30);
+      Place (LM_Fresh, 16);
+      Place (LM_Geothermal, 12);
+      Name_Regions;
    end Generate;
 
    ------------------------------------------------------------------
@@ -631,7 +929,25 @@ package body AC.Map is
       if (T.Features and Bonus) /= 0 then
          V := V + Resource (R, 2, K, 2);
       end if;
-      return Natural'Min (V, 2);
+      V := Natural'Min (V, 2);
+      --  Landmark bonuses come on top of the limit of 2 (our reading).
+      declare
+         function Has (L : Landmark_Kind) return Boolean is
+           ((T.Landmarks and U32 (2 ** L)) /= 0);
+      begin
+         case K is
+            when 0 =>
+               V := V + Boolean'Pos (Has (LM_Jungle))
+                      + Boolean'Pos (Has (LM_Fresh) and then T.Elev < 0);
+            when 1 =>
+               V := V + Boolean'Pos (Has (LM_Crater)) + Boolean'Pos (Has (LM_Volcano))
+                      + Boolean'Pos (Has (LM_Canyon)) + Boolean'Pos (Has (LM_Fossil));
+            when 2 =>
+               V := V + Boolean'Pos (Has (LM_Volcano)) + Boolean'Pos (Has (LM_Uranium))
+                      + Boolean'Pos (Has (LM_Geothermal)) + Boolean'Pos (Has (LM_Ridge));
+         end case;
+      end;
+      return V;
    end Yield;
 
    function Count_Of (M : Map_State; C : Count_Class) return Tile_Count is
@@ -667,7 +983,10 @@ package body AC.Map is
                   when C_Monolith    => (T.Features and F_Monolith) /= 0,
                   when C_Bonus_Nutrient => (T.Features and F_Bonus_Nutrient) /= 0,
                   when C_Bonus_Mineral  => (T.Features and F_Bonus_Mineral) /= 0,
-                  when C_Bonus_Energy   => (T.Features and F_Bonus_Energy) /= 0);
+                  when C_Bonus_Energy   => (T.Features and F_Bonus_Energy) /= 0,
+                  when C_Pod      => (T.Features and F_Pod) /= 0,
+                  when C_Forest   => (T.Features and F_Forest) /= 0,
+                  when C_Landmark => T.Landmarks /= 0);
             if Hit then
                N := N + 1;
             end if;
@@ -689,6 +1008,15 @@ package body AC.Map is
          AC.Hash.Add_Int (H, M.Tiles (I).Rock);
          AC.Hash.Add_U32 (H, M.Tiles (I).Features);
          AC.Hash.Add_U32 (H, M.Tiles (I).Improvements);
+         AC.Hash.Add_U32 (H, M.Tiles (I).Landmarks);
+      end loop;
+      AC.Hash.Add_Int (H, M.Source);
+      for K in 1 .. M.Label_Count loop
+         AC.Hash.Add_Int (H, M.Labels (K).X);
+         AC.Hash.Add_Int (H, M.Labels (K).Y);
+         AC.Hash.Add_Int (H, M.Labels (K).Kind);
+         AC.Hash.Add_Int (H, M.Labels (K).Name_Off);
+         AC.Hash.Add_Int (H, M.Labels (K).Name_Len);
       end loop;
       return H;
    end Hash;

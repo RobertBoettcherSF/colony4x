@@ -2,6 +2,7 @@
 --  lines that tools/js_oracle.mjs (game.js) and tools/wasm_check.mjs
 --  (the wasm build) must reproduce exactly, then a small smoke.
 --  Usage: ac_check oracle | game | builtin | rules FILE | fuzz FILE | map
+--         | mapfile FILE | mapfuzz FILE
 
 with Ada.Command_Line;
 with Ada.Streams.Stream_IO;
@@ -10,6 +11,7 @@ with AC;
 with AC.Game;
 with AC.Hash;
 with AC.Map;
+with AC.Map.File;
 with AC.Random;
 with AC.Rules;
 with AC.Rules.Builtin;
@@ -252,11 +254,118 @@ procedure AC_Check is
                   Y := Y + AC.Map.Yield (Map_A, Rules, I, K);
                end loop;
             end loop;
-            Put (" yields=" & Img (Y));
+            Put (" yields=" & Img (Y) & " places=" & Img (Map_A.Label_Count));
          end;
       end if;
       New_Line;
    end Map_Line;
+
+   --  A map file: header line, then named places and warnings. Same
+   --  lines as tools/wasm_check.mjs mapfile.
+   MBuf : AC.Rules.Byte_Array (0 .. AC.Map.File.Max_File - 1) := [others => 0];
+   MLen : Natural := 0;
+
+   procedure Load_Map_File (Name : String) is
+      use Ada.Streams.Stream_IO;
+      use type Ada.Streams.Stream_Element_Offset;
+      F    : Ada.Streams.Stream_IO.File_Type;
+      B    : Ada.Streams.Stream_Element_Array (1 .. 4096);
+      Last : Ada.Streams.Stream_Element_Offset;
+   begin
+      MLen := 0;
+      Open (F, In_File, Name);
+      while not End_Of_File (F) and then MLen < MBuf'Length loop
+         Read (F, B, Last);
+         for K in 1 .. Last loop
+            exit when MLen >= MBuf'Length;
+            MBuf (MLen) := AC.U8 (B (K));
+            MLen := MLen + 1;
+         end loop;
+      end loop;
+      Close (F);
+   end Load_Map_File;
+
+   procedure Map_File_Lines (Name : String) is
+      Res, Res2 : Integer;
+      Y : Natural := 0;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      Load_Map_File (Name);
+      AC.Map.File.Read (MBuf, MLen, Map_A, Res);
+      AC.Map.File.Read (MBuf, MLen, Map_B, Res2);
+      pragma Assert (Res = Res2 and then AC.Map.Hash (Map_A) = AC.Map.Hash (Map_B));
+      Put ("F result=" & Img (Res) & " w=" & Img (Map_A.Width) & " rows=" & Img (Map_A.Rows)
+           & " tiles=" & Img (Map_A.Count) & " seed=" & Img (Map_A.Seed)
+           & " hash=" & Hex (AC.Map.Hash (Map_A)) & " counts=");
+      for K in AC.Map.Count_Class loop
+         Put ((if K > 0 then "," else "") & Img (AC.Map.Count_Of (Map_A, K)));
+      end loop;
+      for I in 0 .. Map_A.Count - 1 loop
+         for K in AC.Map.Yield_Kind loop
+            Y := Y + AC.Map.Yield (Map_A, Rules, I, K);
+         end loop;
+      end loop;
+      Put_Line (" yields=" & Img (Y) & " places=" & Img (Map_A.Label_Count)
+                & " warnings=" & Img (Map_A.Warn_Count) & " dropped=" & Img (Map_A.Warn_Dropped));
+      for K in 1 .. Map_A.Label_Count loop
+         Put_Line ("P " & Img (K - 1) & " " & Img (Map_A.Labels (K).X) & " " & Img (Map_A.Labels (K).Y)
+                   & " " & Img (Map_A.Labels (K).Kind) & " " & Img (Map_A.Labels (K).Name_Off)
+                   & " " & Img (Map_A.Labels (K).Name_Len));
+      end loop;
+      for K in 1 .. Map_A.Warn_Count loop
+         Put_Line ("W " & Img (Map_A.Warnings (K).Code) & " " & Img (Map_A.Warnings (K).Pos)
+                   & " " & Img (Map_A.Warnings (K).Value));
+      end loop;
+   end Map_File_Lines;
+
+   --  Mutate a map file many times (seeded), with all checks on: the
+   --  reader must never fail a check and every map must be Valid.
+   procedure Map_Fuzz (Name : String) is
+      G   : AC.Random.Generator;
+      K, P, V : Natural;
+      Res : Integer;
+      Refused, Warned : Natural := 0;
+   begin
+      Load_Map_File (Name);
+      AC.Random.Reset (G, 20261130);
+      for Iter in 1 .. 600 loop
+         declare
+            N : Natural := MLen;
+            Saved_P : array (0 .. 15) of Natural := [others => 0];
+            Saved_V : array (0 .. 15) of AC.U8 := [others => 0];
+         begin
+            AC.Random.Below (G, 16, K);
+            for J in 0 .. K loop
+               --  Half the hits land in the header, half anywhere.
+               AC.Random.Below (G, 2, V);
+               if V = 0 then
+                  AC.Random.Below (G, Natural'Min (MLen, 2739), P);
+               else
+                  AC.Random.Below (G, Natural'Min (MLen, AC.Random.Max_Below), P);
+               end if;
+               AC.Random.Below (G, 256, V);
+               Saved_P (J) := P;
+               Saved_V (J) := MBuf (P);
+               MBuf (P) := AC.U8 (V);
+            end loop;
+            AC.Random.Below (G, 20, V);
+            if V = 0 then
+               AC.Random.Below (G, Natural'Max (1, MLen), N);
+            end if;
+            AC.Map.File.Read (MBuf, N, Map_A, Res);
+            pragma Assert (AC.Map.Valid (Map_A));
+            if Res /= AC.Map.Map_OK then
+               Refused := Refused + 1;
+            elsif Map_A.Warn_Count > 0 then
+               Warned := Warned + 1;
+            end if;
+            for J in reverse 0 .. K loop
+               MBuf (Saved_P (J)) := Saved_V (J);
+            end loop;
+         end;
+      end loop;
+      Put_Line ("MF iterations=600 refused=" & Img (Refused) & " warned=" & Img (Warned) & " ok");
+   end Map_Fuzz;
 
    procedure Map_Lines is
    begin
@@ -279,6 +388,14 @@ begin
      and then Ada.Command_Line.Argument (1) = "map"
    then
       Map_Lines;
+   elsif Ada.Command_Line.Argument_Count = 2
+     and then Ada.Command_Line.Argument (1) = "mapfile"
+   then
+      Map_File_Lines (Ada.Command_Line.Argument (2));
+   elsif Ada.Command_Line.Argument_Count = 2
+     and then Ada.Command_Line.Argument (1) = "mapfuzz"
+   then
+      Map_Fuzz (Ada.Command_Line.Argument (2));
    elsif Ada.Command_Line.Argument_Count = 2
      and then Ada.Command_Line.Argument (1) = "fuzz"
    then

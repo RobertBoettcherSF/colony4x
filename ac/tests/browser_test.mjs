@@ -36,6 +36,7 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
     z.writestr(top + "TERRANX.EXE", b"MZ synthetic stand-in")
     z.writestr(top + "Units.pcx", b"\\x0a\\x05" + bytes(200))
     z.writestr(top + "texture.pcx", pcx)
+    z.writestr(top + "maps/xplanet.MP", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-map.mp"))}, "rb").read())
     z.writestr(top + "fx/beep.wav", b"RIFF synthetic")
     z.writestr(top + "movies/skip.wve", b"not cached")
 `]);
@@ -51,6 +52,8 @@ const stamp = readFileSync(path.join(ac, "version.txt"), "utf8").trim();
 const lastHash = (f) => readFileSync(path.join(ac, "obj", f), "utf8").trim().split("\n").pop().replace(/.*hash=/, "");
 const sampleHash = lastHash("native-sample.txt"), builtinHash = lastHash("native-builtin.txt");
 const mapLines = readFileSync(path.join(ac, "obj", "native-map.txt"), "utf8").split("\n");
+const fileLine = readFileSync(path.join(ac, "obj", "native-mapfile.txt"), "utf8").split("\n")[0];
+const fileHash = fileLine.replace(/.*hash=(\w+).*/, "$1"), filePlaces = +fileLine.replace(/.*places=(\d+).*/, "$1");
 const mapHash = (seed, size) => (mapLines.find((l) => l.startsWith(`M ${seed} ${size} 1111 `)) || "").replace(/.*hash=(\w+).*/, "$1");
 const exe = { webkit: process.env.PW_WEBKIT, firefox: process.env.PW_FIREFOX, chromium: process.env.PW_CHROMIUM };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", "firefox", "chromium"];
@@ -92,6 +95,16 @@ for (const name of names) {
       if (!(await page.evaluate(() => hostLog.some((e) => e.kind === "art" && /texture\.pcx 1024x768/.test(e.msg))))) throw new Error("art log");
       await page.click("#artBtn");
       if (!/drawn|gezeichnet/.test(await page.textContent("#artBtn"))) throw new Error("art switch");
+      // Your own planet map (the made-up fixture here): same hash as native.
+      const opts = await page.$$eval("#mapSize option", (o) => o.map((x) => x.value));
+      if (!opts.includes("f:maps/xplanet.mp")) throw new Error("no planet map option: " + opts.join(","));
+      await page.selectOption("#mapSize", "f:maps/xplanet.mp"); await page.click("#newMapBtn");
+      await page.waitForFunction((h) => document.getElementById("mapCard").dataset.hash === h, fileHash, { timeout: 5000 }).catch(() => {});
+      const fi = await page.evaluate(() => acMap().info);
+      if (fi.hash !== fileHash || fi.file !== "maps/xplanet.mp" || fi.places.length !== filePlaces || fi.warnings.length !== 6) throw new Error("map file " + JSON.stringify([fi.hash, fileHash, fi.places.length, fi.warnings.length]));
+      if (!fi.places.some((p) => p.name === "Ember Peak" && p.kind === "volcano")) throw new Error("place names from the file");
+      if (!(await page.isDisabled("#mapSeed"))) throw new Error("seed input should be off for a map file");
+      await page.click("#labelsBtn"); await page.click("#labelsBtn");
       await page.click("#endTurnBtn");
       const turn = await page.textContent("#turn");
       if (turn !== "2") throw new Error("turn after End turn = " + turn);
@@ -117,6 +130,9 @@ for (const name of names) {
       await page.mouse.move(box.x + 100, box.y + 100); await page.mouse.down(); await page.mouse.move(box.x + 30, box.y + 90, { steps: 4 }); await page.mouse.up();
       if (await page.evaluate(() => acMap().cam[0]) === cam0) throw new Error("drag did not scroll");
       await page.click("#zoomIn");
+      const gp = await page.evaluate(() => acMap().info.places);
+      if (gp.length < 12 || !gp.some((p) => p.kind === "volcano") || !gp.some((p) => p.kind === "sea")) throw new Error("generated places " + gp.length);
+      if (await page.locator("#mapSize option[value^='f:']").count() !== 0) throw new Error("map files offered in clean mode");
       const named = await page.evaluate(() => Object.keys(ORIGINAL).map((k) => [k, ORIGINAL[k].length, rulesInfo.tables[k].length]));
       for (const [k, n, rows] of named) if (n !== rows) throw new Error(`original names for ${k}: ${n} names, ${rows} rows`);
       await page.goto(base + "?autoplay=1&seed=42");

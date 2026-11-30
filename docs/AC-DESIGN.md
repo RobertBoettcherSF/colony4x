@@ -273,6 +273,13 @@ Sizes: S ≈ one session, M ≈ 2–3 sessions, L ≈ 4+ sessions. The working m
      - Tests: 26 maps (4 seeds x 5 sizes, plus setting variants and two refusals) repeat exactly, are equal native and wasm, and are pinned in `tests/fixtures/map-hashes.expect`; the land share per ocean setting stays inside AC's bands.
      - Renderer: diamonds with horizontal wrap, drag, wheel/+/− zoom, click for terrain and yields. SMAC mode draws terrain from his `texture.pcx` (decoded in the browser); clean mode draws its own tiles. Rivers and monoliths are our own drawing in both modes.
      - Not yet: `ter1.pcx` sprites, unity pods, landmarks, forest. Yields are an assumption until the tech items (land: nutrients by rainfall, minerals on rolling/rocky, energy on rivers; at most 2 each).
+   - *Item 3b (shipped 30 Nov 2026, v0.13):*
+     - Relief: corner heights from the neighbouring tiles, light from the north-west, deeper sea darker.
+     - `AC.Map.File` reads SMAC map files (format in `docs/MP-FORMAT.md`): terrain, height, rain, rocks, fungus, rivers, monoliths, bonus squares, pods, forest, improvements, landmarks, regions and named places; bad data gives warnings with positions.
+     - Named places are drawn as map labels. Landmark effects follow the landmark list (crater, volcano, jungle, uranium, fresh water, canyon, geothermal, ridge, fossil ridge yields; ruins with monoliths, sargasso with sea fungus and pods, borehole cluster with boreholes, wreckage with pods).
+     - The generator places the same kinds (15, no canyon) plus the largest seas and land masses, with our own names.
+     - New map offers your planet maps in SMAC mode (the `x...` Alien Crossfire copies first). Native = wasm for both of Robert's files and the made-up fixture.
+     - Not yet: `ter1.pcx` sprites, seed-scattered bonus squares and pods of map files, the nexus effect.
    - The Colony4X `genMap` port is no longer needed. `game.js` stays the oracle only for RNG, hash, replay and fog.
 4. **Factions, first units, movement, basic Autoplay (M).**
    - *Scope:*

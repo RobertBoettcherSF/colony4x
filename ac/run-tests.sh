@@ -75,4 +75,24 @@ awk '/result=0/ { split($0, a, "counts="); split(a[2], c, ","); split($0, t, "ti
   lo = (o == 0) ? 50 : (o == 1) ? 30 : 10; if (land < lo || land > lo + 20) { print "land share " land "% outside band: " $0; bad = 1 } }
   END { exit bad }' obj/native-map.txt >&2 || exit 1
 echo "maps ok: $(grep -c 'result=0' obj/native-map.txt) maps repeat exactly and match the pinned hashes"
+# Map files (item 3b): a made-up .MP fixture with one bad value per
+# warning, its pinned dump, and seeded mutations with all checks on.
+./obj/native/ac_check mapfile tests/fixtures/sample-map.mp > obj/native-mapfile.txt
+if ! cmp -s obj/native-mapfile.txt tests/fixtures/sample-map.expect; then
+  echo "sample-map.mp dump differs from tests/fixtures/sample-map.expect:" >&2
+  diff tests/fixtures/sample-map.expect obj/native-mapfile.txt | head -6 >&2
+  exit 1
+fi
+echo "map file ok: sample-map.mp $(grep -c '^P ' obj/native-mapfile.txt) places, $(grep -c '^W ' obj/native-mapfile.txt) expected warnings"
+./obj/native/ac_check mapfuzz tests/fixtures/sample-map.mp
+# Box only: Robert's own .MP files (never committed) must read cleanly.
+if [ -n "${SMAC_MAPS:-}" ] && [ -d "$SMAC_MAPS" ]; then
+  for F in "$SMAC_MAPS"/*.[mM][pP]; do
+    B=$(basename "$F" | tr 'A-Z' 'a-z')
+    ./obj/native/ac_check mapfile "$F" > "obj/native-smac-$B.txt"
+    grep -q '^F result=0 .* warnings=0 ' "obj/native-smac-$B.txt" || { echo "$B: not read cleanly" >&2; head -1 "obj/native-smac-$B.txt" >&2; exit 1; }
+    echo "real $B: $(head -1 "obj/native-smac-$B.txt" | sed 's/.* w=\([0-9]*\) rows=\([0-9]*\).*hash=\([0-9a-f]*\).*places=\([0-9]*\).*/\1x\2, hash \3, \4 places, 0 warnings/')"
+    ./obj/native/ac_check mapfuzz "$F"
+  done
+fi
 echo "smoke ok"

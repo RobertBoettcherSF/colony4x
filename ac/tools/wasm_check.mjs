@@ -1,4 +1,4 @@
-// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map`,
+// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map|mapfile FILE`,
 // through the wasm build.
 // build.sh compares them byte for byte with the native output.
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ const { instance } = await WebAssembly.instantiate(readFileSync(file), {
   env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
 });
 const x = instance.exports;
-if (x.ac_ready() !== 1 || x.ac_abi_version() !== 3) { console.error("engine did not start"); process.exit(1); }
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 4) { console.error("engine did not start"); process.exit(1); }
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
@@ -53,7 +53,7 @@ if (mode === "oracle") {
       for (let i = 0; i < x.ac_map_tiles(); i++) for (let k = 0; k < 3; k++) y += x.ac_map_yield(i, k);
       // Index and coordinates must agree both ways.
       for (let i = 0; i < x.ac_map_tiles(); i += 7) if (x.ac_map_index(x.ac_map_tile(i, 0), x.ac_map_tile(i, 1)) !== i) throw new Error("index/xy mismatch");
-      t += ` yields=${y}`;
+      t += ` yields=${y} places=${x.ac_map_labels()}`;
     }
     out.push(t);
   };
@@ -61,6 +61,21 @@ if (mode === "oracle") {
   for (let o = 0; o <= 2; o++) { line(42, 2, o, 2 - o, o, 1); line(42, 2, 1, 1, o, o); }
   line(42, 9, 1, 1, 1, 1);
   line(42, 2, 3, 1, 1, 1);
+} else if (mode === "mapfile") {
+  x.ac_rules_builtin();
+  const bytes = readFileSync(textFile);
+  const n = Math.min(bytes.length, x.ac_map_file_capacity());
+  new Uint8Array(x.memory.buffer, x.ac_map_file_buffer(), n).set(bytes.subarray(0, n));
+  const res = x.ac_map_load(n);
+  const h = x.ac_map_hash() >>> 0;
+  if (x.ac_map_load(n) !== res || (x.ac_map_hash() >>> 0) !== h) throw new Error("map file not repeatable");
+  const counts = [];
+  for (let k = 0; k < x.ac_map_classes(); k++) counts.push(x.ac_map_count(k));
+  let y = 0;
+  for (let i = 0; i < x.ac_map_tiles(); i++) for (let k = 0; k < 3; k++) y += x.ac_map_yield(i, k);
+  out.push(`F result=${res} w=${x.ac_map_width()} rows=${x.ac_map_rows()} tiles=${x.ac_map_tiles()} seed=${x.ac_map_seed()} hash=${hex(h)} counts=${counts.join(",")} yields=${y} places=${x.ac_map_labels()} warnings=${x.ac_map_warn_count()} dropped=${x.ac_map_warn_dropped()}`);
+  for (let i = 0; i < x.ac_map_labels(); i++) out.push(`P ${i} ${[0, 1, 2, 3, 4].map((f) => x.ac_map_label(i, f)).join(" ")}`);
+  for (let i = 0; i < x.ac_map_warn_count(); i++) out.push(`W ${[0, 1, 2].map((f) => x.ac_map_warn(i, f)).join(" ")}`);
 } else if (mode === "builtin" || mode === "rules") {
   if (mode === "builtin") x.ac_rules_builtin();
   else {
