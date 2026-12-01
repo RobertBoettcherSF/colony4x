@@ -158,7 +158,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.19.5 b20261202-0003 61c58ff</span>
+  <span id="stamp">v0.19.6 b20261202-0018 96322db</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -723,7 +723,7 @@ function blip(freq) {   // a soft tone, measured and levelled like every other s
   const tb = toneBuffer(freq), src = audio.createBufferSource(), g = audio.createGain();
   src.buffer = tb.b; g.gain.value = tb.gain; src.connect(g).connect(master); src.start();
 }
-document.getElementById("soundBtn").onclick = () => { soundOn = !soundOn; if (!soundOn && typeof stopVoices === "function") stopVoices(); localStorage.setItem("ac.sound", soundOn ? "on" : "off"); hlog("ui", "sound " + soundOn); refreshButtons(); introSoundChanged(); musicSync(); };
+document.getElementById("soundBtn").onclick = () => { soundOn = !soundOn; if (!soundOn) { if (typeof fadeUi === "function") fadeUi("sound off"); if (typeof stopVoices === "function") stopVoices(false); } localStorage.setItem("ac.sound", soundOn ? "on" : "off"); hlog("ui", "sound " + soundOn); refreshButtons(); introSoundChanged(); musicSync(); };
 
 // ---------- the Ada engine (wasm, integer ABI) ----------
 let ada = null, engineCheck = "not run", crashInfo = null;
@@ -884,7 +884,7 @@ async function zipReady() {
     names.facFiles.push(info);
     names.factions.push((info && info.formal) || (key ? titleCase(key) : ""));
   }
-  portraits = {}; audioLog.matched_voices = {}; audioLog.sound_map = null; audioLog.opening = {}; decoded = {};
+  portraits = {}; audioLog.matched_voices = {}; audioLog.sound_map = null; audioLog.opening = {}; audioLog.faction_click = null; decoded = {}; shortClick = null;
   smacNames = names;
   // Customize Rules labels from your own script.txt, if it has them.
   scriptRuleLabels = null;
@@ -1155,7 +1155,7 @@ function swapFaction(slot, f, who) {
   const r = ada.ac_flow_swap(slot, f);
   hlog("flow", who + " swap slot " + slot + " faction " + f + " result " + r + " lineup " + lineupNow().join(",") + " faction " + ada.ac_setup_get(8));
   saveSetup("swap"); renderFlow();
-  if (r === 0) { playEvent(SND.SELECT, "swap"); leaderVoice(f, "swapped in"); }
+  if (r === 0) Promise.resolve(playEvent(SND.SELECT, "swap")).then(() => leaderVoice(f, "swapped in"));
 }
 // Customize Your Faction (Change Name), bottom right as AC: the seven
 // fields; Restore Defaults, OK, Cancel. The words stay in this browser
@@ -1221,12 +1221,17 @@ for (const b of document.querySelectorAll("#nameWin button[data-item]")) b.oncli
 // sounds: AC.Setup.Sound_Of names the event of each step (click, OK,
 // cancel, toggle, select, open, close); each event takes the fx .wav whose
 // name fits it best (generic words only, below), else a soft tone.
+// Faction change (select) uses a short click: a measured fx file under
+// 0.5 s if the zip has one, otherwise the mapped file faded at 0.4 s.
+// When a leader's voice starts, any UI sound still playing fades out in
+// 0.1 s; a new pick fades the previous voice at once so quotes never stack.
 // Original-name mode: the browser's own speech reads our quotes and the
 // Planetfall text, in a male or female English voice to match the leader.
 // Everything honours the Sound switch, and every attempt is logged for F9.
 const SND = { NONE: 0, CLICK: 1, OK: 2, CANCEL: 3, TOGGLE: 4, SELECT: 5, OPEN: 6, CLOSE: 7 };
 const SND_NAMES = ["none", "click", "ok", "cancel", "toggle", "select", "open", "close"];
 const SND_TONE = [0, 660, 880, 330, 520, 600, 740, 440];
+const UI_CLICK_MAX = 0.5, UI_TRIM = 0.4, UI_FADE = 0.1, VOICE_FADE = 0.08;
 // Tried in this order of events; within an event pattern by pattern; the
 // shortest matching name wins, and a file another event already took is
 // passed over while an unused one fits.
@@ -1239,12 +1244,40 @@ const SND_MATCH = [
   ["select", [/select|choose|pick/, /^data\b|blip|bleep|pop/]],
   ["click", [/click/, /button/, /menu/, /select/]],
 ];
-const audioLog = { matched_voices: {}, sound_map: null, opening: {}, plays: [], requests: [], tts: null };
+const audioLog = { matched_voices: {}, sound_map: null, opening: {}, plays: [], requests: [], tts: null, faction_click: null };
 let voiceSrc = null, voiceEl = null, decoded = {};
+let uiPlay = null, voicePlay = null, voiceGen = 0, shortClick = null;
 function logPlay(p) { audioLog.plays.push(p); if (audioLog.plays.length > 40) audioLog.plays.shift(); }
-function logRequest(r) { audioLog.requests.push(r); if (audioLog.requests.length > 40) audioLog.requests.shift(); hlog("audio", r.what + ": " + (r.file || "-") + " " + r.result); }
-function stopVoices() {
-  if (voiceSrc) { try { voiceSrc.stop(); } catch (e) { /* already stopped */ } voiceSrc = null; }
+function logRequest(r) { audioLog.requests.push(r); if (audioLog.requests.length > 40) audioLog.requests.shift(); hlog("audio", (r.event ? r.event + " " : "") + r.what + ": " + (r.file || "-") + " " + (r.result || "")); }
+function fadeGain(gain, src, sec) {
+  if (!audio || !gain) { try { if (src) src.stop(); } catch (e) { /* already stopped */ } return; }
+  const now = audio.currentTime, dt = Math.max(0.01, sec || 0.01);
+  try {
+    const v = Math.max(0, gain.gain.value);
+    gain.gain.cancelScheduledValues(now);
+    gain.gain.setValueAtTime(v, now);
+    gain.gain.linearRampToValueAtTime(0, now + dt);
+    if (src) src.stop(now + dt);
+  } catch (e) { try { if (src) src.stop(); } catch (e2) { /* already stopped */ } }
+}
+function fadeUi(why) {
+  if (!uiPlay) return;
+  const p = uiPlay, elapsed = audio ? Math.max(0, audio.currentTime - p.t0) : 0;
+  fadeGain(p.gain, p.src, UI_FADE);
+  const rec = { kind: p.kind, file: p.file, ok: true, seconds: p.duration, played_seconds: round1(elapsed), cut: true, cut_at: round1(elapsed), cut_why: why, faded: UI_FADE, why: p.why, tone: p.tone };
+  logPlay(rec);
+  hlog("audio", (p.file || ("tone " + (p.tone || ""))) + " faded at " + rec.cut_at + " s (" + why + ")");
+  uiPlay = null;
+}
+function stopVoices(fade) {
+  voiceGen++;
+  const p = voicePlay;
+  if (p) {
+    fadeGain(p.gain, p.src, fade === false ? 0.01 : VOICE_FADE);
+    if (p.tok) duck(p.tok, false);
+    logRequest({ what: p.kind === "opening" ? "opening" : "leader voice", event: "stop", file: p.file, faction: p.faction, result: fade === false ? "stopped" : "faded", seconds: p.duration, why: p.why });
+    voicePlay = null; voiceSrc = null;
+  }
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 const baseName = (k) => k.split("/").pop().replace(/\.[^.]+$/, "").toLowerCase();
@@ -1263,7 +1296,6 @@ function voiceFile(i) {
     if (hit) { audioLog.matched_voices[i] = { key, file: hit.key, how }; hlog("audio", "voice for " + key + ": " + hit.key + " (" + how + ")"); return hit; }
   }
   audioLog.matched_voices[i] = { key, file: null, how: "nothing matched" + (zipInfo && zipInfo.cache_version === 2 ? " (saved before item 7: pick the zip again)" : "") };
-  hlog("audio", "voice for " + key + ": nothing matched");
   return null;
 }
 function openingFile(g) {
@@ -1298,57 +1330,149 @@ async function decodeEntry(e) {
   if (!decoded[e.key]) { const d = await readEntry(await sourceFor(e), e); decoded[e.key] = await audio.decodeAudioData(d.slice().buffer); levelOf(e.key, inVoices(e.key) ? "voice" : "sfx", "zip", decoded[e.key]); }
   return decoded[e.key];
 }
-async function playEntry(e, kind, maxSec) {
+// Among the zip's fx files, pick a click shorter than 0.5 s (the mapped
+// menu click if it qualifies). If none is short, keep the mapped select
+// (or click) file and trim it at 0.4 s. The choice is logged once for F9.
+async function pickShortClick() {
+  if (shortClick && shortClick.entry && zipIndex && zipIndex.some((e) => e.key === shortClick.file)) return shortClick;
+  shortClick = null; audioLog.faction_click = null;
+  if (!zipIndex || !audio) return null;
+  const fx = zipIndex.filter((e) => /(^|\/)fx\/[^/]+\.(wav|mp3)$/i.test(e.key));
+  const measured = [];
+  for (const e of fx) {
+    try { const buf = await decodeEntry(e); measured.push({ e, seconds: buf.duration }); }
+    catch (err) { hlog("audio", e.key + " duration: " + err); }
+  }
+  const short = measured.filter((x) => x.seconds < UI_CLICK_MAX && x.seconds > 0).slice().sort((a, b) => a.seconds - b.seconds || (a.e.key < b.e.key ? -1 : 1));
+  const sm = soundMap(), clickFile = sm.click && sm.click.file, selectFile = sm.select && sm.select.file;
+  const prefer = short.find((x) => x.e.key === clickFile)
+    || short.find((x) => /click|button|blip|bleep|pop|select/.test(baseName(x.e.key)))
+    || short[0];
+  if (prefer) {
+    const how = prefer.e.key === clickFile ? "short fx, the menu click file" : "short fx under " + UI_CLICK_MAX + " s";
+    shortClick = { file: prefer.e.key, seconds: prefer.seconds, how, entry: prefer.e };
+  } else {
+    const key = selectFile || clickFile;
+    const hit = measured.find((x) => x.e.key === key) || measured[0];
+    if (hit) shortClick = { file: hit.e.key, seconds: hit.seconds, how: "no fx under " + UI_CLICK_MAX + " s; trim at " + UI_TRIM + " s", trim: UI_TRIM, entry: hit.e };
+  }
+  if (shortClick) {
+    audioLog.faction_click = { file: shortClick.file, seconds: round1(shortClick.seconds), how: shortClick.how, trim: shortClick.trim || null };
+    hlog("audio", "faction change click: " + shortClick.file + " " + round1(shortClick.seconds) + " s (" + shortClick.how + ")");
+  }
+  return shortClick;
+}
+function playOpts(maxSecOrOpts) { return (maxSecOrOpts && typeof maxSecOrOpts === "object") ? maxSecOrOpts : { maxSec: maxSecOrOpts }; }
+async function playEntry(e, kind, maxSecOrOpts) {
+  const opts = playOpts(maxSecOrOpts), maxSec = opts.maxSec, why = opts.why, gen = opts.gen;
   unlockAudio();
-  if (!audio) { logPlay({ kind, file: e.key, ok: false, error: "no Web Audio in this browser" }); return false; }
-  if (!soundOn) { logPlay({ kind, file: e.key, ok: false, error: "sound off" }); return false; }
+  if (!audio) { logPlay({ kind, file: e.key, ok: false, error: "no Web Audio in this browser", why }); return false; }
+  if (!soundOn) { logPlay({ kind, file: e.key, ok: false, error: "sound off", why }); return false; }
   if (audio.state === "suspended") { try { await audio.resume(); } catch (err) { /* reported below */ } }
   try {
     const buf = await decodeEntry(e);
     if (!soundOn) return false;
     if (audio.state !== "running") throw new Error("audio context " + audio.state + " (the browser blocks sound until a click)");
     const talking = kind === "voice" || kind === "opening";
-    const src = audio.createBufferSource(), g = audio.createGain(); g.gain.value = levelOf(e.key, talking ? kind : inVoices(e.key) ? "voice" : "sfx", "zip", buf);   // equal loudness (item 9)
+    if (talking && gen !== undefined && gen !== voiceGen) { logPlay({ kind, file: e.key, ok: false, error: "superseded", why }); return false; }
+    if (!talking) fadeUi("new ui");
+    const src = audio.createBufferSource(), g = audio.createGain();
+    const level = levelOf(e.key, talking ? kind : inVoices(e.key) ? "voice" : "sfx", "zip", buf);   // equal loudness (item 9)
+    g.gain.value = level;
     src.buffer = buf; src.connect(g).connect(master);
-    if (maxSec) src.start(0, 0, Math.min(maxSec, buf.duration)); else src.start();
-    if (talking) { voiceSrc = src; const tok = {}; duck(tok, true); src.onended = () => duck(tok, false); }
-    logPlay({ kind, file: e.key, ok: true, seconds: Math.round(buf.duration * 10) / 10, gain_db: levels[e.key] ? levels[e.key].gain_db : null });
+    const full = buf.duration;
+    const cut = maxSec > 0 && full > maxSec + 0.001;
+    const playSec = cut ? maxSec : full;
+    const now = audio.currentTime;
+    if (cut) {
+      const fade = Math.min(0.04, playSec / 2);
+      src.start(0, 0, playSec);
+      g.gain.setValueAtTime(level, now);
+      g.gain.setValueAtTime(level, now + Math.max(0, playSec - fade));
+      g.gain.linearRampToValueAtTime(0, now + playSec);
+    } else if (maxSec) src.start(0, 0, Math.min(maxSec, full));
+    else src.start();
+    const rec = { kind, file: e.key, ok: true, seconds: round1(full), played_seconds: round1(playSec), cut: !!cut, cut_at: cut ? round1(playSec) : null, why, gain_db: levels[e.key] ? levels[e.key].gain_db : null };
+    if (talking) {
+      const tok = {}; duck(tok, true);
+      voiceSrc = src; voicePlay = { src, gain: g, file: e.key, kind, tok, gen: gen !== undefined ? gen : voiceGen, faction: opts.faction, why, duration: full, t0: now };
+      src.onended = () => {
+        if (voicePlay && voicePlay.src === src) {
+          duck(tok, false);
+          logRequest({ what: kind === "opening" ? "opening" : "leader voice", event: "stop", file: e.key, faction: opts.faction, result: "ended", seconds: round1(full), why });
+          voicePlay = null; voiceSrc = null;
+        }
+      };
+    } else if (kind !== "scan") {
+      uiPlay = { src, gain: g, file: e.key, kind, why, duration: full, t0: now };
+      src.onended = () => { if (uiPlay && uiPlay.src === src) uiPlay = null; };
+      if (voicePlay) fadeUi("voice already playing");
+    }
+    logPlay(rec);
+    if (cut) hlog("audio", e.key + " cut at " + rec.cut_at + " s of " + rec.seconds + " s" + (why ? " (" + why + ")" : ""));
     return true;
   } catch (err) {
-    logPlay({ kind, file: e.key, ok: false, error: String(err && (err.message || err.name) || err) }); hlog("audio", e.key + ": " + err);
+    logPlay({ kind, file: e.key, ok: false, error: String(err && (err.message || err.name) || err), why }); hlog("audio", e.key + ": " + err);
     return false;
   }
 }
+function playTone(freq, why, kind) {
+  unlockAudio();
+  if (!soundOn || !audio) { logPlay({ kind, file: null, ok: false, error: !audio ? "no Web Audio in this browser" : "sound off", tone: freq, why }); return false; }
+  if (document.hidden) return false;
+  fadeUi("new ui");
+  const tb = toneBuffer(freq), src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = tb.b; g.gain.value = tb.gain; src.connect(g).connect(master); src.start();
+  const dur = tb.b.duration;
+  uiPlay = { src, gain: g, file: null, tone: freq, kind, why, duration: dur, t0: audio.currentTime };
+  src.onended = () => { if (uiPlay && uiPlay.src === src) uiPlay = null; };
+  logPlay({ kind, file: null, ok: true, tone: freq, seconds: round1(dur), played_seconds: round1(dur), cut: false, why });
+  if (voicePlay) fadeUi("voice already playing");
+  return true;
+}
+async function playFactionClick(why) {
+  if (!soundOn) return false;
+  unlockAudio();
+  if (curMode() === "ac" && zipIndex) {
+    const c = await pickShortClick();
+    if (c && c.entry) return playEntry(c.entry, "select", { maxSec: c.trim || undefined, why, ui: true });
+  }
+  return playTone(SND_TONE[SND.SELECT] || 600, why, "select");
+}
 function playEvent(ev, why) {
-  if (!soundOn || !(ev > 0)) return;
+  if (!soundOn || !(ev > 0)) return Promise.resolve(false);
+  if (ev === SND.SELECT) return playFactionClick(why);
   const name = SND_NAMES[ev] || "click", m = curMode() === "ac" ? soundMap()[name] : null;
   const e = m && m.file ? zipIndex.find((x) => x.key === m.file) : null;
-  if (e) playEntry(e, name); else { unlockAudio(); blip(SND_TONE[ev] || 660); logPlay({ kind: name, file: null, ok: true, tone: SND_TONE[ev] || 660, why }); }
+  if (e) return playEntry(e, name, { why });
+  unlockAudio(); playTone(SND_TONE[ev] || 660, why, name); return Promise.resolve(true);
 }
-function menuSound(scr, i, r) { playEvent(ada.ac_flow_sound(scr, i, r === undefined ? 0 : r), scr + ":" + i); }
+function menuSound(scr, i, r) { return playEvent(ada.ac_flow_sound(scr, i, r === undefined ? 0 : r), scr + ":" + i); }
 function leaderVoice(f, why) {
-  stopVoices();
-  const req = { what: "leader voice", faction: f, why, mode: curMode() };
+  fadeUi("voice start");
+  stopVoices(true);
+  const gen = voiceGen, req = { what: "leader voice", event: "start", faction: f, why, mode: curMode() };
   if (!soundOn) { logRequest(Object.assign(req, { file: null, result: "sound off" })); return; }
   if (curMode() === "ac") {
     const e = voiceFile(f);
     if (!e) { logRequest(Object.assign(req, { file: null, result: "no file: " + (audioLog.matched_voices[f] ? audioLog.matched_voices[f].how : "-") })); return; }
     logRequest(Object.assign(req, { file: e.key, result: "playing" }));
-    playEntry(e, "voice").then((ok) => { req.result = ok ? "played" : "failed: " + (audioLog.plays[audioLog.plays.length - 1] || {}).error; });
+    playEntry(e, "voice", { why, faction: f, gen }).then((ok) => { req.result = ok ? "played" : "failed: " + (audioLog.plays[audioLog.plays.length - 1] || {}).error; });
     return;
   }
   logRequest(Object.assign(req, { file: null, result: "speech" }));
   speakText(facQuote(f).replace(/\n—\s*/g, ". "), facNamesOf(f).gender ? 1 : 0, "quote " + f);
 }
 function openingVoice(why) {
-  stopVoices();
-  const g = ada.ac_setup_get(18), req = { what: "opening", gender: g, why, mode: curMode() };
+  fadeUi("voice start");
+  stopVoices(true);
+  const g = ada.ac_setup_get(18), gen = voiceGen, req = { what: "opening", event: "start", gender: g, why, mode: curMode() };
   if (!soundOn) { logRequest(Object.assign(req, { file: null, result: "sound off" })); return; }
   if (curMode() === "ac") {
     const e = openingFile(g);
     if (!e) { logRequest(Object.assign(req, { file: null, result: "no file: " + audioLog.opening[g === 1 ? "f" : "m"].how })); return; }
     logRequest(Object.assign(req, { file: e.key, result: "playing" }));
-    playEntry(e, "opening").then((ok) => { req.result = ok ? "played" : "failed: " + (audioLog.plays[audioLog.plays.length - 1] || {}).error; });
+    playEntry(e, "opening", { why, gen }).then((ok) => { req.result = ok ? "played" : "failed: " + (audioLog.plays[audioLog.plays.length - 1] || {}).error; });
     return;
   }
   logRequest(Object.assign(req, { file: null, result: "speech" }));
@@ -1389,7 +1513,7 @@ function audioReport() {
     inventory_from: zipInfo && zipInfo.audio_inventory ? "zip" : "cached files only", cache_version: zipInfo ? zipInfo.cache_version || null : null,
     cached_voices: zipIndex ? zipIndex.filter((e) => VOICE_KEEP.test(e.key)).map((e) => e.key) : [],
     matched_voices: audioLog.matched_voices, opening: audioLog.opening, sound_map: curMode() === "ac" && zipIndex ? soundMap() : null,
-    requests: audioLog.requests.slice(-20), plays: audioLog.plays.slice(-20), tts: audioLog.tts,
+    faction_click: audioLog.faction_click, requests: audioLog.requests.slice(-20), plays: audioLog.plays.slice(-20), tts: audioLog.tts,
     loudness: loudnessReport(), music: musicReport(), intro: introReport(),
     speech_voices: window.speechSynthesis ? speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).map((v) => v.name).slice(0, 30) : null };
 }
@@ -2142,12 +2266,15 @@ async function choose(i, who) {
   const before = ada.ac_setup_get(8);
   const r = ada.ac_flow_choose(caps, i), quick = ada.ac_flow_quick();
   const next = ada.ac_flow_screen();
-  menuSound(scr, i, r);
+  const soundP = menuSound(scr, i, r);
   if (scr === SCR.FACTIONS && next === SCR.NAME) enterName();
   // Voices (item 8): the leader speaks when Choose Your Factions opens and
   // whenever a faction is picked; Planetfall plays the opening narration.
-  if (r === 0 && next === SCR.FACTIONS && (scr === SCR.FACTIONS ? i >= FAC.SLOT0 || i === FAC.RANDOM : scr !== SCR.NAME)) leaderVoice(ada.ac_setup_get(8), scr === SCR.FACTIONS ? (before !== ada.ac_setup_get(8) ? "picked" : "picked again") : "screen opened");
-  if (r === 0 && next === SCR.PLANETFALL && scr !== SCR.PLANETFALL) setTimeout(() => openingVoice("planetfall"), 0);
+  // The menu sound is allowed to start first so a still-playing click can
+  // fade under the voice (v0.19.6).
+  const voiceWhy = (r === 0 && next === SCR.FACTIONS && (scr === SCR.FACTIONS ? i >= FAC.SLOT0 || i === FAC.RANDOM : scr !== SCR.NAME)) ? (scr === SCR.FACTIONS ? (before !== ada.ac_setup_get(8) ? "picked" : "picked again") : "screen opened") : null;
+  if (voiceWhy) Promise.resolve(soundP).then(() => leaderVoice(ada.ac_setup_get(8), voiceWhy));
+  if (r === 0 && next === SCR.PLANETFALL && scr !== SCR.PLANETFALL) Promise.resolve(soundP).then(() => openingVoice("planetfall"));
   hlog("flow", who + " screen " + scr + " item " + i + " result " + r + " next " + ada.ac_flow_screen() + (quick ? " quick" : ""));
   if (r === 3) { setAuto(false); location.href = new URL("../", location.href).href; return; }
   if (ada.ac_flow_screen() === SCR.GAME) { await startPlay(quick); return; }
@@ -2504,7 +2631,7 @@ document.getElementById("zipInput").onchange = async (ev) => {
 let forgetDone = Promise.resolve();
 document.getElementById("forgetBtn").onclick = () => {
   if (importing) return;
-  zipInfo = zipBlob = zipIndex = null; zipStale = false; mapNames = null; smacNames = null;
+  zipInfo = zipBlob = zipIndex = null; zipStale = false; mapNames = null; smacNames = null; shortClick = null; if (audioLog) audioLog.faction_click = audioLog.sound_map = null;
   document.getElementById("zipInput").value = "";
   hlog("ui", "forget zip"); showZip(null); renderFlow();
   forgetDone = (async () => { try { await idbDo("smac", (st) => st.delete("zip")); await idbDo("files", (st) => st.clear()); } catch (e) { hlog("cache", e); } })();
