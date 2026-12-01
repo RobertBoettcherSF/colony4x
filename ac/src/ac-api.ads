@@ -237,6 +237,12 @@ package AC.API is
    function Flow_Seed (Seed : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_flow_seed";
 
+   --  Sounds (item 8): the sound event (AC.Setup.Sound_Event) of a step
+   --  on screen Scr with item I (-2 for Esc) and its result; -1 for a
+   --  screen that does not exist.
+   function Flow_Sound (Scr, I, R : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_flow_sound";
+
    --  Faction files (item 6). The host copies a faction file into the
    --  text buffer and calls ac_faction_parse with its length (returns the
    --  warning count, or -1); ac_faction_builtin loads the numbers of

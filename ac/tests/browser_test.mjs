@@ -67,6 +67,11 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
     z.writestr(top + "voices/secondone.mp3", b"not really an mp3")
     z.writestr(top + "voices/tech01.mp3", b"numbered: not cached")
     z.writestr(top + "fx/menuclick.wav", wav(880))
+    z.writestr(top + "fx/ok.wav", wav(990))
+    z.writestr(top + "fx/menu out.wav", wav(220))
+    z.writestr(top + "fx/switch1.wav", wav(550))
+    z.writestr(top + "voices/openingm.wav", wav(260))
+    z.writestr(top + "voices/openingf.wav", wav(390))
 `]);
 const MIME = process.env.MIME || "text/html";
 const server = createServer((req, res) => {
@@ -170,6 +175,9 @@ for (const name of names) {
       await page.click("#menuBack"); await atScreen(page, SCR.RULES);
       await pick(page, 1, SCR.FACTIONS);
       // Choose Your Factions: seven portraits, seven slots, the made-up FIRSTONE file.
+      // Item 8: the selected leader speaks as the screen opens.
+      await page.waitForFunction(() => audioLog.requests.some((r) => r.what === "leader voice" && r.why === "screen opened"), null, { timeout: 8000 });
+      await page.waitForFunction(() => audioLog.plays.some((p) => p.kind === "voice" && p.ok), null, { timeout: 8000 }).catch(async () => { throw new Error("voice on screen open " + JSON.stringify(await page.evaluate(() => [audioLog.requests, audioLog.plays]))); });
       if (!(await page.isVisible("#facWin")) || await page.isVisible("#menu")) throw new Error("faction window");
       if (await page.locator("#facPortraits button").count() !== 7 || await page.locator("#facList .frow").count() !== 7 || await page.locator("#facList select").first().locator("option").count() !== 14) throw new Error("faction window items");
       const slot0 = await page.textContent("#facList .frow:nth-child(1) button");
@@ -188,8 +196,23 @@ for (const name of names) {
       // The faction's voice from the zip (voices/FIRSTONE.wav), menu click from fx/menuclick.wav.
       await page.click("#facList .frow:nth-child(1) button");
       await page.waitForFunction(() => audioLog.plays.some((p) => p.kind === "voice"), null, { timeout: 8000 });
-      const au = await page.evaluate(() => [audioLog.matched_voices[0], audioLog.plays.filter((p) => p.kind === "voice").pop(), audioLog.click]);
-      if (!au[0] || !/voices\/FIRSTONE\.wav$/i.test(au[0].file) || !au[1].ok || !au[2] || !/fx\/menuclick\.wav$/.test(au[2].file)) throw new Error("audio " + JSON.stringify(au));
+      const au = await page.evaluate(() => [audioLog.matched_voices[0], audioLog.plays.filter((p) => p.kind === "voice").pop(), soundMap(), audioLog.requests.filter((r) => r.what === "leader voice").map((r) => r.why)]);
+      if (!au[0] || !/voices\/FIRSTONE\.wav$/i.test(au[0].file) || !au[1].ok || !au[2] || !/fx\/menuclick\.wav$/.test(au[2].click.file)) throw new Error("audio " + JSON.stringify(au));
+      // Item 8: one sound per event, chosen from the fx names; Info toggles, slots select.
+      const sm = au[2];
+      if (!/fx\/ok\.wav$/.test(sm.ok.file) || !/fx\/menu out\.wav$/.test(sm.cancel.file) || !/fx\/switch1\.wav$/.test(sm.toggle.file) || sm.open.file !== null || sm.select.file !== null) throw new Error("sound map " + JSON.stringify(sm));
+      if (!au[3].includes("picked again")) throw new Error("voice on pick " + JSON.stringify(au[3]));
+      const kinds = await page.evaluate(() => audioLog.plays.map((p) => p.kind + ":" + (p.file || p.tone)));
+      if (!kinds.some((k) => /^toggle:.*switch1\.wav$/.test(k)) || !kinds.some((k) => /^select:\d+$/.test(k))) throw new Error("event sounds " + JSON.stringify(kinds));
+      // Scan: per-check results, a JSON download, samples of each sound kind.
+      const [sdl] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), page.evaluate(() => runScan({ sampleMs: 120, voiceMs: 150 }))]);
+      if (!/^colony4x-scan-v0\.\d+_b\d{8}-\d{4}_[0-9a-f]{7}\+?\.json$/.test(sdl.suggestedFilename())) throw new Error("scan file " + sdl.suggestedFilename());
+      const sc = await page.evaluate(() => lastScan);
+      const okOf = (cat, name) => (sc.checks.find((c) => c.category === cat && c.check === name) || {}).ok;
+      for (const [c, n] of [["sound", "leader voice"], ["sound", "opening narration"], ["sound", "menu ok"], ["sound", "menu cancel"], ["sound", "menu toggle"], ["cache", "cache version"], ["setup", "lineup"], ["setup", "saved = current"], ["files", "rules"]])
+        if (okOf(c, n) !== true) throw new Error("scan " + c + "/" + n + " " + JSON.stringify(sc.checks.filter((x) => x.category === c)));
+      if (sc.checks.find((c) => c.check === "leader voice" && c.category === "files" && c.faction === 0).ok !== true || sc.sound_map.ok.file !== "fx/ok.wav" || !(sc.passed > 15)) throw new Error("scan details " + JSON.stringify(sc.failures));
+      if (!(await page.textContent("#scanBtn")).startsWith("Scan: ")) throw new Error("scan button " + await page.textContent("#scanBtn"));
       await page.selectOption('#facList select[data-slot="3"]', "10");
       await page.click("#facList .frow:nth-child(2) button");
       const lu = await page.evaluate(() => [lineupNow().join(","), ada.ac_setup_get(8), JSON.parse(localStorage.getItem("ac.setup")).slot_3]);
@@ -227,6 +250,7 @@ for (const name of names) {
       await pick(page, 0, SCR.PLANETFALL);
       const pf = await page.textContent("#planetfall");
       if (!/PLANETFALL!/.test(pf) || !/2100/.test(pf) || !/Map of Planet/.test(pf) || !/Bench Club/.test(pf) || !/Bench Chief Robert/.test(pf)) throw new Error("planetfall text " + pf);
+      await page.waitForFunction(() => audioLog.plays.some((p) => p.kind === "opening" && p.ok && /voices\/openingm\.wav$/.test(p.file)), null, { timeout: 8000 }).catch(async () => { throw new Error("opening " + JSON.stringify(await page.evaluate(() => [audioLog.requests, audioLog.opening]))); });
       await page.keyboard.press("Escape"); await atScreen(page, SCR.NAME);
       if (await page.inputValue("#playerName") !== "Robert") throw new Error("name kept on Back");
       await pick(page, 0, SCR.PLANETFALL);
@@ -254,7 +278,7 @@ for (const name of names) {
       if (!/^ok/.test(await page.textContent("#engineCheck"))) throw new Error("engine check");
       if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed, setupInfo.gender, setupInfo.own_name].join()) !== "10,1,2,0,1") throw new Error("setup factions " + await page.evaluate(() => JSON.stringify(setupInfo)));
       const fr7 = await page.evaluate(() => { const r = acReport("", "test").custom; return [r.factions.player_name, r.factions.player_leader, r.factions.gender, r.audio.inventory.total, r.audio.cached_voices.join(), r.audio.matched_voices[0].file]; });
-      if (fr7[0] !== "Robert" || fr7[1] !== "Bench Chief Robert" || fr7[2] !== 0 || fr7[3] !== 5 || /tech01/.test(fr7[4]) || !/secondone\.mp3/.test(fr7[4]) || !/FIRSTONE\.wav$/i.test(fr7[5])) throw new Error("report player/audio " + JSON.stringify(fr7));
+      if (fr7[0] !== "Robert" || fr7[1] !== "Bench Chief Robert" || fr7[2] !== 0 || fr7[3] !== 10 || /tech01/.test(fr7[4]) || !/secondone\.mp3/.test(fr7[4]) || !/FIRSTONE\.wav$/i.test(fr7[5])) throw new Error("report player/audio " + JSON.stringify(fr7));
       // Quick Start keeps the seven, the player's faction and the new names.
       await page.reload();
       await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
@@ -352,6 +376,9 @@ for (const name of names) {
       if (!cp[0].startsWith("LEADER: ") || !cp.some((l) => l.startsWith("BACKGROUND: ")) || !cp.some((l) => l.startsWith("AGENDA: ")) || !cp.includes("")) throw new Error("clean info " + JSON.stringify(cp));
       await page.click('#facButtons button[data-item="4"]');
       await pick(page, 0, SCR.PLANETFALL);
+      await page.waitForFunction(() => audioLog.requests.some((r) => r.what === "opening" && r.result === "speech") && audioLog.tts && audioLog.tts.what === "planetfall", null, { timeout: 5000 }).catch(async () => { throw new Error("clean opening " + JSON.stringify(await page.evaluate(() => [audioLog.requests, audioLog.tts]))); });
+      const cs = await page.evaluate(() => runScan({ download: false, sampleMs: 60 }));
+      if (cs.mode !== "clean" || !cs.checks.some((c) => c.category === "sound" && c.check === "speech") || !cs.checks.some((c) => c.check === "menu tones" && c.ok) || cs.sound_map.ok.tone !== 880) throw new Error("clean scan " + JSON.stringify(cs.checks));
       if (!/custom rules, 6 options on/.test(await page.textContent("#planetfall"))) throw new Error("planetfall options " + await page.textContent("#planetfall"));
       await page.click("#pfOk"); await inGame(page);
       const CUST = 543 ^ 1 ^ 4096;

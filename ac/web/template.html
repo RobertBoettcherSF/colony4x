@@ -144,6 +144,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="soundBtn"></button>
   <button id="autoBtn" aria-pressed="false"></button>
   <button id="debugBtn" data-i18n="debug"></button>
+  <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
   <span id="stamp">__STAMP__</span>
 </nav>
@@ -637,7 +638,18 @@ const L8 = {
     voices_old: "enregistré avant l'étape 7 : choisissez le zip à nouveau pour ajouter les voix",
     item1_note: "Étape 7 : l'écran des factions comme dans AC (Info/Citation, personnaliser, votre nom), voix de votre zip, citations parlées sans fichiers. L'atterrissage suit." },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k]);
+// Item 8 words: Scan.
+const L9 = {
+  en: { scan: "Scan", scan_running: "Scanning…", scan_done: "Scan: {a} ok, {b} failed", scan_speech: "Colony four X. Sound check.",
+    item1_note: "Item 8: Scan checks sounds, voices, portraits, your cached files and the setup, and saves a report. Leader voices, the Planetfall narration and varied menu sounds from your zip. Landing with your first units comes next." },
+  de: { scan: "Scan", scan_running: "Prüfe…", scan_done: "Scan: {a} ok, {b} Fehler", scan_speech: "Colony four X. Tonprüfung.",
+    item1_note: "Punkt 8: Scan prüft Töne, Stimmen, Porträts, deine gespeicherten Dateien und die Einstellungen und speichert einen Bericht. Anführerstimmen, die Planetfall-Erzählung und verschiedene Menütöne aus deiner ZIP. Die Landung mit den ersten Einheiten folgt." },
+  es: { scan: "Escanear", scan_running: "Comprobando…", scan_done: "Escaneo: {a} ok, {b} fallos", scan_speech: "Colony four X. Prueba de sonido.",
+    item1_note: "Punto 8: Escanear comprueba sonidos, voces, retratos, tus archivos guardados y la configuración, y guarda un informe. Voces, narración de Planetfall y sonidos de menú de tu zip. El aterrizaje llega después." },
+  fr: { scan: "Scan", scan_running: "Analyse…", scan_done: "Scan : {a} ok, {b} échecs", scan_speech: "Colony four X. Test du son.",
+    item1_note: "Étape 8 : Scan vérifie les sons, les voix, les portraits, vos fichiers enregistrés et la configuration, et enregistre un rapport. Voix des chefs, narration de Planetfall et sons de menu variés depuis votre zip. L'atterrissage suit." },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -826,7 +838,7 @@ async function zipReady() {
     names.facFiles.push(info);
     names.factions.push((info && info.formal) || (key ? titleCase(key) : ""));
   }
-  portraits = {}; audioLog.matched_voices = {}; audioLog.click = null; decoded = {};
+  portraits = {}; audioLog.matched_voices = {}; audioLog.sound_map = null; audioLog.opening = {}; decoded = {};
   smacNames = names;
   // Customize Rules labels from your own script.txt, if it has them.
   scriptRuleLabels = null;
@@ -1097,6 +1109,7 @@ function swapFaction(slot, f, who) {
   const r = ada.ac_flow_swap(slot, f);
   hlog("flow", who + " swap slot " + slot + " faction " + f + " result " + r + " lineup " + lineupNow().join(",") + " faction " + ada.ac_setup_get(8));
   saveSetup("swap"); renderFlow();
+  if (r === 0) { playEvent(SND.SELECT, "swap"); leaderVoice(f, "swapped in"); }
 }
 // Customize Your Faction (Change Name), bottom right as AC: the seven
 // fields; Restore Defaults, OK, Cancel. The words stay in this browser
@@ -1109,7 +1122,9 @@ function openNames() {
   custDlg.dataset.faction = String(f); fillCustomize(facNamesOf(f));
   if (custDlg.showModal) custDlg.showModal(); else custDlg.setAttribute("open", "");
   document.getElementById("cfName").focus();
+  menuSound(SCR.FACTIONS, FAC.NAME, 0);
 }
+custDlg.addEventListener("cancel", () => playEvent(SND.CLOSE, "customize esc"));
 function closeNames() { if (custDlg.close) custDlg.close(); else custDlg.removeAttribute("open"); }
 function setNames(f, names) {
   const bits = ada.ac_setup_get(17);
@@ -1123,10 +1138,10 @@ document.getElementById("cfOk").onclick = () => {
   let changed = false;
   for (const k in CF) { v[k] = document.getElementById(CF[k]).value.trim() || def[k] || ""; if (v[k] !== (def[k] || "")) changed = true; }
   v.gender = +document.getElementById("cfGender").value; if (v.gender !== (def.gender ? 1 : 0)) changed = true;
-  closeNames(); setNames(f, changed ? v : null);
+  closeNames(); playEvent(SND.OK, "customize ok"); setNames(f, changed ? v : null);
 };
-document.getElementById("cfReset").onclick = () => fillCustomize(defaultNames(+custDlg.dataset.faction));
-document.getElementById("cfCancel").onclick = closeNames;
+document.getElementById("cfReset").onclick = () => { playEvent(SND.TOGGLE, "restore defaults"); fillCustomize(defaultNames(+custDlg.dataset.faction)); };
+document.getElementById("cfCancel").onclick = () => { playEvent(SND.CLOSE, "customize cancel"); closeNames(); };
 // Enter Your Name (screen 13): Name (Male/Female), Change Gender, OK, Cancel.
 function renderName() {
   const f = ada.ac_setup_get(8), g = ada.ac_setup_get(18), inp = document.getElementById("playerName");
@@ -1151,79 +1166,148 @@ function commitName() {
 }
 for (const b of document.querySelectorAll("#nameWin button[data-item]")) b.onclick = () => choose(+b.dataset.item, "click");
 
-// ---------- audio (item 7) ----------
+// ---------- audio (items 7 and 8) ----------
 // SMAC mode: sounds from your own zip, found by looking at its file list
-// at run time (no fixed file names): a faction's voice is a .mp3/.wav whose
+// at run time (no fixed file names). A faction's voice is a .mp3/.wav whose
 // name is the faction's key from your alphax.txt (#FACTIONS), preferably in
-// a "voices" folder; menu clicks use the first .wav in an "fx" folder whose
-// name says click/button/menu/select. What was matched is in the F9 report.
-// Original-name mode: the browser's own speech reads our quotes, in a male
-// or female English voice to match the leader when one is available.
-// Everything honours the Sound switch.
-const audioLog = { matched_voices: {}, click: null, plays: [], tts: null };
-let voiceSrc = null, decoded = {};
+// a "voices" folder; the Planetfall narration is a voices file whose name
+// starts with "opening" and ends in m or f (by the leader's gender). Menu
+// sounds: AC.Setup.Sound_Of names the event of each step (click, OK,
+// cancel, toggle, select, open, close); each event takes the fx .wav whose
+// name fits it best (generic words only, below), else a soft tone.
+// Original-name mode: the browser's own speech reads our quotes and the
+// Planetfall text, in a male or female English voice to match the leader.
+// Everything honours the Sound switch, and every attempt is logged for F9.
+const SND = { NONE: 0, CLICK: 1, OK: 2, CANCEL: 3, TOGGLE: 4, SELECT: 5, OPEN: 6, CLOSE: 7 };
+const SND_NAMES = ["none", "click", "ok", "cancel", "toggle", "select", "open", "close"];
+const SND_TONE = [0, 660, 880, 330, 520, 600, 740, 440];
+// Tried in this order of events; within an event pattern by pattern; the
+// shortest matching name wins, and a file another event already took is
+// passed over while an unused one fits.
+const SND_MATCH = [
+  ["ok", [/^ok\b/, /\bok\b|okay|confirm|accept/]],
+  ["cancel", [/cancel/, /menu.?out\b/, /\bback\b|close|\bout\b/]],
+  ["toggle", [/switch|toggle/, /change|option/]],
+  ["open", [/menu.?up\b/, /open|window/]],
+  ["close", [/menu.?down\b/, /close|\bdown\b/]],
+  ["select", [/select|choose|pick/, /^data\b|blip|bleep|pop/]],
+  ["click", [/click/, /button/, /menu/, /select/]],
+];
+const audioLog = { matched_voices: {}, sound_map: null, opening: {}, plays: [], requests: [], tts: null };
+let voiceSrc = null, voiceEl = null, decoded = {};
+function logPlay(p) { audioLog.plays.push(p); if (audioLog.plays.length > 40) audioLog.plays.shift(); }
+function logRequest(r) { audioLog.requests.push(r); if (audioLog.requests.length > 40) audioLog.requests.shift(); hlog("audio", r.what + ": " + (r.file || "-") + " " + r.result); }
 function stopVoices() {
   if (voiceSrc) { try { voiceSrc.stop(); } catch (e) { /* already stopped */ } voiceSrc = null; }
   if (window.speechSynthesis) speechSynthesis.cancel();
 }
 const baseName = (k) => k.split("/").pop().replace(/\.[^.]+$/, "").toLowerCase();
+const inVoices = (k) => /(^|\/)voices\//i.test(k);
+const byMp3 = (a, b) => (/\.mp3$/i.test(a.key) ? 0 : 1) - (/\.mp3$/i.test(b.key) ? 0 : 1);
 function voiceFile(i) {
   const key = smacNames && smacNames.keys && smacNames.keys[i];
-  if (!key || !zipIndex) return null;
-  if (audioLog.matched_voices[i] !== undefined) return audioLog.matched_voices[i].file ? zipIndex.find((e) => e.key === audioLog.matched_voices[i].file) || null : null;
+  if (!key || !zipIndex) { audioLog.matched_voices[i] = { key: key || null, file: null, how: !zipIndex ? "no zip" : "no faction key from alphax.txt" }; return null; }
+  if (audioLog.matched_voices[i] !== undefined && audioLog.matched_voices[i].key === key) return audioLog.matched_voices[i].file ? zipIndex.find((e) => e.key === audioLog.matched_voices[i].file) || null : null;
   const k = key.toLowerCase(), audioOf = zipIndex.filter((e) => /\.(mp3|wav)$/i.test(e.key));
-  const steps = [["voices folder, same name", (e) => /(^|\/)voices\//i.test(e.key) && baseName(e.key) === k],
+  const steps = [["voices folder, same name", (e) => inVoices(e.key) && baseName(e.key) === k],
                  ["same name, any folder", (e) => baseName(e.key) === k],
-                 ["voices folder, name starts with the key", (e) => /(^|\/)voices\//i.test(e.key) && baseName(e.key).startsWith(k)]];
+                 ["voices folder, name starts with the key", (e) => inVoices(e.key) && baseName(e.key).startsWith(k)]];
   for (const [how, test] of steps) {
-    const hit = audioOf.filter(test).sort((a, b) => (/\.mp3$/i.test(a.key) ? 0 : 1) - (/\.mp3$/i.test(b.key) ? 0 : 1))[0];
+    const hit = audioOf.filter(test).sort(byMp3)[0];
     if (hit) { audioLog.matched_voices[i] = { key, file: hit.key, how }; hlog("audio", "voice for " + key + ": " + hit.key + " (" + how + ")"); return hit; }
   }
   audioLog.matched_voices[i] = { key, file: null, how: "nothing matched" + (zipInfo && zipInfo.cache_version === 2 ? " (saved before item 7: pick the zip again)" : "") };
   hlog("audio", "voice for " + key + ": nothing matched");
   return null;
 }
-function clickFile() {
+function openingFile(g) {
   if (!zipIndex) return null;
-  if (audioLog.click) return audioLog.click.file ? zipIndex.find((e) => e.key === audioLog.click.file) || null : null;
-  const fx = zipIndex.filter((e) => /(^|\/)fx\/[^/]+\.wav$/i.test(e.key));
-  for (const re of [/click/i, /button/i, /menu/i, /select/i]) {
-    const hit = fx.find((e) => re.test(baseName(e.key)));
-    if (hit) { audioLog.click = { file: hit.key, how: "fx .wav named like " + re.source, candidates: fx.length }; hlog("audio", "menu sound: " + hit.key); return hit; }
-  }
-  audioLog.click = { file: null, how: "no fx .wav named click/button/menu/select (" + fx.length + " fx files); soft tone instead", candidates: fx.length };
-  hlog("audio", audioLog.click.how);
-  return null;
+  const want = g === 1 ? "f" : "m";
+  if (audioLog.opening[want] !== undefined) return audioLog.opening[want].file ? zipIndex.find((e) => e.key === audioLog.opening[want].file) || null : null;
+  const all = zipIndex.filter((e) => inVoices(e.key) && /\.(mp3|wav)$/i.test(e.key) && /^opening/.test(baseName(e.key))).sort(byMp3);
+  const hit = all.find((e) => baseName(e.key).endsWith(want)) || all[0] || null;
+  audioLog.opening[want] = { file: hit ? hit.key : null, how: hit ? (baseName(hit.key).endsWith(want) ? "voices/opening…" + want : "voices/opening…, other gender") : "no voices file named opening…" };
+  return hit;
 }
-async function playEntry(e, kind) {
+function soundMap() {
+  if (audioLog.sound_map) return audioLog.sound_map;
+  const fx = zipIndex ? zipIndex.filter((e) => /(^|\/)fx\/[^/]+\.wav$/i.test(e.key)) : [];
+  const map = { candidates: fx.length }, used = new Set();
+  for (const [ev, pats] of SND_MATCH) {
+    let pick = null, how = null;
+    for (const re of pats) {
+      const hits = fx.filter((e) => re.test(baseName(e.key))).sort((a, b) => baseName(a.key).length - baseName(b.key).length || (a.key < b.key ? -1 : 1));
+      const free = hits.find((e) => !used.has(e.key));
+      if (free) { pick = free; how = "named like " + re.source; break; }
+      if (!pick && hits.length) { pick = hits[0]; how = "named like " + re.source + " (shared)"; }
+    }
+    if (pick) used.add(pick.key);
+    map[ev] = pick ? { file: pick.key, how } : { file: null, how: "no fx .wav fits; soft tone" };
+  }
+  audioLog.sound_map = map;
+  hlog("audio", "menu sounds: " + SND_MATCH.map(([ev]) => ev + "=" + (map[ev].file || "tone")).join(", "));
+  return map;
+}
+async function decodeEntry(e) {
+  if (!decoded[e.key]) { const d = await readEntry(await sourceFor(e), e); decoded[e.key] = await audio.decodeAudioData(d.slice().buffer); }
+  return decoded[e.key];
+}
+async function playEntry(e, kind, maxSec) {
   unlockAudio();
-  if (!audio || !soundOn) return false;
-  if (audio.state === "suspended") { try { await audio.resume(); } catch (err) { /* ignored */ } }
+  if (!audio) { logPlay({ kind, file: e.key, ok: false, error: "no Web Audio in this browser" }); return false; }
+  if (!soundOn) { logPlay({ kind, file: e.key, ok: false, error: "sound off" }); return false; }
+  if (audio.state === "suspended") { try { await audio.resume(); } catch (err) { /* reported below */ } }
   try {
-    if (!decoded[e.key]) { const d = await readEntry(await sourceFor(e), e); decoded[e.key] = await audio.decodeAudioData(d.slice().buffer); }
+    const buf = await decodeEntry(e);
     if (!soundOn) return false;
-    const src = audio.createBufferSource(), g = audio.createGain(); g.gain.value = kind === "voice" ? 0.9 : 0.5;
-    src.buffer = decoded[e.key]; src.connect(g).connect(audio.destination); src.start();
-    if (kind === "voice") voiceSrc = src;
-    audioLog.plays.push({ kind, file: e.key, ok: true }); if (audioLog.plays.length > 40) audioLog.plays.shift();
+    if (audio.state !== "running") throw new Error("audio context " + audio.state + " (the browser blocks sound until a click)");
+    const src = audio.createBufferSource(), g = audio.createGain(); g.gain.value = kind === "voice" || kind === "opening" ? 0.9 : 0.5;
+    src.buffer = buf; src.connect(g).connect(audio.destination);
+    if (maxSec) src.start(0, 0, Math.min(maxSec, buf.duration)); else src.start();
+    if (kind === "voice" || kind === "opening") voiceSrc = src;
+    logPlay({ kind, file: e.key, ok: true, seconds: Math.round(buf.duration * 10) / 10 });
     return true;
   } catch (err) {
-    audioLog.plays.push({ kind, file: e.key, ok: false, error: String(err) }); hlog("audio", e.key + ": " + err);
+    logPlay({ kind, file: e.key, ok: false, error: String(err && (err.message || err.name) || err) }); hlog("audio", e.key + ": " + err);
     return false;
   }
 }
-function menuSound(scr, i) {
-  if (!soundOn) return;
-  const e = curMode() === "ac" ? clickFile() : null;
-  if (e) playEntry(e, "click"); else blip(scr === SCR.FACTIONS && i >= FAC.SLOT0 ? 520 : 660);
+function playEvent(ev, why) {
+  if (!soundOn || !(ev > 0)) return;
+  const name = SND_NAMES[ev] || "click", m = curMode() === "ac" ? soundMap()[name] : null;
+  const e = m && m.file ? zipIndex.find((x) => x.key === m.file) : null;
+  if (e) playEntry(e, name); else { unlockAudio(); blip(SND_TONE[ev] || 660); logPlay({ kind: name, file: null, ok: true, tone: SND_TONE[ev] || 660, why }); }
 }
-function leaderVoice(f, changed) {
+function menuSound(scr, i, r) { playEvent(ada.ac_flow_sound(scr, i, r === undefined ? 0 : r), scr + ":" + i); }
+function leaderVoice(f, why) {
   stopVoices();
-  if (!soundOn) return;
-  if (curMode() === "ac") { const e = voiceFile(f); if (e) playEntry(e, "voice"); return; }
-  speakQuote(f);
+  const req = { what: "leader voice", faction: f, why, mode: curMode() };
+  if (!soundOn) { logRequest(Object.assign(req, { file: null, result: "sound off" })); return; }
+  if (curMode() === "ac") {
+    const e = voiceFile(f);
+    if (!e) { logRequest(Object.assign(req, { file: null, result: "no file: " + (audioLog.matched_voices[f] ? audioLog.matched_voices[f].how : "-") })); return; }
+    logRequest(Object.assign(req, { file: e.key, result: "playing" }));
+    playEntry(e, "voice").then((ok) => { req.result = ok ? "played" : "failed: " + (audioLog.plays[audioLog.plays.length - 1] || {}).error; });
+    return;
+  }
+  logRequest(Object.assign(req, { file: null, result: "speech" }));
+  speakText(facQuote(f).replace(/\n—\s*/g, ". "), facNamesOf(f).gender ? 1 : 0, "quote " + f);
 }
-// Browser speech for our own quotes. Voice names that say male or female,
+function openingVoice(why) {
+  stopVoices();
+  const g = ada.ac_setup_get(18), req = { what: "opening", gender: g, why, mode: curMode() };
+  if (!soundOn) { logRequest(Object.assign(req, { file: null, result: "sound off" })); return; }
+  if (curMode() === "ac") {
+    const e = openingFile(g);
+    if (!e) { logRequest(Object.assign(req, { file: null, result: "no file: " + audioLog.opening[g === 1 ? "f" : "m"].how })); return; }
+    logRequest(Object.assign(req, { file: e.key, result: "playing" }));
+    playEntry(e, "opening").then((ok) => { req.result = ok ? "played" : "failed: " + (audioLog.plays[audioLog.plays.length - 1] || {}).error; });
+    return;
+  }
+  logRequest(Object.assign(req, { file: null, result: "speech" }));
+  speakText(document.getElementById("pfText").textContent, g, "planetfall");
+}
+// Browser speech for our own texts. Voice names that say male or female,
 // or are common first names, decide; otherwise the first English voice.
 const FEMALE_VOICE = /female|woman|samantha|victoria|karen|zira|susan|hazel|moira|tessa|fiona|serena|allison|ava|kate|libby|sonia|jenny|aria|emma|amy|joanna|salli|kimberly|ivy|kendra|veena|catherine|nicky|martha|linda|heather|natasha|clara|sara|anna|zoe|eva/i;
 const MALE_VOICE = /(^|[^e])male|\bman\b|daniel|david|alex\b|fred|george|mark|oliver|arthur|thomas|tom\b|aaron|james|ryan|guy|brian|matthew|joey|justin|russell|rishi|gordon|lee\b|ralph|bruce|albert|eric|liam|william|christopher|roger/i;
@@ -1234,24 +1318,164 @@ function pickVoice(gender) {
   const want = gender === 1 ? FEMALE_VOICE : MALE_VOICE, avoid = gender === 1 ? MALE_VOICE : FEMALE_VOICE;
   return en.find((v) => want.test(v.name) && !(gender === 0 && FEMALE_VOICE.test(v.name))) || en.find((v) => !avoid.test(v.name)) || en[0];
 }
-function speakQuote(f) {
-  const g = facNamesOf(f).gender ? 1 : 0;
-  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function") { audioLog.tts = { voice: null, wanted: g ? "female" : "male", why: "no speech in this browser" }; return; }
-  const v = pickVoice(g), text = facQuote(f).replace(/\n—\s*/g, ". ");
-  audioLog.tts = { voice: v ? v.name : null, lang: v ? v.lang : null, wanted: g ? "female" : "male",
-    matched: v ? (FEMALE_VOICE.test(v.name) ? "female" : MALE_VOICE.test(v.name) ? "male" : "unknown") : "none", voices: speechSynthesis.getVoices().length, faction: f };
-  hlog("audio", "speech: " + (v ? v.name + " (" + v.lang + ")" : "no English voice, browser default") + " for faction " + f);
-  try { const u = new SpeechSynthesisUtterance(text); if (v) u.voice = v; u.lang = v ? v.lang : "en-US"; u.rate = 0.95; u.pitch = g ? 1.05 : 0.9; speechSynthesis.speak(u); }
-  catch (err) { audioLog.tts.error = String(err); }
+// Speaks text; resolves with "start", "end", "error: …" or "timeout".
+function speakText(text, g, what, waitMs) {
+  if (!window.speechSynthesis || typeof SpeechSynthesisUtterance !== "function") { audioLog.tts = { voice: null, wanted: g ? "female" : "male", why: "no speech in this browser", what }; return Promise.resolve("no speech"); }
+  const v = pickVoice(g);
+  audioLog.tts = { voice: v ? v.name : null, lang: v ? v.lang : null, wanted: g ? "female" : "male", what,
+    matched: v ? (FEMALE_VOICE.test(v.name) ? "female" : MALE_VOICE.test(v.name) ? "male" : "unknown") : "none", voices: speechSynthesis.getVoices().length };
+  hlog("audio", "speech: " + (v ? v.name + " (" + v.lang + ")" : "no English voice, browser default") + " for " + what);
+  return new Promise((res) => {
+    let done = false; const fin = (x) => { if (!done) { done = true; audioLog.tts.result = x; res(x); } };
+    try {
+      const u = new SpeechSynthesisUtterance(text); if (v) u.voice = v; u.lang = v ? v.lang : "en-US"; u.rate = 0.95; u.pitch = g ? 1.05 : 0.9;
+      u.onstart = () => fin("start"); u.onend = () => fin("end"); u.onerror = (e) => fin("error: " + (e.error || "unknown"));
+      speechSynthesis.speak(u);
+    } catch (err) { audioLog.tts.error = String(err); fin("error: " + err); }
+    setTimeout(() => fin("timeout"), waitMs || 4000);
+  });
 }
 if (window.speechSynthesis && speechSynthesis.addEventListener) speechSynthesis.addEventListener("voiceschanged", () => hlog("audio", "speech voices: " + speechSynthesis.getVoices().length));
 function audioReport() {
-  return { sound: soundOn, mode: curMode(), audio_context: !!audio, inventory: zipInfo ? zipInfo.audio_inventory || audioInventory(zipIndex || []) : null,
+  return { sound: soundOn, mode: curMode(), audio_context: audio ? audio.state : null, inventory: zipInfo ? zipInfo.audio_inventory || audioInventory(zipIndex || []) : null,
     inventory_from: zipInfo && zipInfo.audio_inventory ? "zip" : "cached files only", cache_version: zipInfo ? zipInfo.cache_version || null : null,
     cached_voices: zipIndex ? zipIndex.filter((e) => VOICE_KEEP.test(e.key)).map((e) => e.key) : [],
-    matched_voices: audioLog.matched_voices, click: audioLog.click, plays: audioLog.plays.slice(-20), tts: audioLog.tts,
+    matched_voices: audioLog.matched_voices, opening: audioLog.opening, sound_map: curMode() === "ac" && zipIndex ? soundMap() : null,
+    requests: audioLog.requests.slice(-20), plays: audioLog.plays.slice(-20), tts: audioLog.tts,
     speech_voices: window.speechSynthesis ? speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).map((v) => v.name).slice(0, 30) : null };
 }
+// ---------- Scan (item 8) ----------
+// One click checks what the page needs and plays a short sample of every
+// sound kind: menu events, leader voice, opening narration (SMAC mode) or
+// browser speech (original-name mode). It checks the portraits, faction
+// files, the cached copy of your zip (each needed file really in IndexedDB,
+// its bytes, its CRC), the saved setup, and that each sound decodes and
+// plays (Web Audio and the browser's audio element, autoplay rules). It
+// writes colony4x-scan-<stamp>.json, like F9: numbers, file names and
+// reasons only, never file contents.
+let scanning = false;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+async function runScan(opts) {
+  if (scanning || !ada) return null;
+  scanning = true; const btn = document.getElementById("scanBtn"); btn.textContent = t("scan_running"); btn.disabled = true;
+  const o = Object.assign({ sampleMs: 700, voiceMs: 1800, download: true }, opts || {});
+  const checks = [], T = performance.now();
+  const add = (category, check, ok, reason, extra) => { checks.push(Object.assign({ category, check, ok: !!ok, reason }, extra || {})); };
+  try {
+    const mode = curMode();
+    unlockAudio();
+    if (audio && audio.state === "suspended") { try { await audio.resume(); } catch (e) { /* reported */ } }
+    add("audio", "web audio", !!audio, audio ? "AudioContext " + audio.state + ", " + audio.sampleRate + " Hz" : "no Web Audio in this browser");
+    add("audio", "audio unlocked", audio && audio.state === "running", audio ? (audio.state === "running" ? "running" : "state " + audio.state + ": the browser blocks sound until a click on the page") : "-");
+    if (navigator.getAutoplayPolicy) { const p = navigator.getAutoplayPolicy("audiocontext"); add("audio", "autoplay policy", p === "allowed", "audiocontext: " + p + ", mediaelement: " + navigator.getAutoplayPolicy("mediaelement")); }
+    add("audio", "sound switch", soundOn, soundOn ? "on" : "off: sounds are decoded and checked but not played");
+    add("files", "mode", true, mode === "ac" ? "SMAC mode: your files" : "original-name mode" + (zipUsable() ? " (zip present, original names chosen)" : ": no zip picked"));
+    // Cached copy of the zip.
+    let idbKeys = null;
+    try { idbKeys = await idbDo("files", (st) => st.count()); } catch (e) { add("cache", "IndexedDB", false, String(e)); }
+    if (zipIndex) {
+      const info = zipInfo || {};
+      add("cache", "cache record", info.cached !== false && !!info.cache_version, "version " + (info.cache_version || "-") + ", set " + (info.cached_set || "-") + ", " + (info.cached_bytes || 0) + " bytes" + (info.from_cache ? ", loaded from the cache" : ", zip picked in this session"));
+      add("cache", "cache version", info.cache_version === CACHE_VERSION, info.cache_version === CACHE_VERSION ? "current (" + CACHE_VERSION + ")" : "version " + info.cache_version + ": pick the zip again");
+      if (idbKeys !== null) add("cache", "files in IndexedDB", info.cached === false ? false : idbKeys >= (info.cached_files || (info.from_cache ? zipIndex.length : 1)), idbKeys + " stored, index lists " + (info.cached_files || zipIndex.length));
+    } else add("cache", "zip", mode !== "ac", "no zip: original-name mode" + (idbKeys ? ", " + idbKeys + " files still stored" : ""));
+    // Needed files: each one in the index, in IndexedDB, and readable.
+    const needed = [];
+    if (zipIndex) {
+      const keys = (smacNames && smacNames.keys) || [];
+      needed.push(["rules", "alphax.txt"]);
+      keys.forEach((k, i) => { if (!k) return; const lk = k.toLowerCase(); needed.push(["faction file", lk + ".txt", i], ["portrait file", lk + ".pcx", i]); const v = voiceFile(i); needed.push(["leader voice", v ? v.key : "voices/" + lk + ".mp3", i]); });
+      for (const g of [0, 1]) { const e = openingFile(g); needed.push(["opening " + (g ? "female" : "male"), e ? e.key : "voices/opening" + (g ? "f" : "m") + ".mp3"]); }
+      const sm = soundMap(); for (const [ev] of SND_MATCH) if (sm[ev].file) needed.push(["sound " + ev, sm[ev].file]);
+      for (const [what, key, i] of needed) {
+        const e = zipIndex.find((x) => x.key === key), extra = { file: key };
+        if (i !== undefined) extra.faction = i;
+        if (!e) { add("files", what, false, "not in the zip index", extra); continue; }
+        let stored = null;
+        if (zipBlob === cachedSource || idbKeys) { try { const b = await idbDo("files", (st) => st.get(key)); stored = b ? b.byteLength : 0; } catch (err) { stored = -1; } }
+        extra.bytes = e.usize; extra.cached_bytes = stored;
+        let ok = true, why = "";
+        if (stored === 0) { ok = zipBlob !== cachedSource; why = "not in IndexedDB" + (ok ? " (read from the zip in this session)" : ""); }
+        try { await readEntry(await sourceFor(e), e); why = (why ? why + "; " : "") + "reads, CRC ok"; } catch (err) { ok = false; why = (why ? why + "; " : "") + String(err.message || err); }
+        add("files", what, ok, why, extra);
+      }
+    }
+    // Faction files and portraits of the seven.
+    const lineup = lineupNow();
+    if (mode === "ac") {
+      const ff = (smacNames && smacNames.facFiles) || [];
+      add("factions", "faction files", ff.filter(Boolean).length === 14, ff.filter(Boolean).length + " of 14 read" + (ff.some((f) => f && f.warnings) ? ", warnings in " + ff.filter((f) => f && f.warnings).map((f) => f.file).join(", ") : ", 0 warnings"));
+      for (const i of lineup) { const p = await loadPortraits(i); add("factions", "portrait", !!p, p ? (p.file + (p.big ? ", big and small" : ", small only")) : "no portrait rows found", { faction: i }); }
+    } else add("factions", "portraits", true, "drawn emblems (no files needed)");
+    // Saved setup.
+    let saved = null; try { saved = JSON.parse(localStorage.getItem("ac.setup") || "null"); } catch (e) { saved = "unreadable"; }
+    const cur = readSetup();
+    if (!saved || saved === "unreadable") add("setup", "saved setup", false, saved ? "ac.setup is not JSON" : "nothing saved yet (first start)");
+    else { const diff = SETUP_FIELDS.filter((f) => saved[f] !== cur[f]); add("setup", "saved = current", !diff.length, diff.length ? "differs in " + diff.map((f) => f + " " + saved[f] + "/" + cur[f]).join(", ") : "all " + SETUP_FIELDS.length + " fields match"); }
+    add("setup", "lineup", new Set(lineup).size === 7 && lineup.includes(cur.faction), "seven " + lineup.join(",") + ", player " + cur.faction);
+    add("setup", "valid", ada.ac_setup_valid(flowCaps()) === 1, "AC.Setup.Valid_Setup with caps " + flowCaps());
+    add("setup", "player name", !playerSaved.name || playerSaved.faction === cur.faction || cur.own_name === 0, playerSaved.name ? "typed name for faction " + playerSaved.faction + ", own_name " + cur.own_name : "the leader's own name");
+    // Sound samples, one per kind.
+    const sample = async (what, e, ms) => {
+      if (!e) return;
+      const extra = { file: e.key };
+      if (!audio) { add("sound", what, false, "no Web Audio", extra); return; }
+      try { const b = await decodeEntry(e); extra.seconds = Math.round(b.duration * 10) / 10; } catch (err) { add("sound", what, false, "decode failed: " + (err.message || err.name || err), extra); return; }
+      if (!soundOn) { add("sound", what, true, "decodes; not played (sound off)", extra); return; }
+      const ok = await playEntry(e, "scan", ms / 1000);
+      add("sound", what, ok, ok ? "decodes and plays (" + ms + " ms sample)" : "plays: " + ((audioLog.plays[audioLog.plays.length - 1] || {}).error || "failed"), extra);
+      await sleep(ms + 120);
+    };
+    if (mode === "ac" && zipIndex) {
+      const sm = soundMap();
+      for (const [ev] of SND_MATCH) { if (sm[ev].file) await sample("menu " + ev, zipIndex.find((x) => x.key === sm[ev].file), o.sampleMs); else add("sound", "menu " + ev, true, "no fitting fx file: soft tone"); }
+      const f = cur.faction, v = voiceFile(f);
+      if (v) await sample("leader voice", v, o.voiceMs); else add("sound", "leader voice", false, "no file: " + (audioLog.matched_voices[f] ? audioLog.matched_voices[f].how : "-"), { faction: f });
+      const op = openingFile(cur.gender);
+      if (op) await sample("opening narration", op, o.voiceMs); else add("sound", "opening narration", false, "no file: " + audioLog.opening[cur.gender === 1 ? "f" : "m"].how);
+      // The browser's audio element: its play() promise tells whether autoplay rules allow sound.
+      const me = v || op;
+      if (me) {
+        let url = null;
+        try {
+          const d = await readEntry(await sourceFor(me), me); url = URL.createObjectURL(new Blob([d], { type: /\.mp3$/i.test(me.key) ? "audio/mpeg" : "audio/wav" }));
+          const el = new Audio(url); el.volume = soundOn ? 0.6 : 0;
+          await el.play(); await sleep(300); el.pause();
+          add("sound", "audio element", true, "play() allowed" + (soundOn ? "" : " (silent: sound off)"), { file: me.key });
+        } catch (err) { add("sound", "audio element", false, (err.name || "") + ": " + (err.message || err) + (err.name === "NotAllowedError" ? " (autoplay policy)" : ""), { file: me.key }); }
+        if (url) URL.revokeObjectURL(url);
+      }
+    } else {
+      for (const ev of [SND.CLICK, SND.OK, SND.CANCEL, SND.TOGGLE]) { if (soundOn) { unlockAudio(); blip(SND_TONE[ev]); await sleep(220); } }
+      add("sound", "menu tones", !!audio, audio ? (soundOn ? "4 soft tones played" : "not played (sound off)") : "no Web Audio");
+      if (!soundOn) add("sound", "speech", true, "not spoken (sound off)");
+      else {
+        const g = facNamesOf(cur.faction).gender ? 1 : 0, r = await speakText(t("scan_speech"), g, "scan", 4000);
+        add("sound", "speech", r === "start" || r === "end", r + (audioLog.tts && audioLog.tts.voice ? ", voice " + audioLog.tts.voice + " (" + audioLog.tts.matched + ", wanted " + audioLog.tts.wanted + ")" : ", no English voice"));
+        speechSynthesis.cancel();
+      }
+    }
+    const passed = checks.filter((c) => c.ok).length, failed = checks.length - passed;
+    const out = { format: "colony4x-scan", schema_version: 1, stamp: STAMP, at: new Date().toISOString(), mode, sound: soundOn, ms: Math.round(performance.now() - T), passed, failed,
+      failures: checks.filter((c) => !c.ok).map((c) => c.category + "/" + c.check + ": " + c.reason),
+      sound_map: mode === "ac" && zipIndex ? Object.fromEntries(SND_MATCH.map(([ev]) => [ev, soundMap()[ev]])) : Object.fromEntries(SND_NAMES.slice(1).map((n, k) => [n, { tone: SND_TONE[k + 1] }])),
+      checks, audio: audioReport(), environment: { ua: navigator.userAgent, lang: navigator.language } };
+    hlog("scan", passed + " passed, " + failed + " failed");
+    lastScan = out;
+    if (o.download) {
+      const name = "colony4x-scan-" + STAMP.replace(/[^0-9a-zA-Z.+-]+/g, "_") + ".json";
+      const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(out, null, 1)], { type: "application/json" })); a.download = name;
+      document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+      hlog("scan", "downloaded " + name);
+    }
+    btn.textContent = t("scan_done", { a: passed, b: failed }); btn.title = out.failures.join("\n") || "all passed";
+    return out;
+  } catch (err) {
+    hlog("scan", "stopped: " + err); btn.textContent = t("scan"); return { error: String(err), checks };
+  } finally { scanning = false; btn.disabled = false; }
+}
+let lastScan = null;
+document.getElementById("scanBtn").onclick = () => runScan();
 document.getElementById("playerName").addEventListener("keydown", (e) => { if (e.key === "Enter") { e.preventDefault(); choose(0, "key"); } });
 function saveSetup(why) {
   if (!ada) return;
@@ -1393,9 +1617,13 @@ async function choose(i, who) {
   if (scr === SCR.NAME && i === 0) commitName();
   const before = ada.ac_setup_get(8);
   const r = ada.ac_flow_choose(caps, i), quick = ada.ac_flow_quick();
-  if (r === 0) menuSound(scr, i);
-  if (scr === SCR.FACTIONS && ada.ac_flow_screen() === SCR.NAME) enterName();
-  if (scr === SCR.FACTIONS && i >= FAC.SLOT0 && r === 0) leaderVoice(ada.ac_setup_get(8), before !== ada.ac_setup_get(8));
+  const next = ada.ac_flow_screen();
+  menuSound(scr, i, r);
+  if (scr === SCR.FACTIONS && next === SCR.NAME) enterName();
+  // Voices (item 8): the leader speaks when Choose Your Factions opens and
+  // whenever a faction is picked; Planetfall plays the opening narration.
+  if (r === 0 && next === SCR.FACTIONS && (scr === SCR.FACTIONS ? i >= FAC.SLOT0 || i === FAC.RANDOM : scr !== SCR.NAME)) leaderVoice(ada.ac_setup_get(8), scr === SCR.FACTIONS ? (before !== ada.ac_setup_get(8) ? "picked" : "picked again") : "screen opened");
+  if (r === 0 && next === SCR.PLANETFALL && scr !== SCR.PLANETFALL) setTimeout(() => openingVoice("planetfall"), 0);
   hlog("flow", who + " screen " + scr + " item " + i + " result " + r + " next " + ada.ac_flow_screen() + (quick ? " quick" : ""));
   if (r === 3) { setAuto(false); location.href = new URL("../", location.href).href; return; }
   if (ada.ac_flow_screen() === SCR.GAME) { await startPlay(quick); return; }
@@ -1405,7 +1633,9 @@ async function choose(i, who) {
 function back() {
   if (!ada || entering) return;
   const scr = ada.ac_flow_screen(); if (scr === SCR.TITLE || scr === SCR.GAME) return;
-  ada.ac_flow_back(); hlog("flow", "back from " + scr + " to " + ada.ac_flow_screen()); renderFlow();
+  ada.ac_flow_back(); menuSound(scr, -2, 0);
+  if (scr === SCR.PLANETFALL) stopVoices();
+  hlog("flow", "back from " + scr + " to " + ada.ac_flow_screen()); renderFlow();
 }
 document.getElementById("menuBack").onclick = back;
 document.getElementById("pfOk").onclick = () => choose(0, "click");

@@ -68,7 +68,7 @@ Rules picks are kept even if you leave before starting), and F9 shows the
 mode and rule options on screen. Faction strengths and weaknesses are read
 and shown, and take effect in a later item.
 
-**Item 7 (this build):** the faction Info box now reads as the original
+**Item 7:** the faction Info box now reads as the original
 (Leader, Background, Agenda, Tech, then strengths and weaknesses), and the
 button toggles between Info and Quote. Change Name opens Customize Your
 Faction (name, formal name, noun, adjective, title, description, gender;
@@ -78,6 +78,15 @@ Planetfall. With your zip, picking a leader plays that leader's voice line
 if your files have one, and menu clicks use a click sound from `fx/`
 (pick the zip once more so the cache keeps the voices). Without it, the
 browser's own speech voice reads our quotes. The Sound button mutes all of it.
+
+**Item 8 (this build):** a Scan button below Debug checks sounds, voices,
+portraits, your faction files, the cached copy of your zip and the saved
+setup, plays a short sample of each sound, and saves
+`colony4x-scan-<version>.json` with a pass/fail and reason per check. The
+selected leader now speaks when Choose Your Factions opens and on every
+pick; Planetfall plays the opening narration (male or female by your
+leader); menu sounds differ for OK, Cancel, option toggles, faction picks
+and opening windows, chosen from the names of your own sound files.
 
 ## Your SMAC files
 

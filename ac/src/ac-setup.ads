@@ -109,6 +109,20 @@ package AC.Setup with Pure is
    Female : constant := 1;
    subtype Gender is Integer range Male .. Female;
 
+   --  Sounds (item 8): the event a menu step makes. The host plays a
+   --  sound for each event, found by name among the player's own sound
+   --  files (or a soft tone); the words stay with the host.
+   Snd_None   : constant := 0;   --  nothing happened (greyed or bad item)
+   Snd_Click  : constant := 1;   --  an ordinary menu choice
+   Snd_OK     : constant := 2;   --  OK, Play Selected Faction, Planetfall
+   Snd_Cancel : constant := 3;   --  Cancel and Esc
+   Snd_Toggle : constant := 4;   --  an option switched (rules, Info, gender)
+   Snd_Select : constant := 5;   --  a faction picked (also Play Random)
+   Snd_Open   : constant := 6;   --  a window opens (Customize, Change Name)
+   Snd_Close  : constant := 7;   --  a host window closes
+   subtype Sound_Event is Integer range Snd_None .. Snd_Close;
+   Item_Back : constant := -2;   --  Esc, as the flow scripts write it
+
    subtype Size_Kind is Integer range 0 .. 4;
    subtype Setting is Integer range 0 .. 2;
    subtype Difficulty_Level is Integer range 0 .. 5;  --  easiest .. hardest
@@ -234,6 +248,32 @@ package AC.Setup with Pure is
 
    --  The leader's gender of a faction (from the built-in faction numbers).
    function Leader_Gender_Of (F : Faction_Id) return Gender;
+
+   --  The sound event of a step: screen S before the step, item I (or
+   --  Item_Back for Esc) and the result of Choose or Back.
+   function Sound_Of (S : Screen; I : Integer; R : Integer) return Sound_Event is
+     (if I = Item_Back then (if R = R_Next then Snd_Cancel else Snd_None)
+      elsif R /= R_Next then Snd_None
+      else
+        (case S is
+            when Scr_Factions =>
+              (case I is
+                  when Fac_OK | Fac_Selected => Snd_OK,
+                  when Fac_Cancel => Snd_Cancel,
+                  when Fac_Info => Snd_Toggle,
+                  when Fac_Name => Snd_Open,
+                  when others => Snd_Select),
+            when Scr_Name =>
+              (case I is
+                  when Name_OK => Snd_OK,
+                  when Name_Cancel => Snd_Cancel,
+                  when others => Snd_Toggle),
+            when Scr_Custom_Rules =>
+              (if I = Rule_Item_OK then Snd_OK else Snd_Toggle),
+            when Scr_Rules =>
+              (if I = Rules_Custom then Snd_Open else Snd_Click),
+            when Scr_Planetfall => Snd_OK,
+            when others => Snd_Click));
 
    --  The slot Play Random Faction takes for a seed.
    function Random_Slot (Seed : Pick_Seed) return Slot;

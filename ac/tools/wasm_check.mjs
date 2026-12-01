@@ -7,7 +7,7 @@ const { instance } = await WebAssembly.instantiate(readFileSync(file), {
   env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
 });
 const x = instance.exports;
-if (x.ac_ready() !== 1 || x.ac_abi_version() !== 8) { console.error("engine did not start"); process.exit(1); }
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 9) { console.error("engine did not start"); process.exit(1); }
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
@@ -72,7 +72,7 @@ if (mode === "oracle") {
       let mask = 0; for (let i = 19; i >= 0; i--) mask = mask * 2 + (x.ac_flow_open(c, i) === 1 ? 1 : 0);
       let pick, r;
       if (step === -2) { x.ac_flow_back(); pick = -2; r = 0; } else { pick = step === -1 ? x.ac_flow_default(c) : step; r = x.ac_flow_choose(c, pick); }
-      out.push(`S caps=${c} scr=${before} open=${mask} item=${pick} res=${r} next=${x.ac_flow_screen()} quick=${x.ac_flow_quick()} setup=${hex(x.ac_setup_hash())}`);
+      out.push(`S caps=${c} scr=${before} open=${mask} item=${pick} res=${r} next=${x.ac_flow_screen()} quick=${x.ac_flow_quick()} setup=${hex(x.ac_setup_hash())} snd=${x.ac_flow_sound(before, pick, r)}`);
       p++;
     }
     const g = (k) => x.ac_setup_get(k);

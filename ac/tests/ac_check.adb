@@ -589,7 +589,8 @@ procedure AC_Check is
             Put_Line ("S caps=" & Img (C) & " scr=" & Img (Before) & " open=" & Img (Mask)
                       & " item=" & Img (Pick) & " res=" & Img (R) & " next=" & Img (F.Scr)
                       & " quick=" & (if F.Quick then "1" else "0")
-                      & " setup=" & Hex (AC.Setup.Hash (F.Setup)));
+                      & " setup=" & Hex (AC.Setup.Hash (F.Setup))
+                      & " snd=" & Img (AC.Setup.Sound_Of (Before, Pick, R)));
             <<Next_Step>>
             P := P + 1;
          end loop;

@@ -395,6 +395,9 @@ package body AC.API is
          when 1 => (if The_Flow.Info then 1 else 0),
          when others => -1);
 
+   function Flow_Sound (Scr, I, R : Integer) return Integer is
+     (if Scr not in AC.Setup.Screen then -1 else AC.Setup.Sound_Of (Scr, I, R));
+
    function Flow_Seed (Seed : Integer) return Integer is
    begin
       if Seed < 0 then
