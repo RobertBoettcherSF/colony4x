@@ -486,8 +486,8 @@ for (const name of names) {
   }
   { // Item 9: the intro splash, menu music, equal loudness. Audio assertions need mp3 decoding (Chromium).
     const chromium = name === "chromium";
-    const mk = async (qs, init) => {
-      const ctx = await newCtx(browser, { viewport: { width: 1000, height: 700 } }); const page = await ctx.newPage();
+    const mk = async (qs, init, vp) => {
+      const ctx = await newCtx(browser, { viewport: vp || { width: 1000, height: 700 } }); const page = await ctx.newPage();
       page.on("pageerror", (e) => errs.push("intro page: " + e));
       await page.addInitScript(init || (() => { localStorage.setItem("ac.intro", "on"); localStorage.setItem("ac.sound", "on"); }));
       await page.goto(base + qs); return [ctx, page];
@@ -578,12 +578,24 @@ for (const name of names) {
           const cut = Math.max(0, Math.floor((bbox.top - cbox.top) * dpr));
           for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * cv.width + x) * 4; if (d[i] + d[i + 1] + d[i + 2] > 90) bright++; }
           for (let y = 0; y < cut; y += 3) for (let x = 0; x < cv.width; x += 3) { const i = (y * cv.width + x) * 4; if (d[i + 1] > 60) litAbove++; }
-          return { bandTop: +(bbox.top - cbox.top).toFixed(1), textTop: +(tbox.top - cbox.top).toFixed(1), textBottom: +(tbox.bottom - cbox.top).toFixed(1), canvasH: +cbox.height.toFixed(1), bright, litAbove, which: el.id };
+          const msg = document.getElementById("introMsg"), mbox = msg.getBoundingClientRect();
+          const name = document.querySelector("#introTitle .name");
+          const range = document.createRange(); range.selectNodeContents(name);
+          const ink = range.getBoundingClientRect();
+          const hintOn = +msg.style.opacity > 0.2 && !!(msg.textContent || "").trim();
+          return {
+            bandTop: +(bbox.top - cbox.top).toFixed(1), textTop: +(tbox.top - cbox.top).toFixed(1), textBottom: +(tbox.bottom - cbox.top).toFixed(1),
+            canvasH: +cbox.height.toFixed(1), canvasW: +cbox.width.toFixed(1), bright, litAbove, which: el.id,
+            inkL: +(ink.left - cbox.left).toFixed(1), inkR: +(cbox.right - ink.right).toFixed(1), inkW: +ink.width.toFixed(1),
+            hintOn, hintTop: +(mbox.top - cbox.top).toFixed(1), hintBottom: +(mbox.bottom - cbox.top).toFixed(1), gap: +(mbox.top - tbox.bottom).toFixed(1),
+          };
         });
         if (!(r.bandTop > r.canvasH * 0.5)) throw new Error(label + " text band is not in the lower half " + JSON.stringify(r));
         if (!(r.textTop >= r.bandTop - 1) || !(r.textBottom < r.canvasH - 8)) throw new Error(label + " text not inside the band " + JSON.stringify(r));
         if (r.bright > 12) throw new Error(label + " attractor pixels in the text " + JSON.stringify(r));
         if (r.litAbove < 20) throw new Error(label + " attractor not drawn above the band " + JSON.stringify(r));
+        if (r.which === "introTitle" && (r.inkL < 16 || r.inkR < 16)) throw new Error(label + " title too close to the column edge " + JSON.stringify(r));
+        if (r.hintOn && r.gap < 8) throw new Error(label + " skip hint overlaps or crowds the title " + JSON.stringify(r));
       };
       // 2b. v0.19.2: after presents fades out there is a short gap, then "Robert Boettcher's Colony4X"
       // fades in in the main-menu title font and stays.
@@ -628,6 +640,14 @@ for (const name of names) {
       if (at8.pr !== 1 || at8.ti !== 0 || at8.aPr !== 1000) throw new Error("presents should be full at 0:08 " + JSON.stringify(at8));
       await assertIntroLayout(page, "desktop t=8s");
       await ctx.close();
+      for (const vp of [{ width: 390, height: 844 }, { width: 360, height: 740 }]) {
+        [ctx, page] = await mk("?introseek=30&mapseed=7919", null, vp);
+        await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 15000 });
+        if (await page.evaluate(() => introSt.phase) === "wait") await page.click("#intro");
+        await page.waitForFunction(() => introSt.phase === "run" && +document.getElementById("introTitle").style.opacity === 1, null, { timeout: 20000 });
+        await assertIntroLayout(page, "phone " + vp.width + "x" + vp.height + " t=30s");
+        await ctx.close();
+      }
       // 3. Seek to 3:15 with sound: the splash ends by itself, the menu loop is queued for the crossfade.
       if (chromium) {
         [ctx, page] = await mk("?introseek=195&mapseed=7919");

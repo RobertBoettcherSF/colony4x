@@ -108,6 +108,8 @@ music and the list of everything the game still needs are in
 
 **v0.19.3:** the Lorenz attractor stays in the upper part of the splash; "Robert Boettcher presents" and "Robert Boettcher's Colony4X" sit in their own band below it, with a gap and a soft dark fade so the lines never cross the letters. Timing, fonts and audio are unchanged. On a phone in portrait the two stack.
 
+**v0.19.4:** the skip hint is a row of its own under the title, and the title shrinks to fit the column beside the side panel with a margin on both sides, including on a narrow phone.
+
 ## Your SMAC files
 
 Right-click your *Sid Meier's Alpha Centauri* folder, choose Compress…, and

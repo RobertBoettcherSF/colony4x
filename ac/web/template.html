@@ -136,16 +136,17 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   #titleBlock { left: 50%; bottom: auto; top: 30%; transform: translateX(-50%); }
   #menu { right: 50%; transform: translateX(50%); bottom: 6%; width: min(250px, 80vw); }
 }
-/* item 9 / v0.19.3: Lorenz attractor in the upper area; the texts sit in their own band below, with a gap and a soft dark fade so no line crosses the letters. Fonts and timing are unchanged. On a tall (phone) screen the two stack naturally. */
+/* item 9 / v0.19.4: Lorenz attractor in the upper area; the texts sit in their own band below, with a gap and a soft dark fade so no line crosses the letters. The skip hint is a row under the title, not over it. Fonts and timing are unchanged. On a tall (phone) screen the two stack naturally. */
 #intro { position: fixed; inset: 0 0 0 84px; z-index: 50; background: #000; color: #d7dde4; cursor: pointer; overflow: hidden; }
 #introCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#introBand { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1; }
-#introBand::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: -4.5rem; background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.72) 42%, rgba(0,0,0,.9) 100%); }
-#introPresents { position: absolute; left: 0; right: 0; top: 1.2rem; bottom: 4.2rem; display: flex; align-items: center; justify-content: center; text-align: center; font: 600 clamp(14px, 2.6vmin, 30px) Georgia, "DejaVu Serif", serif; letter-spacing: .3em; text-transform: uppercase; color: #cfd8d2; opacity: 0; pointer-events: none; text-shadow: 0 0 14px rgba(0,0,0,.9); padding: 0 1rem; }
-#introTitle { position: relative; width: 100%; margin: 0 auto 4.2rem; padding: 1.2rem 1rem 0; text-align: center; font-family: Georgia, "DejaVu Serif", serif; white-space: nowrap; font-size: clamp(10px, 2.4vmin, 28px); opacity: 0; pointer-events: none; }
+#introBand { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1; display: flex; flex-direction: column; align-items: stretch; box-sizing: border-box; padding: 1.4rem 1.25rem 0.85rem; }
+#introBand::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: -4.5rem; background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.72) 42%, rgba(0,0,0,.9) 100%); z-index: -1; }
+#introCue { position: relative; width: 100%; }
+#introPresents { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; text-align: center; font: 600 clamp(14px, 2.6vmin, 30px) Georgia, "DejaVu Serif", serif; letter-spacing: .3em; text-transform: uppercase; color: #cfd8d2; opacity: 0; pointer-events: none; text-shadow: 0 0 14px rgba(0,0,0,.9); padding: 0 .25rem; }
+#introTitle { position: relative; width: 100%; margin: 0; padding: 0; text-align: center; font-family: Georgia, "DejaVu Serif", serif; white-space: nowrap; font-size: clamp(10px, 2.4vmin, 28px); opacity: 0; pointer-events: none; }
 #introTitle .by { font-size: 1.55em; letter-spacing: .06em; color: #e4e7ea; font-weight: 700; }
 #introTitle .name { font-size: 5.4em; line-height: 1; color: #74bd66; font-weight: 700; letter-spacing: .02em; }
-#introMsg { position: absolute; left: 0; right: 0; bottom: 7%; text-align: center; font: 15px system-ui, sans-serif; letter-spacing: .08em; color: #9fb8a8; transition: opacity .6s; pointer-events: none; z-index: 2; }
+#introMsg { position: relative; margin-top: 0.85rem; text-align: center; font: 15px system-ui, sans-serif; letter-spacing: .08em; color: #9fb8a8; transition: opacity .6s; pointer-events: none; z-index: 2; min-height: 1.3em; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -162,10 +163,12 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
   <div id="introBand">
-    <div id="introPresents"></div>
-    <div id="introTitle"><div class="by"></div><div class="name">COLONY4X</div></div>
+    <div id="introCue">
+      <div id="introPresents"></div>
+      <div id="introTitle"><div class="by"></div><div class="name">COLONY4X</div></div>
+    </div>
+    <div id="introMsg"></div>
   </div>
-  <div id="introMsg"></div>
 </div>
 <script>   // no flash of the title screen: the splash's black cover is up before anything loads
 try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=1)(&|$)/.test(location.search)) document.getElementById("intro").hidden = false; } catch (e) { /* no storage */ }
@@ -1619,13 +1622,20 @@ function introResize() {
   for (let i = 0, n = Math.round(w * h / 3200); i < n; i++) { const m = rnd(); g.fillStyle = `rgba(225,232,245,${0.08 + 0.4 * m * m * m})`; g.beginPath(); g.arc(rnd() * cv.width, rnd() * cv.height, (0.5 + 0.6 * rnd()) * dpr, 0, 6.2832); g.fill(); }
   introFitText();
 }
-// On a narrow (phone) column the menu-sized title can be wider than the splash; shrink the base size to fit, same type.
+// Fit COLONY4X into the splash column (right of the side panel) with a clear margin on both sides; same type.
 function introFitText() {
-  const ti = document.getElementById("introTitle"); if (!ti) return;
+  const ti = document.getElementById("introTitle"), intro = document.getElementById("intro");
+  if (!ti || !intro) return;
   ti.style.fontSize = "";
   const name = ti.querySelector(".name"); if (!name) return;
-  const have = Math.max(0, ti.clientWidth - 24), need = name.scrollWidth;
-  if (need > have && need > 0) ti.style.fontSize = (parseFloat(getComputedStyle(ti).fontSize) * have / need).toFixed(2) + "px";
+  const col = intro.getBoundingClientRect().width, side = Math.max(20, Math.round(col * 0.08));
+  const have = Math.max(40, col - 2 * side);
+  const ink = () => { const r = document.createRange(); r.selectNodeContents(name); return r.getBoundingClientRect().width; };
+  let need = ink() || name.scrollWidth;
+  for (let n = 0; n < 2 && need > have && need > 0; n++) {
+    ti.style.fontSize = (parseFloat(getComputedStyle(ti).fontSize) * have / need).toFixed(2) + "px";
+    need = ink() || name.scrollWidth;
+  }
 }
 window.addEventListener("resize", () => { if (introSt.phase !== "off" && introSt.phase !== "done") introResize(); });
 function startIntro() {
