@@ -7,7 +7,7 @@ const { instance } = await WebAssembly.instantiate(readFileSync(file), {
   env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
 });
 const x = instance.exports;
-if (x.ac_ready() !== 1 || x.ac_abi_version() !== 5) { console.error("engine did not start"); process.exit(1); }
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 6) { console.error("engine did not start"); process.exit(1); }
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
@@ -43,6 +43,10 @@ if (mode === "oracle") {
   // Same scripts as ac_check flow: caps, reset (0 fresh, 1 keep), steps
   // (item, -1 Auto's default, -2 Back), -9 ends a script.
   const script = [0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -9,
+    0, 0, 0, 0, 2, 0, 2, 12, 0, 18, 5, -2, 2, 11, 19, 0, -2, -2, -1, -9,
+    0, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -9,
+    4, 1, 0, 0, 2, 0, 1, 0, 0, -9,
+    0, 1, 1, 0, -9,
     7, 0, 0, 1, 4, 0, 2, 2, 0, 5, 1, 0, 0, -9,
     3, 0, 0, 3, -2, 2, 3, 1, 2, 0, 0, -2, 0, 0, -9,
     0, 0, 2, 3, 4, 5, 1, -2, 6, 9, 0, 2, 4, 0, 5, 0, -2, -2, -2, -2, -2, -9,
@@ -56,7 +60,7 @@ if (mode === "oracle") {
     const c = script[p]; x.ac_flow_reset(script[p + 1]); p += 2;
     while (p < script.length && script[p] !== -9) {
       const step = script[p], before = x.ac_flow_screen();
-      let mask = 0; for (let i = 6; i >= 0; i--) mask = mask * 2 + (x.ac_flow_open(c, i) === 1 ? 1 : 0);
+      let mask = 0; for (let i = 19; i >= 0; i--) mask = mask * 2 + (x.ac_flow_open(c, i) === 1 ? 1 : 0);
       let pick, r;
       if (step === -2) { x.ac_flow_back(); pick = -2; r = 0; } else { pick = step === -1 ? x.ac_flow_default(c) : step; r = x.ac_flow_choose(c, pick); }
       out.push(`S caps=${c} scr=${before} open=${mask} item=${pick} res=${r} next=${x.ac_flow_screen()} quick=${x.ac_flow_quick()} setup=${hex(x.ac_setup_hash())}`);
@@ -92,6 +96,12 @@ if (mode === "oracle") {
   for (let o = 0; o <= 2; o++) { line(42, 2, o, 2 - o, o, 1); line(42, 2, 1, 1, o, o); }
   line(42, 9, 1, 1, 1, 1);
   line(42, 2, 3, 1, 1, 1);
+  for (const s of [1, 7919, -5, 2147483647]) {
+    if (x.ac_map_new(s, 2, 1, 1, 1, 1) !== 0) throw new Error("map refused");
+    const before = x.ac_map_count(20), n = x.ac_map_drop_pods();
+    if (n !== before) throw new Error("drop pods count");
+    out.push(`D ${s} 2 removed=${n} pods=${x.ac_map_count(20)} hash=${hex(x.ac_map_hash())}`);
+  }
 } else if (mode === "mapfile") {
   x.ac_rules_builtin();
   const bytes = readFileSync(textFile);
@@ -127,15 +137,16 @@ if (mode === "oracle") {
   for (let i = 0; i < x.ac_rules_warn_count(); i++) out.push(`W ${[0, 1, 2, 3].map((f) => x.ac_rules_warn(i, f)).join(" ")}`);
   out.push(`T source=${x.ac_rules_source()} warnings=${x.ac_rules_warn_count()} dropped=${x.ac_rules_warn_dropped()} hash=${hex(x.ac_rules_hash())}`);
 } else {
-  for (const s of seeds) {
-    x.ac_new(s);
+  const runs = seeds.map((s) => [s, x.ac_rules_standard_bits()]).concat([[7919, 0], [7919, 2 ** x.ac_rules_option_count() - 1]]);
+  for (const [s, bits] of runs) {
+    if (x.ac_start(s, bits) !== 0) throw new Error("start refused");
     for (let t = 0; t < 25; t++) if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused");
     if (x.ac_act(99, 0, 0, 0) !== 1 || x.ac_act(1, 1, 0, 0) !== 2) throw new Error("refusal codes");
     const log = [];
     for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
-    const line = `G ${s} turn=${x.ac_turn()} actions=${x.ac_log_count()} events=${x.ac_event_count()} dropped=${x.ac_events_dropped()} hash=${hex(x.ac_hash())}`;
+    const line = `G ${s} turn=${x.ac_turn()} actions=${x.ac_log_count()} events=${x.ac_event_count()} dropped=${x.ac_events_dropped()} rules=${x.ac_game_rules()} hash=${hex(x.ac_hash())}`;
     const h = x.ac_hash() >>> 0;
-    x.ac_new(s);
+    x.ac_start(s, x.ac_game_rules());
     for (const [c, a, b, cc, r] of log) if (x.ac_act(c, a, b, cc) !== r) throw new Error("replay result differs");
     out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
   }

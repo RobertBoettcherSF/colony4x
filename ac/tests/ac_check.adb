@@ -86,10 +86,10 @@ procedure AC_Check is
 
    G1, G2 : AC.Game.State;
 
-   procedure Play (G : in out AC.Game.State; Seed : Integer) is
+   procedure Play (G : in out AC.Game.State; Seed : Integer; Bits : AC.Setup.Rule_Bits) is
       R : AC.Result_Code;
    begin
-      AC.Game.Start (G, Seed);
+      AC.Game.Start (G, Seed, Bits);
       for T in 1 .. 25 loop
          AC.Game.Act (G, AC.Act_End_Turn, 0, 0, 0, R);
          pragma Assert (R = AC.OK);
@@ -100,15 +100,18 @@ procedure AC_Check is
       pragma Assert (R = AC.Err_Bad_Argument);
    end Play;
 
-   procedure Game_Lines is
+   --  Game rule options per game line: standard for the seeds, then none
+   --  and all of them for one seed (item 5; part of the state hash).
+   Game_Bits : constant array (1 .. 2) of AC.Setup.Rule_Bits := [0, 2 ** AC.Setup.Rule_Count - 1];
+
+   procedure Game_Line (S : Integer; Bits : AC.Setup.Rule_Bits) is
       R : AC.Result_Code;
    begin
-      for S of Seeds loop
-         Play (G1, S);
+         Play (G1, S, Bits);
          pragma Assert (AC.Game.Turn (G1) = 26);
          pragma Assert (AC.Game.Actions (G1) = 27);
          --  Replay the log into a second game: same hash.
-         AC.Game.Start (G2, AC.Game.Seed_Of (G1));
+         AC.Game.Start (G2, AC.Game.Seed_Of (G1), AC.Game.Rules_Of (G1));
          for I in 1 .. AC.Game.Actions (G1) loop
             AC.Game.Act
               (G2,
@@ -124,8 +127,18 @@ procedure AC_Check is
                    & " actions=" & Img (AC.Game.Actions (G1))
                    & " events=" & Img (AC.Game.Events (G1))
                    & " dropped=" & Img (AC.Game.Events_Dropped (G1))
+                   & " rules=" & Img (AC.Game.Rules_Of (G1))
                    & " hash=" & Hex (AC.Game.Hash (G1))
                    & " replay=ok");
+   end Game_Line;
+
+   procedure Game_Lines is
+   begin
+      for S of Seeds loop
+         Game_Line (S, AC.Setup.Standard_Rules);
+      end loop;
+      for B of Game_Bits loop
+         Game_Line (7919, B);
       end loop;
    end Game_Lines;
 
@@ -382,6 +395,23 @@ procedure AC_Check is
       end loop;
       Map_Line (42, 9, 1, 1, 1, 1);    --  no such size
       Map_Line (42, 2, 3, 1, 1, 1);    --  bad setting
+      --  No Unity Scattering (item 5): the same maps without pods.
+      for S of Map_Seeds loop
+         declare
+            Res : Integer;
+            N   : Natural;
+            Before : AC.Map.Tile_Count;
+         begin
+            AC.Map.Generate (Map_A, Rules, S, 2, 1, 1, 1, 1, Res);
+            pragma Assert (Res = AC.Map.Map_OK);
+            Before := AC.Map.Count_Of (Map_A, AC.Map.C_Pod);
+            AC.Map.Drop_Pods (Map_A, N);
+            pragma Assert (N = Before);
+            Put_Line ("D " & Img (S) & " 2 removed=" & Img (N) & " pods="
+                      & Img (AC.Map.Count_Of (Map_A, AC.Map.C_Pod))
+                      & " hash=" & Hex (AC.Map.Hash (Map_A)));
+         end;
+      end loop;
    end Map_Lines;
 
    --  Start flow (item 4). The same scripts as tools/wasm_check.mjs flow:
@@ -389,6 +419,12 @@ procedure AC_Check is
    --  an item, -1 Auto's default, -2 Back; -9 ends the script.
    Flow_Script : constant array (Positive range <>) of Integer :=
      [0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -9,
+      --  Customize Rules (item 5): toggles, Standard Rules, Back, OK, then
+      --  Auto through the remembered Custom choice.
+      0, 0, 0, 0, 2, 0, 2, 12, 0, 18, 5, -2, 2, 11, 19, 0, -2, -2, -1, -9,
+      0, 1, -1, -1, -1, -1, -1, -1, -1, -1, -1, -9,
+      4, 1, 0, 0, 2, 0, 1, 0, 0, -9,
+      0, 1, 1, 0, -9,
       7, 0, 0, 1, 4, 0, 2, 2, 0, 5, 1, 0, 0, -9,
       3, 0, 0, 3, -2, 2, 3, 1, 2, 0, 0, -2, 0, 0, -9,
       0, 0, 2, 3, 4, 5, 1, -2, 6, 9, 0, 2, 4, 0, 5, 0, -2, -2, -2, -2, -2, -9,

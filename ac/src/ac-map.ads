@@ -218,6 +218,14 @@ package AC.Map with Pure is
    function Count_Of (M : Map_State; C : Count_Class) return Tile_Count
    with Pre => Valid (M);
 
+   --  No Unity Scattering (item 5): a generated map keeps no scattered
+   --  pods (there are no landing sites yet, so none at all). Map files
+   --  keep theirs. Removed is the number of pods taken away.
+   procedure Drop_Pods (M : in out Map_State; Removed : out Natural)
+   with Pre  => Valid (M),
+        Post => Valid (M) and then M.Count = M.Count'Old
+                and then (if M.Source = Source_Generated then Count_Of (M, C_Pod) = 0);
+
    --  FNV-1a over size, seed, every tile field and the named places.
    function Hash (M : Map_State) return U32
    with Pre => Valid (M);

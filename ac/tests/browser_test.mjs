@@ -38,6 +38,7 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
     z.writestr(top + "texture.pcx", pcx)
     z.writestr(top + "maps/xplanet.MP", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-map.mp"))}, "rb").read())
     z.writestr(top + "fx/beep.wav", b"RIFF synthetic")
+    z.writestr(top + "Script.txt", "; synthetic\\r\\n#RULES\\r\\n#caption Made-up\\r\\n#itemlist\\r\\n" + "".join(f"Made-up option {i + 1}\\r\\n" for i in range(18)) + "\\r\\n#END\\r\\n")
     z.writestr(top + "movies/skip.wve", b"not cached")
 `]);
 const MIME = process.env.MIME || "text/html";
@@ -54,10 +55,14 @@ const sampleHash = lastHash("native-sample.txt"), builtinHash = lastHash("native
 const mapLines = readFileSync(path.join(ac, "obj", "native-map.txt"), "utf8").split("\n");
 const fileLine = readFileSync(path.join(ac, "obj", "native-mapfile.txt"), "utf8").split("\n")[0];
 const fileHash = fileLine.replace(/.*hash=(\w+).*/, "$1"), filePlaces = +fileLine.replace(/.*places=(\d+).*/, "$1");
+const gameLines = readFileSync(path.join(ac, "obj/native-game.txt"), "utf8").split("\n");
+const gameHash = (seed, rules) => (gameLines.find((l) => l.startsWith(`G ${seed} `) && l.includes(` rules=${rules} `)) || "").replace(/.*hash=(\w+).*/, "$1");
+const dropHash = (seed, size) => (mapLines.find((l) => l.startsWith(`D ${seed} ${size} `)) || "").replace(/.*hash=(\w+).*/, "$1");
+const ruleState = (page) => page.$$eval("#ruleList button", (bs) => bs.map((b) => (b.getAttribute("aria-pressed") === "true" ? 1 : 0)).join(""));
 const mapHash = (seed, size) => (mapLines.find((l) => l.startsWith(`M ${seed} ${size} 1111 `)) || "").replace(/.*hash=(\w+).*/, "$1");
 const exe = { webkit: process.env.PW_WEBKIT, firefox: process.env.PW_FIREFOX, chromium: process.env.PW_CHROMIUM };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", "firefox", "chromium"];
-const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11 };
+const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11, CUSTOM_RULES: 12 };
 const screen = (page) => page.evaluate(() => ada.ac_flow_screen());
 const atScreen = (page, s, timeout = 8000) => page.waitForFunction((x) => ada.ac_flow_screen() === x, s, { timeout });
 async function pick(page, item, want) {   // click a menu item, check where it leads
@@ -86,7 +91,7 @@ for (const name of names) {
       const titles = await page.$$eval("#menuItems button", (bs) => bs.map((b) => b.textContent));
       if (titles.join("|") !== "Start Game|Quick Start|Scenario|Load Game|Multiplayer|View Credits|Exit Game") throw new Error("title items " + titles.join("|"));
       if (await openItems(page) !== "1100001") throw new Error("title open items " + await openItems(page));
-      if (!(await page.isVisible("#terra")) || !(await page.isVisible("#zipBox"))) throw new Error("title picture or zip box missing");
+      if (!(await page.isVisible("#planet")) || !(await page.isVisible("#zipBox"))) throw new Error("title picture or zip box missing");
       const tb = await page.locator("#titleBlock").boundingBox(), vw = page.viewportSize().width;
       if (tb.x < 84 || tb.x + tb.width > vw) throw new Error("title block outside the screen " + JSON.stringify(tb));
       // Pick the zip; while it is being saved, Start/Quick stay locked and an early click does nothing.
@@ -127,7 +132,10 @@ for (const name of names) {
       const diffs = await page.$$eval("#menuItems button", (bs) => bs.length);
       if (diffs !== 6) throw new Error("difficulty items " + diffs);
       await pick(page, 2, SCR.RULES);
-      if (await openItems(page) !== "110") throw new Error("rules open items " + await openItems(page));
+      if (await openItems(page) !== "111") throw new Error("rules open items " + await openItems(page));
+      await pick(page, 2, SCR.CUSTOM_RULES);   // SMAC mode: labels from your own script.txt
+      if (!(await page.textContent("#ruleList button[data-item='17']")).includes("Made-up option 18")) throw new Error("script.txt labels " + await page.textContent("#ruleList button[data-item='17']"));
+      await page.click("#menuBack"); await atScreen(page, SCR.RULES);
       await pick(page, 1, SCR.FACTIONS);
       if (await page.locator("#factionList span[aria-disabled]").count() !== 14) throw new Error("faction list");
       await page.click("#menuBack"); await atScreen(page, SCR.RULES); await pick(page, 1, SCR.FACTIONS);
@@ -217,6 +225,44 @@ for (const name of names) {
       await page.click("#pfOk"); await inGame(page);
       const q = await page.evaluate(() => [acMap().info.size, acMap().info.settings, setupInfo.difficulty, setupInfo.quick]);
       if (JSON.stringify(q) !== '[0,{"ocean":2,"erosion":0,"life":2,"clouds":0},5,true]') throw new Error("quick start " + JSON.stringify(q));
+      // Customize Rules by hand (clean mode): toggles, Standard, Back, OK.
+      await page.goto(base + "?mapseed=7919");
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
+      await pick(page, 0, SCR.MAP); await pick(page, 0, SCR.SIZE); await pick(page, 2, SCR.DIFF); await pick(page, 0, SCR.RULES);
+      if (await openItems(page) !== "101") throw new Error("rules open items (clean mode) " + await openItems(page));
+      await pick(page, 2, SCR.CUSTOM_RULES);
+      const STD = "111110000100000000";
+      if (await ruleState(page) !== STD) throw new Error("custom rules start at standard " + await ruleState(page));
+      if (await page.locator("#ruleList .tag:not(.dormant)").count() !== 1 || await page.getAttribute("#ruleList button[data-item='12']", "data-rule") !== "no_scatter") throw new Error("live tag");
+      if ((await page.textContent("#ruleList button[data-item='12']")).indexOf("landing") < 0) throw new Error("rule label " + await page.textContent("#ruleList button[data-item='12']"));
+      await page.click("#ruleList button[data-item='12']"); await page.click("#ruleList button[data-item='0']"); await page.click("#ruleList button[data-item='7']");
+      if (await ruleState(page) !== "011110010100100000") throw new Error("toggles " + await ruleState(page));
+      await pick(page, 18);
+      if (await ruleState(page) !== STD) throw new Error("Standard did not reset " + await ruleState(page));
+      await page.click("#ruleList button[data-item='12']"); await page.click("#ruleList button[data-item='0']");
+      await page.click("#menuBack"); await atScreen(page, SCR.RULES);
+      await pick(page, 2, SCR.CUSTOM_RULES);
+      if (await ruleState(page) !== "011110000100100000") throw new Error("toggles lost on Back " + await ruleState(page));
+      await pick(page, 19, SCR.FACTIONS); await pick(page, 0, SCR.PLANETFALL);
+      if (!/custom rules, 6 options on/.test(await page.textContent("#planetfall"))) throw new Error("planetfall options " + await page.textContent("#planetfall"));
+      await page.click("#pfOk"); await inGame(page);
+      const CUST = 543 ^ 1 ^ 4096;
+      const cr = await page.evaluate(() => [ada.ac_game_rules(), ada.ac_map_count(20), document.getElementById("mapCard").dataset.hash]);
+      if (cr[0] !== CUST || cr[1] !== 0 || cr[2] !== dropHash(7919, 2) || cr[2] === mapHash(7919, 2)) throw new Error("no scatter game " + JSON.stringify([cr, dropHash(7919, 2)]));
+      const gh = await page.evaluate((r) => { ada.ac_start(7919, r); for (let i = 0; i < 25; i++) ada.ac_act(1, 0, 0, 0); ada.ac_act(99, 0, 0, 0); ada.ac_act(1, 1, 0, 0);
+        const a = hex(ada.ac_hash()); ada.ac_start(7919, 543); for (let i = 0; i < 25; i++) ada.ac_act(1, 0, 0, 0); ada.ac_act(99, 0, 0, 0); ada.ac_act(1, 1, 0, 0); return [a, hex(ada.ac_hash()), ada.ac_start(1, 1 << 18)]; }, 262143);
+      if (gh[0] !== gameHash(7919, 262143) || gh[1] !== gameHash(7919, 543) || gh[2] === 0) throw new Error("game hashes " + JSON.stringify([gh, gameHash(7919, 262143), gameHash(7919, 543)]));
+      // Remembered: reload, Quick Start uses the same options; Auto walks Customize Rules by its defaults.
+      await page.goto(base + "?mapseed=7919");
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
+      if (await page.evaluate(() => JSON.parse(localStorage.getItem("ac.setup")).game_rules) !== CUST) throw new Error("rules not in localStorage");
+      await pick(page, 1, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      if (JSON.stringify(await page.evaluate(() => [ada.ac_game_rules(), ada.ac_map_count(20), setupInfo.quick, setupInfo.effective_rules])) !== `[${CUST},0,true,${CUST}]`) throw new Error("quick start rules");
+      await page.goto(base + "?menudelay=30&mapseed=7919");
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
+      await page.click("#autoBtn"); await inGame(page); await page.click("#autoBtn");
+      const walked2 = await page.evaluate(() => hostLog.filter((e) => e.kind === "flow" && /^auto /.test(e.msg)).map((e) => e.msg.replace(/^auto screen (\d+) item (\d+).*/, "$1:$2")).join(" "));
+      if (!walked2.includes("8:2 12:19 9:0") || await page.evaluate(() => ada.ac_game_rules()) !== CUST) throw new Error("auto walk (custom) " + walked2);
       // Autoplay + F9 report, SMAC names again.
       await page.evaluate(() => { localStorage.setItem("ac.names", "smac"); localStorage.removeItem("ac.setup"); });
       await page.goto(base + "?autoplay=1&seed=42&mapseed=7919&menudelay=30");
@@ -233,16 +279,18 @@ for (const name of names) {
       if (!rr || rr.source !== "builtin" || rr.hash !== builtinHash || rr.tables.technology.length !== 89) throw new Error("report rules " + JSON.stringify(rr && [rr.source, rr.hash]));
       const su = rep.custom.setup;
       if (!su || su.map !== 0 || su.size !== 2 || su.difficulty !== 0 || su.rules !== 0 || su.caps !== 5 || su.year < 2103 || su.year !== 2099 + rep.custom.col_feedback.turn) throw new Error("report setup " + JSON.stringify(su));
+      const gr = rep.custom.game_rules;
+      if (!gr || gr.bits !== 543 || gr.standard !== 543 || gr.on.length !== 6 || gr.live.join() !== "no_scatter" || gr.dormant.length !== 17 || su.game_rules !== 543 || su.effective_rules !== 543 || !rep.custom.summary[2].includes(" game_rules=543")) throw new Error("report game rules " + JSON.stringify([gr, su.game_rules]));
       const mp = rep.custom.map, shownHash = await page.getAttribute("#mapCard", "data-hash");
       if (!mp || mp.hash !== shownHash || mp.seed !== 7919 || mp.hash !== mapHash(7919, 2) || mp.tiles !== (mp.width / 2) * mp.rows || mp.art !== "smac") throw new Error("report map " + JSON.stringify(mp && [mp.hash, shownHash, mp.art]));
       if (!mp.places.some((p) => p.name === "Ember Peak")) throw new Error("report: SMAC landmark names");
       const c = mp.counts;
       if (c.trench + c.ocean + c.shelf + c.low + c.m1000 + c.m2000 + c.m3000 !== mp.tiles || c.arid + c.moist + c.rainy !== c.low + c.m1000 + c.m2000 + c.m3000) throw new Error("report map counts");
-      if (!rep.custom.summary[2].includes(" map=" + mp.size + ":7919:" + mp.hash) || !rep.custom.summary[2].includes(" setup=0,2,1,1,1,1,0,0,0:")) throw new Error("summary " + rep.custom.summary[2]);
+      if (!rep.custom.summary[2].includes(" map=" + mp.size + ":7919:" + mp.hash) || !rep.custom.summary[2].includes(" setup=0,2,1,1,1,1,0,0,0,543:")) throw new Error("summary " + rep.custom.summary[2]);
       if (!rr.tables.facilities.every((row) => row.every(Number.isInteger))) throw new Error("report rules not integers");
       if (!(await page.evaluate(() => autoOn))) throw new Error("auto not restored after the report");
       if (errs.length) throw new Error("page errors: " + errs.join(" | "));
-      console.log(`${label}: ok (deflate ${deflate}, auto walk ${walked}, autoplay to turn ${rep.custom.col_feedback.turn}, report ${rep.action_log.length} actions)`);
+      console.log(`${label}: ok (deflate ${deflate}, auto walk ${walked}, custom auto walk ${walked2}, autoplay to turn ${rep.custom.col_feedback.turn}, report ${rep.action_log.length} actions)`);
     } catch (e) { failed++; console.error(`${label}: FAIL ${e.message}`); }
     await ctx.close();
   }

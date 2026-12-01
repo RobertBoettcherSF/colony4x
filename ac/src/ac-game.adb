@@ -12,9 +12,11 @@ package body AC.Game is
       end if;
    end Push_Event;
 
-   procedure Start (G : out State; Seed : Integer) is
+   procedure Start (G : out State; Seed : Integer;
+                    Rules : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules) is
    begin
       G.Seed := Seed;
+      G.Rules := Rules;
       AC.Random.Reset (G.Rng, Seed);
       G.Turn := 1;
       G.Log := [others => <>];
@@ -65,6 +67,7 @@ package body AC.Game is
 
    function Turn (G : State) return Turn_Number is (G.Turn);
    function Seed_Of (G : State) return Integer is (G.Seed);
+   function Rules_Of (G : State) return AC.Setup.Rule_Bits is (G.Rules);
    function Rng_State (G : State) return U32 is (G.Rng.State);
    function Actions (G : State) return Log_Count is (G.Log_Used);
 
@@ -109,6 +112,8 @@ package body AC.Game is
       AC.Hash.Add_Int (H, G.Turn);
       AC.Hash.Add_Char (H, ',');
       AC.Hash.Add_Int (H, G.Log_Used);
+      AC.Hash.Add_Char (H, ',');
+      AC.Hash.Add_Int (H, G.Rules);
       AC.Hash.Add_Char (H, ']');
       return H;
    end Hash;

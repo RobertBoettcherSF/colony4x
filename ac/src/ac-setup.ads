@@ -20,7 +20,8 @@ package AC.Setup with Pure is
    Scr_Factions   : constant := 9;
    Scr_Planetfall : constant := 10;  --  briefing before the first turn
    Scr_Game       : constant := 11;  --  the flow is done; the game runs
-   subtype Screen is Integer range Scr_Title .. Scr_Game;
+   Scr_Custom_Rules : constant := 12;  --  Customize Rules (item 5), after Game Rules
+   subtype Screen is Integer range Scr_Title .. Scr_Custom_Rules;
 
    --  Main menu items.
    Title_Start    : constant := 0;   Title_Quick   : constant := 1;
@@ -37,8 +38,48 @@ package AC.Setup with Pure is
    --  Game rules items.
    Rules_Standard : constant := 0;   --  built-in AC numbers
    Rules_Current  : constant := 1;   --  the player's own alphax.txt
-   Rules_Custom   : constant := 2;   --  not yet
-   subtype Rules_Kind is Integer range Rules_Standard .. Rules_Current;
+   Rules_Custom   : constant := 2;   --  the toggles of Customize Rules
+   subtype Rules_Kind is Integer range Rules_Standard .. Rules_Custom;
+
+   --  Game rule options (item 5), one bit each, in the order of AC's
+   --  Customize Rules list. Live ones change the game today; the others
+   --  are stored, reported and hashed until their systems arrive.
+   Rule_Win_Transcend  : constant := 0;   --  victory by transcendence
+   Rule_Win_Conquest   : constant := 1;
+   Rule_Win_Diplomatic : constant := 2;
+   Rule_Win_Economic   : constant := 3;
+   Rule_Win_Cooperative : constant := 4;  --  pact partners share a victory
+   Rule_Do_Or_Die      : constant := 5;   --  eliminated factions stay out
+   Rule_Look_First     : constant := 6;   --  choose where the first base goes
+   Rule_Tech_Slow      : constant := 7;   --  slower research
+   Rule_Spoils         : constant := 8;   --  steal a tech when taking a base
+   Rule_Blind_Research : constant := 9;   --  research by priorities only
+   Rule_Rivalry        : constant := 10;  --  more aggressive rivals
+   Rule_No_Survey      : constant := 11;  --  world map not visible at start
+   Rule_No_Scatter     : constant := 12;  --  pods only at landing sites (live)
+   Rule_Bell_Curve     : constant := 13;  --  no random events
+   Rule_Time_Warp      : constant := 14;  --  accelerated start
+   Rule_Iron_Man       : constant := 15;  --  saving only on exit
+   Rule_Random_Persona : constant := 16;  --  random leader personalities
+   Rule_Random_Agenda  : constant := 17;  --  random social agendas
+   Rule_Count : constant := 18;
+   subtype Rule_Id is Integer range 0 .. Rule_Count - 1;
+   subtype Rule_Bits is Integer range 0 .. 2 ** Rule_Count - 1;
+
+   --  Standard rules: every victory type, cooperative victory and blind
+   --  research on, the rest off (the game's own defaults).
+   Standard_Rules : constant := 2#10_0001_1111#;
+
+   function Has_Rule (B : Rule_Bits; R : Rule_Id) return Boolean is
+     ((B / 2 ** R) mod 2 = 1);
+
+   function Toggle (B : Rule_Bits; R : Rule_Id) return Rule_Bits is
+     (if Has_Rule (B, R) then B - 2 ** R else B + 2 ** R)
+   with Post => Has_Rule (Toggle'Result, R) = not Has_Rule (B, R);
+
+   --  Customize Rules: one item per rule, then Standard Rules and OK.
+   Rule_Item_Standard : constant := Rule_Count;
+   Rule_Item_OK       : constant := Rule_Count + 1;
 
    Size_Custom  : constant := 5;      --  Custom Size: not yet
    Faction_Slots : constant := 14;    --  7 SMAC + 7 Crossfire
@@ -55,7 +96,7 @@ package AC.Setup with Pure is
    Cap_Rules  : constant := 4;
    subtype Caps is Integer range 0 .. 7;
 
-   Max_Items : constant := 7;
+   Max_Items : constant := Rule_Count + 2;
    subtype Item is Integer range 0 .. Max_Items - 1;
 
    type Game_Setup is record
@@ -67,7 +108,8 @@ package AC.Setup with Pure is
       Clouds     : Setting := 1;
       Difficulty : Difficulty_Level := 0;   --  easiest
       Rules      : Rules_Kind := Rules_Standard;
-      Faction    : Faction_Id := 0;         --  the first faction (Gaians)
+      Faction    : Faction_Id := 0;         --  the first faction
+      Game_Rules : Rule_Bits := Standard_Rules;  --  the Customize Rules toggles
    end record;
 
    --  Quick Start before any game: an average world with every default,
@@ -76,7 +118,8 @@ package AC.Setup with Pure is
    --  code runs there).
    First_Quick_Start : constant Game_Setup :=
      (Map => Map_Random, Size => 2, Ocean => 1, Erosion => 1, Life => 1,
-      Clouds => 1, Difficulty => 0, Rules => Rules_Standard, Faction => 0);
+      Clouds => 1, Difficulty => 0, Rules => Rules_Standard, Faction => 0,
+      Game_Rules => Standard_Rules);
 
    type Flow is record
       Scr   : Screen := Scr_Title;
@@ -88,7 +131,8 @@ package AC.Setup with Pure is
    F_Map : constant := 0;  F_Size : constant := 1;  F_Ocean : constant := 2;
    F_Erosion : constant := 3;  F_Life : constant := 4;  F_Clouds : constant := 5;
    F_Difficulty : constant := 6;  F_Rules : constant := 7;  F_Faction : constant := 8;
-   subtype Field is Integer range F_Map .. F_Faction;
+   F_Game_Rules : constant := 9;
+   subtype Field is Integer range F_Map .. F_Game_Rules;
 
    --  Results of Choose and Back.
    R_Next     : constant := 0;   --  moved to the next screen
@@ -125,6 +169,15 @@ package AC.Setup with Pure is
    with Pre => Fld in Field, Post => (if not Ok then S = S'Old);
 
    function Valid_Setup (S : Game_Setup; C : Caps) return Boolean;
+
+   --  The rule options a game starts with: Standard rules use the
+   --  standard options; Current and Custom use the remembered toggles.
+   function Effective_Rules (S : Game_Setup) return Rule_Bits is
+     (if S.Rules = Rules_Standard then Standard_Rules else S.Game_Rules);
+
+   --  Whether the rule numbers come from the player's own rules file.
+   function Numbers_From_File (S : Game_Setup; C : Caps) return Boolean is
+     (S.Rules /= Rules_Standard and then (C / Cap_Rules) mod 2 = 1);
 
    --  FNV-1a over the fields in Field order.
    function Hash (S : Game_Setup) return U32;

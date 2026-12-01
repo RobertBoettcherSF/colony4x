@@ -28,6 +28,12 @@ package AC.API is
 
    function New_Game (Seed : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_new";
+   --  A new game with its game rule options (item 5); ac_new uses the
+   --  standard options. Err_Bad_Argument if the bits are out of range.
+   function Start_Game (Seed, Rules : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_start";
+   function Game_Rules return Integer
+   with Export, Convention => C, External_Name => "ac_game_rules";
    function Act (Code, A, B, C : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_act";
 
@@ -201,5 +207,20 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_year";
    function Retire_Year return Integer
    with Export, Convention => C, External_Name => "ac_retire_year";
+
+   --  Game rule options (item 5): the options the set-up game starts
+   --  with, whether its rule numbers come from the player's file, the
+   --  standard options, the number of options, and No Unity Scattering on
+   --  the current map (returns the pods removed; map files keep theirs).
+   function Setup_Effective_Rules return Integer
+   with Export, Convention => C, External_Name => "ac_setup_effective_rules";
+   function Setup_Numbers_From_File (Caps : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_setup_numbers_from_file";
+   function Rules_Standard_Bits return Integer
+   with Export, Convention => C, External_Name => "ac_rules_standard_bits";
+   function Rules_Option_Count return Integer
+   with Export, Convention => C, External_Name => "ac_rules_option_count";
+   function Map_Drop_Pods return Integer
+   with Export, Convention => C, External_Name => "ac_map_drop_pods";
 
 end AC.API;

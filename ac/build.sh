@@ -53,7 +53,7 @@ if [ -n "${SMAC_MAPS:-}" ] && [ -d "$SMAC_MAPS" ]; then
   done
   MAPS_LINE=", real map files $(ls "$SMAC_MAPS"/*.[mM][pP] | wc -l)"
 fi
-RULES_LINES="$(grep -c 'result=0' obj/wasm-map.txt) map hashes, $(grep -c '^S ' obj/wasm-flow.txt) flow steps, map file fixture${MAPS_LINE:-}, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
+RULES_LINES="$(grep -c "result=0" obj/wasm-map.txt) map hashes, $(grep -c "^D " obj/wasm-map.txt) no-scatter maps, $(grep -c '^S ' obj/wasm-flow.txt) flow steps, map file fixture${MAPS_LINE:-}, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
 if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
   node tools/wasm_check.mjs obj/wasm/ac.wasm rules "$SMAC_ALPHAX" > obj/wasm-smac.txt
   cmp -s obj/native-smac.txt obj/wasm-smac.txt || { echo "native and wasm parse of the real alphax.txt differ" >&2; exit 1; }

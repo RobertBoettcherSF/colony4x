@@ -35,7 +35,7 @@ maps get the same kinds of landmarks with our own names. If your planet
 maps are missing, pick your zip once more: older caches did not keep
 `.mp` files.
 
-**Item 4 (this build):** a title screen and the start flow. Start Game
+**Item 4:** a title screen and the start flow. Start Game
 walks the map menu (random, customized, or your own planet maps in SMAC
 mode), planet size and world settings, six difficulty levels and the game
 rules (standard numbers or your `alphax.txt`), then the PLANETFALL! dialog
@@ -45,6 +45,14 @@ own planet maps. The left side panel has Sound, Auto (walks the menus with
 the defaults, then plays) and Debug (the F9 report). The zip import is
 fixed: a saved copy from an older version asks for the zip again, and the
 menu stays locked until every file is saved.
+
+**Item 5 (this build):** the title shows a large, dark alien planet on
+the right, lit from the left, in front of a drawn sky (stars, a distant
+sun, two small planets). Game Rules has Customize Rules: 18 game options
+as toggles with Standard Rules, OK and Back. They start at Standard and are
+remembered for the next game and Quick Start. Only "supply pods only at
+landing sites" acts so far (generated maps get no pods); the others are
+stored, hashed and shown in the F9 report, and act in later items.
 
 ## Your SMAC files
 
@@ -71,9 +79,9 @@ Optional browser check (needs `playwright-core`):
 
 ## Credits
 
-Title image: "Earth Eastern Hemisphere" (Blue Marble), NASA Visible Earth /
-MODIS, public domain; cropped, shaded and reworked for this page
-(`tools/make_terra.py`).
+Title planet: drawn by `tools/make_planet.py` from "Earth Eastern
+Hemisphere" (Blue Marble), NASA Visible Earth / MODIS, public domain,
+reworked into an alien planet (new colours, cloud streaks, lighting).
 
 Ideas inspired by [GLSMAC](https://github.com/afwbkbc/glsmac) (AGPL v3).
 This is a reference for ideas and file formats only: no GLSMAC code is used.

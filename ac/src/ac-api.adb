@@ -18,6 +18,17 @@ package body AC.API is
       return OK;
    end New_Game;
 
+   function Start_Game (Seed, Rules : Integer) return Integer is
+   begin
+      if Rules not in AC.Setup.Rule_Bits then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Start (The_Game, Seed, Rules);
+      return OK;
+   end Start_Game;
+
+   function Game_Rules return Integer is (AC.Game.Rules_Of (The_Game));
+
    function Act (Code, A, B, C : Integer) return Integer is
       R : Result_Code;
    begin
@@ -349,5 +360,21 @@ package body AC.API is
    function Setup_Hash return U32 is (AC.Setup.Hash (The_Flow.Setup));
    function Year return Integer is (AC.Setup.Year (AC.Game.Turn (The_Game)));
    function Retire_Year return Integer is (AC.Setup.Retire_Year (The_Flow.Setup.Difficulty));
+
+   function Setup_Effective_Rules return Integer is (AC.Setup.Effective_Rules (The_Flow.Setup));
+   function Setup_Numbers_From_File (Caps : Integer) return Integer is
+     (if Caps in AC.Setup.Caps and then AC.Setup.Numbers_From_File (The_Flow.Setup, Caps)
+      then 1 else 0);
+   function Rules_Standard_Bits return Integer is (AC.Setup.Standard_Rules);
+   function Rules_Option_Count return Integer is (AC.Setup.Rule_Count);
+   function Map_Drop_Pods return Integer is
+      N : Natural;
+   begin
+      if not AC.Map.Valid (The_Map) then
+         return -1;
+      end if;
+      AC.Map.Drop_Pods (The_Map, N);
+      return N;
+   end Map_Drop_Pods;
 
 end AC.API;

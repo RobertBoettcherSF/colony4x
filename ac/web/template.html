@@ -56,8 +56,9 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #stamp { font-size: 9.5px; text-align: center; word-break: break-word; line-height: 1.25; }
 #wrap { margin-left: 84px; }
 #title { position: relative; height: 100vh; min-height: 520px; overflow: hidden; background: #05070b; color: #d7dde4; }
-#terra { position: absolute; right: 0; top: 50%; height: 112%; transform: translateY(-50%); pointer-events: none; user-select: none; }
-#titleBlock { position: absolute; left: 5%; bottom: 24%; text-align: center; font-family: Georgia, "DejaVu Serif", serif; white-space: nowrap; transform-origin: left bottom; }
+#space { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+#planet { position: absolute; right: 0; top: 50%; height: max(88vw, 104vh); width: auto; transform: translateY(-50%); pointer-events: none; user-select: none; }
+#titleBlock { position: absolute; left: 5%; bottom: 40%; text-align: center; font-family: Georgia, "DejaVu Serif", serif; white-space: nowrap; transform-origin: left bottom; }
 #titleBlock .by { font-size: 1.55em; letter-spacing: .06em; color: #e4e7ea; font-weight: 700; }
 #titleBlock .name { font-size: 5.4em; line-height: 1; color: #74bd66; font-weight: 700; letter-spacing: .02em; }
 #titleBlock .design { font-size: 1em; letter-spacing: .3em; color: #c9ced3; margin-top: .3em; }
@@ -69,10 +70,17 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 .mi:hover:not(:disabled), .mi:focus-visible { background: #1d4a31; color: #e3ffe7; outline: none; }
 .mi.cur { border-color: #b7f0c4; }
 .mi:disabled { opacity: 1; color: #56705d; background: #0a1711; border-color: #2a4535; }
+#menu.wide { width: min(600px, 94vw); }
+#ruleList { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: rgba(5,12,9,.9); border: 1px solid #2d5a3c; padding: .4rem; }
+#ruleList button { display: flex; gap: .45rem; align-items: center; text-align: left; font: 12px system-ui, sans-serif; letter-spacing: 0; text-transform: none; background: #0c1d14; color: #b9dcc0; border: 1px solid #23402f; border-radius: 0; padding: .32rem .45rem; }
+#ruleList button[aria-pressed="true"] { color: #e8ffe9; border-color: #5d9a6d; background: #15372a; }
+#ruleList .box { flex: 0 0 auto; width: 1em; text-align: center; }
+#ruleList .tag { margin-left: auto; font-size: 10px; color: #f0c27a; }
+#ruleList .tag.dormant { color: #6d8576; }
 #factionList { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: rgba(5,12,9,.85); border: 1px solid #2d5a3c; padding: .35rem; font-size: 11px; }
 #factionList span { padding: .15rem .3rem; color: #87a090; border: 1px solid #1d3527; }
 #factionList span.sel { color: #d9f7df; border-color: #4f8a5f; }
-#zipBox { position: absolute; left: 1.2rem; top: 1rem; max-width: 25rem; background: rgba(8,16,12,.86); border: 1px solid #284235; border-radius: 8px; padding: .55rem .7rem; font-size: 13px; z-index: 6; }
+#zipBox { position: absolute; left: 1.2rem; bottom: 2.4rem; max-width: 25rem; background: rgba(8,16,12,.86); border: 1px solid #284235; border-radius: 8px; padding: .55rem .7rem; font-size: 13px; z-index: 6; }
 #zipBox .row { margin: .3rem 0; gap: .35rem; }
 #zipBox button, #zipBox .filebtn { font-size: 12.5px; padding: .3rem .55rem; }
 #zipStatus { font-weight: 600; }
@@ -85,7 +93,8 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #planetfall h2 { margin: 0 0 .5rem; letter-spacing: .14em; color: #8fe0a0; font-family: Georgia, "DejaVu Serif", serif; }
 #planetfall p { margin: .45rem 0; }
 @media (max-aspect-ratio: 1/1) {
-  #terra { height: 80%; top: 62%; opacity: .55; }
+  #planet { height: 104vh; opacity: .5; }
+  #zipBox { bottom: auto; top: 1rem; }
   #titleBlock { left: 50%; bottom: auto; top: 30%; transform: translateX(-50%); }
   #menu { right: 50%; transform: translateX(50%); bottom: 6%; width: min(250px, 80vw); }
 }
@@ -104,7 +113,8 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 <div id="banner" hidden></div>
 <div id="crash" hidden></div>
 <section id="title">
-  <img id="terra" alt="" src="data:image/webp;base64,__TERRA_WEBP__">
+  <canvas id="space" aria-hidden="true"></canvas>
+  <img id="planet" alt="" src="data:image/webp;base64,__PLANET_WEBP__">
   <div id="zipBox">
     <div><span data-i18n="zip_box"></span> <span id="zipStatus"></span></div>
     <div class="row">
@@ -124,6 +134,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <div id="menu">
     <div id="menuHead" hidden></div>
     <div id="factionList" hidden></div>
+    <div id="ruleList" role="group" hidden></div>
     <div id="menuItems"></div>
     <button id="menuBack" class="mi" data-i18n="m_back" hidden></button>
   </div>
@@ -442,7 +453,43 @@ const L5 = {
 };
 // Our own difficulty names for original-name mode (six levels, easiest first).
 const ORIGINAL_DIFF = ["Newcomer", "Colonist", "Pathfinder", "Archivist", "Sage", "Ascendant"];
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k]);
+// Item 5 words: Customize Rules (our own labels; SMAC mode may show the
+// labels from your own script.txt instead).
+const L6 = {
+  en: { h_custom_rules: "Customize game rules", ro_standard: "Standard rules", ro_ok: "OK", tag_live: "live", tag_dormant: "later",
+    ro_0: "Ascent victory allowed", ro_1: "Conquest victory allowed", ro_2: "Diplomatic victory allowed", ro_3: "Economic victory allowed",
+    ro_4: "Allies share a victory", ro_5: "Fallen factions stay out", ro_6: "Choose your first base site", ro_7: "Slower research",
+    ro_8: "Take a tech when you capture a base", ro_9: "Research by priorities only", ro_10: "Fiercer rivals", ro_11: "No world survey at the start",
+    ro_12: "Supply pods only at landing sites", ro_13: "No random events", ro_14: "Fast-forward start", ro_15: "Save only when you quit",
+    ro_16: "Random leader personalities", ro_17: "Random social agendas",
+    rules_custom: "custom rules", opts_std: "standard options", opts_n: "{a} options on", opts: "Options",
+    item1_note: "Item 5: Customize Rules (18 game options, remembered for the next game), and the title planet and sky. Factions and units arrive in the next item." },
+  de: { h_custom_rules: "Spielregeln anpassen", ro_standard: "Standardregeln", ro_ok: "OK", tag_live: "aktiv", tag_dormant: "später",
+    ro_0: "Sieg durch Aufstieg erlaubt", ro_1: "Sieg durch Eroberung erlaubt", ro_2: "Diplomatischer Sieg erlaubt", ro_3: "Wirtschaftlicher Sieg erlaubt",
+    ro_4: "Verbündete teilen den Sieg", ro_5: "Besiegte Fraktionen bleiben draußen", ro_6: "Ersten Basisort selbst wählen", ro_7: "Langsamere Forschung",
+    ro_8: "Technik erbeuten beim Erobern einer Basis", ro_9: "Forschung nur nach Schwerpunkten", ro_10: "Angriffslustigere Rivalen", ro_11: "Keine Weltkarte zu Beginn",
+    ro_12: "Versorgungskapseln nur an Landeplätzen", ro_13: "Keine Zufallsereignisse", ro_14: "Vorgespulter Start", ro_15: "Speichern nur beim Beenden",
+    ro_16: "Zufällige Anführer-Persönlichkeiten", ro_17: "Zufällige Gesellschaftsziele",
+    rules_custom: "angepasste Regeln", opts_std: "Standardoptionen", opts_n: "{a} Optionen an", opts: "Optionen",
+    item1_note: "Punkt 5: Spielregeln anpassen (18 Spieloptionen, für das nächste Spiel gemerkt) sowie Titelplanet und Himmel. Fraktionen und Einheiten folgen im nächsten Punkt." },
+  es: { h_custom_rules: "Personalizar reglas", ro_standard: "Reglas estándar", ro_ok: "Aceptar", tag_live: "activa", tag_dormant: "más tarde",
+    ro_0: "Victoria por ascenso permitida", ro_1: "Victoria por conquista permitida", ro_2: "Victoria diplomática permitida", ro_3: "Victoria económica permitida",
+    ro_4: "Los aliados comparten la victoria", ro_5: "Las facciones caídas no vuelven", ro_6: "Elegir el sitio de la primera base", ro_7: "Investigación más lenta",
+    ro_8: "Robar una tecnología al tomar una base", ro_9: "Investigar solo por prioridades", ro_10: "Rivales más agresivos", ro_11: "Sin mapa del mundo al empezar",
+    ro_12: "Cápsulas solo en los lugares de aterrizaje", ro_13: "Sin sucesos aleatorios", ro_14: "Inicio adelantado", ro_15: "Guardar solo al salir",
+    ro_16: "Personalidades de líderes al azar", ro_17: "Agendas sociales al azar",
+    rules_custom: "reglas personalizadas", opts_std: "opciones estándar", opts_n: "{a} opciones activas", opts: "Opciones",
+    item1_note: "Punto 5: personalizar reglas (18 opciones, recordadas para la próxima partida), y el planeta y el cielo del título. Facciones y unidades llegan en el siguiente punto." },
+  fr: { h_custom_rules: "Personnaliser les règles", ro_standard: "Règles standard", ro_ok: "OK", tag_live: "active", tag_dormant: "plus tard",
+    ro_0: "Victoire par ascension permise", ro_1: "Victoire par conquête permise", ro_2: "Victoire diplomatique permise", ro_3: "Victoire économique permise",
+    ro_4: "Les alliés partagent la victoire", ro_5: "Les factions vaincues ne reviennent pas", ro_6: "Choisir le site de la première base", ro_7: "Recherche plus lente",
+    ro_8: "Voler une technologie en prenant une base", ro_9: "Recherche par priorités seulement", ro_10: "Rivaux plus agressifs", ro_11: "Pas de carte du monde au départ",
+    ro_12: "Capsules seulement aux sites d'atterrissage", ro_13: "Pas d'événements aléatoires", ro_14: "Départ accéléré", ro_15: "Sauvegarde seulement en quittant",
+    ro_16: "Personnalités des chefs au hasard", ro_17: "Programmes sociaux au hasard",
+    rules_custom: "règles personnalisées", opts_std: "options standard", opts_n: "{a} options actives", opts: "Options",
+    item1_note: "Étape 5 : personnaliser les règles (18 options, gardées pour la partie suivante), et la planète et le ciel du titre. Factions et unités à l'étape suivante." },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -509,7 +556,7 @@ const SPEEDS = [600, 150, 30];
 const MAX_AUTO_TURN = 300;
 const hex = (v) => (v >>> 0).toString(16);
 function newGame(s) {
-  seed = s | 0; ada.ac_new(seed); eventLines = []; turnSummaries = []; refusedCount = 0; autoTurns = 0;
+  seed = s | 0; ada.ac_start(seed, gameRules); eventLines = []; turnSummaries = []; refusedCount = 0; autoTurns = 0;
   hlog("game", "new seed " + seed + " mode " + mode); drainEvents(); refresh();
 }
 function drainEvents() {
@@ -534,7 +581,7 @@ function refresh() {
   if (!ada) return;
   document.getElementById("turn").textContent = ada.ac_turn();
   document.getElementById("year").textContent = t("my", { a: ada.ac_year() });
-  document.getElementById("setupInfo").textContent = setupInfo ? mapWords(setupInfo) + " · " + diffName(setupInfo.difficulty) + " · " + t(setupInfo.rules === 1 ? "rules_cur" : "rules_std") + " · " + factionName(setupInfo.faction) : "–";
+  document.getElementById("setupInfo").textContent = setupInfo ? mapWords(setupInfo) + " · " + diffName(setupInfo.difficulty) + " · " + rulesWords(setupInfo) + ", " + optsWords(setupInfo) + " · " + factionName(setupInfo.faction) : "–";
   document.getElementById("seed").textContent = seed;
   document.getElementById("hash").textContent = hex(ada.ac_hash());
   document.getElementById("actions").textContent = ada.ac_log_count();
@@ -565,9 +612,18 @@ function show(which) {
 }
 
 // ---------- start flow (item 4): screens and choices come from AC.Setup (Ada) ----------
-const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11 };
-const SCR_HEAD = [null, "h_map", "h_size", "h_ocean", "h_erosion", "h_life", "h_clouds", "h_diff", "h_rules", "h_factions", null, null];
-const SETUP_FIELDS = ["map", "size", "ocean", "erosion", "life", "clouds", "difficulty", "rules", "faction"];
+const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11, CUSTOM_RULES: 12 };
+const SCR_HEAD = [null, "h_map", "h_size", "h_ocean", "h_erosion", "h_life", "h_clouds", "h_diff", "h_rules", "h_factions", null, null, "h_custom_rules"];
+const SETUP_FIELDS = ["map", "size", "ocean", "erosion", "life", "clouds", "difficulty", "rules", "faction", "game_rules"];
+// Game rule options (item 5), bit = AC.Setup rule id. Only the live ones
+// change the game today; the rest are stored, hashed and reported.
+const RULE_KEYS = ["win_transcend", "win_conquest", "win_diplomatic", "win_economic", "win_cooperative", "do_or_die", "look_first", "tech_slow", "spoils",
+  "blind_research", "rivalry", "no_survey", "no_scatter", "bell_curve", "time_warp", "iron_man", "random_persona", "random_agenda"];
+const RULE_LIVE = new Set([12]);   // No Unity Scattering: generated maps keep no pods
+let gameRules = 543, scriptRuleLabels = null;
+const ruleBitsList = (b) => RULE_KEYS.map((k, i) => [k, i]).filter(([, i]) => (b >> i) & 1).map(([k]) => k);
+function ruleLabel(i) { return curMode() === "ac" && scriptRuleLabels && scriptRuleLabels[i] ? scriptRuleLabels[i] : t("ro_" + i); }
+function optsWords(st) { const b = st.rules === 0 ? ada.ac_rules_standard_bits() : st.game_rules; return b === ada.ac_rules_standard_bits() ? t("opts_std") : t("opts_n", { a: ruleBitsList(b).length }); }
 let entering = false, autoOn = false, flowAutoTimer = null, smacNames = null, mapNames = null, setupInfo = null;
 function curMode() { return zipUsable() && useSmac ? "ac" : "clean"; }
 function planetFile(base) {
@@ -620,6 +676,17 @@ async function zipReady() {
     names.factions.push(nm || (key ? titleCase(key) : ""));
   }
   smacNames = names;
+  // Customize Rules labels from your own script.txt, if it has them.
+  scriptRuleLabels = null;
+  const se = zipIndex.find((x) => x.key === "script.txt");
+  if (se) {
+    try {
+      const lines = cp1252.decode(await readEntry(await sourceFor(se), se)).split(/\r?\n/);
+      const at = lines.findIndex((l) => l.trim().toUpperCase() === "#RULES");
+      const il = at >= 0 ? lines.findIndex((l, k) => k > at && l.trim().toLowerCase() === "#itemlist") : -1;
+      if (il > 0) { const out = []; for (let k = il + 1; k < lines.length && out.length < 18; k++) { const l = lines[k].trim(); if (l === "" || l.startsWith("#")) break; if (!l.startsWith(";")) out.push(l); } if (out.length === 18) scriptRuleLabels = out; }
+    } catch (err) { hlog("names", "script.txt: " + err); }
+  }
   // Landmark names from your planet maps (generated maps reuse them).
   mapNames = {};
   for (const base of ["planet.mp", "planetx.mp"]) {
@@ -654,12 +721,14 @@ function itemLabel(scr, i) {
     case SCR.RULES: return t("r_" + i);
     case SCR.FACTIONS: return t("f_continue", { a: factionName(ada.ac_setup_get(8)) });
     case SCR.PLANETFALL: return t("pf_ok");
+    case SCR.CUSTOM_RULES: return i === ada.ac_rules_option_count() ? t("ro_standard") : t("ro_ok");
   }
   return "#" + i;
 }
 function mapWords(st) {
   return st.map === 2 ? t("map_planet_n") : st.map === 3 ? t("map_huge_n") : t(st.map === 1 ? "map_custom_n" : "map_random_n", { a: sizeName(st.size) });
 }
+function rulesWords(st) { return t(st.rules === 2 ? "rules_custom" : st.rules === 1 ? "rules_cur" : "rules_std"); }
 function readSetup() { const st = {}; SETUP_FIELDS.forEach((f, k) => { st[f] = ada.ac_setup_get(k); }); return st; }
 function renderFlow() {
   if (!ada) return;
@@ -674,16 +743,28 @@ function renderFlow() {
     for (let i = 0; i < 14; i++) { const sp = document.createElement("span"); sp.textContent = factionName(i); if (i === cur) sp.className = "sel"; sp.setAttribute("aria-disabled", "true"); fl.appendChild(sp); }
     const note = document.createElement("span"); note.textContent = t("f_later"); note.style.gridColumn = "1 / -1"; fl.appendChild(note);
   }
+  const rl = document.getElementById("ruleList"); rl.hidden = scr !== SCR.CUSTOM_RULES; rl.innerHTML = "";
+  document.getElementById("menu").classList.toggle("wide", scr === SCR.CUSTOM_RULES);
   const box = document.getElementById("menuItems"); box.innerHTML = "";
   const pf = document.getElementById("planetfall"); pf.hidden = scr !== SCR.PLANETFALL;
   document.getElementById("menu").hidden = scr === SCR.PLANETFALL;
   const def = ada.ac_flow_default(caps);
   if (scr === SCR.PLANETFALL) {
     const st = readSetup(), el = document.getElementById("pfText"); el.innerHTML = "";
-    for (const line of [t("pf_1", { a: factionName(st.faction) }), t("pf_2", { a: mapWords(st), b: diffName(st.difficulty) }), t("pf_3", { a: t(st.rules === 1 ? "rules_cur" : "rules_std") })]) { const p = document.createElement("p"); p.textContent = line; el.appendChild(p); }
+    for (const line of [t("pf_1", { a: factionName(st.faction) }), t("pf_2", { a: mapWords(st), b: diffName(st.difficulty) }), t("pf_3", { a: rulesWords(st) + ", " + optsWords(st) })]) { const p = document.createElement("p"); p.textContent = line; el.appendChild(p); }
     document.getElementById("pfOk").disabled = entering;
   } else {
+    const bits = ada.ac_setup_get(9), nOpts = ada.ac_rules_option_count();
     for (let i = 0; i < ada.ac_flow_items(); i++) {
+      if (scr === SCR.CUSTOM_RULES && i < nOpts) {   // one toggle per game rule option
+        const b = document.createElement("button"), on = ((bits >> i) & 1) === 1;
+        b.dataset.item = String(i); b.dataset.rule = RULE_KEYS[i]; b.setAttribute("aria-pressed", String(on));
+        const bx = document.createElement("span"); bx.className = "box"; bx.textContent = on ? "☑" : "☐";
+        const lb = document.createElement("span"); lb.textContent = ruleLabel(i);
+        const tg = document.createElement("span"); tg.className = "tag" + (RULE_LIVE.has(i) ? "" : " dormant"); tg.textContent = t(RULE_LIVE.has(i) ? "tag_live" : "tag_dormant");
+        b.append(bx, lb, tg); b.onclick = () => choose(i, "click"); rl.appendChild(b);
+        continue;
+      }
       const b = document.createElement("button"); b.className = "mi" + (i === def ? " cur" : ""); b.dataset.item = String(i); b.textContent = itemLabel(scr, i);
       b.disabled = !ada.ac_flow_open(caps, i) || (scr === SCR.TITLE && (i === 0 || i === 1) && (importing || entering));
       b.onclick = () => choose(i, "click");
@@ -693,21 +774,53 @@ function renderFlow() {
   document.getElementById("menuBack").hidden = scr === SCR.TITLE || scr === SCR.PLANETFALL;
   document.getElementById("title").dataset.screen = String(scr);
   fitTitle();
+  const cv = document.getElementById("space"), sec = document.getElementById("title");
+  if (cv.width !== Math.round(sec.clientWidth * Math.min(2, window.devicePixelRatio || 1))) drawSpace();
 }
 // The title block scales so it never reaches the planet (limb ~8% into the picture).
 function fitTitle() {
-  const tb = document.getElementById("titleBlock"), img = document.getElementById("terra"), sec = document.getElementById("title");
+  const tb = document.getElementById("titleBlock"), img = document.getElementById("planet"), sec = document.getElementById("title");
   if (sec.hidden) return;
   tb.style.fontSize = "16px";
   const portrait = innerHeight > innerWidth;
   const r = sec.getBoundingClientRect(), ir = img.getBoundingClientRect();
-  const limb = portrait ? r.right - 16 : ir.left + ir.width * 0.08 - 24;
+  // The disc's leftmost point is 40 px into the 796 px picture.
+  const limb = portrait ? r.right - 16 : ir.left + ir.width * (40 / 796) - 28;
   const left = portrait ? r.left + 16 : r.left + r.width * 0.05;
   const room = Math.max(120, limb - left), w = tb.scrollWidth || 1;
   tb.style.fontSize = Math.max(6, Math.min(24, 16 * room / w)).toFixed(2) + "px";
 }
-window.addEventListener("resize", fitTitle);
-document.getElementById("terra").addEventListener("load", fitTitle);
+window.addEventListener("resize", () => { fitTitle(); drawSpace(); });
+// Space behind the planet, drawn here (no picture): a faint starfield, a
+// bright distant sun with a warm glow at the top left, and two small
+// planets further back, one red, one pale yellow. Seeded: always the same sky.
+function drawSpace() {
+  const cv = document.getElementById("space"), sec = document.getElementById("title");
+  if (!cv || sec.hidden) return;
+  const w = sec.clientWidth, h = sec.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
+  if (!w || !h) return;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.fillStyle = "#04060a"; g.fillRect(0, 0, w, h);
+  let st = 20261201 >>> 0;
+  const rnd = () => { st = (st + 0x6D2B79F5) >>> 0; let x = st; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  const n = Math.round(w * h / 2600);
+  for (let i = 0; i < n; i++) {
+    const x = rnd() * w, y = rnd() * h, m = rnd(), a = 0.12 + 0.55 * m * m * m, r = m > 0.97 ? 1.2 : 0.6 + 0.4 * rnd();
+    const tint = rnd(); g.fillStyle = tint < 0.2 ? `rgba(255,214,170,${a})` : tint < 0.35 ? `rgba(180,200,255,${a})` : `rgba(235,238,245,${a})`;
+    g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill();
+  }
+  const sx = w * 0.13, sy = h * 0.11, glow = Math.max(w, h) * 0.32;
+  let gr = g.createRadialGradient(sx, sy, 0, sx, sy, glow);
+  gr.addColorStop(0, "rgba(255,236,200,0.55)"); gr.addColorStop(0.08, "rgba(255,200,140,0.22)"); gr.addColorStop(0.35, "rgba(200,110,60,0.06)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+  g.fillStyle = gr; g.fillRect(0, 0, w, h);
+  gr = g.createRadialGradient(sx, sy, 0, sx, sy, 9); gr.addColorStop(0, "#fffdf6"); gr.addColorStop(0.6, "#fff1d0"); gr.addColorStop(1, "rgba(255,230,190,0)");
+  g.fillStyle = gr; g.beginPath(); g.arc(sx, sy, 9, 0, 6.2832); g.fill();
+  const dot = (x, y, r, c, halo) => { const q = g.createRadialGradient(x, y, 0, x, y, r * 4); q.addColorStop(0, halo); q.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = q; g.beginPath(); g.arc(x, y, r * 4, 0, 6.2832); g.fill(); g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 6.2832); g.fill(); };
+  dot(w * 0.41, h * 0.19, 2.6, "#c8573a", "rgba(200,87,58,0.28)");    // red, Mars-like
+  dot(w * 0.27, h * 0.33, 3.1, "#f2e6b8", "rgba(242,230,184,0.30)");  // pale yellow, Venus-like
+}
+document.getElementById("planet").addEventListener("load", fitTitle);
 async function choose(i, who) {
   if (!ada || entering) return;
   const scr = ada.ac_flow_screen(), caps = flowCaps();
@@ -747,8 +860,10 @@ async function startPlay(quick) {
 }
 async function enterGame(m, st, quick) {
   mode = m; document.getElementById("rulesPanel").hidden = true;
-  setupInfo = Object.assign({}, st, { caps: flowCaps(), quick: !!quick, setup_hash: hex(ada.ac_setup_hash()), retire_year: ada.ac_retire_year() });
-  await loadRules(m, st.rules);
+  gameRules = ada.ac_setup_effective_rules();
+  setupInfo = Object.assign({}, st, { caps: flowCaps(), quick: !!quick, setup_hash: hex(ada.ac_setup_hash()), retire_year: ada.ac_retire_year(),
+    effective_rules: gameRules, numbers_from_file: ada.ac_setup_numbers_from_file(flowCaps()) === 1 });
+  await loadRules(m, setupInfo.numbers_from_file);
   show("game");
   newGame(params.has("seed") ? +params.get("seed") : 7919);
   await enterMap(st);
@@ -1110,9 +1225,9 @@ let rulesText = null, rulesFile = "", rulesInfo = null, rulesTab = 6;
 const cp1252 = new TextDecoder("windows-1252");
 // Standard rules = the built-in numbers (names still from your file in SMAC
 // mode); current rules = your alphax.txt.
-async function loadRules(m, choice) {
+async function loadRules(m, fromFile) {
   rulesText = null; rulesFile = "";
-  if (m === "ac" && zipIndex && choice !== 0) {
+  if (m === "ac" && zipIndex && fromFile) {
     const e = zipIndex.find((x) => x.key === "alphax.txt") || zipIndex.find((x) => x.key === "alpha.txt");
     if (e) {
       try {
@@ -1367,6 +1482,9 @@ function newMap(s, size) {
   const r = ada.ac_map_new(s | 0, size, mapSettings.ocean, mapSettings.erosion, mapSettings.life, mapSettings.clouds);
   if (r !== 0) { hlog("map", "refused: result " + r + " size " + size); return false; }
   mapFileBytes = null; mapFileKey = "";
+  // No Unity Scattering (live game rule): a generated map keeps no pods.
+  const podsDropped = (gameRules >> 12) & 1 ? ada.ac_map_drop_pods() : 0;
+  if (podsDropped) hlog("map", "no unity scattering: " + podsDropped + " pods removed");
   readMap();
   const counts = {};
   for (let k = 0; k < ada.ac_map_classes(); k++) counts[MAP_CLASSES[k] || "c" + k] = ada.ac_map_count(k);
@@ -1674,7 +1792,7 @@ function buildReport(exp, reason) {
     indexeddb: typeof indexedDB !== "undefined", abi: ada ? ada.ac_abi_version() : 0, engine_check: engineCheck, page_ms: Math.round(performance.now() - T0) };
   const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + mode + " seed=" + seed + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount
     + (rulesInfo ? " rules=" + rulesInfo.source + ":" + rulesInfo.hash + " rows=" + rulesInfo.rows_total + " warnings=" + rulesInfo.warnings.length : "")
-    + (setupInfo ? " setup=" + SETUP_FIELDS.map((f) => setupInfo[f]).join(",") + ":" + setupInfo.setup_hash + " year=" + (ada ? ada.ac_year() : 0) : "")
+    + (setupInfo ? " setup=" + SETUP_FIELDS.map((f) => setupInfo[f]).join(",") + ":" + setupInfo.setup_hash + " year=" + (ada ? ada.ac_year() : 0) + " game_rules=" + (ada ? ada.ac_game_rules() : 0) : "")
     + (mapInfo ? " map=" + (mapInfo.file || mapInfo.size) + ":" + mapInfo.seed + ":" + mapInfo.hash + " tiles=" + mapInfo.tiles + " art=" + mapInfo.art + " places=" + mapInfo.places.length : "")];
   return {
     schema: "poncelet-report", schema_version: "v1", stamp: STAMP, seeds: { map: seed, ai: seed }, test_key: reason, expected: exp,
@@ -1685,6 +1803,8 @@ function buildReport(exp, reason) {
         summary: { mode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode, autoplay: params.get("autoplay") === "1" },
         errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
       assets: zipInfo ? Object.assign({ mode }, zipInfo) : { mode, verdict: "none" },
+      game_rules: { bits: ada ? ada.ac_game_rules() : 0, standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ada.ac_game_rules()) : [],
+        live: RULE_KEYS.filter((k, i) => RULE_LIVE.has(i)), dormant: RULE_KEYS.filter((k, i) => !RULE_LIVE.has(i)) },
       setup: setupInfo ? Object.assign({}, setupInfo, { year: ada ? ada.ac_year() : 0, screen: ada ? ada.ac_flow_screen() : -1 }) : { screen: ada ? ada.ac_flow_screen() : -1 },
       map: mapInfo,       // seed, size, hash, settings and tile counts per terrain class
       rules: rulesInfo,   // row counts, warnings and every parsed number, integers only
@@ -1712,7 +1832,7 @@ function checkVersions() {
 // ---------- boot ----------
 applyLang(); refreshButtons();
 startEngine().then(async () => {
-  ada.ac_flow_reset(0); restoreSetup(); renderFlow();
+  ada.ac_flow_reset(0); restoreSetup(); renderFlow(); drawSpace();
   await loadCached();
   renderFlow();
   checkVersions();

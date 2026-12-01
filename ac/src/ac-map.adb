@@ -891,6 +891,23 @@ package body AC.Map is
       return N;
    end Count_Of;
 
+   procedure Drop_Pods (M : in out Map_State; Removed : out Natural) is
+   begin
+      Removed := 0;
+      if M.Source /= Source_Generated then
+         return;
+      end if;
+      for I in 0 .. M.Count - 1 loop
+         if (M.Tiles (I).Features and F_Pod) /= 0 then
+            M.Tiles (I).Features := M.Tiles (I).Features and not U32 (F_Pod);
+            if Removed < Natural'Last then
+               Removed := Removed + 1;
+            end if;
+         end if;
+         pragma Loop_Invariant (Valid (M) and then M.Count = M.Count'Loop_Entry);
+      end loop;
+   end Drop_Pods;
+
    function Hash (M : Map_State) return U32 is
       H : U32 := AC.Hash.Offset_Basis;
    begin

@@ -12,7 +12,8 @@ package body AC.Setup is
          when Scr_Rules      => 3,
          when Scr_Factions   => 1,   --  Continue (the list opens in item 5)
          when Scr_Planetfall => 1,   --  OK
-         when Scr_Game       => 0);
+         when Scr_Game       => 0,
+         when Scr_Custom_Rules => Rule_Count + 2);   --  toggles, Standard, OK
 
    function Has (C : Caps; Bit : Integer) return Boolean is
      ((C / Bit) mod 2 = 1);
@@ -34,7 +35,7 @@ package body AC.Setup is
          when Scr_Size =>
             return I /= Size_Custom;
          when Scr_Rules =>
-            return I = Rules_Standard or else (I = Rules_Current and then Has (C, Cap_Rules));
+            return I /= Rules_Current or else Has (C, Cap_Rules);
          when others =>
             return True;
       end case;
@@ -52,6 +53,7 @@ package body AC.Setup is
             when Scr_Clouds     => F.Setup.Clouds,
             when Scr_Difficulty => F.Setup.Difficulty,
             when Scr_Rules      => F.Setup.Rules,
+            when Scr_Custom_Rules => Rule_Item_OK,
             when others         => 0);
    begin
       if Open (F, C, Want) or else Items (F.Scr) = 0 then
@@ -136,7 +138,15 @@ package body AC.Setup is
             F.Scr := Scr_Rules;
          when Scr_Rules =>
             F.Setup.Rules := I;
-            F.Scr := Scr_Factions;
+            F.Scr := (if I = Rules_Custom then Scr_Custom_Rules else Scr_Factions);
+         when Scr_Custom_Rules =>
+            if I < Rule_Count then
+               F.Setup.Game_Rules := Toggle (F.Setup.Game_Rules, I);
+            elsif I = Rule_Item_Standard then
+               F.Setup.Game_Rules := Standard_Rules;
+            else
+               F.Scr := Scr_Factions;
+            end if;
          when Scr_Factions =>
             F.Scr := Scr_Planetfall;
          when Scr_Planetfall =>
@@ -159,6 +169,7 @@ package body AC.Setup is
                          when Map_Custom => Scr_Clouds,
                          when others     => Scr_Map_Menu);
          when Scr_Rules => F.Scr := Scr_Difficulty;
+         when Scr_Custom_Rules => F.Scr := Scr_Rules;
          when Scr_Factions => F.Scr := Scr_Rules;
          when Scr_Planetfall =>
             F.Scr := (if F.Quick then Scr_Title else Scr_Factions);
@@ -176,7 +187,8 @@ package body AC.Setup is
          when F_Clouds     => S.Clouds,
          when F_Difficulty => S.Difficulty,
          when F_Rules      => S.Rules,
-         when others       => S.Faction);
+         when F_Faction    => S.Faction,
+         when others       => S.Game_Rules);
 
    procedure Set (S : in out Game_Setup; Fld : Integer; V : Integer; Ok : out Boolean) is
    begin
@@ -190,7 +202,8 @@ package body AC.Setup is
          when F_Clouds     => Ok := V in Setting;   if Ok then S.Clouds := V; end if;
          when F_Difficulty => Ok := V in Difficulty_Level; if Ok then S.Difficulty := V; end if;
          when F_Rules      => Ok := V in Rules_Kind; if Ok then S.Rules := V; end if;
-         when others       => Ok := V in Faction_Id; if Ok then S.Faction := V; end if;
+         when F_Faction    => Ok := V in Faction_Id; if Ok then S.Faction := V; end if;
+         when others       => Ok := V in Rule_Bits; if Ok then S.Game_Rules := V; end if;
       end case;
    end Set;
 

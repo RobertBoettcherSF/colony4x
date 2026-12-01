@@ -6,6 +6,7 @@
 --  and the event queue. Rules arrive in later items.
 
 with AC.Random;
+with AC.Setup;
 
 package AC.Game is
 
@@ -29,9 +30,13 @@ package AC.Game is
 
    type State is limited private;
 
-   procedure Start (G : out State; Seed : Integer)
+   --  A new game: the seed and the game rule options it was set up with
+   --  (item 5). Both are part of the replay key.
+   procedure Start (G : out State; Seed : Integer;
+                    Rules : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules)
    with Post => Turn (G) = 1 and then Actions (G) = 0
-                and then Seed_Of (G) = Seed and then Events (G) = 1;
+                and then Seed_Of (G) = Seed and then Events (G) = 1
+                and then Rules_Of (G) = Rules;
 
    procedure Act
      (G : in out State; Code, A, B, C : Integer; Result : out Result_Code)
@@ -43,6 +48,7 @@ package AC.Game is
 
    function Turn (G : State) return Turn_Number;
    function Seed_Of (G : State) return Integer;
+   function Rules_Of (G : State) return AC.Setup.Rule_Bits;
    function Rng_State (G : State) return U32;
    function Actions (G : State) return Log_Count;
    function Log_Value (G : State; I : Log_Index; F : Log_Field) return Integer
@@ -55,7 +61,7 @@ package AC.Game is
    procedure Clear_Events (G : in out State)
    with Post => Events (G) = 0 and Turn (G) = Turn (G)'Old;
 
-   --  AC state hash, canonical text v1: FNV-1a of "[rs,turn,actions]".
+   --  AC state hash, canonical text v2: FNV-1a of "[rs,turn,actions,rules]".
    function Hash (G : State) return U32;
 
 private
@@ -77,6 +83,7 @@ private
 
    type State is limited record
       Seed      : Integer := 0;
+      Rules     : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules;
       Rng       : AC.Random.Generator;
       Turn      : Turn_Number := 1;
       Log       : Log_Array;

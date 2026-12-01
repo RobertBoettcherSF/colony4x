@@ -26,3 +26,7 @@ M 42 2 2021 result=0 w=80 rows=80 tiles=3200 hash=de864d86 counts=74,1374,982,51
 M 42 2 1122 result=0 w=80 rows=80 tiles=3200 hash=3a27002d counts=1,766,1141,885,234,95,78,245,690,357,464,589,239,110,239,332,18,11,7,5,8,0,177 yields=3490 places=15
 M 42 9 1111 result=1 w=0 rows=0 tiles=0 hash=b3860163 counts=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
 M 42 2 3111 result=2 w=0 rows=0 tiles=0 hash=b3860163 counts=0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0
+D 1 2 removed=8 pods=0 hash=1606f8fa
+D 7919 2 removed=8 pods=0 hash=ca866126
+D -5 2 removed=8 pods=0 hash=91144598
+D 2147483647 2 removed=8 pods=0 hash=e6fb7e77
