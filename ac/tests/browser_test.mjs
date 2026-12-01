@@ -520,6 +520,7 @@ for (const name of names) {
         await page.waitForFunction(() => musicSt.menu, null, { timeout: 8000 });
         const mr = await page.evaluate(() => musicReport());
         const m = mr.in_use.menu;
+        if (!m || !(m.bytes > 1000000)) throw new Error("menu bytes " + JSON.stringify(m));
         if (!m || m.source !== "assets" || Math.abs(m.seconds - 64.8) > 0.2 || !(m.loop_end > 64.0 && m.loop_end < 64.6) || !(m.loop_start < 0.25)) throw new Error("menu loop " + JSON.stringify(mr));
         if (await page.evaluate(() => { const l = musicSt.menu.src; return !(l.loop && l.loopEnd > l.loopStart && l.loopEnd < l.buffer.duration + 0.01); })) throw new Error("menu loop is not a gapless buffer loop");
         // Equal loudness: both tracks levelled to the target (or held by the peak ceiling), reported by F9.

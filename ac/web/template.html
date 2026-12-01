@@ -1516,10 +1516,10 @@ function loadAsset(role) {
     unlockAudio(); if (!audio) throw new Error("no Web Audio in this browser");
     const T1 = performance.now(), r = await fetch(MUSIC_FILES[role]);
     if (!r.ok) throw new Error(MUSIC_FILES[role] + ": HTTP " + r.status);
-    const bytes = await r.arrayBuffer(), buf = await decodeBytes(bytes);
+    const bytes = await r.arrayBuffer(), nbytes = bytes.byteLength, buf = await decodeBytes(bytes);   // decoding detaches the bytes
     const b = role === "menu" ? silenceBounds(buf) : { start: 0, end: buf.duration };   // the intro keeps its timing from the first sample
     const gain = levelOf("music/" + role + " (assets)", "music", "assets", buf);
-    const out = { role, buf, start: b.start, end: b.end, gain, source: "assets", file: MUSIC_FILES[role], bytes: bytes.byteLength, load_ms: Math.round(performance.now() - T1) };
+    const out = { role, buf, start: b.start, end: b.end, gain, source: "assets", file: MUSIC_FILES[role], bytes: nbytes, load_ms: Math.round(performance.now() - T1) };
     hlog("music", role + " from assets: " + round1(buf.duration) + " s, loop " + round1(b.start * 100) / 100 + " .. " + round1(b.end * 100) / 100 + " s");
     music.assets[role] = out; return out;
   })();
