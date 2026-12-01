@@ -112,6 +112,8 @@ music and the list of everything the game still needs are in
 
 **v0.19.5:** a few seconds after the title is up, a quiet continue hint appears in that same row. From 0:45 the picture drifts slowly and its colour moves from green to teal to violet; at 2:14, 2:56 and 3:16 it brightens and spreads, still never crossing the text. Timing, fonts and audio are unchanged. Reduced-motion keeps the motion minimal.
 
+**v0.19.6:** on Choose Your Factions, changing faction plays a short click (under half a second; in zip mode a short `fx` sound by measured length, otherwise the usual one faded at 0.4 s). When a leader's voice starts, that click fades out, and a new pick stops the previous voice at once. F9 logs the file, its length, and any cut.
+
 ## Your SMAC files
 
 Right-click your *Sid Meier's Alpha Centauri* folder, choose Compress…, and

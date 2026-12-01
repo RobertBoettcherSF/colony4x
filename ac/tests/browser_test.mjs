@@ -46,10 +46,11 @@ for y in range(fh):
         else: fbody.append(row[i])
         i += n
 fpal = bytes([12]) + b"".join(bytes(((k * 29) % 256, (k * 67) % 256, (k * 41) % 256)) if k < 255 else bytes((255, 0, 255)) for k in range(256))
-# A made-up WAV (0.2 s of a plain tone) for the voice and click matching.
+# Made-up WAVs: 0.2 s tones for voices and short clicks, and a 2 s "data"
+# tone so the old select mapping is too long (v0.19.6 picks a short click).
 import struct, math
-def wav(freq):
-    n = 1600; pcm = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * freq * k / 8000))) for k in range(n))
+def wav(freq, n=1600):
+    pcm = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * freq * k / 8000))) for k in range(n))
     return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 8000, 16000, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
 top = "Sid Meier's Alpha Centauri/"
 with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z:
@@ -70,6 +71,7 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
     z.writestr(top + "fx/ok.wav", wav(990))
     z.writestr(top + "fx/menu out.wav", wav(220))
     z.writestr(top + "fx/switch1.wav", wav(550))
+    z.writestr(top + "fx/data.wav", wav(440, 16000))
     z.writestr(top + "voices/openingm.wav", wav(260))
     z.writestr(top + "voices/openingf.wav", wav(390))
 `]);
@@ -198,15 +200,51 @@ for (const name of names) {
       if (await page.isVisible("#facProfile")) throw new Error("info toggle");
       // The faction's voice from the zip (voices/FIRSTONE.wav), menu click from fx/menuclick.wav.
       await page.click("#facList .frow:nth-child(1) button");
-      await page.waitForFunction(() => audioLog.plays.some((p) => p.kind === "voice"), null, { timeout: 8000 });
+      await page.waitForFunction(() => audioLog.requests.some((r) => r.what === "leader voice" && r.why === "picked again"), null, { timeout: 8000 }).catch(async () => { throw new Error("voice on pick " + JSON.stringify(await page.evaluate(() => audioLog.requests))); });
+      await page.waitForFunction(() => audioLog.plays.some((p) => p.kind === "voice" && p.ok), null, { timeout: 8000 });
       const au = await page.evaluate(() => [audioLog.matched_voices[0], audioLog.plays.filter((p) => p.kind === "voice").pop(), soundMap(), audioLog.requests.filter((r) => r.what === "leader voice").map((r) => r.why)]);
       if (!au[0] || !/voices\/FIRSTONE\.wav$/i.test(au[0].file) || !au[1].ok || !au[2] || !/fx\/menuclick\.wav$/.test(au[2].click.file)) throw new Error("audio " + JSON.stringify(au));
       // Item 8: one sound per event, chosen from the fx names; Info toggles, slots select.
       const sm = au[2];
-      if (!/fx\/ok\.wav$/.test(sm.ok.file) || !/fx\/menu out\.wav$/.test(sm.cancel.file) || !/fx\/switch1\.wav$/.test(sm.toggle.file) || sm.open.file !== null || sm.select.file !== null) throw new Error("sound map " + JSON.stringify(sm));
+      if (!/fx\/ok\.wav$/.test(sm.ok.file) || !/fx\/menu out\.wav$/.test(sm.cancel.file) || !/fx\/switch1\.wav$/.test(sm.toggle.file) || sm.open.file !== null || !/fx\/data\.wav$/.test(sm.select.file)) throw new Error("sound map " + JSON.stringify(sm));
       if (!au[3].includes("picked again")) throw new Error("voice on pick " + JSON.stringify(au[3]));
       const kinds = await page.evaluate(() => audioLog.plays.map((p) => p.kind + ":" + (p.file || p.tone)));
-      if (!kinds.some((k) => /^toggle:.*switch1\.wav$/.test(k)) || !kinds.some((k) => /^select:\d+$/.test(k))) throw new Error("event sounds " + JSON.stringify(kinds));
+      if (!kinds.some((k) => /^toggle:.*switch1\.wav$/.test(k)) || !kinds.some((k) => /^select:.*menuclick\.wav$/.test(k))) throw new Error("event sounds " + JSON.stringify(kinds));
+      // v0.19.6: faction change uses a measured short click, not the long "data" select file;
+      // F9 records file, duration and whether it was cut; a new pick fades the previous voice.
+      const clickInfo = await page.evaluate(() => {
+        const sel = [...audioLog.plays].reverse().find((p) => p.kind === "select" && p.ok && !p.cut_why);
+        return { sel, pick: audioLog.faction_click, faded: audioLog.plays.filter((p) => p.cut_why === "voice start"), starts: audioLog.requests.filter((r) => r.what === "leader voice" && r.event === "start") };
+      });
+      if (!clickInfo.sel || !/fx\/menuclick\.wav$/i.test(clickInfo.sel.file) || !(clickInfo.sel.seconds <= 0.5) || clickInfo.sel.cut
+          || !clickInfo.pick || clickInfo.pick.file !== clickInfo.sel.file || clickInfo.pick.trim)
+        throw new Error("faction click " + JSON.stringify(clickInfo));
+      if (name === "chromium" && !clickInfo.faded.length) throw new Error("ui did not fade under voice " + JSON.stringify(clickInfo));
+      await page.click("#facList .frow:nth-child(2) button");
+      await page.click("#facList .frow:nth-child(3) button");
+      await page.waitForFunction(() => audioLog.requests.filter((r) => r.what === "leader voice" && r.event === "stop").length >= 1, null, { timeout: 8000 }).catch(async () => { throw new Error("voice stop " + JSON.stringify(await page.evaluate(() => audioLog.requests))); });
+      const rapid = await page.evaluate(() => ({
+        starts: audioLog.requests.filter((r) => r.what === "leader voice" && r.event === "start").map((r) => r.faction),
+        stops: audioLog.requests.filter((r) => r.what === "leader voice" && r.event === "stop"),
+        superseded: audioLog.plays.filter((p) => p.kind === "voice" && p.error === "superseded").length,
+        live: voicePlay ? voicePlay.file : null,
+      }));
+      if (!rapid.stops.length || rapid.starts[rapid.starts.length - 1] !== 2) throw new Error("rapid voice " + JSON.stringify(rapid));
+      const trim = await page.evaluate(async () => {
+        const saved = { index: zipIndex, map: audioLog.sound_map, pick: shortClick, fc: audioLog.faction_click };
+        zipIndex = zipIndex.filter((e) => !/(^|\/)fx\//i.test(e.key) || /data\.wav$/i.test(e.key));
+        audioLog.sound_map = null; shortClick = null; audioLog.faction_click = null;
+        const c = await pickShortClick();
+        await playFactionClick("trim-test");
+        const play = audioLog.plays.filter((p) => p.why === "trim-test").pop();
+        zipIndex = saved.index; audioLog.sound_map = saved.map; shortClick = saved.pick; audioLog.faction_click = saved.fc;
+        return { c, play };
+      });
+      if (!trim.c || !/data\.wav$/i.test(trim.c.file) || trim.c.trim !== 0.4 || !trim.play || trim.play.cut !== true || trim.play.cut_at !== 0.4)
+        throw new Error("trim " + JSON.stringify(trim));
+      // Scan samples the current leader: put faction 0 back so FIRSTONE.wav is found.
+      await page.click("#facList .frow:nth-child(1) button");
+      await page.waitForFunction(() => ada.ac_setup_get(8) === 0, null, { timeout: 5000 });
       // Scan: per-check results, a JSON download, samples of each sound kind.
       const [sdl] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), page.evaluate(() => runScan({ sampleMs: 120, voiceMs: 150 }))]);
       if (!/^colony4x-scan-v0\.\d+(?:\.\d+)*_b\d{8}-\d{4}_[0-9a-f]{7}\+?\.json$/.test(sdl.suggestedFilename())) throw new Error("scan file " + sdl.suggestedFilename());
@@ -290,7 +328,7 @@ for (const name of names) {
       if (!/^ok/.test(await page.textContent("#engineCheck"))) throw new Error("engine check");
       if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed, setupInfo.gender, setupInfo.own_name].join()) !== "10,1,2,0,1") throw new Error("setup factions " + await page.evaluate(() => JSON.stringify(setupInfo)));
       const fr7 = await page.evaluate(() => { const r = acReport("", "test").custom; return [r.factions.player_name, r.factions.player_leader, r.factions.gender, r.audio.inventory.total, r.audio.cached_voices.join(), r.audio.matched_voices[0].file]; });
-      if (fr7[0] !== "Robert" || fr7[1] !== "Bench Chief Robert" || fr7[2] !== 0 || fr7[3] !== 10 || /tech01/.test(fr7[4]) || !/secondone\.mp3/.test(fr7[4]) || !/FIRSTONE\.wav$/i.test(fr7[5])) throw new Error("report player/audio " + JSON.stringify(fr7));
+      if (fr7[0] !== "Robert" || fr7[1] !== "Bench Chief Robert" || fr7[2] !== 0 || fr7[3] !== 11 || /tech01/.test(fr7[4]) || !/secondone\.mp3/.test(fr7[4]) || !/FIRSTONE\.wav$/i.test(fr7[5])) throw new Error("report player/audio " + JSON.stringify(fr7));
       // Quick Start keeps the seven, the player's faction and the new names.
       await page.reload();
       await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
