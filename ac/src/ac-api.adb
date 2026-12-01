@@ -286,4 +286,68 @@ package body AC.API is
 
    function Map_Warn_Dropped return Integer is (The_Map.Warn_Dropped);
 
+   ------------------------------------------------------------------
+   --  Start flow (item 4).
+
+   function Flow_Reset (Keep : Integer) return Integer is
+      Last : constant AC.Setup.Game_Setup :=
+        (if Keep = 1 then The_Flow.Setup else AC.Setup.First_Quick_Start);
+   begin
+      if Keep not in 0 | 1 then
+         return -1;
+      end if;
+      AC.Setup.Reset (The_Flow, Last);
+      return OK;
+   end Flow_Reset;
+
+   function Flow_Screen return Integer is (The_Flow.Scr);
+   function Flow_Items return Integer is (AC.Setup.Items (The_Flow.Scr));
+
+   function Flow_Open (Caps, I : Integer) return Integer is
+     (if Caps not in AC.Setup.Caps then -1
+      elsif AC.Setup.Open (The_Flow, Caps, I) then 1 else 0);
+
+   function Flow_Default (Caps : Integer) return Integer is
+     (if Caps not in AC.Setup.Caps then -1
+      else AC.Setup.Default_Item (The_Flow, Caps));
+
+   function Flow_Choose (Caps, I : Integer) return Integer is
+      R : AC.Setup.Choose_Result;
+   begin
+      if Caps not in AC.Setup.Caps then
+         return AC.Setup.R_Bad;
+      end if;
+      AC.Setup.Choose (The_Flow, Caps, I, R);
+      return R;
+   end Flow_Choose;
+
+   function Flow_Back return Integer is
+   begin
+      AC.Setup.Back (The_Flow);
+      return The_Flow.Scr;
+   end Flow_Back;
+
+   function Flow_Quick return Integer is (if The_Flow.Quick then 1 else 0);
+
+   function Setup_Get (Fld : Integer) return Integer is
+     (if Fld in AC.Setup.Field then AC.Setup.Get (The_Flow.Setup, Fld) else -1);
+
+   function Setup_Set (Fld, V : Integer) return Integer is
+      Done : Boolean;
+   begin
+      if Fld not in AC.Setup.Field then
+         return Err_Bad_Argument;
+      end if;
+      AC.Setup.Set (The_Flow.Setup, Fld, V, Done);
+      return (if Done then OK else Err_Bad_Argument);
+   end Setup_Set;
+
+   function Setup_Valid (Caps : Integer) return Integer is
+     (if Caps not in AC.Setup.Caps then -1
+      elsif AC.Setup.Valid_Setup (The_Flow.Setup, Caps) then 1 else 0);
+
+   function Setup_Hash return U32 is (AC.Setup.Hash (The_Flow.Setup));
+   function Year return Integer is (AC.Setup.Year (AC.Game.Turn (The_Game)));
+   function Retire_Year return Integer is (AC.Setup.Retire_Year (The_Flow.Setup.Difficulty));
+
 end AC.API;

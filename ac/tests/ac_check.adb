@@ -2,7 +2,7 @@
 --  lines that tools/js_oracle.mjs (game.js) and tools/wasm_check.mjs
 --  (the wasm build) must reproduce exactly, then a small smoke.
 --  Usage: ac_check oracle | game | builtin | rules FILE | fuzz FILE | map
---         | mapfile FILE | mapfuzz FILE
+--         | mapfile FILE | mapfuzz FILE | flow
 
 with Ada.Command_Line;
 with Ada.Streams.Stream_IO;
@@ -15,6 +15,7 @@ with AC.Map.File;
 with AC.Random;
 with AC.Rules;
 with AC.Rules.Builtin;
+with AC.Setup;
 
 procedure AC_Check is
    use Ada.Text_IO;
@@ -383,8 +384,79 @@ procedure AC_Check is
       Map_Line (42, 2, 3, 1, 1, 1);    --  bad setting
    end Map_Lines;
 
+   --  Start flow (item 4). The same scripts as tools/wasm_check.mjs flow:
+   --  each is caps, reset (0 fresh, 1 keep the last setup), then steps:
+   --  an item, -1 Auto's default, -2 Back; -9 ends the script.
+   Flow_Script : constant array (Positive range <>) of Integer :=
+     [0, 0, -1, -1, -1, -1, -1, -1, -1, -1, -1, -9,
+      7, 0, 0, 1, 4, 0, 2, 2, 0, 5, 1, 0, 0, -9,
+      3, 0, 0, 3, -2, 2, 3, 1, 2, 0, 0, -2, 0, 0, -9,
+      0, 0, 2, 3, 4, 5, 1, -2, 6, 9, 0, 2, 4, 0, 5, 0, -2, -2, -2, -2, -2, -9,
+      7, 0, 0, 1, 4, 0, 2, 2, 0, 5, 1, 0, 0, -9,
+      0, 1, 1, 0, -9,
+      3, 0, 0, 3, -1, -1, -1, -1, -9,
+      0, 1, 1, 0, -9];
+
+   Year_Turns : constant array (1 .. 4) of AC.Turn_Number := [1, 2, 100, 401];
+
+   procedure Flow_Lines is
+      F : AC.Setup.Flow;
+      R : AC.Setup.Choose_Result;
+      P : Positive := Flow_Script'First;
+      C : AC.Setup.Caps;
+      Step, Before, Pick : Integer;
+      Mask : Natural;
+   begin
+      AC.Setup.Reset (F, AC.Setup.First_Quick_Start);
+      while P + 1 <= Flow_Script'Last loop
+         C := Flow_Script (P);
+         if Flow_Script (P + 1) = 0 then
+            AC.Setup.Reset (F, AC.Setup.First_Quick_Start);
+         else
+            declare
+               Last : constant AC.Setup.Game_Setup := F.Setup;
+            begin
+               AC.Setup.Reset (F, Last);
+            end;
+         end if;
+         P := P + 2;
+         while P <= Flow_Script'Last and then Flow_Script (P) /= -9 loop
+            Step := Flow_Script (P);
+            Before := F.Scr;
+            Mask := 0;
+            for I in reverse 0 .. AC.Setup.Max_Items - 1 loop
+               Mask := Mask * 2 + (if AC.Setup.Open (F, C, I) then 1 else 0);
+            end loop;
+            if Step = -2 then
+               AC.Setup.Back (F);
+               Pick := -2;
+               R := AC.Setup.R_Next;
+            else
+               Pick := (if Step = -1 then AC.Setup.Default_Item (F, C) else Step);
+               AC.Setup.Choose (F, C, Pick, R);
+            end if;
+            Put_Line ("S caps=" & Img (C) & " scr=" & Img (Before) & " open=" & Img (Mask)
+                      & " item=" & Img (Pick) & " res=" & Img (R) & " next=" & Img (F.Scr)
+                      & " quick=" & (if F.Quick then "1" else "0")
+                      & " setup=" & Hex (AC.Setup.Hash (F.Setup)));
+            P := P + 1;
+         end loop;
+         P := P + 1;
+      end loop;
+      for T of Year_Turns loop
+         Put_Line ("Y turn=" & Img (T) & " year=" & Img (AC.Setup.Year (T)));
+      end loop;
+      for D in AC.Setup.Difficulty_Level loop
+         Put_Line ("Y difficulty=" & Img (D) & " retire=" & Img (AC.Setup.Retire_Year (D)));
+      end loop;
+   end Flow_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "flow"
+   then
+      Flow_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "map"
    then
       Map_Lines;

@@ -57,6 +57,15 @@ const fileHash = fileLine.replace(/.*hash=(\w+).*/, "$1"), filePlaces = +fileLin
 const mapHash = (seed, size) => (mapLines.find((l) => l.startsWith(`M ${seed} ${size} 1111 `)) || "").replace(/.*hash=(\w+).*/, "$1");
 const exe = { webkit: process.env.PW_WEBKIT, firefox: process.env.PW_FIREFOX, chromium: process.env.PW_CHROMIUM };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", "firefox", "chromium"];
+const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11 };
+const screen = (page) => page.evaluate(() => ada.ac_flow_screen());
+const atScreen = (page, s, timeout = 8000) => page.waitForFunction((x) => ada.ac_flow_screen() === x, s, { timeout });
+async function pick(page, item, want) {   // click a menu item, check where it leads
+  await page.click(`#menuItems button[data-item="${item}"]`);
+  if (want !== undefined) await atScreen(page, want);
+}
+const openItems = (page) => page.$$eval("#menuItems button", (bs) => bs.map((b) => (b.disabled ? 0 : 1)).join(""));
+const inGame = (page) => page.waitForFunction(() => !entering && ada.ac_flow_screen() === 11 && !document.getElementById("game").hidden && document.getElementById("mapCard").dataset.hash, null, { timeout: 15000 });
 let failed = 0;
 for (const name of names) {
   const browser = await pw[name].launch(exe[name] ? { executablePath: exe[name] } : {});
@@ -70,53 +79,114 @@ for (const name of names) {
     if (noDS) await page.addInitScript(() => { delete window.DecompressionStream; });
     try {
       await page.goto(base);
-      await page.waitForFunction(() => document.getElementById("engineCheck") !== null && typeof window.acReport === "function");
+      await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
       const shown = await page.textContent("#stamp");
       if (shown !== stamp) throw new Error("stamp " + shown + " != version.txt " + stamp);
+      // Title screen: the seven items in order; only Start, Quick Start and Exit open.
+      const titles = await page.$$eval("#menuItems button", (bs) => bs.map((b) => b.textContent));
+      if (titles.join("|") !== "Start Game|Quick Start|Scenario|Load Game|Multiplayer|View Credits|Exit Game") throw new Error("title items " + titles.join("|"));
+      if (await openItems(page) !== "1100001") throw new Error("title open items " + await openItems(page));
+      if (!(await page.isVisible("#terra")) || !(await page.isVisible("#zipBox"))) throw new Error("title picture or zip box missing");
+      const tb = await page.locator("#titleBlock").boundingBox(), vw = page.viewportSize().width;
+      if (tb.x < 84 || tb.x + tb.width > vw) throw new Error("title block outside the screen " + JSON.stringify(tb));
+      // Pick the zip; while it is being saved, Start/Quick stay locked and an early click does nothing.
+      await page.evaluate(() => { window.__early = null; const iv = setInterval(() => { if (importing) { clearInterval(iv); choose(0, "early-test"); choose(1, "early-test");
+        window.__early = { start: document.querySelector('#menuItems button[data-item="0"]').disabled, quick: document.querySelector('#menuItems button[data-item="1"]').disabled, screen: ada.ac_flow_screen(), facts: document.getElementById("zipFacts").textContent }; } }, 0); });
       await page.setInputFiles("#zipInput", zipPath);
-      await page.waitForFunction(() => /Alien Crossfire found/.test(document.getElementById("verdict").textContent), null, { timeout: 15000 });
+      await page.waitForFunction(() => !importing && /Alien Crossfire found/.test(document.getElementById("verdict").textContent), null, { timeout: 15000 });
+      const early = await page.evaluate(() => window.__early);
+      if (!early || !early.start || !early.quick || early.screen !== 0 || early.facts !== "") throw new Error("menu not locked during import: " + JSON.stringify(early));
+      if (await page.inputValue("#zipInput") !== "") throw new Error("file input not reset after a pick");
       const facts = await page.textContent("#zipFacts");
       if (!/14 sections/.test(facts)) throw new Error("alphax sections not read: " + facts);
-      if (!/cached/.test(facts) || /cachedno/.test(facts)) throw new Error("not cached: " + facts);
+      if (!/cached/.test(facts) || /cachedno/.test(facts) || !/txt,pcx,wav,ttf,mp/.test(facts)) throw new Error("not cached: " + facts);
+      if (!/maps\/xplanet\.mp/.test(facts)) throw new Error("planet map not seen: " + facts);
       const deflate = (facts.match(/deflate(.+?)from cache/) || [])[1];
+      // Same file again: it must be read again (change event fires).
+      await page.setInputFiles("#zipInput", zipPath);
+      await page.waitForFunction(() => hostLog.filter((e) => e.kind === "zip" && /^picked /.test(e.msg)).length === 2 && !importing, null, { timeout: 15000 });
+      // Forget clears everything; the same file can then be picked once more.
+      await page.click("#forgetBtn");
+      if (!/none picked/.test(await page.textContent("#zipStatus")) || await page.textContent("#zipFacts") !== "") throw new Error("forget left facts behind: " + JSON.stringify(await page.evaluate(() => hostLog.slice(-12).map((e) => e.kind + ":" + String(e.msg).slice(0, 80)))));
+      await page.setInputFiles("#zipInput", zipPath);
+      await page.waitForFunction(() => hostLog.filter((e) => e.kind === "zip" && /^picked /.test(e.msg)).length === 3 && !importing && zipIndex, null, { timeout: 15000 });
+      // An old saved copy (no cache version, no map files) counts as stale.
+      await page.evaluate(() => idbDo("smac", (st) => st.put({ index: [{ key: "alphax.txt", name: "alphax.txt", method: 0, crc: 0, csize: 1, usize: 1, off: 0 }], info: { verdict: "ac_found", cached: true, cached_bytes: 1, cached_set: "txt,pcx,wav,ttf" } }, "zip")));
       await page.reload();
-      await page.waitForFunction(() => /re-read ok/.test(document.getElementById("zipFacts").textContent), null, { timeout: 15000 });
-      await page.click("#continueBtn");
-      await page.waitForFunction(() => !document.getElementById("game").hidden);
+      await page.waitForFunction(() => ada && /older version/.test(document.getElementById("zipStatus").textContent), null, { timeout: 15000 });
+      if (await page.evaluate(() => zipIndex !== null || flowCaps() !== 0)) throw new Error("stale cache was used");
+      if (await page.evaluate(() => idbDo("smac", (st) => st.get("zip")))) throw new Error("stale cache not removed");
+      await page.setInputFiles("#zipInput", zipPath);
+      await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 15000 });
+      await page.reload();
+      await page.waitForFunction(() => /re-read ok/.test(document.getElementById("zipFacts").textContent) && smacNames, null, { timeout: 15000 });
+      // SMAC mode, walked by hand: The Map of Planet, Talent, current rules.
+      await pick(page, 0, SCR.MAP);
+      if (await openItems(page) !== "11100") throw new Error("map menu open items (planet only) " + await openItems(page));
+      await pick(page, 2, SCR.DIFF);
+      const diffs = await page.$$eval("#menuItems button", (bs) => bs.length);
+      if (diffs !== 6) throw new Error("difficulty items " + diffs);
+      await pick(page, 2, SCR.RULES);
+      if (await openItems(page) !== "110") throw new Error("rules open items " + await openItems(page));
+      await pick(page, 1, SCR.FACTIONS);
+      if (await page.locator("#factionList span[aria-disabled]").count() !== 14) throw new Error("faction list");
+      await page.click("#menuBack"); await atScreen(page, SCR.RULES); await pick(page, 1, SCR.FACTIONS);
+      await pick(page, 0, SCR.PLANETFALL);
+      const pf = await page.textContent("#planetfall");
+      if (!/PLANETFALL!/.test(pf) || !/2100/.test(pf) || !/Map of Planet/.test(pf)) throw new Error("planetfall text " + pf);
+      await page.click("#pfOk");
+      await inGame(page);
+      if (await page.textContent("#year") !== "M.Y. 2100") throw new Error("year " + await page.textContent("#year"));
       const rs = await page.textContent("#rulesSummary");
       if (!rs.includes("alphax.txt") || !rs.includes("32 rows") || !rs.includes("3 warnings") || !rs.includes(sampleHash)) throw new Error("rules summary (file): " + rs);
+      const fi = await page.evaluate(() => acMap().info);
+      if (fi.hash !== fileHash || fi.file !== "maps/xplanet.mp" || fi.places.length !== filePlaces || fi.warnings.length !== 6) throw new Error("map file " + JSON.stringify([fi.hash, fileHash, fi.places.length, fi.warnings.length]));
+      if (!fi.places.some((p) => p.name === "Ember Peak" && p.kind === "volcano")) throw new Error("place names from the file");
+      if (!(await page.isDisabled("#mapSeed"))) throw new Error("seed input should be off for a map file");
       await page.click("#rulesBtn"); await page.click('#rulesTabs button[data-sec="technology"]');
       if (await page.getAttribute("#rulesPanel", "data-rows") !== "3") throw new Error("technology tab rows");
       if (await page.locator("#rulesWarn .warn").count() !== 3) throw new Error("warning list");
       const cell = await page.textContent("#rulesTable tbody tr:nth-child(2) td:nth-child(2)");
       if (cell !== "Beta Study") throw new Error("name from file: " + cell);
-      if (await page.isHidden("#mapCard") || !(await page.getAttribute("#mapCard", "data-hash"))) throw new Error("no map in AC mode");
       if (await page.isHidden("#artBtn")) throw new Error("texture.pcx not decoded (no art switch)");
       if (!(await page.evaluate(() => hostLog.some((e) => e.kind === "art" && /texture\.pcx 1024x768/.test(e.msg))))) throw new Error("art log");
       await page.click("#artBtn");
       if (!/drawn|gezeichnet/.test(await page.textContent("#artBtn"))) throw new Error("art switch");
-      // Your own planet map (the made-up fixture here): same hash as native.
-      const opts = await page.$$eval("#mapSize option", (o) => o.map((x) => x.value));
-      if (!opts.includes("f:maps/xplanet.mp")) throw new Error("no planet map option: " + opts.join(","));
-      await page.selectOption("#mapSize", "f:maps/xplanet.mp"); await page.click("#newMapBtn");
-      await page.waitForFunction((h) => document.getElementById("mapCard").dataset.hash === h, fileHash, { timeout: 5000 }).catch(() => {});
-      const fi = await page.evaluate(() => acMap().info);
-      if (fi.hash !== fileHash || fi.file !== "maps/xplanet.mp" || fi.places.length !== filePlaces || fi.warnings.length !== 6) throw new Error("map file " + JSON.stringify([fi.hash, fileHash, fi.places.length, fi.warnings.length]));
-      if (!fi.places.some((p) => p.name === "Ember Peak" && p.kind === "volcano")) throw new Error("place names from the file");
-      if (!(await page.isDisabled("#mapSeed"))) throw new Error("seed input should be off for a map file");
       await page.click("#labelsBtn"); await page.click("#labelsBtn");
       await page.click("#endTurnBtn");
-      const turn = await page.textContent("#turn");
-      if (turn !== "2") throw new Error("turn after End turn = " + turn);
-      const eng = await page.textContent("#engineCheck");
-      if (!/^ok/.test(eng)) throw new Error("engine check: " + eng);
-      await page.click("#backBtn"); await page.click("#cleanBtn");
-      await page.waitForFunction(() => !document.getElementById("game").hidden);
+      if (await page.textContent("#turn") !== "2" || await page.textContent("#year") !== "M.Y. 2101") throw new Error("turn/year after End turn");
+      if (!/^ok/.test(await page.textContent("#engineCheck"))) throw new Error("engine check");
+      // SMAC-mode random map: landmarks only, named from your planet maps.
+      await page.click("#backBtn"); await atScreen(page, SCR.TITLE);
+      await pick(page, 0, SCR.MAP); await pick(page, 0, SCR.SIZE); await pick(page, 2, SCR.DIFF); await pick(page, 0, SCR.RULES); await pick(page, 0, SCR.FACTIONS); await pick(page, 0, SCR.PLANETFALL);
+      await page.click("#pfOk"); await inGame(page);
+      const sp = await page.evaluate(() => acMap().info.places);
+      if (sp.length < 12 || sp.some((p) => p.kind === "sea" || p.kind === "land")) throw new Error("random map places " + JSON.stringify(sp.map((p) => p.kind)));
+      if (!sp.some((p) => p.kind === "volcano" && p.name === "Ember Peak")) throw new Error("SMAC landmark name not from the map file");
+      const rb = await page.textContent("#rulesSummary");
+      if (!rb.includes("built-in") || !rb.includes(builtinHash)) throw new Error("standard rules = built-in numbers: " + rb);
+      // Original names, Auto walks the menus by their defaults, then plays.
+      await page.click("#backBtn"); await atScreen(page, SCR.TITLE);
+      await page.click("#namesBtn");
+      if (await page.evaluate(() => flowCaps()) !== 0) throw new Error("original names should hide the planet maps");
+      await page.evaluate(() => { localStorage.removeItem("ac.setup"); restoreSetup(); renderFlow(); });
+      await page.goto(base + "?menudelay=40&mapseed=7919");
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
+      await page.click("#autoBtn");
+      await inGame(page);
+      await page.waitForFunction(() => +document.getElementById("turn").textContent >= 3, null, { timeout: 15000 });
+      const walked = await page.evaluate(() => hostLog.filter((e) => e.kind === "flow" && /^auto /.test(e.msg)).map((e) => e.msg.replace(/^auto screen (\d+) item (\d+).*/, "$1:$2")).join(" "));
+      if (walked !== "0:0 1:0 2:2 7:0 8:0 9:0 10:0") throw new Error("auto walk " + walked);
+      await page.click("#autoBtn");
       const rc = await page.textContent("#rulesSummary");
       if (!rc.includes("built-in") || !rc.includes("445 rows") || !rc.includes("0 warnings") || !rc.includes(builtinHash)) throw new Error("rules summary (built-in): " + rc);
-      // Map: the page's hash equals the native generator for the same seed and size.
       const h0 = await page.getAttribute("#mapCard", "data-hash");
       if (h0 !== mapHash(7919, 2)) throw new Error(`map hash ${h0} != native ${mapHash(7919, 2)}`);
+      const gp = await page.evaluate(() => acMap().info.places);
+      if (gp.length !== 15 || gp.some((p) => p.kind === "sea" || p.kind === "land")) throw new Error("generated places " + gp.length);
+      if (await page.locator("#mapSize option[value^='f:']").count() !== 0) throw new Error("map files offered in clean mode");
+      const named = await page.evaluate(() => Object.keys(ORIGINAL).map((k) => [k, ORIGINAL[k].length, rulesInfo.tables[k].length]));
+      for (const [k, n, rows] of named) if (n !== rows) throw new Error(`original names for ${k}: ${n} names, ${rows} rows`);
       await page.fill("#mapSeed", "1"); await page.selectOption("#mapSize", "0"); await page.click("#newMapBtn");
       const h1 = await page.getAttribute("#mapCard", "data-hash");
       if (h1 !== mapHash(1, 0)) throw new Error(`new map hash ${h1} != native ${mapHash(1, 0)}`);
@@ -130,14 +200,28 @@ for (const name of names) {
       await page.mouse.move(box.x + 100, box.y + 100); await page.mouse.down(); await page.mouse.move(box.x + 30, box.y + 90, { steps: 4 }); await page.mouse.up();
       if (await page.evaluate(() => acMap().cam[0]) === cam0) throw new Error("drag did not scroll");
       await page.click("#zoomIn");
-      const gp = await page.evaluate(() => acMap().info.places);
-      if (gp.length < 12 || !gp.some((p) => p.kind === "volcano") || !gp.some((p) => p.kind === "sea")) throw new Error("generated places " + gp.length);
-      if (await page.locator("#mapSize option[value^='f:']").count() !== 0) throw new Error("map files offered in clean mode");
-      const named = await page.evaluate(() => Object.keys(ORIGINAL).map((k) => [k, ORIGINAL[k].length, rulesInfo.tables[k].length]));
-      for (const [k, n, rows] of named) if (n !== rows) throw new Error(`original names for ${k}: ${n} names, ${rows} rows`);
-      await page.goto(base + "?autoplay=1&seed=42");
-      await page.waitForFunction(() => +document.getElementById("turn").textContent >= 4, null, { timeout: 15000 });
-      await page.keyboard.press("F9");
+      // Customize: Back from a customize screen returns to the size screen.
+      await page.click("#backBtn"); await atScreen(page, SCR.TITLE);
+      await pick(page, 0, SCR.MAP); await pick(page, 1, SCR.SIZE);
+      if (await page.$$eval("#menuItems button", (bs) => bs.map((b) => (b.disabled ? 0 : 1)).join("")) !== "111110") throw new Error("size items (custom size greyed)");
+      await pick(page, 0, SCR.OCEAN); await page.click("#menuBack"); await atScreen(page, SCR.SIZE);
+      await pick(page, 0, SCR.OCEAN); await pick(page, 2, SCR.EROSION); await pick(page, 0, SCR.LIFE); await pick(page, 2, SCR.CLOUDS); await pick(page, 0, SCR.DIFF);
+      await pick(page, 5, SCR.RULES); await pick(page, 0, SCR.FACTIONS); await pick(page, 0, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      const cm = await page.evaluate(() => acMap().info);
+      if (JSON.stringify(cm.settings) !== '{"ocean":2,"erosion":0,"life":2,"clouds":0}' || cm.size !== 0) throw new Error("customized map " + JSON.stringify([cm.settings, cm.size]));
+      if (await page.evaluate(() => ada.ac_retire_year()) !== 2400) throw new Error("retire year for level 6");
+      // Quick Start repeats that setup and goes straight to Planetfall.
+      await page.goto(base + "?mapseed=7919");
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
+      await pick(page, 1, SCR.PLANETFALL);
+      await page.click("#pfOk"); await inGame(page);
+      const q = await page.evaluate(() => [acMap().info.size, acMap().info.settings, setupInfo.difficulty, setupInfo.quick]);
+      if (JSON.stringify(q) !== '[0,{"ocean":2,"erosion":0,"life":2,"clouds":0},5,true]') throw new Error("quick start " + JSON.stringify(q));
+      // Autoplay + F9 report, SMAC names again.
+      await page.evaluate(() => { localStorage.setItem("ac.names", "smac"); localStorage.removeItem("ac.setup"); });
+      await page.goto(base + "?autoplay=1&seed=42&mapseed=7919&menudelay=30");
+      await page.waitForFunction(() => ada && !document.getElementById("game").hidden && +document.getElementById("turn").textContent >= 4, null, { timeout: 20000 });
+      await page.click("#debugBtn");
       await page.fill("#expected", "browser test");
       const [dl] = await Promise.all([page.waitForEvent("download"), page.click("#reportGo")]);
       const rep = JSON.parse(readFileSync(await dl.path(), "utf8"));
@@ -146,26 +230,33 @@ for (const name of names) {
       if (rep.schema !== "poncelet-report" || rep.schema_version !== "v1" || rep.stamp !== stamp || !rep.custom.col_feedback || rep.custom.assets.verdict !== "ac_found") throw new Error("report header/custom wrong");
       if (rep.custom.host_log[0].kind !== "open") throw new Error("host log does not start at page open");
       const rr = rep.custom.rules;
-      if (!rr || rr.source !== "file" || rr.hash !== sampleHash || rr.tables.technology.length !== 3 || rr.warnings.length !== 3 || rr.warnings[0].line !== 43) throw new Error("report rules");
+      if (!rr || rr.source !== "builtin" || rr.hash !== builtinHash || rr.tables.technology.length !== 89) throw new Error("report rules " + JSON.stringify(rr && [rr.source, rr.hash]));
+      const su = rep.custom.setup;
+      if (!su || su.map !== 0 || su.size !== 2 || su.difficulty !== 0 || su.rules !== 0 || su.caps !== 5 || su.year < 2103 || su.year !== 2099 + rep.custom.col_feedback.turn) throw new Error("report setup " + JSON.stringify(su));
       const mp = rep.custom.map, shownHash = await page.getAttribute("#mapCard", "data-hash");
-      if (!mp || mp.hash !== shownHash || mp.seed !== 7919 || mp.tiles !== (mp.width / 2) * mp.rows || mp.art !== "smac") throw new Error("report map " + JSON.stringify(mp && [mp.hash, shownHash, mp.art]));
+      if (!mp || mp.hash !== shownHash || mp.seed !== 7919 || mp.hash !== mapHash(7919, 2) || mp.tiles !== (mp.width / 2) * mp.rows || mp.art !== "smac") throw new Error("report map " + JSON.stringify(mp && [mp.hash, shownHash, mp.art]));
+      if (!mp.places.some((p) => p.name === "Ember Peak")) throw new Error("report: SMAC landmark names");
       const c = mp.counts;
       if (c.trench + c.ocean + c.shelf + c.low + c.m1000 + c.m2000 + c.m3000 !== mp.tiles || c.arid + c.moist + c.rainy !== c.low + c.m1000 + c.m2000 + c.m3000) throw new Error("report map counts");
-      if (!rep.custom.summary[2].includes(" map=" + mp.size + ":7919:" + mp.hash)) throw new Error("summary map");
+      if (!rep.custom.summary[2].includes(" map=" + mp.size + ":7919:" + mp.hash) || !rep.custom.summary[2].includes(" setup=0,2,1,1,1,1,0,0,0:")) throw new Error("summary " + rep.custom.summary[2]);
       if (!rr.tables.facilities.every((row) => row.every(Number.isInteger))) throw new Error("report rules not integers");
+      if (!(await page.evaluate(() => autoOn))) throw new Error("auto not restored after the report");
       if (errs.length) throw new Error("page errors: " + errs.join(" | "));
-      console.log(`${label}: ok (deflate ${deflate}, autoplay to turn ${rep.custom.col_feedback.turn}, report ${rep.action_log.length} actions)`);
+      console.log(`${label}: ok (deflate ${deflate}, auto walk ${walked}, autoplay to turn ${rep.custom.col_feedback.turn}, report ${rep.action_log.length} actions)`);
     } catch (e) { failed++; console.error(`${label}: FAIL ${e.message}`); }
     await ctx.close();
   }
-  { // file:// open, original-name mode, End turn
+  { // file:// open, first Quick Start (defaults), End turn
     const ctx = await browser.newContext(); const page = await ctx.newPage();
     try {
-      await page.goto("file://" + path.join(ac, "index.html"));
-      await page.waitForFunction(() => typeof window.acReport === "function");
-      await page.click("#cleanBtn"); await page.waitForFunction(() => !document.getElementById("game").hidden); await page.click("#endTurnBtn");
+      await page.goto("file://" + path.join(ac, "index.html") + "?mapseed=7919");
+      await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
+      await pick(page, 1, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      await page.click("#endTurnBtn");
       if (await page.textContent("#turn") !== "2") throw new Error("turn");
       if (await page.getAttribute("#mapCard", "data-hash") !== mapHash(7919, 2)) throw new Error("file:// map hash");
+      const exit = await page.evaluate(() => new URL("../", location.href).href);
+      if (!exit.endsWith("/colony4x-publish/") && !exit.endsWith("/")) throw new Error("exit target " + exit);
       console.log(`${name} file://: ok`);
     } catch (e) { failed++; console.error(`${name} file://: FAIL ${e.message}`); }
     await ctx.close();

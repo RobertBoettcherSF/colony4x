@@ -367,110 +367,6 @@ package body AC.Map is
          end case;
       end Place;
 
-      --  The largest seas and land masses get a name each: the tile of
-      --  each that lies farthest from the other kind of terrain.
-      procedure Name_Regions is
-         Far  : constant Integer := Integer'Last;
-         Head, Tail, Sz, Best, C : Natural;
-         K    : Integer;
-         Land : Boolean;
-         type Top is record Size : Natural := 0; Tile : Tile_Index := 0; end record;
-         type Top_List is array (0 .. 3) of Top;
-         Seas, Lands : Top_List;
-         procedure Keep (L : in out Top_List; S : Natural; T : Tile_Index) is
-            Pos : Integer := -1;
-         begin
-            for P in reverse Top_List'Range loop
-               if S > L (P).Size then
-                  Pos := P;
-               end if;
-            end loop;
-            if Pos >= 0 then
-               for P in reverse Pos + 1 .. Top_List'Last loop
-                  L (P) := L (P - 1);
-               end loop;
-               L (Pos) := (Size => S, Tile => T);
-            end if;
-         end Keep;
-      begin
-         --  Distance to the coast.
-         Tail := 0;
-         for J in 0 .. N - 1 loop
-            Acc (J) := Far;
-            for E in Dir loop
-               K := Next_To (M, J, E);
-               if K >= 0 and then (M.Tiles (K).Elev >= 0) /= (M.Tiles (J).Elev >= 0) then
-                  Acc (J) := 0;
-               end if;
-            end loop;
-            if Acc (J) = 0 then
-               Queue (Tail) := J;
-               Tail := Tail + 1;
-            end if;
-         end loop;
-         Head := 0;
-         while Head < Tail loop
-            for E in Dir loop
-               K := Next_To (M, Queue (Head), E);
-               if K >= 0 and then Acc (K) = Far and then Tail < N
-                 and then (M.Tiles (K).Elev >= 0) = (M.Tiles (Queue (Head)).Elev >= 0)
-               then
-                  Acc (K) := Acc (Queue (Head)) + 1;
-                  Queue (Tail) := K;
-                  Tail := Tail + 1;
-               end if;
-            end loop;
-            Head := Head + 1;
-         end loop;
-         --  Connected seas and land masses.
-         Dist := [others => -1];
-         for J in 0 .. N - 1 loop
-            if Dist (J) < 0 then
-               Land := M.Tiles (J).Elev >= 0;
-               Dist (J) := J;
-               Queue (0) := J;
-               Head := 0;
-               Tail := 1;
-               Best := J;
-               while Head < Tail loop
-                  C := Queue (Head);
-                  if Acc (C) /= Far and then (Acc (Best) = Far or else Acc (C) > Acc (Best)) then
-                     Best := C;
-                  end if;
-                  for E in Dir loop
-                     K := Next_To (M, C, E);
-                     if K >= 0 and then Dist (K) < 0 and then Tail < N
-                       and then (M.Tiles (K).Elev >= 0) = Land
-                     then
-                        Dist (K) := J;
-                        Queue (Tail) := K;
-                        Tail := Tail + 1;
-                     end if;
-                  end loop;
-                  Head := Head + 1;
-               end loop;
-               Sz := Tail;
-               if Sz >= 12 then
-                  if Land then
-                     Keep (Lands, Sz, Best);
-                  else
-                     Keep (Seas, Sz, Best);
-                  end if;
-               end if;
-            end if;
-         end loop;
-         for P in Top_List'Range loop
-            if Seas (P).Size > 0 then
-               Add_Label (Seas (P).Tile, Kind_Sea, P);
-            end if;
-         end loop;
-         for P in Top_List'Range loop
-            if Lands (P).Size > 0 then
-               Add_Label (Lands (P).Tile, Kind_Land, P);
-            end if;
-         end loop;
-      end Name_Regions;
-
    begin
       Clear (M);
       M.Seed := Seed;
@@ -865,7 +761,8 @@ package body AC.Map is
 
       --  12. Landmarks, the AC way: one of each kind the AC generator
       --  places (the canyon only comes from map files), in a fixed order
-      --  so the same seed gives the same places. Then the named regions.
+      --  so the same seed gives the same places. A random map names only its
+      --  landmarks (AC labels no seas or regions there).
       Place (LM_Volcano, 9);
       Place (LM_Crater, 9);
       Place (LM_Ruins, 9);
@@ -881,7 +778,6 @@ package body AC.Map is
       Place (LM_Sargasso, 30);
       Place (LM_Fresh, 16);
       Place (LM_Geothermal, 12);
-      Name_Regions;
    end Generate;
 
    ------------------------------------------------------------------

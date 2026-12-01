@@ -27,7 +27,7 @@ its terrain and yields. With your zip it uses the terrain art of your
 seed and the four world settings. F9 records the map seed, size, hash
 and tile counts.
 
-**Item 3b (this build):** relief shading (light from the north-west,
+**Item 3b:** relief shading (light from the north-west,
 deeper sea darker), named places and landmarks on the map, and in SMAC
 mode your own planet maps from the zip (standard and huge), read by an
 Ada reader (`AC.Map.File`, format in `../docs/MP-FORMAT.md`). Generated
@@ -35,10 +35,21 @@ maps get the same kinds of landmarks with our own names. If your planet
 maps are missing, pick your zip once more: older caches did not keep
 `.mp` files.
 
+**Item 4 (this build):** a title screen and the start flow. Start Game
+walks the map menu (random, customized, or your own planet maps in SMAC
+mode), planet size and world settings, six difficulty levels and the game
+rules (standard numbers or your `alphax.txt`), then the PLANETFALL! dialog
+and the map at M.Y. 2100. Quick Start repeats your last setup. Random maps
+label only their landmarks; in SMAC mode the landmark names come from your
+own planet maps. The left side panel has Sound, Auto (walks the menus with
+the defaults, then plays) and Debug (the F9 report). The zip import is
+fixed: a saved copy from an older version asks for the zip again, and the
+menu stays locked until every file is saved.
+
 ## Your SMAC files
 
 Right-click your *Sid Meier's Alpha Centauri* folder, choose Compress…, and
-pick `.zip`. Choose that zip once on the start screen. No SMAC or Alien
+pick `.zip`. Choose that zip once in the small box on the title screen. No SMAC or Alien
 Crossfire file is ever committed to this repo. Without a zip, the game runs in
 original-name mode with the same rule numbers.
 
@@ -59,6 +70,10 @@ Optional browser check (needs `playwright-core`):
 `node tests/browser_test.mjs`. It uses a synthetic zip with made-up contents.
 
 ## Credits
+
+Title image: "Earth Eastern Hemisphere" (Blue Marble), NASA Visible Earth /
+MODIS, public domain; cropped, shaded and reworked for this page
+(`tools/make_terra.py`).
 
 Ideas inspired by [GLSMAC](https://github.com/afwbkbc/glsmac) (AGPL v3).
 This is a reference for ideas and file formats only: no GLSMAC code is used.

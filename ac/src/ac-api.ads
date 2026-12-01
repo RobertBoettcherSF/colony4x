@@ -6,12 +6,14 @@ with AC.Game;
 with AC.Map;
 with AC.Map.File;
 with AC.Rules;
+with AC.Setup;
 
 package AC.API is
 
    The_Game  : AC.Game.State;
    The_Rules : AC.Rules.Rule_Set;
    The_Map   : AC.Map.Map_State;
+   The_Flow  : AC.Setup.Flow;
 
    --  The host writes a file's bytes here, then calls ac_rules_parse.
    --  Exported under a name build.sh does not list, so the compiler keeps
@@ -167,5 +169,37 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_map_warn";
    function Map_Warn_Dropped return Integer
    with Export, Convention => C, External_Name => "ac_map_warn_dropped";
+
+   --  The start flow (item 4): screens, open items, the setup they fill
+   --  in, and the mission year. Caps is AC.Setup.Caps (planet maps and
+   --  rules file the host has). Bad arguments return -1 (or R_Bad).
+   function Flow_Reset (Keep : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_flow_reset";
+   function Flow_Screen return Integer
+   with Export, Convention => C, External_Name => "ac_flow_screen";
+   function Flow_Items return Integer
+   with Export, Convention => C, External_Name => "ac_flow_items";
+   function Flow_Open (Caps, I : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_flow_open";
+   function Flow_Default (Caps : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_flow_default";
+   function Flow_Choose (Caps, I : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_flow_choose";
+   function Flow_Back return Integer
+   with Export, Convention => C, External_Name => "ac_flow_back";
+   function Flow_Quick return Integer
+   with Export, Convention => C, External_Name => "ac_flow_quick";
+   function Setup_Get (Fld : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_setup_get";
+   function Setup_Set (Fld, V : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_setup_set";
+   function Setup_Valid (Caps : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_setup_valid";
+   function Setup_Hash return U32
+   with Export, Convention => C, External_Name => "ac_setup_hash";
+   function Year return Integer
+   with Export, Convention => C, External_Name => "ac_year";
+   function Retire_Year return Integer
+   with Export, Convention => C, External_Name => "ac_retire_year";
 
 end AC.API;

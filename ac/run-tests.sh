@@ -95,4 +95,13 @@ if [ -n "${SMAC_MAPS:-}" ] && [ -d "$SMAC_MAPS" ]; then
     ./obj/native/ac_check mapfuzz "$F"
   done
 fi
+# Start flow (item 4): scripted walks through the menus (Auto's
+# defaults, Back, greyed items, Quick Start) and the mission years.
+./obj/native/ac_check flow > obj/native-flow.txt
+if ! cmp -s obj/native-flow.txt tests/fixtures/flow.expect; then
+  echo "start flow differs from tests/fixtures/flow.expect:" >&2
+  diff tests/fixtures/flow.expect obj/native-flow.txt | head -6 >&2
+  exit 1
+fi
+echo "flow ok: $(grep -c '^S ' obj/native-flow.txt) menu steps, $(grep -c '^Y ' obj/native-flow.txt) year lines"
 echo "smoke ok"

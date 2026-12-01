@@ -1,0 +1,82 @@
+S caps=0 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=3f3e5639
+S caps=0 scr=1 open=3 item=0 res=0 next=2 quick=0 setup=3f3e5639
+S caps=0 scr=2 open=31 item=2 res=0 next=7 quick=0 setup=3f3e5639
+S caps=0 scr=7 open=63 item=0 res=0 next=8 quick=0 setup=3f3e5639
+S caps=0 scr=8 open=1 item=0 res=0 next=9 quick=0 setup=3f3e5639
+S caps=0 scr=9 open=1 item=0 res=0 next=10 quick=0 setup=3f3e5639
+S caps=0 scr=10 open=1 item=0 res=0 next=11 quick=0 setup=3f3e5639
+S caps=0 scr=11 open=0 item=0 res=2 next=11 quick=0 setup=3f3e5639
+S caps=0 scr=11 open=0 item=0 res=2 next=11 quick=0 setup=3f3e5639
+S caps=7 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=3f3e5639
+S caps=7 scr=1 open=15 item=1 res=0 next=2 quick=0 setup=d2f2a292
+S caps=7 scr=2 open=31 item=4 res=0 next=3 quick=0 setup=a1f7444c
+S caps=7 scr=3 open=7 item=0 res=0 next=4 quick=0 setup=a2084df
+S caps=7 scr=4 open=7 item=2 res=0 next=5 quick=0 setup=6d9cd4bc
+S caps=7 scr=5 open=7 item=2 res=0 next=6 quick=0 setup=cb856e15
+S caps=7 scr=6 open=7 item=0 res=0 next=7 quick=0 setup=382f6604
+S caps=7 scr=7 open=63 item=5 res=0 next=8 quick=0 setup=5b7b19c3
+S caps=7 scr=8 open=3 item=1 res=0 next=9 quick=0 setup=7579041a
+S caps=7 scr=9 open=1 item=0 res=0 next=10 quick=0 setup=7579041a
+S caps=7 scr=10 open=1 item=0 res=0 next=11 quick=0 setup=7579041a
+S caps=3 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=3f3e5639
+S caps=3 scr=1 open=15 item=3 res=0 next=7 quick=0 setup=7b0dedb4
+S caps=3 scr=7 open=63 item=-2 res=0 next=1 quick=0 setup=7b0dedb4
+S caps=3 scr=1 open=15 item=2 res=0 next=7 quick=0 setup=d2f2e4e3
+S caps=3 scr=7 open=63 item=3 res=0 next=8 quick=0 setup=518a4b0e
+S caps=3 scr=8 open=1 item=1 res=1 next=8 quick=0 setup=518a4b0e
+S caps=3 scr=8 open=1 item=2 res=1 next=8 quick=0 setup=518a4b0e
+S caps=3 scr=8 open=1 item=0 res=0 next=9 quick=0 setup=518a4b0e
+S caps=3 scr=9 open=1 item=0 res=0 next=10 quick=0 setup=518a4b0e
+S caps=3 scr=10 open=1 item=-2 res=0 next=9 quick=0 setup=518a4b0e
+S caps=3 scr=9 open=1 item=0 res=0 next=10 quick=0 setup=518a4b0e
+S caps=3 scr=10 open=1 item=0 res=0 next=11 quick=0 setup=518a4b0e
+S caps=0 scr=0 open=67 item=2 res=1 next=0 quick=0 setup=3f3e5639
+S caps=0 scr=0 open=67 item=3 res=1 next=0 quick=0 setup=3f3e5639
+S caps=0 scr=0 open=67 item=4 res=1 next=0 quick=0 setup=3f3e5639
+S caps=0 scr=0 open=67 item=5 res=1 next=0 quick=0 setup=3f3e5639
+S caps=0 scr=0 open=67 item=1 res=0 next=10 quick=1 setup=3f3e5639
+S caps=0 scr=10 open=1 item=-2 res=0 next=0 quick=0 setup=3f3e5639
+S caps=0 scr=0 open=67 item=6 res=3 next=0 quick=0 setup=3f3e5639
+S caps=0 scr=0 open=67 item=9 res=2 next=0 quick=0 setup=3f3e5639
+S caps=0 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=3f3e5639
+S caps=0 scr=1 open=3 item=2 res=1 next=1 quick=0 setup=3f3e5639
+S caps=0 scr=1 open=3 item=4 res=1 next=1 quick=0 setup=3f3e5639
+S caps=0 scr=1 open=3 item=0 res=0 next=2 quick=0 setup=3f3e5639
+S caps=0 scr=2 open=31 item=5 res=1 next=2 quick=0 setup=3f3e5639
+S caps=0 scr=2 open=31 item=0 res=0 next=7 quick=0 setup=44a6a99b
+S caps=0 scr=7 open=63 item=-2 res=0 next=2 quick=0 setup=44a6a99b
+S caps=0 scr=2 open=31 item=-2 res=0 next=1 quick=0 setup=44a6a99b
+S caps=0 scr=1 open=3 item=-2 res=0 next=0 quick=0 setup=44a6a99b
+S caps=0 scr=0 open=67 item=-2 res=0 next=0 quick=0 setup=44a6a99b
+S caps=0 scr=0 open=67 item=-2 res=0 next=0 quick=0 setup=44a6a99b
+S caps=7 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=3f3e5639
+S caps=7 scr=1 open=15 item=1 res=0 next=2 quick=0 setup=d2f2a292
+S caps=7 scr=2 open=31 item=4 res=0 next=3 quick=0 setup=a1f7444c
+S caps=7 scr=3 open=7 item=0 res=0 next=4 quick=0 setup=a2084df
+S caps=7 scr=4 open=7 item=2 res=0 next=5 quick=0 setup=6d9cd4bc
+S caps=7 scr=5 open=7 item=2 res=0 next=6 quick=0 setup=cb856e15
+S caps=7 scr=6 open=7 item=0 res=0 next=7 quick=0 setup=382f6604
+S caps=7 scr=7 open=63 item=5 res=0 next=8 quick=0 setup=5b7b19c3
+S caps=7 scr=8 open=3 item=1 res=0 next=9 quick=0 setup=7579041a
+S caps=7 scr=9 open=1 item=0 res=0 next=10 quick=0 setup=7579041a
+S caps=7 scr=10 open=1 item=0 res=0 next=11 quick=0 setup=7579041a
+S caps=0 scr=0 open=67 item=1 res=0 next=10 quick=1 setup=5b7b19c3
+S caps=0 scr=10 open=1 item=0 res=0 next=11 quick=1 setup=5b7b19c3
+S caps=3 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=3f3e5639
+S caps=3 scr=1 open=15 item=3 res=0 next=7 quick=0 setup=7b0dedb4
+S caps=3 scr=7 open=63 item=0 res=0 next=8 quick=0 setup=7b0dedb4
+S caps=3 scr=8 open=1 item=0 res=0 next=9 quick=0 setup=7b0dedb4
+S caps=3 scr=9 open=1 item=0 res=0 next=10 quick=0 setup=7b0dedb4
+S caps=3 scr=10 open=1 item=0 res=0 next=11 quick=0 setup=7b0dedb4
+S caps=0 scr=0 open=67 item=1 res=0 next=10 quick=1 setup=3f3e5639
+S caps=0 scr=10 open=1 item=0 res=0 next=11 quick=1 setup=3f3e5639
+Y turn=1 year=2100
+Y turn=2 year=2101
+Y turn=100 year=2199
+Y turn=401 year=2500
+Y difficulty=0 retire=2500
+Y difficulty=1 retire=2500
+Y difficulty=2 retire=2500
+Y difficulty=3 retire=2400
+Y difficulty=4 retire=2400
+Y difficulty=5 retire=2400

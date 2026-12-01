@@ -47,43 +47,102 @@ small { color: #9fb8a8; }
 #tileInfo { font: 13px ui-monospace, monospace; background: #0b120f; padding: .4rem .6rem; border-radius: 6px; margin-top: .4rem; min-height: 1.6rem; }
 select, input[type=number], input[type=text] { font: inherit; background: #0b120f; color: inherit; border: 1px solid #3c6b52; border-radius: 6px; padding: .3rem .4rem; }
 label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
+/* item 4: side panel, title screen and start flow (our own look) */
+#side { position: fixed; left: 0; top: 0; bottom: 0; width: 84px; display: flex; flex-direction: column; gap: .45rem; padding: .6rem .35rem; background: #070b0a; border-right: 1px solid #1b2c23; z-index: 30; }
+#side button { width: 100%; font-size: 12px; padding: .5rem .15rem; line-height: 1.2; }
+#side button[aria-pressed="true"] { border-color: #8fd3a8; color: #c4f5d4; background: #24533b; }
+#side .flags { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; margin-top: auto; }
+#side .flags button { width: auto; }
+#stamp { font-size: 9.5px; text-align: center; word-break: break-word; line-height: 1.25; }
+#wrap { margin-left: 84px; }
+#title { position: relative; height: 100vh; min-height: 520px; overflow: hidden; background: #05070b; color: #d7dde4; }
+#terra { position: absolute; right: 0; top: 50%; height: 112%; transform: translateY(-50%); pointer-events: none; user-select: none; }
+#titleBlock { position: absolute; left: 5%; bottom: 24%; text-align: center; font-family: Georgia, "DejaVu Serif", serif; white-space: nowrap; transform-origin: left bottom; }
+#titleBlock .by { font-size: 1.55em; letter-spacing: .06em; color: #e4e7ea; font-weight: 700; }
+#titleBlock .name { font-size: 5.4em; line-height: 1; color: #74bd66; font-weight: 700; letter-spacing: .02em; }
+#titleBlock .design { font-size: 1em; letter-spacing: .3em; color: #c9ced3; margin-top: .3em; }
+#footer { position: absolute; left: 1.2rem; bottom: .7rem; font-size: 12px; color: #9aa4ad; }
+#menu { position: absolute; right: 2.4%; bottom: 4%; width: min(250px, 42vw); display: flex; flex-direction: column; gap: .5rem; z-index: 5; }
+#menuHead { font: 700 12px system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; color: #cfe9d5; text-align: center; background: rgba(5,12,9,.82); border: 1px solid #3f7a52; padding: .35rem .4rem; }
+#menuItems { display: flex; flex-direction: column; gap: .5rem; }
+.mi { font: 700 12px system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; background: #102b1c; color: #a6e2ad; border: 1px solid #4f8a5f; border-radius: 0; padding: .5rem .5rem; text-align: center; }
+.mi:hover:not(:disabled), .mi:focus-visible { background: #1d4a31; color: #e3ffe7; outline: none; }
+.mi.cur { border-color: #b7f0c4; }
+.mi:disabled { opacity: 1; color: #56705d; background: #0a1711; border-color: #2a4535; }
+#factionList { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: rgba(5,12,9,.85); border: 1px solid #2d5a3c; padding: .35rem; font-size: 11px; }
+#factionList span { padding: .15rem .3rem; color: #87a090; border: 1px solid #1d3527; }
+#factionList span.sel { color: #d9f7df; border-color: #4f8a5f; }
+#zipBox { position: absolute; left: 1.2rem; top: 1rem; max-width: 25rem; background: rgba(8,16,12,.86); border: 1px solid #284235; border-radius: 8px; padding: .55rem .7rem; font-size: 13px; z-index: 6; }
+#zipBox .row { margin: .3rem 0; gap: .35rem; }
+#zipBox button, #zipBox .filebtn { font-size: 12.5px; padding: .3rem .55rem; }
+#zipStatus { font-weight: 600; }
+#zipProgress { width: 100%; height: .7rem; }
+#zipBox #verdict { display: none; }
+#zipBox details { margin-top: .2rem; }
+#zipBox dl { font-size: 12px; }
+#planetfall { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2,4,6,.55); z-index: 10; }
+#planetfall .box { width: min(30rem, 88%); background: #0d1813; border: 1px solid #4f8a5f; padding: 1rem 1.2rem; box-shadow: 0 0 40px rgba(0,0,0,.8); }
+#planetfall h2 { margin: 0 0 .5rem; letter-spacing: .14em; color: #8fe0a0; font-family: Georgia, "DejaVu Serif", serif; }
+#planetfall p { margin: .45rem 0; }
+@media (max-aspect-ratio: 1/1) {
+  #terra { height: 80%; top: 62%; opacity: .55; }
+  #titleBlock { left: 50%; bottom: auto; top: 30%; transform: translateX(-50%); }
+  #menu { right: 50%; transform: translateX(50%); bottom: 6%; width: min(250px, 80vw); }
+}
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-<header>
-  <h1 data-i18n="title"></h1>
-  <span id="stamp">__STAMP__</span>
-  <span class="flags" id="flags"></span>
+<nav id="side" aria-label="Tools">
   <button id="soundBtn"></button>
+  <button id="autoBtn" aria-pressed="false"></button>
   <button id="debugBtn" data-i18n="debug"></button>
-</header>
+  <span class="flags" id="flags"></span>
+  <span id="stamp">__STAMP__</span>
+</nav>
+<div id="wrap">
 <div id="banner" hidden></div>
 <div id="crash" hidden></div>
-<main>
-  <section id="start" class="card">
-    <h2 data-i18n="start_title"></h2>
-    <p data-i18n="start_help"></p>
+<section id="title">
+  <img id="terra" alt="" src="data:image/webp;base64,__TERRA_WEBP__">
+  <div id="zipBox">
+    <div><span data-i18n="zip_box"></span> <span id="zipStatus"></span></div>
     <div class="row">
-      <label class="filebtn main" for="zipInput" data-i18n="pick_zip"></label>
+      <label class="filebtn" for="zipInput" data-i18n="pick_zip"></label>
       <input id="zipInput" type="file" accept=".zip,application/zip" hidden>
-      <button id="cleanBtn" data-i18n="play_clean"></button>
+      <button id="forgetBtn" data-i18n="forget_zip"></button>
+      <button id="namesBtn"></button>
     </div>
+    <progress id="zipProgress" max="1" value="0" hidden></progress>
     <div id="zipResult" hidden>
-      <p id="verdict" class="big"></p>
-      <dl id="zipFacts"></dl>
-      <div class="row">
-        <button id="continueBtn" class="main" data-i18n="continue_ac"></button>
-        <button id="forgetBtn" data-i18n="forget_zip"></button>
-      </div>
+      <p id="verdict"></p>
+      <details><summary data-i18n="zip_details"></summary><dl id="zipFacts"></dl></details>
     </div>
-    <p><small data-i18n="privacy"></small></p>
-  </section>
-
+    <small data-i18n="privacy"></small>
+  </div>
+  <div id="titleBlock"><div class="by" data-i18n="t_by"></div><div class="name">COLONY4X</div><div class="design" data-i18n="t_design"></div></div>
+  <div id="menu">
+    <div id="menuHead" hidden></div>
+    <div id="factionList" hidden></div>
+    <div id="menuItems"></div>
+    <button id="menuBack" class="mi" data-i18n="m_back" hidden></button>
+  </div>
+  <div id="planetfall" hidden>
+    <div class="box" role="dialog" aria-labelledby="pfHead">
+      <h2 id="pfHead" data-i18n="pf_head"></h2>
+      <div id="pfText"></div>
+      <div class="row"><button id="pfOk" class="main" data-i18n="pf_ok"></button></div>
+    </div>
+  </div>
+  <div id="footer">© 2026 MIT</div>
+</section>
+<main id="play" hidden>
   <section id="game" class="card" hidden>
     <div class="row"><strong data-i18n="mode"></strong> <span id="modeBadge"></span></div>
     <dl>
       <dt data-i18n="turn"></dt><dd id="turn"></dd>
+      <dt data-i18n="year"></dt><dd id="year"></dd>
+      <dt data-i18n="setup"></dt><dd id="setupInfo"></dd>
       <dt data-i18n="seed"></dt><dd id="seed"></dd>
       <dt data-i18n="hash"></dt><dd id="hash"></dd>
       <dt data-i18n="actions"></dt><dd id="actions"></dd>
@@ -92,7 +151,6 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
     </dl>
     <div class="row">
       <button id="endTurnBtn" class="main" data-i18n="end_turn"></button>
-      <button id="autoBtn"></button>
       <button id="speedBtn"></button>
       <button id="newBtn" data-i18n="new_game"></button>
       <button id="rulesBtn" data-i18n="rules_btn"></button>
@@ -131,6 +189,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
     <div class="tablewrap"><table id="rulesTable"></table></div>
   </section>
 </main>
+</div>
 
 <dialog id="reportDlg">
   <h3 data-i18n="report_title"></h3>
@@ -318,7 +377,72 @@ const L4 = {
     lm_fresh: "eau douce", lm_mesa: "mesa", lm_canyon: "canyon", lm_geothermal: "hauts-fonds chauds", lm_ridge: "crête", lm_borehole: "puits de chaleur", lm_nexus: "cercle ancien",
     lm_unity: "épave", lm_fossil: "crête fossile" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k]);
+// Item 4 words (our own UI text): side panel, title screen, start flow.
+const L5 = {
+  en: { auto_on: "Auto: on", auto_off: "Auto: off", t_by: "ROBERT BOETTCHER'S", t_design: "A STERNENFISCH DESIGN",
+    zip_box: "Your SMAC files:", zip_none: "none picked", zip_ready: "ready", zip_stale: "saved copy is from an older version – please pick your zip again",
+    zip_saving: "saving {a} / {b} files…", zip_details: "details", names_smac: "Names: SMAC", names_orig: "Names: original",
+    m_start: "Start Game", m_quick: "Quick Start", m_scenario: "Scenario", m_load: "Load Game", m_multi: "Multiplayer", m_credits: "View Credits", m_exit: "Exit Game",
+    m_random: "Make Random Map", m_custom: "Customize Random Map", m_planet: "The Map of Planet", m_huge: "Huge Map of Planet", m_loadmap: "Load Map File", m_back: "Back",
+    h_map: "Choose a map", h_size: "Select size of planet", h_ocean: "Select ocean coverage", h_erosion: "Adjust erosive forces", h_life: "Native life forms",
+    h_clouds: "Select cloud cover", h_diff: "Pick a difficulty level", h_rules: "Game rules", h_factions: "Choose your faction",
+    size_custom: "Custom size", oc_0: "30–50% of surface", oc_1: "50–70% of surface", oc_2: "70–90% of surface",
+    er_0: "Strong", er_1: "Average", er_2: "Weak", lf_0: "Rare", lf_1: "Average", lf_2: "Abundant", cl_0: "Sparse", cl_1: "Average", cl_2: "Dense",
+    r_0: "Play with standard rules", r_1: "Play with current rules", r_2: "Customize rules", f_continue: "Continue as {a}", f_later: "Picking a faction comes in the next item.",
+    pf_head: "PLANETFALL!", pf_ok: "Begin", pf_1: "Mission Year 2100. After the long night between the stars, the landing pods of {a} come down through the clouds of the new world.",
+    pf_2: "The world below: {a}. Difficulty: {b}.", pf_3: "Rules: {a}. Your colonists wait for your first orders.",
+    year: "Mission year", setup: "Setup", my: "M.Y. {a}", rules_std: "standard", rules_cur: "your alphax.txt",
+    map_random_n: "random map, {a}", map_custom_n: "customized map, {a}", map_planet_n: "the Map of Planet", map_huge_n: "the Huge Map of Planet",
+    item1_note: "Item 4: the start flow (main menu, map menu, customize, difficulty, rules, Planetfall). Factions and units arrive in the next item." },
+  de: { auto_on: "Auto: an", auto_off: "Auto: aus", t_by: "ROBERT BOETTCHERS", t_design: "EIN STERNENFISCH-DESIGN",
+    zip_box: "Deine SMAC-Dateien:", zip_none: "keine gewählt", zip_ready: "bereit", zip_stale: "gespeicherte Kopie stammt von einer älteren Version – bitte wähle deine ZIP noch einmal",
+    zip_saving: "speichere {a} / {b} Dateien…", zip_details: "Details", names_smac: "Namen: SMAC", names_orig: "Namen: eigene",
+    m_start: "Spiel starten", m_quick: "Schnellstart", m_scenario: "Szenario", m_load: "Spiel laden", m_multi: "Mehrspieler", m_credits: "Mitwirkende", m_exit: "Spiel beenden",
+    m_random: "Zufallskarte erstellen", m_custom: "Zufallskarte anpassen", m_planet: "Die Karte des Planeten", m_huge: "Riesige Karte des Planeten", m_loadmap: "Kartendatei laden", m_back: "Zurück",
+    h_map: "Karte wählen", h_size: "Größe des Planeten", h_ocean: "Meeresanteil", h_erosion: "Erosionskräfte", h_life: "Einheimisches Leben",
+    h_clouds: "Wolkendecke", h_diff: "Schwierigkeitsgrad", h_rules: "Spielregeln", h_factions: "Fraktion wählen",
+    size_custom: "Eigene Größe", oc_0: "30–50 % der Oberfläche", oc_1: "50–70 % der Oberfläche", oc_2: "70–90 % der Oberfläche",
+    er_0: "Stark", er_1: "Mittel", er_2: "Schwach", lf_0: "Selten", lf_1: "Mittel", lf_2: "Häufig", cl_0: "Dünn", cl_1: "Mittel", cl_2: "Dicht",
+    r_0: "Mit Standardregeln spielen", r_1: "Mit aktuellen Regeln spielen", r_2: "Regeln anpassen", f_continue: "Weiter als {a}", f_later: "Die Fraktionswahl kommt im nächsten Punkt.",
+    pf_head: "PLANETFALL!", pf_ok: "Beginnen", pf_1: "Missionsjahr 2100. Nach der langen Nacht zwischen den Sternen sinken die Landekapseln von {a} durch die Wolken der neuen Welt.",
+    pf_2: "Die Welt unter euch: {a}. Schwierigkeit: {b}.", pf_3: "Regeln: {a}. Deine Siedler warten auf die ersten Befehle.",
+    year: "Missionsjahr", setup: "Einstellungen", my: "M.J. {a}", rules_std: "Standard", rules_cur: "deine alphax.txt",
+    map_random_n: "Zufallskarte, {a}", map_custom_n: "angepasste Karte, {a}", map_planet_n: "die Karte des Planeten", map_huge_n: "die riesige Karte des Planeten",
+    item1_note: "Punkt 4: der Spielstart (Hauptmenü, Kartenmenü, Anpassen, Schwierigkeit, Regeln, Planetfall). Fraktionen und Einheiten folgen im nächsten Punkt." },
+  es: { auto_on: "Auto: sí", auto_off: "Auto: no", t_by: "DE ROBERT BOETTCHER", t_design: "UN DISEÑO STERNENFISCH",
+    zip_box: "Tus archivos de SMAC:", zip_none: "ninguno", zip_ready: "listos", zip_stale: "la copia guardada es de una versión anterior: elige otra vez tu zip",
+    zip_saving: "guardando {a} / {b} archivos…", zip_details: "detalles", names_smac: "Nombres: SMAC", names_orig: "Nombres: propios",
+    m_start: "Empezar partida", m_quick: "Inicio rápido", m_scenario: "Escenario", m_load: "Cargar partida", m_multi: "Multijugador", m_credits: "Créditos", m_exit: "Salir",
+    m_random: "Mapa aleatorio", m_custom: "Personalizar mapa aleatorio", m_planet: "El mapa del planeta", m_huge: "Mapa enorme del planeta", m_loadmap: "Cargar mapa", m_back: "Atrás",
+    h_map: "Elige un mapa", h_size: "Tamaño del planeta", h_ocean: "Superficie de océano", h_erosion: "Fuerzas de erosión", h_life: "Vida nativa",
+    h_clouds: "Nubosidad", h_diff: "Nivel de dificultad", h_rules: "Reglas", h_factions: "Elige tu facción",
+    size_custom: "Tamaño propio", oc_0: "30–50 % de la superficie", oc_1: "50–70 % de la superficie", oc_2: "70–90 % de la superficie",
+    er_0: "Fuerte", er_1: "Media", er_2: "Débil", lf_0: "Escasa", lf_1: "Media", lf_2: "Abundante", cl_0: "Escasa", cl_1: "Media", cl_2: "Densa",
+    r_0: "Jugar con las reglas estándar", r_1: "Jugar con las reglas actuales", r_2: "Personalizar reglas", f_continue: "Seguir como {a}", f_later: "Elegir facción llega en el siguiente punto.",
+    pf_head: "PLANETFALL!", pf_ok: "Empezar", pf_1: "Año de misión 2100. Tras la larga noche entre las estrellas, las cápsulas de {a} atraviesan las nubes del nuevo mundo.",
+    pf_2: "El mundo de abajo: {a}. Dificultad: {b}.", pf_3: "Reglas: {a}. Tus colonos esperan las primeras órdenes.",
+    year: "Año de misión", setup: "Ajustes", my: "A.M. {a}", rules_std: "estándar", rules_cur: "tu alphax.txt",
+    map_random_n: "mapa aleatorio, {a}", map_custom_n: "mapa personalizado, {a}", map_planet_n: "el mapa del planeta", map_huge_n: "el mapa enorme del planeta",
+    item1_note: "Punto 4: el inicio (menú, mapas, personalizar, dificultad, reglas, Planetfall). Facciones y unidades llegan en el siguiente punto." },
+  fr: { auto_on: "Auto : oui", auto_off: "Auto : non", t_by: "DE ROBERT BOETTCHER", t_design: "UNE CRÉATION STERNENFISCH",
+    zip_box: "Vos fichiers SMAC :", zip_none: "aucun", zip_ready: "prêts", zip_stale: "la copie enregistrée vient d'une ancienne version : choisissez de nouveau votre zip",
+    zip_saving: "enregistrement {a} / {b} fichiers…", zip_details: "détails", names_smac: "Noms : SMAC", names_orig: "Noms : originaux",
+    m_start: "Nouvelle partie", m_quick: "Partie rapide", m_scenario: "Scénario", m_load: "Charger", m_multi: "Multijoueur", m_credits: "Crédits", m_exit: "Quitter",
+    m_random: "Carte aléatoire", m_custom: "Carte aléatoire personnalisée", m_planet: "La carte de la planète", m_huge: "Grande carte de la planète", m_loadmap: "Charger une carte", m_back: "Retour",
+    h_map: "Choisir une carte", h_size: "Taille de la planète", h_ocean: "Surface des océans", h_erosion: "Forces d'érosion", h_life: "Vie indigène",
+    h_clouds: "Couverture nuageuse", h_diff: "Niveau de difficulté", h_rules: "Règles", h_factions: "Choisir sa faction",
+    size_custom: "Taille libre", oc_0: "30–50 % de la surface", oc_1: "50–70 % de la surface", oc_2: "70–90 % de la surface",
+    er_0: "Fortes", er_1: "Moyennes", er_2: "Faibles", lf_0: "Rare", lf_1: "Moyenne", lf_2: "Abondante", cl_0: "Faible", cl_1: "Moyenne", cl_2: "Dense",
+    r_0: "Règles standard", r_1: "Règles actuelles", r_2: "Personnaliser les règles", f_continue: "Continuer avec {a}", f_later: "Le choix de faction arrive à l'étape suivante.",
+    pf_head: "PLANETFALL !", pf_ok: "Commencer", pf_1: "Année de mission 2100. Après la longue nuit entre les étoiles, les capsules de {a} traversent les nuages du nouveau monde.",
+    pf_2: "Le monde en dessous : {a}. Difficulté : {b}.", pf_3: "Règles : {a}. Vos colons attendent leurs premiers ordres.",
+    year: "Année de mission", setup: "Réglages", my: "A.M. {a}", rules_std: "standard", rules_cur: "votre alphax.txt",
+    map_random_n: "carte aléatoire, {a}", map_custom_n: "carte personnalisée, {a}", map_planet_n: "la carte de la planète", map_huge_n: "la grande carte de la planète",
+    item1_note: "Étape 4 : le départ (menu, cartes, réglages, difficulté, règles, Planetfall). Factions et unités à l'étape suivante." },
+};
+// Our own difficulty names for original-name mode (six levels, easiest first).
+const ORIGINAL_DIFF = ["Newcomer", "Colonist", "Pathfinder", "Archivist", "Sage", "Ascendant"];
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -329,6 +453,7 @@ function applyLang() {
   document.querySelectorAll("#flags button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   refreshButtons(); if (zipInfo) showZip(zipInfo); if (ada) refresh(); if (typeof rulesInfo !== "undefined" && rulesInfo) renderRules();
   if (typeof mapReady !== "undefined" && mapReady) mapLang();
+  if (ada && typeof renderFlow === "function") renderFlow();
 }
 const flagsEl = document.getElementById("flags");
 for (const [code, flag] of FLAGS) {
@@ -408,6 +533,8 @@ function act(code, a = 0, b = 0, c = 0, who = "player") {
 function refresh() {
   if (!ada) return;
   document.getElementById("turn").textContent = ada.ac_turn();
+  document.getElementById("year").textContent = t("my", { a: ada.ac_year() });
+  document.getElementById("setupInfo").textContent = setupInfo ? mapWords(setupInfo) + " · " + diffName(setupInfo.difficulty) + " · " + t(setupInfo.rules === 1 ? "rules_cur" : "rules_std") + " · " + factionName(setupInfo.faction) : "–";
   document.getElementById("seed").textContent = seed;
   document.getElementById("hash").textContent = hex(ada.ac_hash());
   document.getElementById("actions").textContent = ada.ac_log_count();
@@ -418,20 +545,236 @@ function refresh() {
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
-  document.getElementById("autoBtn").textContent = t(autoTimer ? "auto_on" : "auto_off");
+  document.getElementById("autoBtn").textContent = t(autoOn ? "auto_on" : "auto_off");
+  document.getElementById("autoBtn").setAttribute("aria-pressed", String(autoOn));
   document.getElementById("speedBtn").textContent = t("speed") + " " + "▶".repeat(speedIx + 1);
 }
-function autoStep() { if (ada.ac_turn() >= MAX_AUTO_TURN) { stopAuto(); return; } act(1, 0, 0, 0, "autoplay"); autoTurns++; }
+function autoStep() { if (ada.ac_turn() >= MAX_AUTO_TURN) { stopAuto(); autoOn = false; refreshButtons(); return; } act(1, 0, 0, 0, "autoplay"); autoTurns++; }
 function startAuto() { stopAuto(); autoTimer = setInterval(autoStep, SPEEDS[speedIx]); hlog("ui", "autoplay on"); refreshButtons(); }
 function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; hlog("ui", "autoplay off"); } refreshButtons(); }
 document.getElementById("endTurnBtn").onclick = () => act(1);
-document.getElementById("autoBtn").onclick = () => (autoTimer ? stopAuto() : startAuto());
+document.getElementById("autoBtn").onclick = () => setAuto(!autoOn);
 document.getElementById("speedBtn").onclick = () => { speedIx = (speedIx + 1) % SPEEDS.length; if (autoTimer) startAuto(); refreshButtons(); };
 document.getElementById("newBtn").onclick = () => { stopAuto(); newGame((Math.random() * 1e9) | 0); };
-document.getElementById("backBtn").onclick = () => { stopAuto(); show("start"); };
-function show(which) { document.getElementById("start").hidden = which !== "start"; document.getElementById("game").hidden = which !== "game"; if (which !== "game") document.getElementById("rulesPanel").hidden = true; document.getElementById("mapCard").hidden = which !== "game"; }
-async function enterGame(m) { mode = m; document.getElementById("rulesPanel").hidden = true; await loadRules(m); show("game"); newGame(params.has("seed") ? +params.get("seed") : 7919); await enterMap(); if (params.get("autoplay") === "1") startAuto(); }
+document.getElementById("backBtn").onclick = () => { stopAuto(); ada.ac_flow_reset(1); show("title"); hlog("ui", "back to title"); renderFlow(); if (autoOn) setAuto(false); };
+function show(which) {
+  const g = which === "game";
+  document.getElementById("title").hidden = g; document.getElementById("play").hidden = !g;
+  document.getElementById("game").hidden = !g; document.getElementById("mapCard").hidden = !g;
+  if (!g) document.getElementById("rulesPanel").hidden = true;
+}
 
+// ---------- start flow (item 4): screens and choices come from AC.Setup (Ada) ----------
+const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11 };
+const SCR_HEAD = [null, "h_map", "h_size", "h_ocean", "h_erosion", "h_life", "h_clouds", "h_diff", "h_rules", "h_factions", null, null];
+const SETUP_FIELDS = ["map", "size", "ocean", "erosion", "life", "clouds", "difficulty", "rules", "faction"];
+let entering = false, autoOn = false, flowAutoTimer = null, smacNames = null, mapNames = null, setupInfo = null;
+function curMode() { return zipUsable() && useSmac ? "ac" : "clean"; }
+function planetFile(base) {
+  if (!zipIndex) return null;
+  const find = (n) => zipIndex.find((x) => x.key === n || x.key.endsWith("/" + n));
+  return find("x" + base) || find(base) || null;   // the Alien Crossfire copy first
+}
+function planetSummary() { return ["planet.mp", "planetx.mp"].map(planetFile).filter(Boolean).map((e) => e.key).join(", ") || "–"; }
+// What this browser can offer: planet maps and the rules file (SMAC mode only).
+function flowCaps() {
+  if (curMode() !== "ac") return 0;
+  return (planetFile("planet.mp") ? 1 : 0) | (planetFile("planetx.mp") ? 2 : 0) | (zipIndex.some((e) => e.key === "alphax.txt" || e.key === "alpha.txt") ? 4 : 0);
+}
+const titleCase = (k) => k.charAt(0) + k.slice(1).toLowerCase();
+// Names from your own files, read at run time once the zip is ready:
+// every row name of the rules file, the six difficulty names, the faction
+// names from each faction's own file and the landmark names from your
+// planet maps. Nothing of this is stored in the page.
+async function zipReady() {
+  if (!ada || !zipIndex) return;
+  const names = { rows: {}, diff: [], factions: [] };
+  const e = zipIndex.find((x) => x.key === "alphax.txt") || zipIndex.find((x) => x.key === "alpha.txt");
+  if (e) {
+    try {
+      const d = await readEntry(await sourceFor(e), e);
+      const n = Math.min(d.length, ada.ac_text_capacity());
+      new Uint8Array(ada.memory.buffer, ada.ac_text_buffer(), n).set(d.subarray(0, n));
+      ada.ac_rules_parse(d.length);
+      const txt = d.subarray(0, n);
+      for (let s = 1; s <= ada.ac_rules_sections(); s++) {
+        const rows = [];
+        for (let r = 0; r < ada.ac_rules_rows(s); r++) { const off = ada.ac_rules_name_off(s, r), len = ada.ac_rules_name_len(s, r); rows.push(len > 0 && off + len <= txt.length ? cp1252.decode(txt.subarray(off, off + len)) : ""); }
+        names.rows[s] = rows;
+      }
+      const lines = cp1252.decode(txt).split(/\r?\n/), at = lines.findIndex((l) => l.trim().toUpperCase() === "#DIFF");
+      if (at >= 0) for (let k = at + 1; k < lines.length && names.diff.length < 6; k++) { const l = lines[k].trim(); if (l === "" || l.startsWith(";")) continue; if (l.startsWith("#")) break; names.diff.push(l.replace(/,\s*$/, "").split(",")[0].trim()); }
+    } catch (err) { hlog("names", "rules names: " + err); }
+    ada.ac_rules_builtin();
+  }
+  // Faction names: the first field of each faction file's own section.
+  for (const key of names.rows[13] || []) {
+    let nm = "";
+    const fe = key && zipIndex.find((x) => x.key === key.toLowerCase() + ".txt");
+    if (fe) {
+      try {
+        const lines = cp1252.decode(await readEntry(await sourceFor(fe), fe)).split(/\r?\n/), at = lines.findIndex((l) => l.trim().toUpperCase() === "#" + key.toUpperCase());
+        for (let k = at + 1; at >= 0 && k < lines.length; k++) { const l = lines[k].trim(); if (l && !l.startsWith(";")) { nm = l.split(",")[0].trim(); break; } }
+      } catch (err) { hlog("names", fe.key + ": " + err); }
+    }
+    names.factions.push(nm || (key ? titleCase(key) : ""));
+  }
+  smacNames = names;
+  // Landmark names from your planet maps (generated maps reuse them).
+  mapNames = {};
+  for (const base of ["planet.mp", "planetx.mp"]) {
+    const fe = planetFile(base); if (!fe) continue;
+    try {
+      const data = await readEntry(await sourceFor(fe), fe);
+      const n = Math.min(data.length, ada.ac_map_file_capacity());
+      new Uint8Array(ada.memory.buffer, ada.ac_map_file_buffer(), n).set(data.subarray(0, n));
+      if (ada.ac_map_load(n) !== 0) continue;
+      for (let k = 0; k < ada.ac_map_labels(); k++) {
+        const kind = ada.ac_map_label(k, 2), off = ada.ac_map_label(k, 3), len = ada.ac_map_label(k, 4);
+        if (kind < 16 && len > 0 && off + len <= n && !mapNames[kind]) mapNames[kind] = cp1252.decode(data.subarray(off, off + len));
+      }
+    } catch (err) { hlog("names", fe.key + ": " + err); }
+  }
+  hlog("names", "from your files: " + Object.keys(names.rows).length + " sections, " + names.diff.length + " difficulty names, " + names.factions.length + " factions, " + Object.keys(mapNames).length + " landmark names");
+}
+function sizeName(i) {
+  if (i === 5) return t("size_custom");
+  const raw = curMode() === "ac" && smacNames && smacNames.rows[5] && smacNames.rows[5][i] ? smacNames.rows[5][i] : ORIGINAL.world_size[i] || "#" + i;
+  return raw.split("|").map((x) => x.trim()).join(" ");
+}
+function diffName(i) { return curMode() === "ac" && smacNames && smacNames.diff[i] ? smacNames.diff[i] : ORIGINAL_DIFF[i]; }
+function factionName(i) { return curMode() === "ac" && smacNames && smacNames.factions[i] ? smacNames.factions[i] : ORIGINAL.factions[i]; }
+function itemLabel(scr, i) {
+  switch (scr) {
+    case SCR.TITLE: return t(["m_start", "m_quick", "m_scenario", "m_load", "m_multi", "m_credits", "m_exit"][i]);
+    case SCR.MAP: return t(["m_random", "m_custom", "m_planet", "m_huge", "m_loadmap"][i]);
+    case SCR.SIZE: return sizeName(i);
+    case SCR.OCEAN: return t("oc_" + i); case SCR.EROSION: return t("er_" + i); case SCR.LIFE: return t("lf_" + i); case SCR.CLOUDS: return t("cl_" + i);
+    case SCR.DIFF: return diffName(i);
+    case SCR.RULES: return t("r_" + i);
+    case SCR.FACTIONS: return t("f_continue", { a: factionName(ada.ac_setup_get(8)) });
+    case SCR.PLANETFALL: return t("pf_ok");
+  }
+  return "#" + i;
+}
+function mapWords(st) {
+  return st.map === 2 ? t("map_planet_n") : st.map === 3 ? t("map_huge_n") : t(st.map === 1 ? "map_custom_n" : "map_random_n", { a: sizeName(st.size) });
+}
+function readSetup() { const st = {}; SETUP_FIELDS.forEach((f, k) => { st[f] = ada.ac_setup_get(k); }); return st; }
+function renderFlow() {
+  if (!ada) return;
+  const scr = ada.ac_flow_screen(), caps = flowCaps();
+  if (scr === SCR.GAME) return;
+  show("title");
+  document.getElementById("zipBox").hidden = scr !== SCR.TITLE;
+  const head = document.getElementById("menuHead"); head.hidden = !SCR_HEAD[scr]; head.textContent = SCR_HEAD[scr] ? t(SCR_HEAD[scr]) : "";
+  const fl = document.getElementById("factionList"); fl.hidden = scr !== SCR.FACTIONS; fl.innerHTML = "";
+  if (scr === SCR.FACTIONS) {
+    const cur = ada.ac_setup_get(8);
+    for (let i = 0; i < 14; i++) { const sp = document.createElement("span"); sp.textContent = factionName(i); if (i === cur) sp.className = "sel"; sp.setAttribute("aria-disabled", "true"); fl.appendChild(sp); }
+    const note = document.createElement("span"); note.textContent = t("f_later"); note.style.gridColumn = "1 / -1"; fl.appendChild(note);
+  }
+  const box = document.getElementById("menuItems"); box.innerHTML = "";
+  const pf = document.getElementById("planetfall"); pf.hidden = scr !== SCR.PLANETFALL;
+  document.getElementById("menu").hidden = scr === SCR.PLANETFALL;
+  const def = ada.ac_flow_default(caps);
+  if (scr === SCR.PLANETFALL) {
+    const st = readSetup(), el = document.getElementById("pfText"); el.innerHTML = "";
+    for (const line of [t("pf_1", { a: factionName(st.faction) }), t("pf_2", { a: mapWords(st), b: diffName(st.difficulty) }), t("pf_3", { a: t(st.rules === 1 ? "rules_cur" : "rules_std") })]) { const p = document.createElement("p"); p.textContent = line; el.appendChild(p); }
+    document.getElementById("pfOk").disabled = entering;
+  } else {
+    for (let i = 0; i < ada.ac_flow_items(); i++) {
+      const b = document.createElement("button"); b.className = "mi" + (i === def ? " cur" : ""); b.dataset.item = String(i); b.textContent = itemLabel(scr, i);
+      b.disabled = !ada.ac_flow_open(caps, i) || (scr === SCR.TITLE && (i === 0 || i === 1) && (importing || entering));
+      b.onclick = () => choose(i, "click");
+      box.appendChild(b);
+    }
+  }
+  document.getElementById("menuBack").hidden = scr === SCR.TITLE || scr === SCR.PLANETFALL;
+  document.getElementById("title").dataset.screen = String(scr);
+  fitTitle();
+}
+// The title block scales so it never reaches the planet (limb ~8% into the picture).
+function fitTitle() {
+  const tb = document.getElementById("titleBlock"), img = document.getElementById("terra"), sec = document.getElementById("title");
+  if (sec.hidden) return;
+  tb.style.fontSize = "16px";
+  const portrait = innerHeight > innerWidth;
+  const r = sec.getBoundingClientRect(), ir = img.getBoundingClientRect();
+  const limb = portrait ? r.right - 16 : ir.left + ir.width * 0.08 - 24;
+  const left = portrait ? r.left + 16 : r.left + r.width * 0.05;
+  const room = Math.max(120, limb - left), w = tb.scrollWidth || 1;
+  tb.style.fontSize = Math.max(6, Math.min(24, 16 * room / w)).toFixed(2) + "px";
+}
+window.addEventListener("resize", fitTitle);
+document.getElementById("terra").addEventListener("load", fitTitle);
+async function choose(i, who) {
+  if (!ada || entering) return;
+  const scr = ada.ac_flow_screen(), caps = flowCaps();
+  if (scr === SCR.TITLE && (i === 0 || i === 1) && importing) return;
+  if (!ada.ac_flow_open(caps, i) && scr !== SCR.PLANETFALL) return;
+  const r = ada.ac_flow_choose(caps, i), quick = ada.ac_flow_quick();
+  hlog("flow", who + " screen " + scr + " item " + i + " result " + r + " next " + ada.ac_flow_screen() + (quick ? " quick" : ""));
+  if (r === 3) { setAuto(false); location.href = new URL("../", location.href).href; return; }
+  if (ada.ac_flow_screen() === SCR.GAME) { await startPlay(quick); return; }
+  renderFlow();
+}
+function back() {
+  if (!ada || entering) return;
+  const scr = ada.ac_flow_screen(); if (scr === SCR.TITLE || scr === SCR.GAME) return;
+  ada.ac_flow_back(); hlog("flow", "back from " + scr + " to " + ada.ac_flow_screen()); renderFlow();
+}
+document.getElementById("menuBack").onclick = back;
+document.getElementById("pfOk").onclick = () => choose(0, "click");
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !dlg.open) back(); });
+// Quick Start repeats the last setup; the first time: the defaults from AC.Setup.
+function restoreSetup() {
+  ada.ac_flow_reset(0);
+  try {
+    const st = JSON.parse(localStorage.getItem("ac.setup") || "null");
+    if (st) { let bad = false; SETUP_FIELDS.forEach((f, k) => { if (Number.isInteger(st[f]) && ada.ac_setup_set(k, st[f]) !== 0) bad = true; }); if (bad) ada.ac_flow_reset(0); }
+  } catch (e) { hlog("setup", "stored setup unreadable: " + e); ada.ac_flow_reset(0); }
+  ada.ac_flow_reset(1);
+  hlog("setup", "last setup " + JSON.stringify(readSetup()));
+}
+async function startPlay(quick) {
+  entering = true; renderFlow();
+  const st = readSetup();
+  localStorage.setItem("ac.setup", JSON.stringify(st));
+  try { await enterGame(curMode(), st, quick); }
+  catch (e) { errors.push({ kind: "start", file: "", line: 0, detail: String(e) }); hlog("start", e); }
+  entering = false;
+}
+async function enterGame(m, st, quick) {
+  mode = m; document.getElementById("rulesPanel").hidden = true;
+  setupInfo = Object.assign({}, st, { caps: flowCaps(), quick: !!quick, setup_hash: hex(ada.ac_setup_hash()), retire_year: ada.ac_retire_year() });
+  await loadRules(m, st.rules);
+  show("game");
+  newGame(params.has("seed") ? +params.get("seed") : 7919);
+  await enterMap(st);
+  setupInfo.year = ada.ac_year();
+  hlog("game", "planetfall: " + JSON.stringify(setupInfo));
+  refresh();
+  if (autoOn) startAuto();
+}
+// Auto (side panel): on menus it takes the default choice step by step, in
+// the game it plays from the player's view.
+const MENU_DELAY = params.has("menudelay") ? Math.max(20, +params.get("menudelay")) : 700;
+function flowAutoStep() {
+  if (!ada || importing || entering) return;
+  const scr = ada.ac_flow_screen();
+  if (scr === SCR.GAME) { clearInterval(flowAutoTimer); flowAutoTimer = null; if (!autoTimer) startAuto(); return; }
+  const i = ada.ac_flow_default(flowCaps());
+  if (i >= 0) choose(i, "auto");
+}
+function setAuto(on) {
+  autoOn = !!on; hlog("ui", "auto " + (autoOn ? "on" : "off"));
+  clearInterval(flowAutoTimer); flowAutoTimer = null;
+  if (!autoOn) stopAuto();
+  else if (ada && ada.ac_flow_screen() === SCR.GAME) startAuto();
+  else flowAutoTimer = setInterval(flowAutoStep, MENU_DELAY);
+  refreshButtons();
+}
 // ---------- SMAC zip: index, inflate, cache (JS host; nothing uploaded) ----------
 const KEEP_FULL = /\.(txt|pcx|wav|ttf|mp)$/i, KEEP_MIN = /\.(txt|pcx|ttf|mp)$/i;
 let zipInfo = null, zipBlob = null, zipIndex = null;
@@ -563,26 +906,43 @@ async function idbDo(store, fn) {
     tx.oncomplete = () => res(out); tx.onerror = tx.onabort = () => rej(tx.error || new Error("IndexedDB transaction aborted"));
   });
 }
-async function cacheZip(file, idx, info) {
-  // Keep only what later items read (text, PCX, WAV, fonts); fall back to
-  // text, PCX and fonts if the browser runs out of room.
+// Cache format version (item 4). A saved copy written by an older page,
+// or one without the map files, is stale: the page asks for the zip again.
+const CACHE_VERSION = 2;
+let importing = false, zipStale = false;
+async function idbBatch(db, puts) {
+  return new Promise((res, rej) => {
+    const tx = db.transaction("files", "readwrite"), st = tx.objectStore("files");
+    for (const [k, v] of puts) st.put(v, k);
+    tx.oncomplete = () => res(); tx.onerror = tx.onabort = () => rej(tx.error || new Error("IndexedDB transaction aborted"));
+  });
+}
+async function cacheZip(file, idx, info, progress) {
+  // Keep only what later items read (text, PCX, WAV, fonts, map files);
+  // fall back to text, PCX, fonts and maps if the browser runs out of room.
+  // One connection, writes in batches of up to 64 files or 16 MB.
   const byOff = idx.list.slice().sort((a, b) => a.off - b.off);
   let lastErr = "";
   for (const keep of [KEEP_FULL, KEEP_MIN]) {
     const set = keep === KEEP_FULL ? "txt,pcx,wav,ttf,mp" : "txt,pcx,ttf,mp";
+    let db = null;
     try {
       await idbDo("files", (st) => st.clear()); await idbDo("smac", (st) => st.delete("zip"));
-      const index = []; let bytes = 0;
-      for (let i = 0; i < byOff.length; i++) {
-        const e = byOff[i]; if (!keep.test(e.key)) continue;
+      db = await idb();
+      const want = byOff.map((e, i) => [e, i]).filter(([e]) => keep.test(e.key));
+      const index = []; let bytes = 0, batch = [], batchBytes = 0, done = 0;
+      for (const [e, i] of want) {
         const end = i + 1 < byOff.length ? byOff[i + 1].off : idx.cdOff;
         const buf = await file.slice(e.off, end).arrayBuffer();
-        await idbDo("files", (st) => st.put(buf, e.key));
-        index.push({ key: e.key, name: e.name, method: e.method, crc: e.crc, csize: e.csize, usize: e.usize, off: 0 }); bytes += buf.byteLength;
+        batch.push([e.key, buf]); batchBytes += buf.byteLength; bytes += buf.byteLength;
+        index.push({ key: e.key, name: e.name, method: e.method, crc: e.crc, csize: e.csize, usize: e.usize, off: 0 });
+        if (batch.length >= 64 || batchBytes >= 16777216) { await idbBatch(db, batch); done += batch.length; batch = []; batchBytes = 0; progress(done, want.length); }
       }
-      await idbDo("smac", (st) => st.put({ index, info: Object.assign({}, info, { cached: true, cached_bytes: bytes, cached_set: set }) }, "zip"));
+      if (batch.length) { await idbBatch(db, batch); done += batch.length; progress(done, want.length); }
+      db.close(); db = null;
+      await idbDo("smac", (st) => st.put({ index, info: Object.assign({}, info, { cached: true, cached_bytes: bytes, cached_set: set, cache_version: CACHE_VERSION, cached_files: index.length }) }, "zip"));
       return { ok: true, bytes, set, index };
-    } catch (e) { lastErr = String((e && (e.name || e.message)) || e); hlog("cache", "store failed (" + set + "): " + lastErr); }
+    } catch (e) { if (db) db.close(); lastErr = String((e && (e.name || e.message)) || e); hlog("cache", "store failed (" + set + "): " + lastErr); }
   }
   try { await idbDo("files", (st) => st.clear()); } catch (e) { /* nothing cached */ }
   return { ok: false, error: lastErr };
@@ -595,14 +955,25 @@ async function sourceFor(e) {
   if (!buf) throw new Error("not in cache: " + e.key);
   return new Blob([buf]);
 }
+function cacheIsCurrent(info) { return !!info && info.cache_version === CACHE_VERSION && String(info.cached_set || "").split(",").includes("mp"); }
 async function loadCached() {
   try {
     const rec = await idbDo("smac", (st) => st.get("zip"));
+    if (rec && rec.index && !cacheIsCurrent(rec.info)) {
+      // Written by an older page (no map files, no version): drop it.
+      zipStale = true; hlog("cache", "stale saved copy (version " + (rec.info && rec.info.cache_version) + ", set " + (rec.info && rec.info.cached_set) + "): asking for the zip again");
+      try { await idbDo("smac", (st) => st.delete("zip")); await idbDo("files", (st) => st.clear()); } catch (e) { hlog("cache", e); }
+      showZip(null); return;
+    }
     if (rec && rec.index) { zipBlob = cachedSource; zipIndex = rec.index; zipInfo = Object.assign({}, rec.info, { from_cache: true }); hlog("cache", "loaded index, " + rec.info.cached_bytes + " bytes cached");
       const ax = zipIndex.find((e) => e.key === "alphax.txt");
-      if (ax) { try { await readEntry(await sourceFor(ax), ax); zipInfo.cache_read_ok = true; } catch (e) { zipInfo.cache_read_ok = false; zipInfo.alphax_error = String(e); } }
-      showZip(zipInfo); }
+      importing = true; showZip(null); renderFlow();   // menu locked until the names are read
+      try {
+        if (ax) { try { await readEntry(await sourceFor(ax), ax); zipInfo.cache_read_ok = true; } catch (e) { zipInfo.cache_read_ok = false; zipInfo.alphax_error = String(e); } }
+        await zipReady();
+      } finally { importing = false; } }
   } catch (e) { hlog("cache", "read failed: " + e); }
+  showZip(zipInfo);
 }
 async function examine(blob, idx, extra) {
   const find = (name) => idx.list.find((e) => e.key === name);
@@ -617,35 +988,67 @@ async function examine(blob, idx, extra) {
   }
   return info;
 }
+function zipUsable() { return !!(zipIndex && zipInfo && zipInfo.verdict !== "not_smac" && !importing); }
 function showZip(info) {
-  document.getElementById("zipResult").hidden = false;
-  const v = document.getElementById("verdict"); v.textContent = t(info.verdict); v.className = "big " + (info.verdict === "ac_found" ? "ok" : info.verdict === "smac_only" ? "warn" : "bad");
+  const st = document.getElementById("zipStatus");
+  st.className = ""; 
+  if (importing) { st.textContent = t("reading"); }
+  else if (!info) { st.textContent = zipStale ? t("zip_stale") : t("zip_none"); if (zipStale) st.className = "warn"; }
+  else { st.textContent = t(info.verdict) + (zipUsable() ? " – " + t("zip_ready") : ""); st.className = info.verdict === "ac_found" ? "ok" : info.verdict === "smac_only" ? "warn" : "bad"; }
+  document.getElementById("forgetBtn").hidden = !info && !importing;
+  document.getElementById("namesBtn").hidden = !zipUsable();
+  document.getElementById("namesBtn").textContent = t(useSmac ? "names_smac" : "names_orig");
+  document.getElementById("namesBtn").setAttribute("aria-pressed", String(useSmac));
+  const res = document.getElementById("zipResult"); res.hidden = !info;
+  if (!info) { document.getElementById("zipFacts").innerHTML = ""; return; }
+  const v = document.getElementById("verdict"); v.textContent = t(info.verdict); v.className = info.verdict === "ac_found" ? "ok" : info.verdict === "smac_only" ? "warn" : "bad";
   const facts = [["zip", (info.zip_name || "") + (info.zip_size ? " (" + (info.zip_size / 1048576).toFixed(1) + " MB)" : "")], ["entries", info.entries], ["top folder", info.top_folder || "–"],
     ["alphax.txt", info.alphax_size ? info.alphax_size + " bytes, " + (info.alphax_sections || 0) + " sections" : "missing"], ["terranx.exe", info.terranx_size ? info.terranx_size + " bytes" : "missing"],
-    ["deflate", info.inflate_path || "–"], ["from cache", info.from_cache ? (info.cache_read_ok ? "yes, alphax.txt re-read ok" : "yes, re-read FAILED") : "no"], ["cached", info.cached === false ? "no: " + info.cache_error : info.cached_bytes ? (info.cached_bytes / 1048576).toFixed(1) + " MB (" + info.cached_set + ")" : "–"]];
+    ["deflate", info.inflate_path || "–"], ["from cache", info.from_cache ? (info.cache_read_ok ? "yes, alphax.txt re-read ok" : "yes, re-read FAILED") : "no"],
+    ["cached", info.cached === false ? "no: " + info.cache_error : info.cached_bytes ? (info.cached_bytes / 1048576).toFixed(1) + " MB (" + info.cached_set + ")" : "–"],
+    ["planet maps", planetSummary()]];
   if (info.alphax_error) facts.push(["error", info.alphax_error]);
   document.getElementById("zipFacts").innerHTML = "";
   for (const [k, val] of facts) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = String(val); document.getElementById("zipFacts").append(dt, dd); }
-  document.getElementById("continueBtn").disabled = info.verdict === "not_smac";
 }
 document.getElementById("zipInput").onchange = async (ev) => {
-  const file = ev.target.files && ev.target.files[0]; if (!file) return;
+  const file = ev.target.files && ev.target.files[0];
+  ev.target.value = "";        // so the same file can be picked again later
+  if (!file || importing) return;
   hlog("zip", "picked " + file.name + " " + file.size);
-  document.getElementById("zipResult").hidden = false; document.getElementById("verdict").textContent = t("reading");
+  // A new pick starts from nothing: no old facts, no old index, menu locked.
+  importing = true; zipStale = false; zipInfo = null; zipBlob = null; zipIndex = null; mapNames = null; smacNames = null;
+  document.getElementById("zipFacts").innerHTML = ""; showZip(null); renderFlow();
+  const bar = document.getElementById("zipProgress"); bar.hidden = false; bar.max = 1; bar.value = 0;
+  const st = document.getElementById("zipStatus");
+  let info = null;
+  await forgetDone;
   try {
     const idx = await readZipIndex(file);
-    let info = await examine(file, idx, { zip_name: file.name, zip_size: file.size });
+    info = await examine(file, idx, { zip_name: file.name, zip_size: file.size });
     if (info.verdict !== "not_smac") {
-      const c = await cacheZip(file, idx, info);
-      info = Object.assign(info, c.ok ? { cached: true, cached_bytes: c.bytes, cached_set: c.set } : { cached: false, cache_error: c.error });
+      const c = await cacheZip(file, idx, info, (done, total) => { bar.max = total; bar.value = done; st.textContent = t("zip_saving", { a: done, b: total }); });
+      info = Object.assign(info, c.ok ? { cached: true, cached_bytes: c.bytes, cached_set: c.set, cache_version: CACHE_VERSION } : { cached: false, cache_error: c.error });
       zipBlob = file; zipIndex = idx.list;
     }
-    zipInfo = info; hlog("zip", JSON.stringify(info)); showZip(info);
-  } catch (e) { zipInfo = { verdict: "not_smac", zip_name: file.name, zip_size: file.size, alphax_error: String(e) }; hlog("zip", e); showZip(zipInfo); }
+  } catch (e) { info = { verdict: "not_smac", zip_name: file.name, zip_size: file.size, alphax_error: String(e) }; hlog("zip", e); }
+  zipInfo = info;
+  if (zipIndex) await zipReady();   // names from your files, before the menu opens
+  importing = false; bar.hidden = true;
+  hlog("zip", JSON.stringify(info)); showZip(info); renderFlow();
 };
-document.getElementById("forgetBtn").onclick = async () => { try { await idbDo("smac", (st) => st.delete("zip")); await idbDo("files", (st) => st.clear()); } catch (e) { hlog("cache", e); } zipInfo = zipBlob = zipIndex = null; document.getElementById("zipResult").hidden = true; hlog("ui", "forget zip"); };
-document.getElementById("continueBtn").onclick = () => enterGame("ac");
-document.getElementById("cleanBtn").onclick = () => enterGame("clean");
+// Forget clears the screen at once; the stored copy goes in the background
+// (a new pick waits for that first).
+let forgetDone = Promise.resolve();
+document.getElementById("forgetBtn").onclick = () => {
+  if (importing) return;
+  zipInfo = zipBlob = zipIndex = null; zipStale = false; mapNames = null; smacNames = null;
+  document.getElementById("zipInput").value = "";
+  hlog("ui", "forget zip"); showZip(null); renderFlow();
+  forgetDone = (async () => { try { await idbDo("smac", (st) => st.delete("zip")); await idbDo("files", (st) => st.clear()); } catch (e) { hlog("cache", e); } })();
+};
+let useSmac = localStorage.getItem("ac.names") !== "original";
+document.getElementById("namesBtn").onclick = () => { useSmac = !useSmac; localStorage.setItem("ac.names", useSmac ? "smac" : "original"); hlog("ui", "names " + (useSmac ? "smac" : "original")); showZip(zipInfo); renderFlow(); };
 
 // ---------- rule tables (item 2): numbers from Ada, names from the host ----------
 // Sections in AC.Rules.Section_Id order (host numbers them from 1).
@@ -705,9 +1108,11 @@ const KIND_NUM = 0, KIND_TECH = 1, KIND_FLAGS = 2, KIND_CHASSIS = 3, KIND_WEAPON
 const REF_SECTION = { [KIND_TECH]: 6, [KIND_CHASSIS]: 7, [KIND_WEAPON]: 9, [KIND_DEFENSE]: 10 };
 let rulesText = null, rulesFile = "", rulesInfo = null, rulesTab = 6;
 const cp1252 = new TextDecoder("windows-1252");
-async function loadRules(m) {
+// Standard rules = the built-in numbers (names still from your file in SMAC
+// mode); current rules = your alphax.txt.
+async function loadRules(m, choice) {
   rulesText = null; rulesFile = "";
-  if (m === "ac" && zipIndex) {
+  if (m === "ac" && zipIndex && choice !== 0) {
     const e = zipIndex.find((x) => x.key === "alphax.txt") || zipIndex.find((x) => x.key === "alpha.txt");
     if (e) {
       try {
@@ -741,6 +1146,7 @@ function collectRules() {
 function rowName(s, r) {
   const key = SECTIONS[s - 1][0];
   if (rulesText) { const off = ada.ac_rules_name_off(s, r), len = ada.ac_rules_name_len(s, r); if (len > 0 && off + len <= rulesText.length) return cp1252.decode(rulesText.subarray(off, off + len)); }
+  if (mode === "ac" && smacNames && smacNames.rows[s] && smacNames.rows[s][r]) return smacNames.rows[s][r];
   if (key === "rules") return t("rule_n", { a: r + 1 });
   if (key === "world_builder") return t("const_n", { a: r + 1 });
   return (ORIGINAL[key] && ORIGINAL[key][r]) || "#" + r;
@@ -944,6 +1350,8 @@ const CORNERS = [[[-1, -1], [1, -1], [0, -2]], [[1, -1], [1, 1], [2, 0]], [[-1, 
 let mapPlaces = [], mapFileBytes = null, mapFileKey = "", showLabels = true;
 function placeName(kind, off, len) {
   if (len > 0 && mapFileBytes && off + len <= mapFileBytes.length) return cp1252.decode(mapFileBytes.subarray(off, off + len));
+  // Generated maps carry landmarks only; SMAC mode names them from your planet maps.
+  if (kind < 16 && mode === "ac" && mapNames && mapNames[kind]) return mapNames[kind];
   const list = kind === 16 ? PLACE_SEAS : kind === 17 ? PLACE_LANDS : [PLACE_LANDMARKS[kind]];
   return list[off % list.length] || "?";
 }
@@ -1187,14 +1595,24 @@ async function loadMapFile(key) {
   showTile(); mapFacts(); drawMap();
   return true;
 }
-async function enterMap() {
+async function enterMap(st) {
   await loadAtlas();
   artMode = atlas ? "smac" : "drawn"; diamondCache.clear();
   document.getElementById("mapCard").hidden = false;
-  mapReady = true; fillMapControls(true);
-  const size = params.has("mapsize") ? +params.get("mapsize") : +document.getElementById("mapSize").value;
-  document.getElementById("mapSize").value = String(size);
-  newMap(params.has("mapseed") ? +params.get("mapseed") : 7919, size);
+  mapReady = true;
+  mapSettings = { ocean: st.ocean, erosion: st.erosion, life: st.life, clouds: st.clouds };
+  for (const k of ["ocean", "erosion", "life", "clouds"]) document.getElementById("map_" + k).value = "";
+  fillMapControls(true);
+  for (const k of ["ocean", "erosion", "life", "clouds"]) document.getElementById("map_" + k).value = String(mapSettings[k]);
+  const sel = document.getElementById("mapSize");
+  if (st.map === 2 || st.map === 3) {
+    const e = planetFile(st.map === 2 ? "planet.mp" : "planetx.mp");
+    if (e && await loadMapFile(e.key)) { sel.value = "f:" + e.key; syncMapInputs(); return; }
+    hlog("map", "planet map not available, making a random map");
+  }
+  const size = params.has("mapsize") ? +params.get("mapsize") : Math.min(st.size, sel.options.length - 1);
+  sel.value = String(size);
+  newMap(params.has("mapseed") ? +params.get("mapseed") : (Math.random() * 2147483647) | 0, size);
   syncMapInputs();
 }
 document.getElementById("newMapBtn").onclick = () => {
@@ -1241,8 +1659,8 @@ window.acMap = () => ({ info: mapInfo, sel: mapSel, pickAt: (px, py) => pick(px,
 // ---------- F9 / Debug report: poncelet-report v1 (D-007, D-017) ----------
 const dlg = document.getElementById("reportDlg"), expected = document.getElementById("expected");
 let wasAuto = false;
-function openReport() { wasAuto = !!autoTimer; stopAuto(); hlog("ui", "report opened"); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); expected.focus(); }
-function closeReport() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); if (wasAuto) startAuto(); }
+function openReport() { wasAuto = autoOn; if (autoOn) setAuto(false); hlog("ui", "report opened"); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); expected.focus(); }
+function closeReport() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); if (wasAuto) setAuto(true); }
 document.getElementById("debugBtn").onclick = openReport;
 document.addEventListener("keydown", (e) => { if (e.key === "F9" || e.code === "F9") { e.preventDefault(); openReport(); } });
 document.getElementById("reportCancel").onclick = closeReport;
@@ -1256,6 +1674,7 @@ function buildReport(exp, reason) {
     indexeddb: typeof indexedDB !== "undefined", abi: ada ? ada.ac_abi_version() : 0, engine_check: engineCheck, page_ms: Math.round(performance.now() - T0) };
   const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + mode + " seed=" + seed + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount
     + (rulesInfo ? " rules=" + rulesInfo.source + ":" + rulesInfo.hash + " rows=" + rulesInfo.rows_total + " warnings=" + rulesInfo.warnings.length : "")
+    + (setupInfo ? " setup=" + SETUP_FIELDS.map((f) => setupInfo[f]).join(",") + ":" + setupInfo.setup_hash + " year=" + (ada ? ada.ac_year() : 0) : "")
     + (mapInfo ? " map=" + (mapInfo.file || mapInfo.size) + ":" + mapInfo.seed + ":" + mapInfo.hash + " tiles=" + mapInfo.tiles + " art=" + mapInfo.art + " places=" + mapInfo.places.length : "")];
   return {
     schema: "poncelet-report", schema_version: "v1", stamp: STAMP, seeds: { map: seed, ai: seed }, test_key: reason, expected: exp,
@@ -1266,6 +1685,7 @@ function buildReport(exp, reason) {
         summary: { mode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode, autoplay: params.get("autoplay") === "1" },
         errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
       assets: zipInfo ? Object.assign({ mode }, zipInfo) : { mode, verdict: "none" },
+      setup: setupInfo ? Object.assign({}, setupInfo, { year: ada ? ada.ac_year() : 0, screen: ada ? ada.ac_flow_screen() : -1 }) : { screen: ada ? ada.ac_flow_screen() : -1 },
       map: mapInfo,       // seed, size, hash, settings and tile counts per terrain class
       rules: rulesInfo,   // row counts, warnings and every parsed number, integers only
       host_log: hostLog.slice(-400),
@@ -1292,9 +1712,11 @@ function checkVersions() {
 // ---------- boot ----------
 applyLang(); refreshButtons();
 startEngine().then(async () => {
+  ada.ac_flow_reset(0); restoreSetup(); renderFlow();
   await loadCached();
+  renderFlow();
   checkVersions();
-  if (params.get("autoplay") === "1") enterGame(zipInfo && zipInfo.verdict !== "not_smac" ? "ac" : "clean");
+  if (params.get("autoplay") === "1") setAuto(true);
 }).catch((e) => { errors.push({ kind: "engine-start", file: "", line: 0, detail: String(e) }); const c = document.getElementById("crash"); c.hidden = false; c.textContent = "Engine failed to start: " + e; hlog("engine", e); });
 </script>
 </body>
