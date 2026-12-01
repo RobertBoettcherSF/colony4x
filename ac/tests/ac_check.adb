@@ -3,7 +3,7 @@
 --  (the wasm build) must reproduce exactly, then a small smoke.
 --  Usage: ac_check oracle | game | builtin | rules FILE | fuzz FILE | map
 --         | mapfile FILE | mapfuzz FILE | flow | faction FILE
---         | factionfuzz FILE | factions
+--         | factionfuzz FILE | factions | intro
 
 with Ada.Command_Line;
 with Ada.Streams.Stream_IO;
@@ -13,6 +13,7 @@ with AC.Faction_File;
 with AC.Faction_File.Builtin;
 with AC.Game;
 with AC.Hash;
+with AC.Intro;
 with AC.Map;
 with AC.Map.File;
 with AC.Random;
@@ -615,8 +616,55 @@ procedure AC_Check is
       end loop;
    end Flow_Lines;
 
+   --  The intro splash (item 9): the attractor at fixed step counts, its
+   --  largest swing over the whole run, the cue brightness and the step
+   --  count at fixed times. tools/wasm_check.mjs prints the same lines
+   --  through the wasm build.
+   procedure Intro_Lines is
+      Marks : constant array (1 .. 9) of Natural := [1, 10, 100, 1_000, 5_000, 20_000, 50_000, 70_000, 77_000];
+      Times : constant array (1 .. 14) of Natural :=
+        [0, 1_000, 4_999, 5_000, 6_250, 7_500, 15_000, 18_000, 91_000, 93_000, 134_000, 134_600, 176_000, 199_600];
+      S : AC.Intro.Lorenz := AC.Intro.Start;
+      Cap : constant Natural := AC.Intro.Steps_Until (AC.Intro.Total_Ms);
+      Max_X, Max_Y, Max_Z : AC.Intro.Coord := 0;
+      Next_Mark : Positive := 1;
+      Last : Natural := 0;
+   begin
+      Put_Line ("I cap=" & Img (Cap) & " start=" & Img (AC.Intro.Milli (S.X)) & "," & Img (AC.Intro.Milli (S.Y))
+                & "," & Img (AC.Intro.Milli (S.Z)));
+      for N in 1 .. Cap loop
+         AC.Intro.Step (S);
+         Max_X := AC.Intro.Coord'Max (Max_X, abs S.X);
+         Max_Y := AC.Intro.Coord'Max (Max_Y, abs S.Y);
+         Max_Z := AC.Intro.Coord'Max (Max_Z, abs S.Z);
+         if Next_Mark <= Marks'Last and then N = Marks (Next_Mark) then
+            Put_Line ("P step=" & Img (N) & " x=" & Img (AC.Intro.Milli (S.X)) & " y=" & Img (AC.Intro.Milli (S.Y))
+                      & " z=" & Img (AC.Intro.Milli (S.Z)));
+            Next_Mark := Next_Mark + 1;
+         end if;
+         Last := N;
+      end loop;
+      Put_Line ("M steps=" & Img (Last) & " max=" & Img (AC.Intro.Milli (Max_X)) & "," & Img (AC.Intro.Milli (Max_Y))
+                & "," & Img (AC.Intro.Milli (Max_Z)) & " guard="
+                & (if Max_X < AC.Intro.Limit and then Max_Y < AC.Intro.Limit and then Max_Z < AC.Intro.Limit
+                   then "ok" else "HIT"));
+      for T of Times loop
+         Put_Line ("T t=" & Img (T) & " steps=" & Img (AC.Intro.Steps_Until (T)) & " spin=" & Img (AC.Intro.Spin (T))
+                   & " draw=" & Img (AC.Intro.Alpha (AC.Intro.Cue_Draw, T))
+                   & " presents=" & Img (AC.Intro.Alpha (AC.Intro.Cue_Presents, T))
+                   & " title=" & Img (AC.Intro.Alpha (AC.Intro.Cue_Title, T))
+                   & " pulse=" & Img (AC.Intro.Alpha (AC.Intro.Cue_Pulse, T)));
+      end loop;
+      Put_Line ("T t=past steps=" & Img (AC.Intro.Steps_Until (10_000_000)) & " draw="
+                & Img (AC.Intro.Alpha (AC.Intro.Cue_Draw, 10_000_000)));
+   end Intro_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "intro"
+   then
+      Intro_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "flow"
    then
       Flow_Lines;

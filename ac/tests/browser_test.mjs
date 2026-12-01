@@ -78,8 +78,11 @@ const server = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/" || u.pathname === "/index.html") { res.writeHead(200, { "content-type": MIME }); res.end(readFileSync(path.join(ac, "index.html"))); return; }
   if (u.pathname === "/version.txt") { res.writeHead(200, { "content-type": "text/plain" }); res.end(readFileSync(path.join(ac, "version.txt"))); return; }
+  if (u.pathname.startsWith("/assets/music/") && /^[a-z]+\.mp3$/.test(u.pathname.slice(14))) { res.writeHead(200, { "content-type": "audio/mpeg" }); res.end(readFileSync(path.join(ac, u.pathname.slice(1)))); return; }
   res.writeHead(404); res.end();
 }).listen(0);
+// The intro splash would cover the menus in every other test; they start with it off (the intro tests set it on).
+const newCtx = async (browser, o) => { const c = await browser.newContext(o); await c.addInitScript(() => { try { if (!localStorage.getItem("ac.intro")) localStorage.setItem("ac.intro", "off"); } catch (e) { /* no storage */ } }); return c; };
 const base = `http://127.0.0.1:${server.address().port}/`;
 const stamp = readFileSync(path.join(ac, "version.txt"), "utf8").trim();
 const lastHash = (f) => readFileSync(path.join(ac, "obj", f), "utf8").trim().split("\n").pop().replace(/.*hash=/, "");
@@ -113,7 +116,7 @@ for (const name of names) {
   const browser = await pw[name].launch(exe[name] ? { executablePath: exe[name] } : {});
   for (const noDS of [false, true]) {
     const label = name + (noDS ? " (built-in inflater)" : "");
-    const ctx = await browser.newContext({ acceptDownloads: true, viewport: { width: 390, height: 844 } });
+    const ctx = await newCtx(browser, { acceptDownloads: true, viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", (e) => errs.push(String(e)));
@@ -213,6 +216,15 @@ for (const name of names) {
         if (okOf(c, n) !== true) throw new Error("scan " + c + "/" + n + " " + JSON.stringify(sc.checks.filter((x) => x.category === c)));
       if (sc.checks.find((c) => c.check === "leader voice" && c.category === "files" && c.faction === 0).ok !== true || sc.sound_map.ok.file !== "fx/ok.wav" || !(sc.passed > 15)) throw new Error("scan details " + JSON.stringify(sc.failures));
       if (!(await page.textContent("#scanBtn")).startsWith("Scan: ")) throw new Error("scan button " + await page.textContent("#scanBtn"));
+      // Item 9: music and loudness checks exist in every browser; where mp3 decodes (Chromium) they pass,
+      // and every measured sound sits on the loudness target.
+      for (const [c, n] of [["music", "intro zip path"], ["music", "menu assets path"], ["intro", "timeline (Ada)"], ["intro", "attractor (Ada)"], ["loudness", "equal loudness"]])
+        if (!sc.checks.some((x) => x.category === c && x.check === n)) throw new Error("scan has no " + c + "/" + n);
+      if (name === "chromium") for (const [c, n] of [["music", "intro assets path"], ["music", "menu assets path"], ["intro", "timeline (Ada)"], ["intro", "attractor (Ada)"], ["loudness", "equal loudness"]])
+        if (okOf(c, n) !== true) throw new Error("scan " + c + "/" + n + " " + JSON.stringify(sc.checks.filter((x) => x.category === c)));
+      const lv = await page.evaluate(() => loudnessReport());
+      if (lv.items.length < 5 || lv.items.some((l) => !l.silent && !l.limited && Math.abs(l.out_lufs - (lv.target_lufs + l.trim_db)) > 0.3)) throw new Error("loudness " + JSON.stringify(lv.items));
+      if (!(await page.evaluate(() => acReport("x", "t").custom.audio.loudness.items.length > 4))) throw new Error("F9 loudness list");
       await page.selectOption('#facList select[data-slot="3"]', "10");
       await page.click("#facList .frow:nth-child(2) button");
       const lu = await page.evaluate(() => [lineupNow().join(","), ada.ac_setup_get(8), JSON.parse(localStorage.getItem("ac.setup")).slot_3]);
@@ -450,7 +462,7 @@ for (const name of names) {
   }
   { // The title stays clear of the faction panels and of Enter Your Name (item 7), at three widths.
     for (const vp of [{ width: 1920, height: 1080 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) {
-      const ctx = await browser.newContext({ viewport: vp }); const page = await ctx.newPage();
+      const ctx = await newCtx(browser, { viewport: vp }); const page = await ctx.newPage();
       try {
         await page.goto(base + "?mapseed=7919");
         await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
@@ -472,8 +484,105 @@ for (const name of names) {
       await ctx.close();
     }
   }
+  { // Item 9: the intro splash, menu music, equal loudness. Audio assertions need mp3 decoding (Chromium).
+    const chromium = name === "chromium";
+    const mk = async (qs, init) => {
+      const ctx = await newCtx(browser, { viewport: { width: 1000, height: 700 } }); const page = await ctx.newPage();
+      page.on("pageerror", (e) => errs.push("intro page: " + e));
+      await page.addInitScript(init || (() => { localStorage.setItem("ac.intro", "on"); localStorage.setItem("ac.sound", "on"); }));
+      await page.goto(base + qs); return [ctx, page];
+    };
+    const errs = [];
+    try {
+      // 1. Sound on: the splash covers the title, draws the attractor, a click skips it, the menu loop starts.
+      let [ctx, page] = await mk("?mapseed=7919");
+      await page.waitForFunction(() => typeof introSt !== "undefined" && ada && ["wait", "loading", "run"].includes(introSt.phase), null, { timeout: 15000 });
+      if (!(await page.isVisible("#intro"))) throw new Error("splash not visible");
+      if (!(await page.evaluate(() => document.getElementById("wrap").inert === true))) throw new Error("title not inert under the splash");
+      if (await page.evaluate(() => introSt.phase) === "wait") {
+        if (!/click or press a key/i.test(await page.textContent("#introMsg"))) throw new Error("click prompt " + await page.textContent("#introMsg"));
+        await page.click("#intro");
+      }
+      await page.waitForFunction(() => introSt.phase === "run", null, { timeout: 20000 });
+      const audioInfo = await page.evaluate(() => introSt.info.audio);
+      if (chromium && !/^playing assets/.test(audioInfo)) throw new Error("intro audio " + audioInfo);
+      await page.waitForFunction(() => ada.ac_intro_done() > 400, null, { timeout: 12000 });
+      const lit = await page.evaluate(() => { const cv = document.getElementById("introCanvas"), d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data; let n = 0; for (let i = 0; i < d.length; i += 4) if (d[i + 1] > 60) n++; return n; });
+      if (lit < 40) throw new Error("the attractor is not drawn: " + lit + " lit samples");
+      if (+(await page.evaluate(() => document.getElementById("introPresents").style.opacity)) !== 0) throw new Error("presents shown too early");
+      if (!(await page.evaluate(() => document.getElementById("introBtn").textContent === "Intro: on" && document.getElementById("soundBtn").textContent === "Sound: on"))) throw new Error("side buttons");
+      await page.click("#intro");   // skip
+      await page.waitForFunction(() => introSt.phase === "done", null, { timeout: 5000 });
+      if (await page.isVisible("#intro")) throw new Error("splash still visible after skip");
+      if (await page.evaluate(() => document.getElementById("wrap").inert)) throw new Error("title still inert after the splash");
+      if (!(await page.evaluate(() => introSt.info.skipped === true && /^skipped/.test(introSt.info.ended)))) throw new Error("skip not recorded");
+      if (chromium) {
+        await page.waitForFunction(() => musicSt.menu, null, { timeout: 8000 });
+        const mr = await page.evaluate(() => musicReport());
+        const m = mr.in_use.menu;
+        if (!m || m.source !== "assets" || Math.abs(m.seconds - 64.8) > 0.2 || !(m.loop_end > 64.0 && m.loop_end < 64.6) || !(m.loop_start < 0.25)) throw new Error("menu loop " + JSON.stringify(mr));
+        if (await page.evaluate(() => { const l = musicSt.menu.src; return !(l.loop && l.loopEnd > l.loopStart && l.loopEnd < l.buffer.duration + 0.01); })) throw new Error("menu loop is not a gapless buffer loop");
+        // Equal loudness: both tracks levelled to the target (or held by the peak ceiling), reported by F9.
+        const lv = await page.evaluate(() => loudnessReport().items.filter((l) => /^music\//.test(l.id)));
+        if (lv.length < 2 || lv.some((l) => !l.limited && Math.abs(l.out_lufs + 20) > 0.15)) throw new Error("music loudness " + JSON.stringify(lv));
+        // Ducking: a voice ducks the music bus, and it comes back.
+        await page.evaluate(() => { const tok = {}; window.__tok = tok; duck(tok, true); });
+        await page.waitForTimeout(500);
+        const dk = await page.evaluate(() => musicBus.gain.value);
+        await page.evaluate(() => duck(window.__tok, false)); await page.waitForTimeout(1200);
+        if (!(dk < 0.5) || !(await page.evaluate(() => musicBus.gain.value > 0.9))) throw new Error("ducking " + dk);
+        // Planetfall: the loop fades out; Back to title: it returns.
+        await pick(page, 1, SCR.PLANETFALL);
+        await page.waitForFunction(() => !musicSt.menu, null, { timeout: 4000 });
+        await page.click("#pfOk"); await inGame(page);
+        if (await page.evaluate(() => !!musicSt.menu)) throw new Error("menu music in the game");
+        await page.click("#backBtn"); await atScreen(page, SCR.TITLE);
+        await page.waitForFunction(() => musicSt.menu, null, { timeout: 8000 });
+        // Sound off stops it.
+        await page.click("#soundBtn");
+        await page.waitForFunction(() => !musicSt.menu, null, { timeout: 3000 });
+      }
+      await ctx.close();
+      // 2. Sound off: the splash runs silently (no music fetched) and is skippable with a key.
+      [ctx, page] = await mk("?mapseed=7919", () => { localStorage.setItem("ac.intro", "on"); localStorage.setItem("ac.sound", "off"); });
+      await page.waitForFunction(() => typeof introSt !== "undefined" && introSt.phase === "run", null, { timeout: 15000 });
+      if (!/^off/.test(await page.evaluate(() => introSt.info.audio)) || await page.evaluate(() => !!music.intro)) throw new Error("sound-off splash loaded music");
+      await page.waitForTimeout(700);
+      if (await page.evaluate(() => ada.ac_intro_done()) < 50) throw new Error("silent splash does not run");
+      await page.keyboard.press("Space");
+      await page.waitForFunction(() => introSt.phase === "done", null, { timeout: 5000 });
+      await ctx.close();
+      // 3. Seek to 3:15 with sound: the splash ends by itself, the menu loop is queued for the crossfade.
+      if (chromium) {
+        [ctx, page] = await mk("?introseek=195&mapseed=7919");
+        await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 15000 });
+        if (await page.evaluate(() => introSt.phase) === "wait") await page.click("#intro");
+        await page.waitForFunction(() => introSt.phase === "run", null, { timeout: 20000 });
+        await page.waitForFunction(() => introSt.info.crossfade, null, { timeout: 5000 });
+        await page.waitForFunction(() => introSt.phase === "done", null, { timeout: 12000 });
+        if (!(await page.evaluate(() => introSt.info.ended === "music ended" && introSt.info.skipped === false)) ) throw new Error("natural end " + JSON.stringify(await page.evaluate(() => introSt.info)));
+        if (!(await page.evaluate(() => !!musicSt.menu))) throw new Error("menu loop after the crossfade");
+        await ctx.close();
+      }
+      // 4. Intro off (setting), ?intro=0 and autoplay: no splash.
+      for (const qs of ["?intro=0", "?autoplay=1&seed=3&mapseed=7919&menudelay=30"]) {
+        [ctx, page] = await mk(qs);
+        await page.waitForFunction(() => typeof introSt !== "undefined" && ada, null, { timeout: 15000 });
+        if (await page.evaluate(() => introSt.phase) !== "off" || await page.isVisible("#intro")) throw new Error("splash despite " + qs);
+        await ctx.close();
+      }
+      [ctx, page] = await mk("?mapseed=7919", () => localStorage.setItem("ac.intro", "off"));
+      await page.waitForFunction(() => typeof introSt !== "undefined" && ada && document.querySelectorAll("#menuItems button").length === 7);
+      if (await page.evaluate(() => introSt.phase) !== "off" || await page.textContent("#introBtn") !== "Intro: off") throw new Error("intro setting off");
+      await page.click("#introBtn");
+      if (await page.textContent("#introBtn") !== "Intro: on" || await page.evaluate(() => localStorage.getItem("ac.intro")) !== "on") throw new Error("intro button");
+      await ctx.close();
+      if (errs.length) throw new Error("errors: " + errs.join(" | "));
+      console.log(`${name} intro splash, menu music, loudness: ok${chromium ? "" : " (audio assertions need Chromium)"}`);
+    } catch (e) { failed++; console.error(`${name} intro: FAIL ${e.message}`); }
+  }
   { // file:// open, first Quick Start (defaults), End turn
-    const ctx = await browser.newContext(); const page = await ctx.newPage();
+    const ctx = await newCtx(browser); const page = await ctx.newPage();
     try {
       await page.goto("file://" + path.join(ac, "index.html") + "?mapseed=7919");
       await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);

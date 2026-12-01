@@ -79,7 +79,7 @@ if your files have one, and menu clicks use a click sound from `fx/`
 (pick the zip once more so the cache keeps the voices). Without it, the
 browser's own speech voice reads our quotes. The Sound button mutes all of it.
 
-**Item 8 (this build):** a Scan button below Debug checks sounds, voices,
+**Item 8:** a Scan button below Debug checks sounds, voices,
 portraits, your faction files, the cached copy of your zip and the saved
 setup, plays a short sample of each sound, and saves
 `colony4x-scan-<version>.json` with a pass/fail and reason per check. The
@@ -87,6 +87,19 @@ selected leader now speaks when Choose Your Factions opens and on every
 pick; Planetfall plays the opening narration (male or female by your
 leader); menu sounds differ for OK, Cancel, option toggles, faction picks
 and opening windows, chosen from the names of your own sound files.
+
+**Item 9 (this build):** an intro splash before the start screen: a Lorenz
+attractor (integer maths in `AC.Intro`) draws itself to the intro music,
+"Robert Boettcher presents" fades in at 0:05, "Colony4X" at 1:31, the picture
+pulses at 2:14 and 2:56, and the menu music fades in at 3:16. Click or press a
+key to skip; the Intro button in the side panel switches it off (`?intro=0`
+does too). If your browser holds back sound until a click, the splash asks
+for one; with Sound off it runs silently. The menu music loops gaplessly
+behind the start screens and Choose Your Factions, fades out at Planetfall
+and stays off in the game. All sounds, voices and music are measured and
+brought to the same loudness (-20 LUFS); F9 and Scan list each level. Our own
+music and the list of everything the game still needs are in
+[`assets/`](assets/ASSETS.md); the page uses them when the zip has no equivalent.
 
 ## Your SMAC files
 

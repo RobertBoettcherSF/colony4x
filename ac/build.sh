@@ -39,6 +39,8 @@ node tools/wasm_check.mjs obj/wasm/ac.wasm builtin > obj/wasm-builtin.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-alphax.txt > obj/wasm-sample.txt
 cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm built-in rules differ" >&2; exit 1; }
 cmp -s obj/native-sample.txt obj/wasm-sample.txt || { echo "native and wasm sample parse differ" >&2; diff obj/native-sample.txt obj/wasm-sample.txt | head -5 >&2; exit 1; }
+node tools/wasm_check.mjs obj/wasm/ac.wasm intro > obj/wasm-intro.txt
+cmp -s obj/native-intro.txt obj/wasm-intro.txt || { echo "native and wasm intro differ" >&2; diff obj/native-intro.txt obj/wasm-intro.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm map > obj/wasm-map.txt
 cmp -s obj/native-map.txt obj/wasm-map.txt || { echo "native and wasm maps differ" >&2; diff obj/native-map.txt obj/wasm-map.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm flow > obj/wasm-flow.txt
@@ -65,7 +67,7 @@ if [ -n "${SMAC_MAPS:-}" ] && [ -d "$SMAC_MAPS" ]; then
   done
   MAPS_LINE=", real map files $(ls "$SMAC_MAPS"/*.[mM][pP] | wc -l)"
 fi
-RULES_LINES="$(grep -c "result=0" obj/wasm-map.txt) map hashes, $(grep -c "^D " obj/wasm-map.txt) no-scatter maps, $(grep -c '^S ' obj/wasm-flow.txt) flow steps, faction file fixture + 14 built-in factions${FACTIONS_LINE:-}, map file fixture${MAPS_LINE:-}, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
+RULES_LINES="$(grep -c "result=0" obj/wasm-map.txt) map hashes, $(grep -c "^D " obj/wasm-map.txt) no-scatter maps, $(grep -c '^S ' obj/wasm-flow.txt) flow steps, faction file fixture + 14 built-in factions${FACTIONS_LINE:-}, map file fixture${MAPS_LINE:-}, intro attractor $(grep -c '^P ' obj/wasm-intro.txt) marks, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
 if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
   node tools/wasm_check.mjs obj/wasm/ac.wasm rules "$SMAC_ALPHAX" > obj/wasm-smac.txt
   cmp -s obj/native-smac.txt obj/wasm-smac.txt || { echo "native and wasm parse of the real alphax.txt differ" >&2; exit 1; }

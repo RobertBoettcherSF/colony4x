@@ -1,4 +1,4 @@
-// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map|mapfile FILE|flow|faction FILE|factions`,
+// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map|mapfile FILE|flow|faction FILE|factions|intro`,
 // through the wasm build.
 // build.sh compares them byte for byte with the native output.
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ const { instance } = await WebAssembly.instantiate(readFileSync(file), {
   env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
 });
 const x = instance.exports;
-if (x.ac_ready() !== 1 || x.ac_abi_version() !== 9) { console.error("engine did not start"); process.exit(1); }
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 10) { console.error("engine did not start"); process.exit(1); }
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
@@ -85,6 +85,31 @@ if (mode === "oracle") {
     out.push(`Y turn=${t} year=${x.ac_year()}`);
   }
   for (let d = 0; d <= 5; d++) { x.ac_setup_set(6, d); out.push(`Y difficulty=${d} retire=${x.ac_retire_year()}`); }
+} else if (mode === "intro") {
+  // Same lines as ac_check intro: the attractor at fixed step counts, its largest swing, the cues.
+  const marks = [1, 10, 100, 1000, 5000, 20000, 50000, 70000, 77000];
+  const times = [0, 1000, 4999, 5000, 6250, 7500, 15000, 18000, 91000, 93000, 134000, 134600, 176000, 199600];
+  const pos = () => [x.ac_intro_pos(0), x.ac_intro_pos(1), x.ac_intro_pos(2)];
+  x.ac_intro_reset();
+  const cap = x.ac_intro_target(199600);
+  out.push(`I cap=${cap} start=${pos().join(",")}`);
+  let mx = 0, my = 0, mz = 0, mk = 0, last = 0;
+  // The start (1000,1000,1000) is not read by the host before the first step; ac_intro_pos is the state, so read it after reset.
+  for (let n = 1; n <= cap; n++) {
+    x.ac_intro_step();
+    const [px, py, pz] = pos();
+    mx = Math.max(mx, Math.abs(px)); my = Math.max(my, Math.abs(py)); mz = Math.max(mz, Math.abs(pz));
+    if (mk < marks.length && n === marks[mk]) { out.push(`P step=${n} x=${px} y=${py} z=${pz}`); mk++; }
+    last = n;
+  }
+  out.push(`M steps=${last} max=${mx},${my},${mz} guard=ok`);
+  for (const t of times) {
+    out.push(`T t=${t} steps=${x.ac_intro_target(t)} spin=${x.ac_intro_spin(t)} draw=${x.ac_intro_alpha(0, t)} presents=${x.ac_intro_alpha(1, t)} title=${x.ac_intro_alpha(2, t)} pulse=${x.ac_intro_alpha(3, t)}`);
+  }
+  out.push(`T t=past steps=${x.ac_intro_target(10000000)} draw=${x.ac_intro_alpha(0, 10000000)}`);
+  if (x.ac_intro_done() !== cap || x.ac_intro_step() !== cap) { console.error("intro step cap"); process.exit(1); }
+  if (x.ac_intro_time(0) !== 199600 || x.ac_intro_time(1) !== 196000 || x.ac_intro_time(2) !== 134000 || x.ac_intro_time(3) !== 176000 || x.ac_intro_time(4) !== -1) { console.error("intro times"); process.exit(1); }
+  if (x.ac_intro_alpha(9, 5000) !== 0 || x.ac_intro_pos(7) !== 0) { console.error("intro bad arguments"); process.exit(1); }
 } else if (mode === "map") {
   x.ac_rules_builtin();
   const line = (s, z, o, e, l, c) => {

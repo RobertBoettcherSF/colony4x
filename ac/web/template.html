@@ -136,6 +136,12 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   #titleBlock { left: 50%; bottom: auto; top: 30%; transform: translateX(-50%); }
   #menu { right: 50%; transform: translateX(50%); bottom: 6%; width: min(250px, 80vw); }
 }
+/* item 9: the intro splash (Lorenz attractor), above the title screen, beside the side panel */
+#intro { position: fixed; inset: 0 0 0 84px; z-index: 50; background: #000; color: #d7dde4; cursor: pointer; overflow: hidden; }
+#introCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#introPresents { position: absolute; left: 0; right: 0; top: 43%; text-align: center; font: 600 clamp(14px, 2.6vmin, 30px) Georgia, "DejaVu Serif", serif; letter-spacing: .3em; text-transform: uppercase; color: #cfd8d2; opacity: 0; pointer-events: none; text-shadow: 0 0 14px rgba(0,0,0,.9); }
+#introTitle { position: absolute; left: 0; right: 0; top: 36%; text-align: center; font: 700 clamp(40px, 12vmin, 150px) Georgia, "DejaVu Serif", serif; letter-spacing: .04em; color: #74bd66; opacity: 0; pointer-events: none; }
+#introMsg { position: absolute; left: 0; right: 0; bottom: 7%; text-align: center; font: 15px system-ui, sans-serif; letter-spacing: .08em; color: #9fb8a8; transition: opacity .6s; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -143,11 +149,21 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 <nav id="side" aria-label="Tools">
   <button id="soundBtn"></button>
   <button id="autoBtn" aria-pressed="false"></button>
+  <button id="introBtn"></button>
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
   <span id="stamp">__STAMP__</span>
 </nav>
+<div id="intro" hidden aria-label="Intro">
+  <canvas id="introCanvas" aria-hidden="true"></canvas>
+  <div id="introPresents"></div>
+  <div id="introTitle"></div>
+  <div id="introMsg"></div>
+</div>
+<script>   // no flash of the title screen: the splash's black cover is up before anything loads
+try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=1)(&|$)/.test(location.search)) document.getElementById("intro").hidden = false; } catch (e) { /* no storage */ }
+</script>
 <div id="wrap">
 <div id="banner" hidden></div>
 <div id="crash" hidden></div>
@@ -649,13 +665,25 @@ const L9 = {
   fr: { scan: "Scan", scan_running: "Analyse…", scan_done: "Scan : {a} ok, {b} échecs", scan_speech: "Colony four X. Test du son.",
     item1_note: "Étape 8 : Scan vérifie les sons, les voix, les portraits, vos fichiers enregistrés et la configuration, et enregistre un rapport. Voix des chefs, narration de Planetfall et sons de menu variés depuis votre zip. L'atterrissage suit." },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k]);
+// Item 9 words: the intro splash.
+const L10 = {
+  en: { intro_presents: "Robert Boettcher presents", intro_title: "COLONY4X", intro_click: "Click or press a key to begin (your browser holds back sound until then)", intro_loading: "Loading the music…", intro_skip: "Click or press a key to skip", intro_on: "Intro: on", intro_off: "Intro: off",
+    item1_note: "Item 9: an intro splash with a Lorenz attractor and the intro music (click or key to skip; Intro button in the side panel), menu music behind the start screens, and all sounds, voices and music brought to the same loudness. Landing with your first units comes next." },
+  de: { intro_presents: "Robert Boettcher präsentiert", intro_title: "COLONY4X", intro_click: "Klicke oder drücke eine Taste zum Start (dein Browser hält den Ton bis dahin zurück)", intro_loading: "Die Musik wird geladen…", intro_skip: "Klicken oder Taste drücken zum Überspringen", intro_on: "Intro: an", intro_off: "Intro: aus",
+    item1_note: "Punkt 9: ein Intro mit Lorenz-Attraktor und Intro-Musik (Klick oder Taste überspringt; Intro-Knopf in der Seitenleiste), Menümusik hinter den Startbildschirmen und alle Töne, Stimmen und Musik auf gleicher Lautstärke. Die Landung mit den ersten Einheiten folgt." },
+  es: { intro_presents: "Robert Boettcher presenta", intro_title: "COLONY4X", intro_click: "Haz clic o pulsa una tecla para empezar (tu navegador retiene el sonido hasta entonces)", intro_loading: "Cargando la música…", intro_skip: "Clic o tecla para saltar", intro_on: "Intro: sí", intro_off: "Intro: no",
+    item1_note: "Punto 9: una intro con un atractor de Lorenz y su música (clic o tecla para saltar; botón Intro en el panel), música de menú tras las pantallas de inicio y todos los sonidos, voces y música al mismo volumen. El aterrizaje llega después." },
+  fr: { intro_presents: "Robert Boettcher présente", intro_title: "COLONY4X", intro_click: "Cliquez ou appuyez sur une touche pour commencer (le navigateur retient le son jusque-là)", intro_loading: "Chargement de la musique…", intro_skip: "Cliquez ou appuyez sur une touche pour passer", intro_on: "Intro : oui", intro_off: "Intro : non",
+    item1_note: "Étape 9 : une intro avec un attracteur de Lorenz et sa musique (clic ou touche pour passer ; bouton Intro dans le panneau), musique de menu derrière les écrans de départ, et tous les sons, voix et musiques au même volume. L'atterrissage suit." },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
 const t = (k, v) => (L[lang][k] || L.en[k] || k).replace("{a}", v && v.a).replace("{b}", v && v.b);
 function applyLang() {
   document.documentElement.lang = lang === "en" ? "en-GB" : lang;
+  { const ip = document.getElementById("introPresents"); if (ip) { ip.textContent = t("intro_presents"); document.getElementById("introTitle").textContent = t("intro_title"); } }
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("#flags button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   refreshButtons(); if (zipInfo) showZip(zipInfo); if (ada) refresh(); if (typeof rulesInfo !== "undefined" && rulesInfo) renderRules();
@@ -671,16 +699,22 @@ for (const [code, flag] of FLAGS) {
 
 // ---------- sound (soft, with a visible toggle) ----------
 let soundOn = localStorage.getItem("ac.sound") !== "off";
-let audio = null;
-function unlockAudio() { if (!audio && (window.AudioContext || window.webkitAudioContext)) audio = new (window.AudioContext || window.webkitAudioContext)(); }
-window.addEventListener("pointerdown", unlockAudio, { once: true });
-function blip(freq) {
-  if (!soundOn || !audio || document.hidden) return;
-  const o = audio.createOscillator(), g = audio.createGain();
-  o.frequency.value = freq; g.gain.setValueAtTime(0.05, audio.currentTime); g.gain.exponentialRampToValueAtTime(0.0001, audio.currentTime + 0.15);
-  o.connect(g).connect(audio.destination); o.start(); o.stop(audio.currentTime + 0.16);
+let audio = null, master = null, musicBus = null;
+// One output chain for everything: a master gain and a limiter as the last safety, and a bus for the music (ducking).
+function unlockAudio() {
+  if (audio || !(window.AudioContext || window.webkitAudioContext)) return;
+  audio = new (window.AudioContext || window.webkitAudioContext)();
+  master = audio.createGain(); master.gain.value = 0.9;
+  const lim = audio.createDynamicsCompressor(); lim.threshold.value = -6; lim.knee.value = 6; lim.ratio.value = 12; lim.attack.value = 0.003; lim.release.value = 0.25;
+  master.connect(lim); lim.connect(audio.destination);
+  musicBus = audio.createGain(); musicBus.connect(master);
 }
-document.getElementById("soundBtn").onclick = () => { soundOn = !soundOn; if (!soundOn && typeof stopVoices === "function") stopVoices(); localStorage.setItem("ac.sound", soundOn ? "on" : "off"); hlog("ui", "sound " + soundOn); refreshButtons(); };
+function blip(freq) {   // a soft tone, measured and levelled like every other sound (item 9)
+  if (!soundOn || !audio || document.hidden) return;
+  const tb = toneBuffer(freq), src = audio.createBufferSource(), g = audio.createGain();
+  src.buffer = tb.b; g.gain.value = tb.gain; src.connect(g).connect(master); src.start();
+}
+document.getElementById("soundBtn").onclick = () => { soundOn = !soundOn; if (!soundOn && typeof stopVoices === "function") stopVoices(); localStorage.setItem("ac.sound", soundOn ? "on" : "off"); hlog("ui", "sound " + soundOn); refreshButtons(); introSoundChanged(); musicSync(); };
 
 // ---------- the Ada engine (wasm, integer ABI) ----------
 let ada = null, engineCheck = "not run", crashInfo = null;
@@ -754,6 +788,8 @@ function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
   document.getElementById("autoBtn").textContent = t(autoOn ? "auto_on" : "auto_off");
   document.getElementById("autoBtn").setAttribute("aria-pressed", String(autoOn));
+  document.getElementById("introBtn").textContent = t(localStorage.getItem("ac.intro") === "off" ? "intro_off" : "intro_on");
+  document.getElementById("introBtn").setAttribute("aria-pressed", String(localStorage.getItem("ac.intro") !== "off"));
   document.getElementById("speedBtn").textContent = t("speed") + " " + "▶".repeat(speedIx + 1);
 }
 function autoStep() { if (ada.ac_turn() >= MAX_AUTO_TURN) { stopAuto(); autoOn = false; refreshButtons(); return; } act(1, 0, 0, 0, "autoplay"); autoTurns++; }
@@ -769,6 +805,7 @@ function show(which) {
   document.getElementById("title").hidden = g; document.getElementById("play").hidden = !g;
   document.getElementById("game").hidden = !g; document.getElementById("mapCard").hidden = !g;
   if (!g) document.getElementById("rulesPanel").hidden = true;
+  musicSync();
 }
 
 // ---------- start flow (item 4): screens and choices come from AC.Setup (Ada) ----------
@@ -1249,7 +1286,7 @@ function soundMap() {
   return map;
 }
 async function decodeEntry(e) {
-  if (!decoded[e.key]) { const d = await readEntry(await sourceFor(e), e); decoded[e.key] = await audio.decodeAudioData(d.slice().buffer); }
+  if (!decoded[e.key]) { const d = await readEntry(await sourceFor(e), e); decoded[e.key] = await audio.decodeAudioData(d.slice().buffer); levelOf(e.key, inVoices(e.key) ? "voice" : "sfx", "zip", decoded[e.key]); }
   return decoded[e.key];
 }
 async function playEntry(e, kind, maxSec) {
@@ -1261,11 +1298,12 @@ async function playEntry(e, kind, maxSec) {
     const buf = await decodeEntry(e);
     if (!soundOn) return false;
     if (audio.state !== "running") throw new Error("audio context " + audio.state + " (the browser blocks sound until a click)");
-    const src = audio.createBufferSource(), g = audio.createGain(); g.gain.value = kind === "voice" || kind === "opening" ? 0.9 : 0.5;
-    src.buffer = buf; src.connect(g).connect(audio.destination);
+    const talking = kind === "voice" || kind === "opening";
+    const src = audio.createBufferSource(), g = audio.createGain(); g.gain.value = levelOf(e.key, talking ? kind : inVoices(e.key) ? "voice" : "sfx", "zip", buf);   // equal loudness (item 9)
+    src.buffer = buf; src.connect(g).connect(master);
     if (maxSec) src.start(0, 0, Math.min(maxSec, buf.duration)); else src.start();
-    if (kind === "voice" || kind === "opening") voiceSrc = src;
-    logPlay({ kind, file: e.key, ok: true, seconds: Math.round(buf.duration * 10) / 10 });
+    if (talking) { voiceSrc = src; const tok = {}; duck(tok, true); src.onended = () => duck(tok, false); }
+    logPlay({ kind, file: e.key, ok: true, seconds: Math.round(buf.duration * 10) / 10, gain_db: levels[e.key] ? levels[e.key].gain_db : null });
     return true;
   } catch (err) {
     logPlay({ kind, file: e.key, ok: false, error: String(err && (err.message || err.name) || err) }); hlog("audio", e.key + ": " + err);
@@ -1329,7 +1367,8 @@ function speakText(text, g, what, waitMs) {
     let done = false; const fin = (x) => { if (!done) { done = true; audioLog.tts.result = x; res(x); } };
     try {
       const u = new SpeechSynthesisUtterance(text); if (v) u.voice = v; u.lang = v ? v.lang : "en-US"; u.rate = 0.95; u.pitch = g ? 1.05 : 0.9;
-      u.onstart = () => fin("start"); u.onend = () => fin("end"); u.onerror = (e) => fin("error: " + (e.error || "unknown"));
+      const tok = {};   // the music ducks while we speak
+      u.onstart = () => { duck(tok, true); fin("start"); }; u.onend = () => { duck(tok, false); fin("end"); }; u.onerror = (e) => { duck(tok, false); fin("error: " + (e.error || "unknown")); };
       speechSynthesis.speak(u);
     } catch (err) { audioLog.tts.error = String(err); fin("error: " + err); }
     setTimeout(() => fin("timeout"), waitMs || 4000);
@@ -1342,8 +1381,380 @@ function audioReport() {
     cached_voices: zipIndex ? zipIndex.filter((e) => VOICE_KEEP.test(e.key)).map((e) => e.key) : [],
     matched_voices: audioLog.matched_voices, opening: audioLog.opening, sound_map: curMode() === "ac" && zipIndex ? soundMap() : null,
     requests: audioLog.requests.slice(-20), plays: audioLog.plays.slice(-20), tts: audioLog.tts,
+    loudness: loudnessReport(), music: musicReport(), intro: introReport(),
     speech_voices: window.speechSynthesis ? speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).map((v) => v.name).slice(0, 30) : null };
 }
+// ---------- loudness, menu music and the intro splash (item 9) ----------
+// Equal loudness: every buffer is measured when it is decoded (ITU-R BS.1770
+// K-weighted, gated, in LUFS, plus its sample peak) and played through a gain
+// that brings it to LOUD.target, never above LOUD.ceiling. That covers your
+// zip's sounds and voices, our own music files and our synthetic menu tones.
+// A leader's voice ducks the music while it speaks. Browser speech cannot be
+// measured; it plays at full speech volume and is listed as unmeasured.
+const LOUD = { target: -20, ceiling: -1, min: -30, max: 24 };
+const TRIM_DB = { music: 0, voice: 0, opening: 0, sfx: 0, tone: -8 };   // tones are a pure sine: kept softer
+const levels = {};          // id -> what was measured and which gain was applied (F9 and Scan)
+const clampN = (v, a, b) => Math.max(a, Math.min(b, v));
+const round1 = (v) => Math.round(v * 10) / 10;
+function kFilters(fs) {
+  let K = Math.tan(Math.PI * 1681.974450955533 / fs), Q = 0.7071752369554196;
+  const Vh = Math.pow(10, 3.999843853973347 / 20), Vb = Math.pow(Vh, 0.4996667741545416);
+  let a0 = 1 + K / Q + K * K;
+  const s1 = { b0: (Vh + Vb * K / Q + K * K) / a0, b1: 2 * (K * K - Vh) / a0, b2: (Vh - Vb * K / Q + K * K) / a0, a1: 2 * (K * K - 1) / a0, a2: (1 - K / Q + K * K) / a0 };
+  K = Math.tan(Math.PI * 38.13547087602444 / fs); Q = 0.5003270373238773; a0 = 1 + K / Q + K * K;
+  const s2 = { b0: 1, b1: -2, b2: 1, a1: 2 * (K * K - 1) / a0, a2: (1 - K / Q + K * K) / a0 };
+  return [s1, s2];
+}
+function measureLoudness(buf) {
+  const T1 = performance.now(), sr = buf.sampleRate, nch = Math.min(buf.numberOfChannels, 2), len = buf.length, sb = Math.max(1, Math.round(sr * 0.1));
+  const nsub = Math.ceil(len / sb), sums = [], cnt = new Float64Array(nsub);
+  for (let j = 0; j < nsub; j++) cnt[j] = Math.min(sb, len - j * sb);
+  let peak = 0;
+  for (let c = 0; c < nch; c++) {
+    const d = buf.getChannelData(c), [f1, f2] = kFilters(sr), acc = new Float64Array(nsub);
+    let z11 = 0, z12 = 0, z21 = 0, z22 = 0;
+    for (let j = 0; j < nsub; j++) {
+      const a = j * sb, b = a + cnt[j]; let e = 0;
+      for (let i = a; i < b; i++) {
+        const x = d[i], ax = x < 0 ? -x : x; if (ax > peak) peak = ax;
+        const y1 = f1.b0 * x + z11; z11 = f1.b1 * x - f1.a1 * y1 + z12; z12 = f1.b2 * x - f1.a2 * y1;
+        const y2 = f2.b0 * y1 + z21; z21 = f2.b1 * y1 - f2.a1 * y2 + z22; z22 = f2.b2 * y1 - f2.a2 * y2;
+        e += y2 * y2;
+      }
+      acc[j] = e;
+    }
+    sums.push(acc);
+  }
+  const mono = buf.numberOfChannels === 1 ? 2 : 1;   // one channel plays on both speakers: twice the energy
+  const lu = (z) => -0.691 + 10 * Math.log10(z);
+  let lufs, blocks = 0, gated = false;
+  if (len < sr * 0.4) {   // too short for 400 ms blocks: the whole sound is one block
+    let z = 0; for (const a of sums) { let e = 0; for (let j = 0; j < nsub; j++) e += a[j]; z += e / len; }
+    lufs = lu(z * mono + 1e-12);
+  } else {
+    const zs = [];
+    for (let j = 0; j + 4 <= nsub; j++) {
+      let z = 0, n = cnt[j] + cnt[j + 1] + cnt[j + 2] + cnt[j + 3];
+      for (const a of sums) z += (a[j] + a[j + 1] + a[j + 2] + a[j + 3]) / n;
+      zs.push(z * mono);
+    }
+    const abs = zs.filter((z) => lu(z + 1e-12) > -70);
+    if (!abs.length) lufs = -99;
+    else {
+      const rel = lu(abs.reduce((s, z) => s + z, 0) / abs.length) - 10, keep = abs.filter((z) => lu(z) > rel);
+      lufs = lu(keep.reduce((s, z) => s + z, 0) / keep.length); blocks = keep.length; gated = true;
+    }
+  }
+  return { lufs: round1(lufs), peak_db: round1(20 * Math.log10(peak + 1e-9)), seconds: round1(len / sr), rate: sr, channels: buf.numberOfChannels, gated, blocks, calc_ms: Math.round(performance.now() - T1) };
+}
+function gainFor(m, kind) {
+  const trim = TRIM_DB[kind] || 0;
+  if (!(m.lufs > -70)) return { gain_db: 0, limited: false, silent: true, trim_db: trim };
+  let g = clampN(LOUD.target + trim - m.lufs, LOUD.min, LOUD.max), limited = false;
+  if (m.peak_db + g > LOUD.ceiling) { g = LOUD.ceiling - m.peak_db; limited = true; }
+  return { gain_db: round1(g), limited, silent: false, trim_db: trim };
+}
+// Measures a buffer once and records the level for the report; returns the linear gain.
+function levelOf(id, kind, source, buf) {
+  const old = levels[id];
+  if (!old || old.buf !== buf) {
+    const m = measureLoudness(buf), g = gainFor(m, kind);
+    levels[id] = Object.assign({ id, kind, source }, m, g, { out_lufs: round1(m.lufs + g.gain_db), buf });
+    hlog("loudness", id + ": " + m.lufs + " LUFS, peak " + m.peak_db + " dB, gain " + g.gain_db + " dB" + (g.limited ? " (peak-limited)" : ""));
+  } else if (old.kind !== kind) { Object.assign(old, { kind }, gainFor(old, kind)); old.out_lufs = round1(old.lufs + old.gain_db); }
+  return Math.pow(10, levels[id].gain_db / 20);
+}
+function loudnessReport() {
+  const items = Object.values(levels).map((l) => ({ id: l.id, kind: l.kind, source: l.source, seconds: l.seconds, lufs: l.lufs, peak_db: l.peak_db, gain_db: l.gain_db, trim_db: l.trim_db, out_lufs: l.out_lufs, limited: l.limited, silent: l.silent }));
+  return { target_lufs: LOUD.target, ceiling_db: LOUD.ceiling, gain_range_db: [LOUD.min, LOUD.max], trim_db: TRIM_DB, method: "ITU-R BS.1770 K-weighted, gated, measured at decode time",
+    speech: "browser speech cannot be measured: played at volume 1", items };
+}
+// Synthetic menu tone (original-name mode, end turn): a decaying sine, measured like any other sound.
+const toneBufs = {};
+function toneBuffer(freq) {
+  if (!toneBufs[freq]) {
+    const sr = audio.sampleRate, n = Math.round(sr * 0.16), b = audio.createBuffer(1, n, sr), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = 0.5 * Math.sin(2 * Math.PI * freq * i / sr) * Math.exp(-i / sr * 41.4);
+    toneBufs[freq] = { b, gain: levelOf("tone " + freq + " Hz", "tone", "synthesized", b) };
+  }
+  return toneBufs[freq];
+}
+// Ducking: while a leader speaks or the narration plays, the music sits 9 dB lower.
+const ducks = new Set();
+function duck(tok, on) {
+  if (on) ducks.add(tok); else ducks.delete(tok);
+  if (musicBus && audio) { const now = audio.currentTime; musicBus.gain.cancelScheduledValues(now); musicBus.gain.setValueAtTime(musicBus.gain.value, now); musicBus.gain.linearRampToValueAtTime(ducks.size ? 0.35 : 1, now + (ducks.size ? 0.25 : 0.8)); }
+}
+
+// Music files: the zip's if it has an equivalent (music/intro..., music/menu...), else
+// our own Suno tracks in assets/music/ next to this page.
+const MUSIC_FILES = { intro: "assets/music/intro.mp3", menu: "assets/music/menu.mp3" };
+const music = { intro: null, menu: null, assets: { intro: null, menu: null } };   // loaded: { buf, start, end, gain, source, ... }
+const musicLoad = {}, assetLoad = {}, musicSt = { menu: null, failed: {} };
+function zipMusic(role) {
+  if (!zipIndex) return null;
+  const re = new RegExp("(^|/)(music|sound)/" + role + "[^/]*\\.(mp3|wav)$", "i");
+  return zipIndex.find((e) => re.test(e.key)) || null;
+}
+// First and last moment louder than -52 dBFS (10 ms windows), so a loop has no silence at either end.
+function silenceBounds(buf) {
+  const sr = buf.sampleRate, w = Math.max(1, Math.round(sr * 0.01)), n = Math.floor(buf.length / w), thr = Math.pow(10, -52 / 20);
+  const chans = []; for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+  let first = -1, last = -1;
+  for (let k = 0; k < n; k++) {
+    let e = 0; for (const d of chans) for (let i = k * w, E = i + w; i < E; i++) e += d[i] * d[i];
+    if (Math.sqrt(e / (w * chans.length)) > thr) { if (first < 0) first = k; last = k; }
+  }
+  if (first < 0) return { start: 0, end: buf.duration };
+  return { start: Math.max(0, first * w - Math.round(sr * 0.005)) / sr, end: Math.min(buf.length, (last + 1) * w) / sr };
+}
+async function decodeBytes(bytes) { return audio.decodeAudioData((bytes.buffer ? bytes.slice().buffer : bytes)); }
+// The committed file under assets/, always from the network (Scan checks this path too).
+function loadAsset(role) {
+  if (assetLoad[role]) return assetLoad[role];
+  assetLoad[role] = (async () => {
+    unlockAudio(); if (!audio) throw new Error("no Web Audio in this browser");
+    const T1 = performance.now(), r = await fetch(MUSIC_FILES[role]);
+    if (!r.ok) throw new Error(MUSIC_FILES[role] + ": HTTP " + r.status);
+    const bytes = await r.arrayBuffer(), buf = await decodeBytes(bytes);
+    const b = role === "menu" ? silenceBounds(buf) : { start: 0, end: buf.duration };   // the intro keeps its timing from the first sample
+    const gain = levelOf("music/" + role + " (assets)", "music", "assets", buf);
+    const out = { role, buf, start: b.start, end: b.end, gain, source: "assets", file: MUSIC_FILES[role], bytes: bytes.byteLength, load_ms: Math.round(performance.now() - T1) };
+    hlog("music", role + " from assets: " + round1(buf.duration) + " s, loop " + round1(b.start * 100) / 100 + " .. " + round1(b.end * 100) / 100 + " s");
+    music.assets[role] = out; return out;
+  })();
+  assetLoad[role].catch((e) => { musicSt.failed["assets " + role] = String(e.message || e); hlog("music", role + " assets failed: " + (e.message || e)); });
+  return assetLoad[role];
+}
+function loadMusic(role) {
+  if (musicLoad[role]) return musicLoad[role];
+  musicLoad[role] = (async () => {
+    unlockAudio(); if (!audio) throw new Error("no Web Audio in this browser");
+    const z = zipMusic(role);
+    if (z) {
+      const T1 = performance.now(), bytes = await readEntry(await sourceFor(z), z), buf = await decodeBytes(bytes);
+      const b = role === "menu" ? silenceBounds(buf) : { start: 0, end: buf.duration };
+      const out = { role, buf, start: b.start, end: b.end, gain: levelOf("music/" + role + " (zip)", "music", "zip", buf), source: "zip: " + z.key, file: z.key, bytes: bytes.length, load_ms: Math.round(performance.now() - T1) };
+      music[role] = out; return out;
+    }
+    const out = await loadAsset(role); music[role] = out; return out;
+  })();
+  musicLoad[role].catch((e) => { musicSt.failed[role] = String(e.message || e); });
+  return musicLoad[role];
+}
+function startMenu(o) {   // o.fade seconds, o.at audio-clock time
+  const m = music.menu; if (!m || musicSt.menu || !audio || audio.state !== "running") return false;
+  const src = audio.createBufferSource(), fade = audio.createGain(), norm = audio.createGain();
+  src.buffer = m.buf; src.loop = true; src.loopStart = m.start; src.loopEnd = m.end; norm.gain.value = m.gain;
+  src.connect(fade); fade.connect(norm); norm.connect(musicBus);
+  const at = Math.max(o.at || 0, audio.currentTime + 0.02), f = Math.max(0.05, o.fade || 1);
+  fade.gain.setValueAtTime(0, at); fade.gain.linearRampToValueAtTime(1, at + f);
+  src.start(at, m.start);
+  musicSt.menu = { src, fade, at, fade_s: f }; hlog("music", "menu loop starts, fade " + f + " s" + (at > audio.currentTime + 0.1 ? " at +" + round1(at - audio.currentTime) + " s" : ""));
+  return true;
+}
+function stopMenu(fadeSec) {
+  const s = musicSt.menu; if (!s) return; musicSt.menu = null;
+  const now = audio.currentTime, v = s.fade.gain.value;
+  s.fade.gain.cancelScheduledValues(now); s.fade.gain.setValueAtTime(v, now); s.fade.gain.linearRampToValueAtTime(0, now + Math.max(0.03, fadeSec));
+  try { s.src.stop(now + Math.max(0.03, fadeSec) + 0.05); } catch (e) { /* not started yet */ }
+  hlog("music", "menu loop stops, fade " + fadeSec + " s");
+}
+// The menu loop plays behind the start screens and Choose Your Factions; it fades out at
+// Planetfall (the narration follows) and stays off in the game.
+function musicWanted() {
+  if (!ada || !soundOn || introSt.phase === "run" || introSt.phase === "ready" || introSt.phase === "wait" || introSt.phase === "loading") return false;
+  const scr = ada.ac_flow_screen();
+  return scr !== SCR.GAME && scr !== SCR.PLANETFALL && !document.getElementById("title").hidden;
+}
+function musicSync() {
+  if (!ada) return;
+  const want = musicWanted();
+  if (!want) { if (musicSt.menu && audio) stopMenu(soundOn ? (ada.ac_flow_screen() === SCR.PLANETFALL ? 2.5 : 0.8) : 0.15); return; }
+  if (musicSt.menu || !audio) return;   // running, or no click yet (the next click calls this again)
+  if (audio.state !== "running") { audio.resume().then(() => { if (audio.state === "running") musicSync(); }).catch(() => {}); return; }
+  if (music.menu) { startMenu({ fade: introSt.phase === "ending" ? 1.5 : 1.2 }); return; }
+  if (!musicSt.failed.menu) loadMusic("menu").then(musicSync, () => {});
+}
+function gestureStart(e) {   // any click or key: unlock sound, wake music, skip the intro
+  if (e.type === "keydown" && (e.repeat || /^(Shift|Control|Alt|Meta|CapsLock|NumLock|Tab|F\d+)$/.test(e.key))) return;
+  const inSide = e.target && e.target.closest && e.target.closest("#side, dialog");
+  unlockAudio();
+  if (audio && audio.state === "suspended") audio.resume().catch(() => {});
+  if (!inSide) introGesture(e.type + (e.key ? " " + e.key : ""));
+  musicSync();
+}
+window.addEventListener("pointerdown", gestureStart, true);
+window.addEventListener("keydown", gestureStart, true);
+
+// The intro splash: a Lorenz attractor (AC.Intro, integers) draws itself to the intro music,
+// "presents" at 0:05, the title at 1:31, light pulses at 2:14 and 2:56; the menu loop fades in
+// at 3:16. A click or key skips it. If the browser blocks sound until a click it asks for one;
+// Sound off, or no music file (a page opened from disk), gives the same splash without sound.
+const introSt = { phase: "off", info: {}, raf: 0, src: null, fade: null, startAt: 0, perfBase: 0, withAudio: false, menuQueued: false, endPerf: 0, seek: 0 };
+const INTRO_CAP = 14000;
+const introPts = { x: new Float32Array(INTRO_CAP), y: new Float32Array(INTRO_CAP), z: new Float32Array(INTRO_CAP), n: 0, head: 0 };
+let introStars = null, introUV = new Float32Array(INTRO_CAP * 2);
+function introEnabled() { return params.get("autoplay") !== "1" && params.get("intro") !== "0" && localStorage.getItem("ac.intro") !== "off"; }
+const introEl = () => document.getElementById("intro");
+function introMsg(key) { const m = document.getElementById("introMsg"); m.textContent = key ? t(key) : ""; m.style.opacity = key ? 1 : 0; }
+function introClock() {
+  if (introSt.withAudio && audio && introSt.src) return Math.max(introSt.seek * 1000, (audio.currentTime - introSt.startAt) * 1000 + introSt.seek * 1000);
+  return Math.max(0, performance.now() - introSt.perfBase);
+}
+function introResize() {
+  const cv = document.getElementById("introCanvas"), dpr = Math.min(2, window.devicePixelRatio || 1);
+  const w = cv.clientWidth, h = cv.clientHeight; if (!w || !h) return;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  introStars = document.createElement("canvas"); introStars.width = cv.width; introStars.height = cv.height;
+  const g = introStars.getContext("2d"); let st = 20261202 >>> 0;
+  const rnd = () => { st = (st + 0x6D2B79F5) >>> 0; let x = st; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
+  for (let i = 0, n = Math.round(w * h / 3200); i < n; i++) { const m = rnd(); g.fillStyle = `rgba(225,232,245,${0.08 + 0.4 * m * m * m})`; g.beginPath(); g.arc(rnd() * cv.width, rnd() * cv.height, (0.5 + 0.6 * rnd()) * dpr, 0, 6.2832); g.fill(); }
+}
+window.addEventListener("resize", () => { if (introSt.phase !== "off" && introSt.phase !== "done") introResize(); });
+function startIntro() {
+  introSt.phase = "ready"; introSt.info = { shown_at_ms: Math.round(performance.now() - T0), sound: soundOn, reduced_motion: matchMedia("(prefers-reduced-motion: reduce)").matches };
+  const el = introEl(); el.hidden = false; el.style.opacity = 1; el.style.transition = "";
+  document.getElementById("introPresents").textContent = t("intro_presents"); document.getElementById("introTitle").textContent = t("intro_title");
+  introResize(); ada.ac_intro_reset(); introPts.n = 0; introPts.head = 0;
+  document.getElementById("wrap").inert = true;   // nothing under the splash takes a key press or a tab stop
+  hlog("intro", "shown");
+  if (!soundOn) { introSt.info.audio = "off: Sound is off"; beginIntro(false); return; }
+  unlockAudio();
+  if (!audio) { introSt.info.audio = "no Web Audio"; beginIntro(false); return; }
+  if (audio.state === "running") { introLoad(); return; }
+  audio.resume().catch(() => {});
+  setTimeout(() => {   // a browser that allows sound has resumed by now; otherwise ask for a click
+    if (introSt.phase !== "ready") return;
+    if (audio.state === "running") introLoad(); else { introSt.phase = "wait"; introSt.info.click_needed = true; introMsg("intro_click"); hlog("intro", "waiting for a click (sound is blocked until one)"); }
+  }, 250);
+}
+function introLoad() {
+  introSt.phase = "loading"; introMsg("intro_loading");
+  loadMusic("intro").then(() => { if (introSt.phase === "loading") beginIntro(true); },
+    (err) => { introSt.info.audio = "failed: " + (err.message || err); hlog("intro", "no music: " + (err.message || err)); if (introSt.phase === "loading") beginIntro(false); });
+}
+function beginIntro(withAudio) {
+  const m = withAudio ? music.intro : null;
+  introSt.phase = "run"; introSt.withAudio = false; introSt.menuQueued = false;
+  introSt.seek = clampN(+params.get("introseek") || 0, 0, 199);   // test knob: start the splash this many seconds in
+  if (m && audio && audio.state === "running") {
+    const src = audio.createBufferSource(), fade = audio.createGain(), norm = audio.createGain(), start = audio.currentTime + 0.08;
+    src.buffer = m.buf; norm.gain.value = m.gain; src.connect(fade); fade.connect(norm); norm.connect(musicBus);
+    const cross = ada.ac_intro_time(1) / 1000, total = ada.ac_intro_time(0) / 1000;
+    fade.gain.setValueAtTime(1, start + cross - introSt.seek); fade.gain.linearRampToValueAtTime(0, start + total - introSt.seek);
+    src.onended = () => { if (introSt.phase === "run") finishIntro("music ended"); };
+    src.start(start, introSt.seek);
+    Object.assign(introSt, { src, fade, startAt: start, withAudio: true }); introSt.info.audio = "playing " + m.source + ", " + round1(m.buf.duration) + " s";
+    loadMusic("menu").catch(() => {});   // ready before the crossfade
+  } else { introSt.perfBase = performance.now() + 80 - introSt.seek * 1000; if (!introSt.info.audio) introSt.info.audio = "silent"; }
+  introMsg("intro_skip"); setTimeout(() => { if (introSt.phase === "run") introMsg(""); }, 6000);
+  hlog("intro", "running (" + introSt.info.audio + ")");
+  cancelAnimationFrame(introSt.raf); introSt.raf = requestAnimationFrame(introFrame);
+}
+function introGesture(why) {
+  if (introSt.phase !== "off" && introSt.phase !== "done") hlog("intro", "gesture " + (why || "") + " in phase " + introSt.phase);
+  if (introSt.phase === "wait") { unlockAudio(); introLoad(); introSt.info.click_at_ms = Math.round(performance.now() - T0); return; }
+  if (introSt.phase === "loading") { finishIntro("skipped while loading"); return; }
+  if (introSt.phase === "run") finishIntro("skipped");
+}
+function introSoundChanged() {   // the Sound switch during the splash: sound off silences it, the picture goes on
+  if (introSt.phase === "wait" && !soundOn) { introSt.info.audio = "off: Sound is off"; beginIntro(false); return; }
+  if (introSt.phase === "run" && introSt.withAudio && !soundOn) {
+    const t0 = introClock(); introSt.withAudio = false; introSt.perfBase = performance.now() - t0;
+    try { introSt.fade.gain.cancelScheduledValues(audio.currentTime); introSt.fade.gain.setValueAtTime(introSt.fade.gain.value, audio.currentTime); introSt.fade.gain.linearRampToValueAtTime(0, audio.currentTime + 0.15); introSt.src.stop(audio.currentTime + 0.2); } catch (e) { /* ended */ }
+    introSt.src = null; if (musicSt.menu) stopMenu(0.15);
+  }
+}
+function finishIntro(why) {
+  if (introSt.phase !== "run" && introSt.phase !== "loading") return;
+  const at = introSt.phase === "run" ? Math.round(introClock()) : 0, natural = why === "music ended";
+  document.getElementById("wrap").inert = false;
+  setTimeout(freeIntro, 1500);
+  introSt.info.ended = why; introSt.info.ended_at_ms = at; introSt.info.skipped = !natural;
+  introSt.phase = "ending"; introSt.endPerf = performance.now(); introMsg("");
+  if (introSt.src && audio) {   // a skip fades the intro over 0.8 s; a natural end has faded already
+    if (!natural) { const now = audio.currentTime; try { introSt.fade.gain.cancelScheduledValues(now); introSt.fade.gain.setValueAtTime(introSt.fade.gain.value, now); introSt.fade.gain.linearRampToValueAtTime(0, now + 0.8); introSt.src.stop(now + 0.9); } catch (e) { /* ended */ } }
+    introSt.src.onended = null;
+  }
+  if (!natural && musicSt.menu && musicSt.menu.at > audio.currentTime) stopMenu(0.05);   // a crossfade queued for later starts again now
+  introSt.src = null; introSt.withAudio = false;
+  const el = introEl();
+  if (natural) { el.hidden = true; introSt.phase = "done"; }
+  else { el.style.transition = "opacity .7s ease"; el.style.opacity = 0; setTimeout(() => { el.hidden = true; el.style.transition = ""; introSt.phase = "done"; musicSync(); }, 750); }
+  hlog("intro", "finished: " + why + " at " + at + " ms");
+  musicSync();
+}
+// The decoded intro is about 75 MB: let it go once the splash is over (Scan loads it again if asked).
+function freeIntro() {
+  if (introSt.phase === "run" || introSt.phase === "loading" || introSt.phase === "wait") return;
+  music.intro = null; music.assets.intro = null; delete musicLoad.intro; delete assetLoad.intro;
+  for (const id of ["music/intro (assets)", "music/intro (zip)"]) if (levels[id]) levels[id].buf = null;
+}
+function introFrame() {
+  if (introSt.phase !== "run") return;
+  const t = introClock(), total = ada.ac_intro_time(0), cross = ada.ac_intro_time(1);
+  // Step the attractor to where the clock says it should be (at most 4000 steps a frame).
+  const target = ada.ac_intro_target(Math.round(t));
+  for (let n = 0; ada.ac_intro_done() < target && n < 4000; n++) {
+    ada.ac_intro_step();
+    const k = introPts.head; introPts.x[k] = ada.ac_intro_pos(0) / 1000; introPts.y[k] = ada.ac_intro_pos(1) / 1000; introPts.z[k] = ada.ac_intro_pos(2) / 1000;
+    introPts.head = (k + 1) % INTRO_CAP; if (introPts.n < INTRO_CAP) introPts.n++;
+  }
+  introDraw(t);
+  // The menu loop fades in over the last 3.6 s of the intro (scheduled on the audio clock).
+  if (introSt.withAudio && !introSt.menuQueued && t >= cross - 46000 && music.menu && audio.state === "running") {
+    introSt.menuQueued = true; startMenu({ at: introSt.startAt + cross / 1000 - introSt.seek, fade: (total - cross) / 1000 }); introSt.info.crossfade = "menu loop queued for " + cross + " ms";
+  }
+  if (t >= total + 60) { finishIntro("music ended"); return; }
+  introSt.raf = requestAnimationFrame(introFrame);
+}
+function introDraw(t) {
+  const cv = document.getElementById("introCanvas"), g = cv.getContext("2d"), w = cv.width, h = cv.height, dpr = w / Math.max(1, cv.clientWidth);
+  const aDraw = ada.ac_intro_alpha(0, Math.round(t)) / 1000, pulse = ada.ac_intro_alpha(3, Math.round(t)) / 1000;
+  const reduced = introSt.info.reduced_motion;
+  g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
+  if (introStars) { g.globalAlpha = Math.min(1, aDraw * 1.2); g.drawImage(introStars, 0, 0); g.globalAlpha = 1; }
+  const ang = reduced ? 0.6 : 6.2832 * ada.ac_intro_spin(Math.round(t)) / 1000, ca = Math.cos(ang), sa = Math.sin(ang), tilt = 0.38, ct = Math.cos(tilt), st = Math.sin(tilt);
+  const sc = Math.min(w / 62, h / 54) * 0.86, cx = w / 2, cy = h * 0.5, n = introPts.n, base = n < INTRO_CAP ? 0 : introPts.head, uv = introUV;
+  for (let i = 0; i < n; i++) {
+    const k = (base + i) % INTRO_CAP, x = introPts.x[k], y = introPts.y[k], z = introPts.z[k] - 25;
+    const d = x * sa + y * ca, u = x * ca - y * sa, v = -(z * ct) + d * st, f = 1 / (1 - d * 0.004);
+    uv[2 * i] = cx + u * sc * f; uv[2 * i + 1] = cy + v * sc * f;
+  }
+  g.globalCompositeOperation = "lighter"; g.lineJoin = "round"; g.lineCap = "round";
+  const B = 8;
+  for (let b = 0; b < B && n > 2; b++) {
+    const i0 = Math.floor(n * b / B), i1 = Math.min(n - 1, Math.floor(n * (b + 1) / B) + 1), q = (b + 1) / B;
+    const r = Math.round(30 + 120 * q), gr = Math.round(90 + 150 * q), bl = Math.round(140 + 30 * q), a = aDraw * (0.05 + 0.65 * q * q);
+    g.strokeStyle = `rgba(${r},${gr},${bl},${a.toFixed(3)})`; g.lineWidth = (0.7 + 1.1 * q + pulse * 1.6) * dpr;
+    g.beginPath(); g.moveTo(uv[2 * i0], uv[2 * i0 + 1]); for (let i = i0 + 1; i <= i1; i++) g.lineTo(uv[2 * i], uv[2 * i + 1]); g.stroke();
+  }
+  if (n > 0) {   // the point that is drawing it, with a glow
+    const hx = uv[2 * (n - 1)], hy = uv[2 * (n - 1) + 1], rad = (10 + pulse * 18) * dpr, gl = g.createRadialGradient(hx, hy, 0, hx, hy, rad);
+    gl.addColorStop(0, `rgba(235,255,240,${(0.95 * aDraw).toFixed(3)})`); gl.addColorStop(0.3, `rgba(130,230,160,${(0.5 * aDraw).toFixed(3)})`); gl.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gl; g.beginPath(); g.arc(hx, hy, rad, 0, 6.2832); g.fill();
+  }
+  if (pulse > 0) {   // a soft flash behind the picture at 2:14 and 2:56
+    const gl = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.55);
+    gl.addColorStop(0, `rgba(120,200,150,${(0.22 * pulse * aDraw).toFixed(3)})`); gl.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gl; g.fillRect(0, 0, w, h);
+  }
+  g.globalCompositeOperation = "source-over";
+  const pr = document.getElementById("introPresents"), ti = document.getElementById("introTitle");
+  pr.style.opacity = (ada.ac_intro_alpha(1, Math.round(t)) / 1000).toFixed(3);
+  const ta = ada.ac_intro_alpha(2, Math.round(t)) / 1000; ti.style.opacity = ta.toFixed(3);
+  ti.style.textShadow = `0 0 ${Math.round(8 + 50 * pulse)}px rgba(116,189,102,${(0.25 + 0.6 * pulse).toFixed(2)})`;
+  // From the menu crossfade on, the whole splash fades out and shows the title screen underneath.
+  introEl().style.opacity = t >= ada.ac_intro_time(1) ? aDraw.toFixed(3) : 1;
+}
+document.getElementById("introBtn").onclick = () => { localStorage.setItem("ac.intro", localStorage.getItem("ac.intro") === "off" ? "on" : "off"); hlog("ui", "intro " + localStorage.getItem("ac.intro")); refreshButtons(); };
+function musicReport() {
+  const one = (m) => (m ? { source: m.source, file: m.file, bytes: m.bytes, seconds: round1(m.buf.duration), loop_start: Math.round(m.start * 1000) / 1000, loop_end: Math.round(m.end * 1000) / 1000, gain_db: round1(20 * Math.log10(m.gain)), load_ms: m.load_ms } : null);
+  return { menu_loop_playing: !!musicSt.menu, in_use: { intro: one(music.intro), menu: one(music.menu) }, assets: { intro: one(music.assets.intro), menu: one(music.assets.menu) }, failed: musicSt.failed,
+    zip_music: { intro: zipMusic("intro") ? zipMusic("intro").key : null, menu: zipMusic("menu") ? zipMusic("menu").key : null } };
+}
+function introReport() { return Object.assign({ enabled_setting: localStorage.getItem("ac.intro") !== "off", enabled_now: introEnabled(), phase: introSt.phase, steps: ada ? ada.ac_intro_done() : 0, ducking: ducks.size }, introSt.info); }
+
 // ---------- Scan (item 8) ----------
 // One click checks what the page needs and plays a short sample of every
 // sound kind: menu events, leader voice, opening narration (SMAC mode) or
@@ -1455,6 +1866,34 @@ async function runScan(opts) {
         speechSynthesis.cancel();
       }
     }
+    // Music, the intro splash and equal loudness (item 9). Both paths: the zip's own music if it
+    // has any, and the committed Suno tracks in assets/music/ (fetched and decoded here).
+    for (const role of ["intro", "menu"]) {
+      const z = zipMusic(role);
+      add("music", role + " zip path", true, z ? "the zip has " + z.key + ": it plays instead of the committed track" : "no " + role + " music in the cached zip files: the committed Suno track plays", z ? { file: z.key } : {});
+      try {
+        const a = await loadAsset(role), span = a.end - a.start;
+        const okLen = role === "intro" ? Math.abs(a.buf.duration - 200) < 1 : span > 60 && span < a.buf.duration + 0.01 && a.buf.duration - a.end < 1.5 && a.start < 0.25;
+        add("music", role + " assets path", okLen && Number.isFinite(levels["music/" + role + " (assets)"].lufs), round1(a.buf.duration) + " s, " + a.bytes + " bytes, " + (role === "menu" ? "loop " + a.start.toFixed(3) + " .. " + a.end.toFixed(3) + " s (silence trimmed), " : "") + levels["music/" + role + " (assets)"].lufs + " LUFS, gain " + levels["music/" + role + " (assets)"].gain_db + " dB, loaded in " + a.load_ms + " ms", { file: a.file });
+      } catch (err) { add("music", role + " assets path", false, String(err.message || err), { file: MUSIC_FILES[role] }); }
+    }
+    add("music", "menu loop", true, musicSt.menu ? "playing now (gapless loop on the audio clock)" : !soundOn ? "not playing: Sound is off" : "not playing now (" + (audio && audio.state !== "running" ? "browser holds sound until a click" : "this screen has no menu music") + ")");
+    {
+      const A = (c, t) => ada.ac_intro_alpha(c, t), okT = ada.ac_intro_time(0) === 199600 && ada.ac_intro_time(1) === 196000 && A(1, 6250) === 500 && A(2, 93000) === 500 && A(3, 134000) === 1000 && A(0, 199600) === 0 && A(0, 100000) === 1000;
+      add("intro", "timeline (Ada)", okT, okT ? "presents 0:05, title 1:31, pulses 2:14 and 2:56, menu crossfade 3:16, end 3:19.6" : "cue times differ from AC.Intro");
+      if (introSt.phase === "run" || introSt.phase === "ready" || introSt.phase === "wait" || introSt.phase === "loading") add("intro", "attractor (Ada)", true, "not rechecked while the splash runs (" + introSt.phase + ")");
+      else {
+        ada.ac_intro_reset(); while (ada.ac_intro_done() < 1000) ada.ac_intro_step();
+        const p = [ada.ac_intro_pos(0), ada.ac_intro_pos(1), ada.ac_intro_pos(2)], okA = p[0] === -11153 && p[1] === -10871 && p[2] === 30723;
+        add("intro", "attractor (Ada)", okA, "after 1000 steps " + p.join(",") + (okA ? " = the pinned native values" : " differs from the native check (-11153,-10871,30723)"), { hash: hex(ada.ac_intro_hash()) });
+        ada.ac_intro_reset();
+      }
+      add("intro", "setting", true, "Intro " + (localStorage.getItem("ac.intro") === "off" ? "off" : "on") + (introSt.info.ended ? "; this session: " + introSt.info.ended + " at " + introSt.info.ended_at_ms + " ms" : introEnabled() ? "" : " (not shown in this session)"));
+    }
+    {
+      const items = Object.values(levels), off = items.filter((l) => !l.silent && !l.limited && Math.abs(l.out_lufs - (LOUD.target + l.trim_db)) > 0.3), un = items.filter((l) => !l.silent && !l.limited && l.trim_db === 0), outs = un.map((l) => l.out_lufs);
+      add("loudness", "equal loudness", off.length === 0 && items.length > 0, items.length + " sounds measured, target " + LOUD.target + " LUFS; " + un.length + " levelled" + (outs.length ? " (" + Math.min(...outs) + " .. " + Math.max(...outs) + " LUFS)" : "") + ", " + items.filter((l) => l.limited).length + " held back by the peak ceiling" + (off.length ? "; off target: " + off.map((l) => l.id).join(", ") : ""));
+    }
     const passed = checks.filter((c) => c.ok).length, failed = checks.length - passed;
     const out = { format: "colony4x-scan", schema_version: 1, stamp: STAMP, at: new Date().toISOString(), mode, sound: soundOn, ms: Math.round(performance.now() - T), passed, failed,
       failures: checks.filter((c) => !c.ok).map((c) => c.category + "/" + c.check + ": " + c.reason),
@@ -1504,6 +1943,7 @@ function readSetup() { const st = {}; SETUP_FIELDS.forEach((f, k) => { st[f] = a
 function renderFlow() {
   if (!ada) return;
   const scr = ada.ac_flow_screen(), caps = flowCaps();
+  musicSync();
   if (scr === SCR.GAME) return;
   show("title");
   document.getElementById("zipBox").hidden = scr !== SCR.TITLE;
@@ -2713,7 +3153,8 @@ startEngine().then(async () => {
   renderFlow();
   checkVersions();
   if (params.get("autoplay") === "1") setAuto(true);
-}).catch((e) => { errors.push({ kind: "engine-start", file: "", line: 0, detail: String(e) }); const c = document.getElementById("crash"); c.hidden = false; c.textContent = "Engine failed to start: " + e; hlog("engine", e); });
+  if (introEnabled()) startIntro(); else musicSync();
+}).catch((e) => { document.getElementById("intro").hidden = true; errors.push({ kind: "engine-start", file: "", line: 0, detail: String(e) }); const c = document.getElementById("crash"); c.hidden = false; c.textContent = "Engine failed to start: " + e; hlog("engine", e); });
 </script>
 </body>
 </html>

@@ -493,4 +493,57 @@ package body AC.API is
             when others => 0)
       else 0);
 
+   --  The intro splash (item 9).
+   function Intro_Reset return Integer is
+   begin
+      The_Intro_State := AC.Intro.Start;
+      The_Intro_Steps := 0;
+      return 0;
+   end Intro_Reset;
+
+   function Intro_Target (T_Ms : Integer) return Integer is
+     (AC.Intro.Steps_Until (Natural'Max (T_Ms, 0)));
+
+   function Intro_Done return Integer is (The_Intro_Steps);
+
+   function Intro_Step return Integer is
+   begin
+      if The_Intro_Steps < AC.Intro.Steps_Until (AC.Intro.Total_Ms) then
+         AC.Intro.Step (The_Intro_State);
+         The_Intro_Steps := The_Intro_Steps + 1;
+      end if;
+      return The_Intro_Steps;
+   end Intro_Step;
+
+   function Intro_Pos (Axis : Integer) return Integer is
+     (case Axis is
+         when 0 => AC.Intro.Milli (The_Intro_State.X),
+         when 1 => AC.Intro.Milli (The_Intro_State.Y),
+         when 2 => AC.Intro.Milli (The_Intro_State.Z),
+         when others => 0);
+
+   function Intro_Alpha (C, T_Ms : Integer) return Integer is
+     (if C in AC.Intro.Cue then AC.Intro.Alpha (C, Natural'Max (T_Ms, 0)) else 0);
+
+   function Intro_Spin (T_Ms : Integer) return Integer is
+     (AC.Intro.Spin (Natural'Max (T_Ms, 0)));
+
+   function Intro_Time (K : Integer) return Integer is
+     (case K is
+         when 0 => AC.Intro.Total_Ms,
+         when 1 => AC.Intro.Crossfade_Ms,
+         when 2 => AC.Intro.Pulse_1_Ms,
+         when 3 => AC.Intro.Pulse_2_Ms,
+         when others => -1);
+
+   function Intro_Hash return U32 is
+      H : U32 := AC.Hash.Offset_Basis;
+   begin
+      AC.Hash.Add_Int (H, Intro_Pos (0));
+      AC.Hash.Add_Int (H, Intro_Pos (1));
+      AC.Hash.Add_Int (H, Intro_Pos (2));
+      AC.Hash.Add_Int (H, The_Intro_Steps);
+      return H;
+   end Intro_Hash;
+
 end AC.API;

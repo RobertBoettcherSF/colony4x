@@ -1,0 +1,26 @@
+I cap=77844 start=1000,1000,1000
+P step=1 x=1007 y=1202 z=987
+P step=10 x=1686 y=3433 z=1010
+P step=100 x=-8363 y=-9879 z=25354
+P step=1000 x=-11153 y=-10871 z=30723
+P step=5000 x=-6387 y=-4460 z=27173
+P step=20000 x=2897 y=5324 z=10003
+P step=50000 x=-3728 y=1836 z=29294
+P step=70000 x=4051 y=7744 z=8532
+P step=77000 x=3069 y=5191 z=13908
+M steps=77844 max=19585,27181,47886 guard=ok
+T t=0 steps=0 spin=0 draw=0 presents=0 title=0 pulse=0
+T t=1000 steps=181 spin=10 draw=333 presents=0 title=0 pulse=0
+T t=4999 steps=925 spin=49 draw=1000 presents=0 title=0 pulse=0
+T t=5000 steps=926 spin=50 draw=1000 presents=0 title=0 pulse=0
+T t=6250 steps=1166 spin=62 draw=1000 presents=500 title=0 pulse=0
+T t=7500 steps=1409 spin=75 draw=1000 presents=1000 title=0 pulse=0
+T t=15000 steps=2936 spin=150 draw=1000 presents=1000 title=0 pulse=0
+T t=18000 steps=3580 spin=180 draw=1000 presents=0 title=0 pulse=0
+T t=91000 steps=25092 spin=910 draw=1000 presents=0 title=0 pulse=0
+T t=93000 steps=25839 spin=930 draw=1000 presents=0 title=500 pulse=0
+T t=134000 steps=43011 spin=340 draw=1000 presents=0 title=1000 pulse=1000
+T t=134600 steps=43289 spin=346 draw=1000 presents=0 title=1000 pulse=750
+T t=176000 steps=64269 spin=760 draw=1000 presents=0 title=1000 pulse=1000
+T t=199600 steps=77844 spin=996 draw=0 presents=0 title=0 pulse=0
+T t=past steps=77844 draw=0

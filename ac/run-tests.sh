@@ -148,4 +148,14 @@ print("real faction files: %d read with 0 warnings, rules = built-in" % len(keys
 PY
   for F in "$SMAC_FACTIONS"/*.[tT][xX][tT]; do ./obj/native/ac_check factionfuzz "$F" > /dev/null; done
 fi
+# The intro splash (item 9): the integer Lorenz attractor at fixed step
+# counts, its largest swing (must stay inside the guard), cue timing.
+./obj/native/ac_check intro > obj/native-intro.txt
+if ! cmp -s obj/native-intro.txt tests/fixtures/intro.expect; then
+  echo "intro splash differs from tests/fixtures/intro.expect:" >&2
+  diff tests/fixtures/intro.expect obj/native-intro.txt | head -6 >&2
+  exit 1
+fi
+grep -q '^M .* guard=ok' obj/native-intro.txt || { echo "the attractor hit its guard" >&2; exit 1; }
+echo "intro ok: $(grep -c '^P ' obj/native-intro.txt) attractor marks, $(grep -c '^T ' obj/native-intro.txt) cue times"
 echo "smoke ok"

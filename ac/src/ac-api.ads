@@ -4,6 +4,7 @@
 
 with AC.Faction_File;
 with AC.Game;
+with AC.Intro;
 with AC.Map;
 with AC.Map.File;
 with AC.Rules;
@@ -16,6 +17,8 @@ package AC.API is
    The_Map   : AC.Map.Map_State;
    The_Flow  : AC.Setup.Flow;
    The_Faction : AC.Faction_File.File_Info;
+   The_Intro_State : AC.Intro.Lorenz := AC.Intro.Start;
+   The_Intro_Steps : Natural := 0;
 
    --  The host writes a file's bytes here, then calls ac_rules_parse.
    --  Exported under a name build.sh does not list, so the compiler keeps
@@ -280,5 +283,32 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_faction_warn";
    function Faction_Warn_Dropped return Integer
    with Export, Convention => C, External_Name => "ac_faction_warn_dropped";
+
+   --  The intro splash (item 9): the Lorenz attractor and the timeline,
+   --  see AC.Intro. Reset starts over; Target is the step count the music's
+   --  clock calls for at T_Ms; Done the steps taken so far; Step takes one
+   --  more; Pos reads an axis (0 .. 2) in thousandths of a unit; Alpha is
+   --  the brightness (0 .. 1000) of a cue (AC.Intro.Cue_*) at T_Ms; Spin
+   --  the picture's turn in 1/1000 turn; Intro_Hash folds the state.
+   function Intro_Reset return Integer
+   with Export, Convention => C, External_Name => "ac_intro_reset";
+   function Intro_Target (T_Ms : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_intro_target";
+   function Intro_Done return Integer
+   with Export, Convention => C, External_Name => "ac_intro_done";
+   function Intro_Step return Integer
+   with Export, Convention => C, External_Name => "ac_intro_step";
+   function Intro_Pos (Axis : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_intro_pos";
+   function Intro_Alpha (C, T_Ms : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_intro_alpha";
+   function Intro_Spin (T_Ms : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_intro_spin";
+   function Intro_Hash return U32
+   with Export, Convention => C, External_Name => "ac_intro_hash";
+   --  A moment of the timeline in ms: 0 the end of the music, 1 where the
+   --  menu loop takes over, 2 and 3 the two pulses; -1 for any other K.
+   function Intro_Time (K : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_intro_time";
 
 end AC.API;
