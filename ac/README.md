@@ -106,6 +106,8 @@ music and the list of everything the game still needs are in
 
 **v0.19.2:** the intro title is now "Robert Boettcher's Colony4X", in the menu title's type, fading in 7 seconds after "presents" has gone and staying until the music ends.
 
+**v0.19.3:** the Lorenz attractor stays in the upper part of the splash; "Robert Boettcher presents" and "Robert Boettcher's Colony4X" sit in their own band below it, with a gap and a soft dark fade so the lines never cross the letters. Timing, fonts and audio are unchanged. On a phone in portrait the two stack.
+
 ## Your SMAC files
 
 Right-click your *Sid Meier's Alpha Centauri* folder, choose Compress…, and

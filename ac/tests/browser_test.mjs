@@ -553,6 +553,38 @@ for (const name of names) {
       await page.keyboard.press("Space");
       await page.waitForFunction(() => introSt.phase === "done", null, { timeout: 5000 });
       await ctx.close();
+      const assertIntroLayout = async (page, label) => {
+        // Catch the attractor up on this turn (a slow rAF loop can stall behind the clock in Firefox).
+        const r = await page.evaluate(() => {
+          const t = introClock(), target = ada.ac_intro_target(Math.round(t));
+          while (ada.ac_intro_done() < target) {
+            ada.ac_intro_step();
+            const k = introPts.head; introPts.x[k] = ada.ac_intro_pos(0) / 1000; introPts.y[k] = ada.ac_intro_pos(1) / 1000; introPts.z[k] = ada.ac_intro_pos(2) / 1000;
+            introPts.head = (k + 1) % INTRO_CAP; if (introPts.n < INTRO_CAP) introPts.n++;
+          }
+          introDraw(t);
+          const cv = document.getElementById("introCanvas"), band = document.getElementById("introBand");
+          const pr = document.getElementById("introPresents"), ti = document.getElementById("introTitle");
+          const el = +pr.style.opacity > 0.2 ? pr : ti;
+          const cbox = cv.getBoundingClientRect(), bbox = band.getBoundingClientRect(), tbox = el.getBoundingClientRect();
+          const dpr = cv.width / Math.max(1, cv.clientWidth);
+          const d = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height).data;
+          const pad = 3;
+          const x0 = Math.max(0, Math.floor((tbox.left - cbox.left) * dpr) + pad);
+          const y0 = Math.max(0, Math.floor((tbox.top - cbox.top) * dpr) + pad);
+          const x1 = Math.min(cv.width, Math.ceil((tbox.right - cbox.left) * dpr) - pad);
+          const y1 = Math.min(cv.height, Math.ceil((tbox.bottom - cbox.top) * dpr) - pad);
+          let bright = 0, litAbove = 0;
+          const cut = Math.max(0, Math.floor((bbox.top - cbox.top) * dpr));
+          for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * cv.width + x) * 4; if (d[i] + d[i + 1] + d[i + 2] > 90) bright++; }
+          for (let y = 0; y < cut; y += 3) for (let x = 0; x < cv.width; x += 3) { const i = (y * cv.width + x) * 4; if (d[i + 1] > 60) litAbove++; }
+          return { bandTop: +(bbox.top - cbox.top).toFixed(1), textTop: +(tbox.top - cbox.top).toFixed(1), textBottom: +(tbox.bottom - cbox.top).toFixed(1), canvasH: +cbox.height.toFixed(1), bright, litAbove, which: el.id };
+        });
+        if (!(r.bandTop > r.canvasH * 0.5)) throw new Error(label + " text band is not in the lower half " + JSON.stringify(r));
+        if (!(r.textTop >= r.bandTop - 1) || !(r.textBottom < r.canvasH - 8)) throw new Error(label + " text not inside the band " + JSON.stringify(r));
+        if (r.bright > 12) throw new Error(label + " attractor pixels in the text " + JSON.stringify(r));
+        if (r.litAbove < 20) throw new Error(label + " attractor not drawn above the band " + JSON.stringify(r));
+      };
       // 2b. v0.19.2: after presents fades out there is a short gap, then "Robert Boettcher's Colony4X"
       // fades in in the main-menu title font and stays.
       [ctx, page] = await mk("?introseek=20&mapseed=7919");
@@ -586,6 +618,15 @@ for (const name of names) {
         aEnd: ada.ac_intro_alpha(2, 199600),
       }));
       if (at30.pr !== 0 || at30.ti !== 1 || at30.aTi !== 1000 || at30.aEnd !== 1000) throw new Error("title should stay from 0:27.5 to the end " + JSON.stringify(at30));
+      await assertIntroLayout(page, "desktop t=30s");
+      await ctx.close();
+      [ctx, page] = await mk("?introseek=8&mapseed=7919");
+      await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 15000 });
+      if (await page.evaluate(() => introSt.phase) === "wait") await page.click("#intro");
+      await page.waitForFunction(() => introSt.phase === "run" && +document.getElementById("introPresents").style.opacity === 1, null, { timeout: 20000 });
+      const at8 = await page.evaluate(() => ({ pr: +document.getElementById("introPresents").style.opacity, ti: +document.getElementById("introTitle").style.opacity, aPr: ada.ac_intro_alpha(1, Math.round(introClock())) }));
+      if (at8.pr !== 1 || at8.ti !== 0 || at8.aPr !== 1000) throw new Error("presents should be full at 0:08 " + JSON.stringify(at8));
+      await assertIntroLayout(page, "desktop t=8s");
       await ctx.close();
       // 3. Seek to 3:15 with sound: the splash ends by itself, the menu loop is queued for the crossfade.
       if (chromium) {
