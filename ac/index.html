@@ -136,14 +136,16 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   #titleBlock { left: 50%; bottom: auto; top: 30%; transform: translateX(-50%); }
   #menu { right: 50%; transform: translateX(50%); bottom: 6%; width: min(250px, 80vw); }
 }
-/* item 9: the intro splash (Lorenz attractor), above the title screen, beside the side panel */
+/* item 9 / v0.19.3: Lorenz attractor in the upper area; the texts sit in their own band below, with a gap and a soft dark fade so no line crosses the letters. Fonts and timing are unchanged. On a tall (phone) screen the two stack naturally. */
 #intro { position: fixed; inset: 0 0 0 84px; z-index: 50; background: #000; color: #d7dde4; cursor: pointer; overflow: hidden; }
 #introCanvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-#introPresents { position: absolute; left: 0; right: 0; top: 43%; text-align: center; font: 600 clamp(14px, 2.6vmin, 30px) Georgia, "DejaVu Serif", serif; letter-spacing: .3em; text-transform: uppercase; color: #cfd8d2; opacity: 0; pointer-events: none; text-shadow: 0 0 14px rgba(0,0,0,.9); }
-#introTitle { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); text-align: center; font-family: Georgia, "DejaVu Serif", serif; white-space: nowrap; font-size: clamp(10px, 2.4vmin, 28px); opacity: 0; pointer-events: none; }
+#introBand { position: absolute; left: 0; right: 0; bottom: 0; pointer-events: none; z-index: 1; }
+#introBand::before { content: ""; position: absolute; left: 0; right: 0; bottom: 0; top: -4.5rem; background: linear-gradient(to bottom, rgba(0,0,0,0) 0%, rgba(0,0,0,.72) 42%, rgba(0,0,0,.9) 100%); }
+#introPresents { position: absolute; left: 0; right: 0; top: 1.2rem; bottom: 4.2rem; display: flex; align-items: center; justify-content: center; text-align: center; font: 600 clamp(14px, 2.6vmin, 30px) Georgia, "DejaVu Serif", serif; letter-spacing: .3em; text-transform: uppercase; color: #cfd8d2; opacity: 0; pointer-events: none; text-shadow: 0 0 14px rgba(0,0,0,.9); padding: 0 1rem; }
+#introTitle { position: relative; width: 100%; margin: 0 auto 4.2rem; padding: 1.2rem 1rem 0; text-align: center; font-family: Georgia, "DejaVu Serif", serif; white-space: nowrap; font-size: clamp(10px, 2.4vmin, 28px); opacity: 0; pointer-events: none; }
 #introTitle .by { font-size: 1.55em; letter-spacing: .06em; color: #e4e7ea; font-weight: 700; }
 #introTitle .name { font-size: 5.4em; line-height: 1; color: #74bd66; font-weight: 700; letter-spacing: .02em; }
-#introMsg { position: absolute; left: 0; right: 0; bottom: 7%; text-align: center; font: 15px system-ui, sans-serif; letter-spacing: .08em; color: #9fb8a8; transition: opacity .6s; pointer-events: none; }
+#introMsg { position: absolute; left: 0; right: 0; bottom: 7%; text-align: center; font: 15px system-ui, sans-serif; letter-spacing: .08em; color: #9fb8a8; transition: opacity .6s; pointer-events: none; z-index: 2; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
@@ -155,12 +157,14 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.19.2 b20261201-2043 da82c03</span>
+  <span id="stamp">v0.19.3 b20261201-2229 5854bff</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
-  <div id="introPresents"></div>
-  <div id="introTitle"><div class="by"></div><div class="name">COLONY4X</div></div>
+  <div id="introBand">
+    <div id="introPresents"></div>
+    <div id="introTitle"><div class="by"></div><div class="name">COLONY4X</div></div>
+  </div>
   <div id="introMsg"></div>
 </div>
 <script>   // no flash of the title screen: the splash's black cover is up before anything loads
@@ -685,7 +689,7 @@ if (!L[lang]) lang = "en";
 const t = (k, v) => (L[lang][k] || L.en[k] || k).replace("{a}", v && v.a).replace("{b}", v && v.b);
 function applyLang() {
   document.documentElement.lang = lang === "en" ? "en-GB" : lang;
-  { const ip = document.getElementById("introPresents"); if (ip) { ip.textContent = t("intro_presents"); const by = document.querySelector("#introTitle .by"); if (by) by.textContent = t("t_by"); } }
+  { const ip = document.getElementById("introPresents"); if (ip) { ip.textContent = t("intro_presents"); const by = document.querySelector("#introTitle .by"); if (by) by.textContent = t("t_by"); introFitText(); } }
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("#flags button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   refreshButtons(); if (zipInfo) showZip(zipInfo); if (ada) refresh(); if (typeof rulesInfo !== "undefined" && rulesInfo) renderRules();
@@ -1590,8 +1594,9 @@ window.addEventListener("pointerdown", gestureStart, true);
 window.addEventListener("keydown", gestureStart, true);
 
 // The intro splash: a Lorenz attractor (AC.Intro, integers) draws itself to the intro music,
-// "presents" at 0:05, the title at 1:31, light pulses at 2:14 and 2:56; the menu loop fades in
-// at 3:16. A click or key skips it. If the browser blocks sound until a click it asks for one;
+// "presents" at 0:05 (gone by 0:18), the title at 0:25, light pulses at 2:14 and 2:56; the menu
+// loop fades in at 3:16. The picture stays in the upper area; the texts sit in a band below it.
+// A click or key skips it. If the browser blocks sound until a click it asks for one;
 // Sound off, or no music file (a page opened from disk), gives the same splash without sound.
 const introSt = { phase: "off", info: {}, raf: 0, src: null, fade: null, startAt: 0, perfBase: 0, withAudio: false, menuQueued: false, endPerf: 0, seek: 0 };
 const INTRO_CAP = 14000;
@@ -1612,12 +1617,21 @@ function introResize() {
   const g = introStars.getContext("2d"); let st = 20261202 >>> 0;
   const rnd = () => { st = (st + 0x6D2B79F5) >>> 0; let x = st; x = Math.imul(x ^ (x >>> 15), x | 1); x ^= x + Math.imul(x ^ (x >>> 7), x | 61); return ((x ^ (x >>> 14)) >>> 0) / 4294967296; };
   for (let i = 0, n = Math.round(w * h / 3200); i < n; i++) { const m = rnd(); g.fillStyle = `rgba(225,232,245,${0.08 + 0.4 * m * m * m})`; g.beginPath(); g.arc(rnd() * cv.width, rnd() * cv.height, (0.5 + 0.6 * rnd()) * dpr, 0, 6.2832); g.fill(); }
+  introFitText();
+}
+// On a narrow (phone) column the menu-sized title can be wider than the splash; shrink the base size to fit, same type.
+function introFitText() {
+  const ti = document.getElementById("introTitle"); if (!ti) return;
+  ti.style.fontSize = "";
+  const name = ti.querySelector(".name"); if (!name) return;
+  const have = Math.max(0, ti.clientWidth - 24), need = name.scrollWidth;
+  if (need > have && need > 0) ti.style.fontSize = (parseFloat(getComputedStyle(ti).fontSize) * have / need).toFixed(2) + "px";
 }
 window.addEventListener("resize", () => { if (introSt.phase !== "off" && introSt.phase !== "done") introResize(); });
 function startIntro() {
   introSt.phase = "ready"; introSt.info = { shown_at_ms: Math.round(performance.now() - T0), sound: soundOn, reduced_motion: matchMedia("(prefers-reduced-motion: reduce)").matches };
   const el = introEl(); el.hidden = false; el.style.opacity = 1; el.style.transition = "";
-  document.getElementById("introPresents").textContent = t("intro_presents"); document.querySelector("#introTitle .by").textContent = t("t_by");
+  document.getElementById("introPresents").textContent = t("intro_presents"); document.querySelector("#introTitle .by").textContent = t("t_by"); introFitText();
   introResize(); ada.ac_intro_reset(); introPts.n = 0; introPts.head = 0;
   document.getElementById("wrap").inert = true;   // nothing under the splash takes a key press or a tab stop
   hlog("intro", "shown");
@@ -1717,13 +1731,25 @@ function introDraw(t) {
   const reduced = introSt.info.reduced_motion;
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
   if (introStars) { g.globalAlpha = Math.min(1, aDraw * 1.2); g.drawImage(introStars, 0, 0); g.globalAlpha = 1; }
+  // Keep the figure in the area above the text band, with a gap; clip plus a fade stop any stray swing.
+  const band = document.getElementById("introBand");
+  const cvBox = cv.getBoundingClientRect(), bandBox = band ? band.getBoundingClientRect() : null;
+  const bandTop = bandBox ? Math.max(0, (bandBox.top - cvBox.top) * dpr) : h * 0.68;
+  const gap = Math.max(24 * dpr, h * 0.03), glow = 28 * dpr;
+  const areaBottom = Math.max(h * 0.34, bandTop - gap);
   const ang = reduced ? 0.6 : 6.2832 * ada.ac_intro_spin(Math.round(t)) / 1000, ca = Math.cos(ang), sa = Math.sin(ang), tilt = 0.38, ct = Math.cos(tilt), st = Math.sin(tilt);
-  const sc = Math.min(w / 62, h / 54) * 0.86, cx = w / 2, cy = h * 0.5, n = introPts.n, base = n < INTRO_CAP ? 0 : introPts.head, uv = introUV;
+  const bound = 42;   // Lorenz units after the tilted projection, including perspective (widest swing)
+  const sc = Math.min((w * 0.48) / bound, Math.max(glow, areaBottom / 2 - glow) / bound);
+  const figR = bound * sc, cx = w / 2;
+  const cy = Math.min(areaBottom - figR - glow, Math.max(figR + glow, Math.min(areaBottom * 0.5, h * 0.36)));
+  const n = introPts.n, base = n < INTRO_CAP ? 0 : introPts.head, uv = introUV;
   for (let i = 0; i < n; i++) {
     const k = (base + i) % INTRO_CAP, x = introPts.x[k], y = introPts.y[k], z = introPts.z[k] - 25;
     const d = x * sa + y * ca, u = x * ca - y * sa, v = -(z * ct) + d * st, f = 1 / (1 - d * 0.004);
     uv[2 * i] = cx + u * sc * f; uv[2 * i + 1] = cy + v * sc * f;
   }
+  g.save();
+  g.beginPath(); g.rect(0, 0, w, areaBottom); g.clip();
   g.globalCompositeOperation = "lighter"; g.lineJoin = "round"; g.lineCap = "round";
   const B = 8;
   for (let b = 0; b < B && n > 2; b++) {
@@ -1737,11 +1763,15 @@ function introDraw(t) {
     gl.addColorStop(0, `rgba(235,255,240,${(0.95 * aDraw).toFixed(3)})`); gl.addColorStop(0.3, `rgba(130,230,160,${(0.5 * aDraw).toFixed(3)})`); gl.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = gl; g.beginPath(); g.arc(hx, hy, rad, 0, 6.2832); g.fill();
   }
-  if (pulse > 0) {   // a soft flash behind the picture at 2:14 and 2:56
-    const gl = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, h) * 0.55);
-    gl.addColorStop(0, `rgba(120,200,150,${(0.22 * pulse * aDraw).toFixed(3)})`); gl.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gl; g.fillRect(0, 0, w, h);
+  if (pulse > 0) {   // a soft flash behind the picture at 2:14 and 2:56 (kept out of the text band)
+    const gl = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, areaBottom) * 0.55);
+    gl.addColorStop(0, `rgba(120,200,150,${(0.22 * pulse * aDraw).toFixed(3)})`); gl.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gl; g.fillRect(0, 0, w, areaBottom);
   }
+  g.restore();
   g.globalCompositeOperation = "source-over";
+  const fadeTop = Math.max(0, areaBottom - h * 0.08), fade = g.createLinearGradient(0, fadeTop, 0, h);
+  fade.addColorStop(0, "rgba(0,0,0,0)"); fade.addColorStop(0.28, "rgba(0,0,0,0.55)"); fade.addColorStop(0.55, "rgba(0,0,0,0.82)"); fade.addColorStop(1, "rgba(0,0,0,0.92)");
+  g.fillStyle = fade; g.fillRect(0, fadeTop, w, h - fadeTop);
   const pr = document.getElementById("introPresents"), ti = document.getElementById("introTitle");
   pr.style.opacity = (ada.ac_intro_alpha(1, Math.round(t)) / 1000).toFixed(3);
   const ta = ada.ac_intro_alpha(2, Math.round(t)) / 1000; ti.style.opacity = ta.toFixed(3);
