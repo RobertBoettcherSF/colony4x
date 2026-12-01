@@ -7,7 +7,7 @@ const { instance } = await WebAssembly.instantiate(readFileSync(file), {
   env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
 });
 const x = instance.exports;
-if (x.ac_ready() !== 1 || x.ac_abi_version() !== 7) { console.error("engine did not start"); process.exit(1); }
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 8) { console.error("engine did not start"); process.exit(1); }
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
@@ -58,7 +58,9 @@ if (mode === "oracle") {
     0, 1, 1, 0, -9,
     0, 1, 0, 0, -1, -1, 0, 9, -3, 3, 10, 4, 4, 5, -3, 0, 10, 3, -4, 12345, 0, -2, 1, -9,
     0, 1, 1, 0, -9,
-    0, 1, 0, 0, -1, -1, 0, 12, 2, 4, -2, -9];
+    0, 1, 0, 0, -1, -1, 0, 12, 2, 4, -2, -9,
+    0, 1, 0, 0, -1, -1, 0, 9, 0, 2, 1, 0, 2, 2, -2, 0, 0, -2, 2, 0, 0, -9,
+    0, 1, 1, 0, -9];
   x.ac_flow_reset(0);
   let p = 0;
   while (p + 1 < script.length) {
@@ -74,7 +76,7 @@ if (mode === "oracle") {
       p++;
     }
     const g = (k) => x.ac_setup_get(k);
-    out.push(`E game_rules=${g(9)} effective=${x.ac_setup_effective_rules()} faction=${g(8)} lineup=${[10, 11, 12, 13, 14, 15, 16].map(g).join(",")} renamed=${g(17)} random=${x.ac_flow_flag(0)} info=${x.ac_flow_flag(1)} valid=${x.ac_setup_valid(7)}`);
+    out.push(`E game_rules=${g(9)} effective=${x.ac_setup_effective_rules()} faction=${g(8)} lineup=${[10, 11, 12, 13, 14, 15, 16].map(g).join(",")} renamed=${g(17)} random=${x.ac_flow_flag(0)} info=${x.ac_flow_flag(1)} valid=${x.ac_setup_valid(7)} gender=${g(18)} own_name=${g(19)}`);
     p++;
   }
   x.ac_new(1);

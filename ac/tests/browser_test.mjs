@@ -46,6 +46,11 @@ for y in range(fh):
         else: fbody.append(row[i])
         i += n
 fpal = bytes([12]) + b"".join(bytes(((k * 29) % 256, (k * 67) % 256, (k * 41) % 256)) if k < 255 else bytes((255, 0, 255)) for k in range(256))
+# A made-up WAV (0.2 s of a plain tone) for the voice and click matching.
+import struct, math
+def wav(freq):
+    n = 1600; pcm = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * freq * k / 8000))) for k in range(n))
+    return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 8000, 16000, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
 top = "Sid Meier's Alpha Centauri/"
 with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr(top + "AlphaX.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-alphax.txt"))}, "rb").read())
@@ -58,6 +63,10 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
     z.writestr(top + "movies/skip.wve", b"not cached")
     z.writestr(top + "FIRSTONE.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-faction.txt"))}, "rb").read())
     z.writestr(top + "firstone.pcx", bytes(fhdr) + bytes(fbody) + fpal)
+    z.writestr(top + "voices/FIRSTONE.wav", wav(330))
+    z.writestr(top + "voices/secondone.mp3", b"not really an mp3")
+    z.writestr(top + "voices/tech01.mp3", b"numbered: not cached")
+    z.writestr(top + "fx/menuclick.wav", wav(880))
 `]);
 const MIME = process.env.MIME || "text/html";
 const server = createServer((req, res) => {
@@ -80,12 +89,16 @@ const ruleState = (page) => page.$$eval("#ruleList button", (bs) => bs.map((b) =
 const mapHash = (seed, size) => (mapLines.find((l) => l.startsWith(`M ${seed} ${size} 1111 `)) || "").replace(/.*hash=(\w+).*/, "$1");
 const exe = { webkit: process.env.PW_WEBKIT, firefox: process.env.PW_FIREFOX, chromium: process.env.PW_CHROMIUM };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", "firefox", "chromium"];
-const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11, CUSTOM_RULES: 12 };
+const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11, CUSTOM_RULES: 12, NAME: 13 };
 const screen = (page) => page.evaluate(() => ada.ac_flow_screen());
 const atScreen = (page, s, timeout = 8000) => page.waitForFunction((x) => ada.ac_flow_screen() === x, s, { timeout });
 async function pick(page, item, want) {   // click a menu item, check where it leads
-  if (await screen(page) === SCR.FACTIONS) await page.locator(`#facWrap button[data-item="${item}"]`).last().click();
+  const at = await screen(page);
+  if (at === SCR.FACTIONS) await page.locator(`#facWrap button[data-item="${item}"]`).last().click();
+  else if (at === SCR.NAME) await page.click(`#nameWin button[data-item="${item}"]`);
   else await page.click(`#menuItems button[data-item="${item}"]`);
+  // OK on Choose Your Factions leads to Enter Your Name (item 7); OK there to Planetfall.
+  if (at === SCR.FACTIONS && item === 0 && want === SCR.PLANETFALL) { await atScreen(page, SCR.NAME); await page.click("#playerOk"); }
   if (want !== undefined) await atScreen(page, want);
 }
 const openItems = (page) => page.$$eval("#menuItems button", (bs) => bs.map((b) => (b.disabled ? 0 : 1)).join(""));
@@ -165,28 +178,58 @@ for (const name of names) {
       if (await page.locator('#facPortraits canvas[data-emblem="1"]').count() !== 1) throw new Error("emblem for a faction without art");
       if (!/Every claim is a promise[\s\S]*-Warden Quill/.test(await page.textContent("#facQuote"))) throw new Error("quote " + await page.textContent("#facQuote"));
       if (!(await page.textContent("#facTitle")).includes("Warden Quill")) throw new Error("leader " + await page.textContent("#facTitle"));
+      if (await page.textContent('#facButtons button[data-item="4"]') !== "Info") throw new Error("quote mode button");
       await page.click('#facButtons button[data-item="4"]');
-      const prof = await page.$$eval("#facProfile li", (ls) => ls.map((l) => l.textContent));
-      if (await page.isHidden("#facProfile") || !prof.includes("LEADER: Quill") || !/FIRSTONE\.TXT/i.test(await page.textContent("#facNote"))) throw new Error("info " + JSON.stringify(prof));
+      const prof = await page.$$eval("#facProfile div", (ls) => ls.map((l) => l.textContent));
+      if (await page.isHidden("#facProfile") || !prof.includes("LEADER: Quill") || !prof.includes("TECH: Native Ecology") || !/FIRSTONE\.TXT/i.test(await page.textContent("#facNote"))) throw new Error("info " + JSON.stringify(prof));
+      if (await page.textContent("#facProfile .key") !== "LEADER: " || await page.textContent('#facButtons button[data-item="4"]') !== "Quote") throw new Error("info keys / quote button");
       await page.click('#facButtons button[data-item="4"]');
       if (await page.isVisible("#facProfile")) throw new Error("info toggle");
+      // The faction's voice from the zip (voices/FIRSTONE.wav), menu click from fx/menuclick.wav.
+      await page.click("#facList .frow:nth-child(1) button");
+      await page.waitForFunction(() => audioLog.plays.some((p) => p.kind === "voice"), null, { timeout: 8000 });
+      const au = await page.evaluate(() => [audioLog.matched_voices[0], audioLog.plays.filter((p) => p.kind === "voice").pop(), audioLog.click]);
+      if (!au[0] || !/voices\/FIRSTONE\.wav$/i.test(au[0].file) || !au[1].ok || !au[2] || !/fx\/menuclick\.wav$/.test(au[2].file)) throw new Error("audio " + JSON.stringify(au));
       await page.selectOption('#facList select[data-slot="3"]', "10");
       await page.click("#facList .frow:nth-child(2) button");
       const lu = await page.evaluate(() => [lineupNow().join(","), ada.ac_setup_get(8), JSON.parse(localStorage.getItem("ac.setup")).slot_3]);
       if (JSON.stringify(lu) !== '["0,1,2,10,4,5,6",1,10]') throw new Error("swap/select " + JSON.stringify(lu));
+      // Customize Your Faction (Change Name): seven fields, Restore Defaults, Cancel, OK.
       await page.click('#facButtons button[data-item="5"]');
-      if (!(await page.evaluate(() => nameDlg.open))) throw new Error("name dialog");
-      await page.fill("#nameFaction", "Bench Club"); await page.fill("#nameLeader", "Ada Q"); await page.click("#nameSave");
+      if (!(await page.evaluate(() => custDlg.open))) throw new Error("customize dialog");
+      const cbox = await page.locator("#custDlg").boundingBox(), vp = page.viewportSize();
+      if (cbox.x + cbox.width < vp.width * 0.9 || cbox.y + cbox.height < vp.height * 0.85) throw new Error("customize dialog not bottom right " + JSON.stringify(cbox));
+      await page.fill("#cfFormal", "Bench Club"); await page.click("#cfReset");
+      if (await page.inputValue("#cfFormal") !== "Secondone") throw new Error("restore defaults " + await page.inputValue("#cfFormal"));
+      await page.fill("#cfFormal", "Nope"); await page.click("#cfCancel");
+      if (await page.evaluate(() => ada.ac_setup_get(17)) !== 0) throw new Error("cancel changed names");
+      await page.click('#facButtons button[data-item="5"]');
+      await page.fill("#cfFormal", "Bench Club"); await page.fill("#cfTitle", "Bench Chief"); await page.fill("#cfName", "Ada Q"); await page.fill("#cfNoun", "Benchers");
+      await page.selectOption("#cfGender", "1"); await page.click("#cfOk");
       if (await page.textContent("#facList .frow:nth-child(2) button") !== "Bench Club" || await page.evaluate(() => ada.ac_setup_get(17)) !== 2) throw new Error("rename " + await page.textContent("#facList .frow:nth-child(2) button"));
+      if (!(await page.textContent("#facTitle")).includes("Bench Chief Ada Q")) throw new Error("customized leader " + await page.textContent("#facTitle"));
       await page.click('#facModes button[data-item="3"]');
       if (await page.getAttribute('#facModes button[data-item="3"]', "aria-pressed") !== "true" || await page.textContent("#facTitle") !== "A random faction of these seven") throw new Error("random");
       await page.click('#facModes button[data-item="2"]');
       await page.keyboard.press("Escape"); await atScreen(page, SCR.RULES); await pick(page, 1, SCR.FACTIONS);
       await pick(page, 1, SCR.TITLE); await pick(page, 0, SCR.MAP); await pick(page, 2, SCR.DIFF); await pick(page, 2, SCR.RULES); await pick(page, 1, SCR.FACTIONS);
       if (await page.evaluate(() => lineupNow().join(",") + ":" + ada.ac_setup_get(8)) !== "0,1,2,10,4,5,6:1") throw new Error("lineup lost on Cancel/Back");
+      // Enter Your Name: the customized gender, Change Gender, Cancel, a typed name.
+      await pick(page, 0, SCR.NAME);
+      if (await page.textContent("#playerLabel") !== "Name (Female):" || await page.inputValue("#playerName") !== "Ada Q") throw new Error("name screen " + await page.textContent("#playerLabel") + " " + await page.inputValue("#playerName"));
+      const nbox = await page.locator("#nameWin").boundingBox();
+      if (nbox.x + nbox.width < page.viewportSize().width * 0.9) throw new Error("name dialog not at the right");
+      await pick(page, 2, SCR.NAME);
+      if (await page.textContent("#playerLabel") !== "Name (Male):") throw new Error("change gender");
+      await pick(page, 1, SCR.FACTIONS); await pick(page, 0, SCR.NAME);
+      if (await page.textContent("#playerLabel") !== "Name (Female):") throw new Error("gender after cancel");
+      await pick(page, 2, SCR.NAME); await page.fill("#playerName", "Robert");
       await pick(page, 0, SCR.PLANETFALL);
       const pf = await page.textContent("#planetfall");
-      if (!/PLANETFALL!/.test(pf) || !/2100/.test(pf) || !/Map of Planet/.test(pf) || !/Bench Club/.test(pf) || !/Ada Q/.test(pf)) throw new Error("planetfall text " + pf);
+      if (!/PLANETFALL!/.test(pf) || !/2100/.test(pf) || !/Map of Planet/.test(pf) || !/Bench Club/.test(pf) || !/Bench Chief Robert/.test(pf)) throw new Error("planetfall text " + pf);
+      await page.keyboard.press("Escape"); await atScreen(page, SCR.NAME);
+      if (await page.inputValue("#playerName") !== "Robert") throw new Error("name kept on Back");
+      await pick(page, 0, SCR.PLANETFALL);
       await page.click("#pfOk");
       await inGame(page);
       if (await page.textContent("#year") !== "M.Y. 2100") throw new Error("year " + await page.textContent("#year"));
@@ -209,12 +252,14 @@ for (const name of names) {
       await page.click("#endTurnBtn");
       if (await page.textContent("#turn") !== "2" || await page.textContent("#year") !== "M.Y. 2101") throw new Error("turn/year after End turn");
       if (!/^ok/.test(await page.textContent("#engineCheck"))) throw new Error("engine check");
-      if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed].join()) !== "10,1,2") throw new Error("setup factions " + await page.evaluate(() => JSON.stringify(setupInfo)));
+      if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed, setupInfo.gender, setupInfo.own_name].join()) !== "10,1,2,0,1") throw new Error("setup factions " + await page.evaluate(() => JSON.stringify(setupInfo)));
+      const fr7 = await page.evaluate(() => { const r = acReport("", "test").custom; return [r.factions.player_name, r.factions.player_leader, r.factions.gender, r.audio.inventory.total, r.audio.cached_voices.join(), r.audio.matched_voices[0].file]; });
+      if (fr7[0] !== "Robert" || fr7[1] !== "Bench Chief Robert" || fr7[2] !== 0 || fr7[3] !== 5 || /tech01/.test(fr7[4]) || !/secondone\.mp3/.test(fr7[4]) || !/FIRSTONE\.wav$/i.test(fr7[5])) throw new Error("report player/audio " + JSON.stringify(fr7));
       // Quick Start keeps the seven, the player's faction and the new names.
       await page.reload();
       await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
       await pick(page, 1, SCR.PLANETFALL);
-      if (!/Bench Club/.test(await page.textContent("#planetfall"))) throw new Error("quick start names " + await page.textContent("#planetfall"));
+      if (!/Bench Club/.test(await page.textContent("#planetfall")) || !/Bench Chief Robert/.test(await page.textContent("#planetfall"))) throw new Error("quick start names " + await page.textContent("#planetfall"));
       await page.click("#pfOk"); await inGame(page);
       if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed, setupInfo.quick].join()) !== "10,1,2,true") throw new Error("quick start factions");
       // SMAC-mode random map: landmarks only, named from your planet maps.
@@ -237,7 +282,7 @@ for (const name of names) {
       await inGame(page);
       await page.waitForFunction(() => +document.getElementById("turn").textContent >= 3, null, { timeout: 15000 });
       const walked = await page.evaluate(() => hostLog.filter((e) => e.kind === "flow" && /^auto /.test(e.msg)).map((e) => e.msg.replace(/^auto screen (\d+) item (\d+).*/, "$1:$2")).join(" "));
-      if (walked !== "0:0 1:0 2:2 7:0 8:0 9:0 10:0") throw new Error("auto walk " + walked);
+      if (walked !== "0:0 1:0 2:2 7:0 8:0 9:0 13:0 10:0") throw new Error("auto walk " + walked);
       await page.click("#autoBtn");
       const rc = await page.textContent("#rulesSummary");
       if (!rc.includes("built-in") || !rc.includes("445 rows") || !rc.includes("0 warnings") || !rc.includes(builtinHash)) throw new Error("rules summary (built-in): " + rc);
@@ -296,7 +341,17 @@ for (const name of names) {
       await page.click("#menuBack"); await atScreen(page, SCR.RULES);
       await pick(page, 2, SCR.CUSTOM_RULES);
       if (await ruleState(page) !== "011110000100100000") throw new Error("toggles lost on Back " + await ruleState(page));
-      await pick(page, 19, SCR.FACTIONS); await pick(page, 0, SCR.PLANETFALL);
+      await pick(page, 19, SCR.FACTIONS);
+      // Original names: the browser's speech reads our quote (voice logged, may be none here).
+      await page.click("#facList .frow:nth-child(3) button");
+      const tts = await page.evaluate(() => audioLog.tts);
+      if (!tts || tts.wanted !== "male" || !("voice" in tts)) throw new Error("speech log " + JSON.stringify(tts));
+      if (await page.locator('#facButtons button[data-item="4"]').textContent() !== "Info") throw new Error("info button");
+      await page.click('#facButtons button[data-item="4"]');
+      const cp = await page.$$eval("#facProfile div", (ls) => ls.map((l) => l.textContent));
+      if (!cp[0].startsWith("LEADER: ") || !cp.some((l) => l.startsWith("BACKGROUND: ")) || !cp.some((l) => l.startsWith("AGENDA: ")) || !cp.includes("")) throw new Error("clean info " + JSON.stringify(cp));
+      await page.click('#facButtons button[data-item="4"]');
+      await pick(page, 0, SCR.PLANETFALL);
       if (!/custom rules, 6 options on/.test(await page.textContent("#planetfall"))) throw new Error("planetfall options " + await page.textContent("#planetfall"));
       await page.click("#pfOk"); await inGame(page);
       const CUST = 543 ^ 1 ^ 4096;
@@ -315,7 +370,7 @@ for (const name of names) {
       await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
       await page.click("#autoBtn"); await inGame(page); await page.click("#autoBtn");
       const walked2 = await page.evaluate(() => hostLog.filter((e) => e.kind === "flow" && /^auto /.test(e.msg)).map((e) => e.msg.replace(/^auto screen (\d+) item (\d+).*/, "$1:$2")).join(" "));
-      if (!walked2.includes("8:2 12:19 9:0") || await page.evaluate(() => ada.ac_game_rules()) !== CUST) throw new Error("auto walk (custom) " + walked2);
+      if (!walked2.includes("8:2 12:19 9:0 13:0") || await page.evaluate(() => ada.ac_game_rules()) !== CUST) throw new Error("auto walk (custom) " + walked2);
       // Robert's picks (SMAC names): game options 1 and 14 only (16386). Saved at
       // once, and the F9 report on the faction screen shows them and the real mode.
       await page.evaluate(() => localStorage.setItem("ac.names", "smac"));
@@ -358,13 +413,37 @@ for (const name of names) {
       if (!mp.places.some((p) => p.name === "Ember Peak")) throw new Error("report: SMAC landmark names");
       const c = mp.counts;
       if (c.trench + c.ocean + c.shelf + c.low + c.m1000 + c.m2000 + c.m3000 !== mp.tiles || c.arid + c.moist + c.rainy !== c.low + c.m1000 + c.m2000 + c.m3000) throw new Error("report map counts");
-      if (!rep.custom.summary[2].includes(" map=" + mp.size + ":7919:" + mp.hash) || !rep.custom.summary[2].includes(" setup=0,2,1,1,1,1,0,0,0,543,0,1,2,3,4,5,6,0:")) throw new Error("summary " + rep.custom.summary[2]);
+      if (!rep.custom.summary[2].includes(" map=" + mp.size + ":7919:" + mp.hash) || !rep.custom.summary[2].includes(" setup=0,2,1,1,1,1,0,0,0,543,0,1,2,3,4,5,6,0,1,0:")) throw new Error("summary " + rep.custom.summary[2]);
       if (!rr.tables.facilities.every((row) => row.every(Number.isInteger))) throw new Error("report rules not integers");
       if (!(await page.evaluate(() => autoOn))) throw new Error("auto not restored after the report");
       if (errs.length) throw new Error("page errors: " + errs.join(" | "));
       console.log(`${label}: ok (deflate ${deflate}, auto walk ${walked}, custom auto walk ${walked2}, autoplay to turn ${rep.custom.col_feedback.turn}, report ${rep.action_log.length} actions)`);
     } catch (e) { failed++; console.error(`${label}: FAIL ${e.message}`); if (process.env.TEST_STACK) console.error(e.stack, JSON.stringify(await page.evaluate(() => hostLog.slice(-15).map((x) => x.kind + ":" + String(x.msg).slice(0, 160))).catch(() => []), null, 1)); }
     await ctx.close();
+  }
+  { // The title stays clear of the faction panels and of Enter Your Name (item 7), at three widths.
+    for (const vp of [{ width: 1920, height: 1080 }, { width: 1280, height: 800 }, { width: 390, height: 844 }]) {
+      const ctx = await browser.newContext({ viewport: vp }); const page = await ctx.newPage();
+      try {
+        await page.goto(base + "?mapseed=7919");
+        await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
+        await pick(page, 0, SCR.MAP); await pick(page, 0, SCR.SIZE); await pick(page, 2, SCR.DIFF); await pick(page, 0, SCR.RULES); await pick(page, 0, SCR.FACTIONS);
+        for (const scr of [SCR.FACTIONS, SCR.NAME]) {
+          if (scr === SCR.NAME) { await page.click('#facButtons button[data-item="4"]'); await pick(page, 0, SCR.NAME); }
+          await page.waitForTimeout(150);
+          const o = await page.evaluate(() => {
+            const r = (id) => document.getElementById(id).getBoundingClientRect(), tb = document.getElementById("titleBlock");
+            const hit = (a, b) => a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+            const shown = getComputedStyle(tb).visibility !== "hidden", t = r("titleBlock");
+            return { shown, fac: shown && hit(t, r("facWrap")), name: shown && !document.getElementById("nameWin").hidden && hit(t, r("nameWin")), onscreen: !shown || (t.bottom <= innerHeight && t.right <= innerWidth) };
+          });
+          if (o.fac || o.name || !o.onscreen) throw new Error("title overlaps " + JSON.stringify(o));
+          if (vp.width >= 1280 && !o.shown) throw new Error("title hidden at " + vp.width);
+        }
+        console.log(`${name} title ${vp.width}x${vp.height}: ok`);
+      } catch (e) { failed++; console.error(`${name} title ${vp.width}: FAIL ${e.message}`); }
+      await ctx.close();
+    }
   }
   { // file:// open, first Quick Start (defaults), End turn
     const ctx = await browser.newContext(); const page = await ctx.newPage();

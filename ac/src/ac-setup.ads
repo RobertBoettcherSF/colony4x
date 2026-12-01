@@ -21,7 +21,8 @@ package AC.Setup with Pure is
    Scr_Planetfall : constant := 10;  --  briefing before the first turn
    Scr_Game       : constant := 11;  --  the flow is done; the game runs
    Scr_Custom_Rules : constant := 12;  --  Customize Rules (item 5), after Game Rules
-   subtype Screen is Integer range Scr_Title .. Scr_Custom_Rules;
+   Scr_Name       : constant := 13;  --  Enter Your Name (item 7), after Choose Your Factions
+   subtype Screen is Integer range Scr_Title .. Scr_Name;
 
    --  Main menu items.
    Title_Start    : constant := 0;   Title_Quick   : constant := 1;
@@ -97,6 +98,17 @@ package AC.Setup with Pure is
    Lineup_Size  : constant := 7;
    Fac_Items    : constant := Fac_Slot_0 + Lineup_Size;
 
+   --  Enter Your Name (item 7): the host shows the name field; OK goes on
+   --  to Planetfall, Cancel back to Choose Your Factions, Change Gender
+   --  switches between the male and the female form.
+   Name_OK     : constant := 0;
+   Name_Cancel : constant := 1;
+   Name_Gender : constant := 2;
+   Name_Items  : constant := 3;
+   Male   : constant := 0;
+   Female : constant := 1;
+   subtype Gender is Integer range Male .. Female;
+
    subtype Size_Kind is Integer range 0 .. 4;
    subtype Setting is Integer range 0 .. 2;
    subtype Difficulty_Level is Integer range 0 .. 5;  --  easiest .. hardest
@@ -138,6 +150,8 @@ package AC.Setup with Pure is
       Game_Rules : Rule_Bits := Standard_Rules;  --  the Customize Rules toggles
       Factions   : Lineup := Default_Lineup;     --  the seven in this game
       Renamed    : Name_Bits := 0;
+      Leader_Gender : Gender := Male;   --  the player's gender (Enter Your Name)
+      Own_Name   : Boolean := False;    --  the player typed a name (the words stay with the host)
    end record;
 
    --  Quick Start before any game: an average world with every default,
@@ -147,7 +161,8 @@ package AC.Setup with Pure is
    First_Quick_Start : constant Game_Setup :=
      (Map => Map_Random, Size => 2, Ocean => 1, Erosion => 1, Life => 1,
       Clouds => 1, Difficulty => 0, Rules => Rules_Standard, Faction => 0,
-      Game_Rules => Standard_Rules, Factions => [0, 1, 2, 3, 4, 5, 6], Renamed => 0);
+      Game_Rules => Standard_Rules, Factions => [0, 1, 2, 3, 4, 5, 6], Renamed => 0,
+      Leader_Gender => Female, Own_Name => False);   --  the first faction's leader is a woman
 
    subtype Pick_Seed is Integer range 0 .. Integer'Last;
 
@@ -167,7 +182,9 @@ package AC.Setup with Pure is
    F_Game_Rules : constant := 9;
    F_Slot_0 : constant := 10;   --  10 .. 16: the seven factions of the game
    F_Renamed : constant := 17;
-   subtype Field is Integer range F_Map .. F_Renamed;
+   F_Gender  : constant := 18;   --  0 male, 1 female
+   F_Own_Name : constant := 19;  --  0 the leader's own name, 1 a name the player typed
+   subtype Field is Integer range F_Map .. F_Own_Name;
 
    --  Results of Choose and Back.
    R_Next     : constant := 0;   --  moved to the next screen
@@ -214,6 +231,9 @@ package AC.Setup with Pure is
         Post => Distinct (S.Factions) and then S.Factions (At_Slot) = F
                 and then (if In_Lineup (S'Old.Factions, S'Old.Faction)
                           then In_Lineup (S.Factions, S.Faction));
+
+   --  The leader's gender of a faction (from the built-in faction numbers).
+   function Leader_Gender_Of (F : Faction_Id) return Gender;
 
    --  The slot Play Random Faction takes for a seed.
    function Random_Slot (Seed : Pick_Seed) return Slot;

@@ -528,7 +528,13 @@ procedure AC_Check is
       --  then Quick Start carries the seven and the faction.
       0, 1, 0, 0, -1, -1, 0, 9, -3, 3, 10, 4, 4, 5, -3, 0, 10, 3, -4, 12345, 0, -2, 1, -9,
       0, 1, 1, 0, -9,
-      0, 1, 0, 0, -1, -1, 0, 12, 2, 4, -2, -9];
+      0, 1, 0, 0, -1, -1, 0, 12, 2, 4, -2, -9,
+      --  Item 7: Enter Your Name after OK: Change Gender, Cancel back to
+      --  the factions, OK again, two gender switches, Back, OK, OK to
+      --  Planetfall, Back to the name, Change Gender, OK, Begin; then a
+      --  Quick Start keeps the gender.
+      0, 1, 0, 0, -1, -1, 0, 9, 0, 2, 1, 0, 2, 2, -2, 0, 0, -2, 2, 0, 0, -9,
+      0, 1, 1, 0, -9];
 
    Year_Turns : constant array (1 .. 4) of AC.Turn_Number := [1, 2, 100, 401];
 
@@ -595,7 +601,9 @@ procedure AC_Check is
          end loop;
          Put_Line (" renamed=" & Img (F.Setup.Renamed) & " random=" & (if F.Random then "1" else "0")
                    & " info=" & (if F.Info then "1" else "0")
-                   & " valid=" & (if AC.Setup.Valid_Setup (F.Setup, 7) then "1" else "0"));
+                   & " valid=" & (if AC.Setup.Valid_Setup (F.Setup, 7) then "1" else "0")
+                   & " gender=" & Img (F.Setup.Leader_Gender)
+                   & " own_name=" & (if F.Setup.Own_Name then "1" else "0"));
          P := P + 1;
       end loop;
       for T of Year_Turns loop

@@ -54,7 +54,7 @@ remembered for the next game and Quick Start. Only "supply pods only at
 landing sites" acts so far (generated maps get no pods); the others are
 stored, hashed and shown in the F9 report, and act in later items.
 
-**Item 6 (this build):** Choose Your Factions, a window at the top left
+**Item 6:** Choose Your Factions, a window at the top left
 over the title: leader portraits along the top, Play Selected Faction and
 Play Random Faction, the seven factions of this game (each slot can swap in
 any of the 14), and Info, Change Name, OK and Cancel. Below it, the leader's
@@ -67,6 +67,17 @@ and the F9 report. The setup is now saved on every choice (so Customize
 Rules picks are kept even if you leave before starting), and F9 shows the
 mode and rule options on screen. Faction strengths and weaknesses are read
 and shown, and take effect in a later item.
+
+**Item 7 (this build):** the faction Info box now reads as the original
+(Leader, Background, Agenda, Tech, then strengths and weaknesses), and the
+button toggles between Info and Quote. Change Name opens Customize Your
+Faction (name, formal name, noun, adjective, title, description, gender;
+Restore Defaults / OK / Cancel). OK opens Enter Your Name with Change Gender;
+your name and gender are kept in the setup and Quick Start and used at
+Planetfall. With your zip, picking a leader plays that leader's voice line
+if your files have one, and menu clicks use a click sound from `fx/`
+(pick the zip once more so the cache keeps the voices). Without it, the
+browser's own speech voice reads our quotes. The Sound button mutes all of it.
 
 ## Your SMAC files
 

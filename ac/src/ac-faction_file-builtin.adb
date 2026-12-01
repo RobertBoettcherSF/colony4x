@@ -58,4 +58,7 @@ package body AC.Faction_File.Builtin is
       F.Rules_N := N;
    end Load;
 
+   function Leader_Gender (Id : Natural) return Natural is
+     (if Data (Start (Id) + V_Leader_Gender) = 1 then 1 else 0);
+
 end AC.Faction_File.Builtin;

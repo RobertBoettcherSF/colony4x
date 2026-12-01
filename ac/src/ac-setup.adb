@@ -1,4 +1,5 @@
 with AC.Hash;
+with AC.Faction_File.Builtin;
 
 package body AC.Setup is
 
@@ -13,7 +14,8 @@ package body AC.Setup is
          when Scr_Factions   => Fac_Items,
          when Scr_Planetfall => 1,   --  OK
          when Scr_Game       => 0,
-         when Scr_Custom_Rules => Rule_Count + 2);   --  toggles, Standard, OK
+         when Scr_Custom_Rules => Rule_Count + 2,   --  toggles, Standard, OK
+         when Scr_Name       => Name_Items);
 
    function Has (C : Caps; Bit : Integer) return Boolean is
      ((C / Bit) mod 2 = 1);
@@ -158,7 +160,11 @@ package body AC.Setup is
                      F.Setup.Faction := F.Setup.Factions (0);
                   end if;
                   F.Info := False;
-                  F.Scr := Scr_Planetfall;
+                  --  Enter Your Name starts from the leader's own name
+                  --  and gender; the host may then put back a typed one.
+                  F.Setup.Leader_Gender := Leader_Gender_Of (F.Setup.Faction);
+                  F.Setup.Own_Name := False;
+                  F.Scr := Scr_Name;
                when Fac_Cancel =>
                   F.Info := False;
                   F.Random := False;
@@ -170,6 +176,13 @@ package body AC.Setup is
                when others =>
                   F.Setup.Faction := F.Setup.Factions (I - Fac_Slot_0);
                   F.Random := False;
+            end case;
+         when Scr_Name =>
+            case I is
+               when Name_OK     => F.Scr := Scr_Planetfall;
+               when Name_Cancel => F.Scr := Scr_Factions;
+               when others      =>
+                  F.Setup.Leader_Gender := (if F.Setup.Leader_Gender = Male then Female else Male);
             end case;
          when Scr_Planetfall =>
             F.Scr := Scr_Game;
@@ -195,8 +208,9 @@ package body AC.Setup is
          when Scr_Factions =>
             F.Scr := Scr_Rules;
             F.Info := False;
+         when Scr_Name => F.Scr := Scr_Factions;
          when Scr_Planetfall =>
-            F.Scr := (if F.Quick then Scr_Title else Scr_Factions);
+            F.Scr := (if F.Quick then Scr_Title else Scr_Name);
             F.Quick := False;
       end case;
    end Back;
@@ -214,6 +228,8 @@ package body AC.Setup is
          when F_Faction    => S.Faction,
          when F_Game_Rules => S.Game_Rules,
          when F_Renamed    => S.Renamed,
+         when F_Gender     => S.Leader_Gender,
+         when F_Own_Name   => (if S.Own_Name then 1 else 0),
          when others       => S.Factions (Fld - F_Slot_0));
 
    procedure Set (S : in out Game_Setup; Fld : Integer; V : Integer; Ok : out Boolean) is
@@ -231,6 +247,8 @@ package body AC.Setup is
          when F_Faction    => Ok := V in Faction_Id; if Ok then S.Faction := V; end if;
          when F_Game_Rules => Ok := V in Rule_Bits; if Ok then S.Game_Rules := V; end if;
          when F_Renamed    => Ok := V in Name_Bits; if Ok then S.Renamed := V; end if;
+         when F_Gender     => Ok := V in Gender; if Ok then S.Leader_Gender := V; end if;
+         when F_Own_Name   => Ok := V in 0 | 1; if Ok then S.Own_Name := V = 1; end if;
          when others       =>
             --  Slots are set one by one (a stored lineup comes back this
             --  way); Valid_Setup checks that the seven are distinct.
@@ -258,6 +276,9 @@ package body AC.Setup is
          S.Faction := F;
       end if;
    end Swap;
+
+   function Leader_Gender_Of (F : Faction_Id) return Gender is
+     (AC.Faction_File.Builtin.Leader_Gender (F));
 
    function Random_Slot (Seed : Pick_Seed) return Slot is
       use type U32;

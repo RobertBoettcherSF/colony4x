@@ -13,4 +13,8 @@ package AC.Faction_File.Builtin with Pure is
         Post => F.Builtin and then Well_Formed (F, 0)
                 and then (for all P in Part_Id => F.Lines_N (P) = 0);
 
+   --  The leader's gender from the faction numbers: 0 male, 1 female.
+   function Leader_Gender (Id : Natural) return Natural
+   with Pre => Id < Factions, Post => Leader_Gender'Result <= 1;
+
 end AC.Faction_File.Builtin;
