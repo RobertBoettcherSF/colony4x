@@ -2,6 +2,7 @@
 --  build.sh collects every External_Name below into the wasm-ld export
 --  list. Strings never cross; the host maps codes to words.
 
+with AC.Faction_File;
 with AC.Game;
 with AC.Map;
 with AC.Map.File;
@@ -14,6 +15,7 @@ package AC.API is
    The_Rules : AC.Rules.Rule_Set;
    The_Map   : AC.Map.Map_State;
    The_Flow  : AC.Setup.Flow;
+   The_Faction : AC.Faction_File.File_Info;
 
    --  The host writes a file's bytes here, then calls ac_rules_parse.
    --  Exported under a name build.sh does not list, so the compiler keeps
@@ -222,5 +224,55 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_rules_option_count";
    function Map_Drop_Pods return Integer
    with Export, Convention => C, External_Name => "ac_map_drop_pods";
+
+   --  Choose Your Factions (item 6). Swap puts a faction into a slot of
+   --  the seven (two slots swap if it is already in the game); Flag 0 is
+   --  Play Random Faction, 1 the open profile; Seed is the seed Play
+   --  Random Faction uses. Setup fields 10 .. 16 are the seven, 17 the
+   --  renamed factions (bits).
+   function Flow_Swap (Slot, Faction : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_flow_swap";
+   function Flow_Flag (K : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_flow_flag";
+   function Flow_Seed (Seed : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_flow_seed";
+
+   --  Faction files (item 6). The host copies a faction file into the
+   --  text buffer and calls ac_faction_parse with its length (returns the
+   --  warning count, or -1); ac_faction_builtin loads the numbers of
+   --  faction 0 .. 13 for original-name mode (no text). Parts: 0 the
+   --  faction section, 1 #BLURB, 2 #DATALINKS1, 3 #DATALINKS2. Lines,
+   --  fields and rules are numbered from 0; What 0 is the offset, 1 the
+   --  length. Rule fields: 0 keyword code, 1 number, 2 social effect,
+   --  3 plus/minus count, 4 tech row (built-in table), 5 offset, 6 length
+   --  of the parameter. Warnings: field 0 code, 1 line, 2 field.
+   function Faction_Parse (Len : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_parse";
+   function Faction_Builtin (Id : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_builtin";
+   function Faction_Hash return U32
+   with Export, Convention => C, External_Name => "ac_faction_hash";
+   function Faction_Found (Part : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_found";
+   function Faction_Lines (Part : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_lines";
+   function Faction_Line (Part, I, What : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_line";
+   function Faction_Fields (Line : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_fields";
+   function Faction_Field (Line, K, What : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_field";
+   function Faction_Value (V : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_value";
+   function Faction_Rules return Integer
+   with Export, Convention => C, External_Name => "ac_faction_rules";
+   function Faction_Rule (I, What : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_rule";
+   function Faction_Warn_Count return Integer
+   with Export, Convention => C, External_Name => "ac_faction_warn_count";
+   function Faction_Warn (I, Field : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_warn";
+   function Faction_Warn_Dropped return Integer
+   with Export, Convention => C, External_Name => "ac_faction_warn_dropped";
 
 end AC.API;

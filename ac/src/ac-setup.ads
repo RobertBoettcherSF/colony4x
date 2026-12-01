@@ -84,10 +84,36 @@ package AC.Setup with Pure is
    Size_Custom  : constant := 5;      --  Custom Size: not yet
    Faction_Slots : constant := 14;    --  7 SMAC + 7 Crossfire
 
+   --  Choose Your Factions (item 6): the seven factions of this game
+   --  (each slot can take any of the 14), which one the player leads,
+   --  Play Selected or Play Random, Info, Change Name, OK and Cancel.
+   Fac_OK       : constant := 0;
+   Fac_Cancel   : constant := 1;   --  back to the main menu, as AC
+   Fac_Selected : constant := 2;   --  play the selected faction
+   Fac_Random   : constant := 3;   --  play one of the seven at random
+   Fac_Info     : constant := 4;   --  show or hide the faction's profile
+   Fac_Name     : constant := 5;   --  the host asks for the new names
+   Fac_Slot_0   : constant := 6;   --  6 .. 12: select a slot
+   Lineup_Size  : constant := 7;
+   Fac_Items    : constant := Fac_Slot_0 + Lineup_Size;
+
    subtype Size_Kind is Integer range 0 .. 4;
    subtype Setting is Integer range 0 .. 2;
    subtype Difficulty_Level is Integer range 0 .. 5;  --  easiest .. hardest
    subtype Faction_Id is Integer range 0 .. Faction_Slots - 1;
+   subtype Slot is Integer range 0 .. Lineup_Size - 1;
+   type Lineup is array (Slot) of Faction_Id;
+   --  Which factions the player renamed (one bit per faction); the names
+   --  themselves are words and stay with the host.
+   subtype Name_Bits is Integer range 0 .. 2 ** Faction_Slots - 1;
+
+   --  The seven of a first game: the original seven (AC's default).
+   Default_Lineup : constant Lineup := [0, 1, 2, 3, 4, 5, 6];
+
+   function Distinct (L : Lineup) return Boolean is
+     (for all I in Slot => (for all J in Slot => I = J or else L (I) /= L (J)));
+   function In_Lineup (L : Lineup; F : Faction_Id) return Boolean is
+     (for some I in Slot => L (I) = F);
 
    --  What the host has: bit 0 the standard planet map, bit 1 the huge
    --  one, bit 2 the player's own rules file (SMAC mode).
@@ -110,6 +136,8 @@ package AC.Setup with Pure is
       Rules      : Rules_Kind := Rules_Standard;
       Faction    : Faction_Id := 0;         --  the first faction
       Game_Rules : Rule_Bits := Standard_Rules;  --  the Customize Rules toggles
+      Factions   : Lineup := Default_Lineup;     --  the seven in this game
+      Renamed    : Name_Bits := 0;
    end record;
 
    --  Quick Start before any game: an average world with every default,
@@ -119,12 +147,17 @@ package AC.Setup with Pure is
    First_Quick_Start : constant Game_Setup :=
      (Map => Map_Random, Size => 2, Ocean => 1, Erosion => 1, Life => 1,
       Clouds => 1, Difficulty => 0, Rules => Rules_Standard, Faction => 0,
-      Game_Rules => Standard_Rules);
+      Game_Rules => Standard_Rules, Factions => [0, 1, 2, 3, 4, 5, 6], Renamed => 0);
+
+   subtype Pick_Seed is Integer range 0 .. Integer'Last;
 
    type Flow is record
-      Scr   : Screen := Scr_Title;
-      Quick : Boolean := False;   --  reached Planetfall through Quick Start
-      Setup : Game_Setup;
+      Scr    : Screen := Scr_Title;
+      Quick  : Boolean := False;   --  reached Planetfall through Quick Start
+      Setup  : Game_Setup;
+      Random : Boolean := False;   --  Play Random Faction is chosen
+      Info   : Boolean := False;   --  the faction profile is open
+      Seed   : Pick_Seed := 0;     --  for Play Random Faction (host sets it)
    end record;
 
    --  Setup fields for the host (get and set by number).
@@ -132,7 +165,9 @@ package AC.Setup with Pure is
    F_Erosion : constant := 3;  F_Life : constant := 4;  F_Clouds : constant := 5;
    F_Difficulty : constant := 6;  F_Rules : constant := 7;  F_Faction : constant := 8;
    F_Game_Rules : constant := 9;
-   subtype Field is Integer range F_Map .. F_Game_Rules;
+   F_Slot_0 : constant := 10;   --  10 .. 16: the seven factions of the game
+   F_Renamed : constant := 17;
+   subtype Field is Integer range F_Map .. F_Renamed;
 
    --  Results of Choose and Back.
    R_Next     : constant := 0;   --  moved to the next screen
@@ -152,7 +187,8 @@ package AC.Setup with Pure is
    with Post => Default_Item'Result < Integer'Max (1, Items (F.Scr));
 
    procedure Reset (F : out Flow; Last : Game_Setup)
-   with Post => F.Scr = Scr_Title and then not F.Quick and then F.Setup = Last;
+   with Post => F.Scr = Scr_Title and then not F.Quick and then F.Setup = Last
+                and then not F.Random and then not F.Info;
 
    procedure Choose (F : in out Flow; C : Caps; I : Integer; R : out Choose_Result)
    with Post => (if R /= R_Next then F = F'Old);
@@ -169,6 +205,18 @@ package AC.Setup with Pure is
    with Pre => Fld in Field, Post => (if not Ok then S = S'Old);
 
    function Valid_Setup (S : Game_Setup; C : Caps) return Boolean;
+
+   --  Put faction F into a slot of the lineup. If F is already in another
+   --  slot, the two swap places, so the seven stay distinct. When the
+   --  player's faction leaves the lineup, the newcomer takes its place.
+   procedure Swap (S : in out Game_Setup; At_Slot : Slot; F : Faction_Id)
+   with Pre  => Distinct (S.Factions),
+        Post => Distinct (S.Factions) and then S.Factions (At_Slot) = F
+                and then (if In_Lineup (S'Old.Factions, S'Old.Faction)
+                          then In_Lineup (S.Factions, S.Faction));
+
+   --  The slot Play Random Faction takes for a seed.
+   function Random_Slot (Seed : Pick_Seed) return Slot;
 
    --  The rule options a game starts with: Standard rules use the
    --  standard options; Current and Custom use the remembered toggles.

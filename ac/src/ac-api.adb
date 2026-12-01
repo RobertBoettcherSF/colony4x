@@ -1,3 +1,4 @@
+with AC.Faction_File.Builtin;
 with AC.Hash;
 with AC.Random;
 with AC.Rules.Builtin;
@@ -376,5 +377,117 @@ package body AC.API is
       AC.Map.Drop_Pods (The_Map, N);
       return N;
    end Map_Drop_Pods;
+
+   function Flow_Swap (Slot, Faction : Integer) return Integer is
+   begin
+      if Slot not in AC.Setup.Slot or else Faction not in AC.Setup.Faction_Id
+        or else not AC.Setup.Distinct (The_Flow.Setup.Factions)
+      then
+         return Err_Bad_Argument;
+      end if;
+      AC.Setup.Swap (The_Flow.Setup, Slot, Faction);
+      return OK;
+   end Flow_Swap;
+
+   function Flow_Flag (K : Integer) return Integer is
+     (case K is
+         when 0 => (if The_Flow.Random then 1 else 0),
+         when 1 => (if The_Flow.Info then 1 else 0),
+         when others => -1);
+
+   function Flow_Seed (Seed : Integer) return Integer is
+   begin
+      if Seed < 0 then
+         return Err_Bad_Argument;
+      end if;
+      The_Flow.Seed := Seed;
+      return OK;
+   end Flow_Seed;
+
+   package FF renames AC.Faction_File;
+
+   function Faction_Parse (Len : Integer) return Integer is
+   begin
+      if Len < 0 then
+         return -1;
+      end if;
+      FF.Parse (Text, Integer'Min (Len, Text'Length), The_Faction);
+      return The_Faction.Warn_N;
+   end Faction_Parse;
+
+   function Faction_Builtin (Id : Integer) return Integer is
+   begin
+      if Id not in 0 .. FF.Builtin.Factions - 1 then
+         return Err_Bad_Argument;
+      end if;
+      FF.Builtin.Load (Id, The_Faction);
+      return OK;
+   end Faction_Builtin;
+
+   function Faction_Hash return U32 is (FF.Hash (The_Faction));
+
+   function Faction_Found (Part : Integer) return Integer is
+     (if Part in FF.Part_Id and then The_Faction.Found (Part) then 1 else 0);
+
+   function Faction_Lines (Part : Integer) return Integer is
+     (if Part in FF.Part_Id then The_Faction.Lines_N (Part) else 0);
+
+   function Faction_Line (Part, I, What : Integer) return Integer is
+     (if Part in FF.Part_Id and then I in 0 .. The_Faction.Lines_N (Part) - 1 then
+        (case What is
+            when 0 => The_Faction.Lines (Part, I + 1).Off,
+            when 1 => The_Faction.Lines (Part, I + 1).Len,
+            when others => 0)
+      else 0);
+
+   function Faction_Fields (Line : Integer) return Integer is
+     (if Line in 0 .. FF.Max_Head_Lines - 1 then The_Faction.Fields_N (Line + 1) else 0);
+
+   function Faction_Field (Line, K, What : Integer) return Integer is
+     (if Line in 0 .. FF.Max_Head_Lines - 1
+        and then K in 0 .. The_Faction.Fields_N (Line + 1) - 1
+      then
+        (case What is
+            when 0 => The_Faction.Fields (Line + 1, K + 1).Off,
+            when 1 => The_Faction.Fields (Line + 1, K + 1).Len,
+            when others => 0)
+      else 0);
+
+   function Faction_Value (V : Integer) return Integer is
+     (if V in FF.Value_Id then The_Faction.Values (V) else FF.Unknown);
+
+   function Faction_Rules return Integer is (The_Faction.Rules_N);
+
+   function Faction_Rule (I, What : Integer) return Integer is
+   begin
+      if I not in 0 .. The_Faction.Rules_N - 1 then
+         return 0;
+      end if;
+      declare
+         R : FF.Rule_Entry renames The_Faction.Rules (I + 1);
+      begin
+         return (case What is
+                    when 0 => R.Code,
+                    when 1 => R.Param,
+                    when 2 => R.Effect,
+                    when 3 => R.Delta_N,
+                    when 4 => R.Ref,
+                    when 5 => R.Text.Off,
+                    when 6 => R.Text.Len,
+                    when others => 0);
+      end;
+   end Faction_Rule;
+
+   function Faction_Warn_Count return Integer is (The_Faction.Warn_N);
+   function Faction_Warn_Dropped return Integer is (The_Faction.Warn_Dropped);
+
+   function Faction_Warn (I, Field : Integer) return Integer is
+     (if I in 0 .. The_Faction.Warn_N - 1 then
+        (case Field is
+            when 0 => The_Faction.Warn (I + 1).Code,
+            when 1 => The_Faction.Warn (I + 1).Line,
+            when 2 => The_Faction.Warn (I + 1).Field,
+            when others => 0)
+      else 0);
 
 end AC.API;

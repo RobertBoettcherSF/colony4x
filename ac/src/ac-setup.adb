@@ -10,7 +10,7 @@ package body AC.Setup is
          when Scr_Ocean | Scr_Erosion | Scr_Life | Scr_Clouds => 3,
          when Scr_Difficulty => 6,
          when Scr_Rules      => 3,
-         when Scr_Factions   => 1,   --  Continue (the list opens in item 5)
+         when Scr_Factions   => Fac_Items,
          when Scr_Planetfall => 1,   --  OK
          when Scr_Game       => 0,
          when Scr_Custom_Rules => Rule_Count + 2);   --  toggles, Standard, OK
@@ -54,6 +54,7 @@ package body AC.Setup is
             when Scr_Difficulty => F.Setup.Difficulty,
             when Scr_Rules      => F.Setup.Rules,
             when Scr_Custom_Rules => Rule_Item_OK,
+            when Scr_Factions   => Fac_OK,
             when others         => 0);
    begin
       if Open (F, C, Want) or else Items (F.Scr) = 0 then
@@ -69,7 +70,8 @@ package body AC.Setup is
 
    procedure Reset (F : out Flow; Last : Game_Setup) is
    begin
-      F := (Scr => Scr_Title, Quick => False, Setup => Last);
+      F := (Scr => Scr_Title, Quick => False, Setup => Last,
+            Random => False, Info => False, Seed => 0);
    end Reset;
 
    procedure Choose (F : in out Flow; C : Caps; I : Integer; R : out Choose_Result) is
@@ -148,7 +150,27 @@ package body AC.Setup is
                F.Scr := Scr_Factions;
             end if;
          when Scr_Factions =>
-            F.Scr := Scr_Planetfall;
+            case I is
+               when Fac_OK =>
+                  if F.Random then
+                     F.Setup.Faction := F.Setup.Factions (Random_Slot (F.Seed));
+                  elsif not In_Lineup (F.Setup.Factions, F.Setup.Faction) then
+                     F.Setup.Faction := F.Setup.Factions (0);
+                  end if;
+                  F.Info := False;
+                  F.Scr := Scr_Planetfall;
+               when Fac_Cancel =>
+                  F.Info := False;
+                  F.Random := False;
+                  F.Scr := Scr_Title;
+               when Fac_Selected => F.Random := False;
+               when Fac_Random   => F.Random := True;
+               when Fac_Info     => F.Info := not F.Info;
+               when Fac_Name     => null;   --  the host asks for the names
+               when others =>
+                  F.Setup.Faction := F.Setup.Factions (I - Fac_Slot_0);
+                  F.Random := False;
+            end case;
          when Scr_Planetfall =>
             F.Scr := Scr_Game;
          when Scr_Game =>
@@ -170,7 +192,9 @@ package body AC.Setup is
                          when others     => Scr_Map_Menu);
          when Scr_Rules => F.Scr := Scr_Difficulty;
          when Scr_Custom_Rules => F.Scr := Scr_Rules;
-         when Scr_Factions => F.Scr := Scr_Rules;
+         when Scr_Factions =>
+            F.Scr := Scr_Rules;
+            F.Info := False;
          when Scr_Planetfall =>
             F.Scr := (if F.Quick then Scr_Title else Scr_Factions);
             F.Quick := False;
@@ -188,7 +212,9 @@ package body AC.Setup is
          when F_Difficulty => S.Difficulty,
          when F_Rules      => S.Rules,
          when F_Faction    => S.Faction,
-         when others       => S.Game_Rules);
+         when F_Game_Rules => S.Game_Rules,
+         when F_Renamed    => S.Renamed,
+         when others       => S.Factions (Fld - F_Slot_0));
 
    procedure Set (S : in out Game_Setup; Fld : Integer; V : Integer; Ok : out Boolean) is
    begin
@@ -203,14 +229,43 @@ package body AC.Setup is
          when F_Difficulty => Ok := V in Difficulty_Level; if Ok then S.Difficulty := V; end if;
          when F_Rules      => Ok := V in Rules_Kind; if Ok then S.Rules := V; end if;
          when F_Faction    => Ok := V in Faction_Id; if Ok then S.Faction := V; end if;
-         when others       => Ok := V in Rule_Bits; if Ok then S.Game_Rules := V; end if;
+         when F_Game_Rules => Ok := V in Rule_Bits; if Ok then S.Game_Rules := V; end if;
+         when F_Renamed    => Ok := V in Name_Bits; if Ok then S.Renamed := V; end if;
+         when others       =>
+            --  Slots are set one by one (a stored lineup comes back this
+            --  way); Valid_Setup checks that the seven are distinct.
+            Ok := V in Faction_Id; if Ok then S.Factions (Fld - F_Slot_0) := V; end if;
       end case;
    end Set;
 
    function Valid_Setup (S : Game_Setup; C : Caps) return Boolean is
      ((S.Map /= Map_Planet or else Has (C, Cap_Planet))
       and then (S.Map /= Map_Huge or else Has (C, Cap_Huge))
-      and then (S.Rules /= Rules_Current or else Has (C, Cap_Rules)));
+      and then (S.Rules /= Rules_Current or else Has (C, Cap_Rules))
+      and then Distinct (S.Factions)
+      and then In_Lineup (S.Factions, S.Faction));
+
+   procedure Swap (S : in out Game_Setup; At_Slot : Slot; F : Faction_Id) is
+      Old : constant Faction_Id := S.Factions (At_Slot);
+   begin
+      for J in Slot loop
+         if J /= At_Slot and then S.Factions (J) = F then
+            S.Factions (J) := Old;
+         end if;
+      end loop;
+      S.Factions (At_Slot) := F;
+      if S.Faction = Old and then not In_Lineup (S.Factions, Old) then
+         S.Faction := F;
+      end if;
+   end Swap;
+
+   function Random_Slot (Seed : Pick_Seed) return Slot is
+      use type U32;
+      H : U32 := AC.Hash.Offset_Basis;
+   begin
+      AC.Hash.Add_Int (H, Seed);
+      return Slot (H mod Lineup_Size);
+   end Random_Slot;
 
    function Hash (S : Game_Setup) return U32 is
       H : U32 := AC.Hash.Offset_Basis;

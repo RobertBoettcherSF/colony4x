@@ -46,13 +46,27 @@ the defaults, then plays) and Debug (the F9 report). The zip import is
 fixed: a saved copy from an older version asks for the zip again, and the
 menu stays locked until every file is saved.
 
-**Item 5 (this build):** the title shows a large, dark alien planet on
+**Item 5:** the title shows a large, dark alien planet on
 the right, lit from the left, in front of a drawn sky (stars, a distant
 sun, two small planets). Game Rules has Customize Rules: 18 game options
 as toggles with Standard Rules, OK and Back. They start at Standard and are
 remembered for the next game and Quick Start. Only "supply pods only at
 landing sites" acts so far (generated maps get no pods); the others are
 stored, hashed and shown in the F9 report, and act in later items.
+
+**Item 6 (this build):** Choose Your Factions, a window at the top left
+over the title: leader portraits along the top, Play Selected Faction and
+Play Random Faction, the seven factions of this game (each slot can swap in
+any of the 14), and Info, Change Name, OK and Cancel. Below it, the leader's
+portrait and quote. With your zip, the names, quote and profile come from
+your own faction `.txt` files and the portraits from your faction `.pcx`
+files, read in the page (`AC.Faction_File`); nothing is uploaded or
+committed. Without it: our own names, leaders, lines and emblems. The
+lineup, your faction and any new names are kept in the setup, Quick Start
+and the F9 report. The setup is now saved on every choice (so Customize
+Rules picks are kept even if you leave before starting), and F9 shows the
+mode and rule options on screen. Faction strengths and weaknesses are read
+and shown, and take effect in a later item.
 
 ## Your SMAC files
 
@@ -73,6 +87,10 @@ equal the built-in copy, native = wasm, and
 warnings, native = wasm. `tools/gen_builtin.py` rebuilds
 the built-in copy from `ac_check rules` output, and
 `tools/check_names.mjs` checks that no original name equals a game name.
+`SMAC_FACTIONS=/path/to/faction-txt-folder` (with `SMAC_ALPHAX`) checks that
+every faction file reads with no warnings and that its special rules equal
+the built-in numbers, native = wasm; `tools/gen_factions.py DIR ALPHAX`
+rebuilds `AC.Faction_File.Builtin` (numbers only) from those files.
 
 Optional browser check (needs `playwright-core`):
 `node tests/browser_test.mjs`. It uses a synthetic zip with made-up contents.

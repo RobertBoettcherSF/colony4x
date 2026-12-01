@@ -1,4 +1,4 @@
-// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map|mapfile FILE`,
+// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map|mapfile FILE|flow|faction FILE|factions`,
 // through the wasm build.
 // build.sh compares them byte for byte with the native output.
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ const { instance } = await WebAssembly.instantiate(readFileSync(file), {
   env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
 });
 const x = instance.exports;
-if (x.ac_ready() !== 1 || x.ac_abi_version() !== 6) { console.error("engine did not start"); process.exit(1); }
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 7) { console.error("engine did not start"); process.exit(1); }
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
@@ -53,19 +53,28 @@ if (mode === "oracle") {
     7, 0, 0, 1, 4, 0, 2, 2, 0, 5, 1, 0, 0, -9,
     0, 1, 1, 0, -9,
     3, 0, 0, 3, -1, -1, -1, -1, -9,
-    0, 1, 1, 0, -9];
+    0, 1, 1, 0, -9,
+    0, 0, 0, 0, 2, 5, 2, 0, 2, 4, 3, 9, 14, 19, 0, 0, -9,
+    0, 1, 1, 0, -9,
+    0, 1, 0, 0, -1, -1, 0, 9, -3, 3, 10, 4, 4, 5, -3, 0, 10, 3, -4, 12345, 0, -2, 1, -9,
+    0, 1, 1, 0, -9,
+    0, 1, 0, 0, -1, -1, 0, 12, 2, 4, -2, -9];
   x.ac_flow_reset(0);
   let p = 0;
   while (p + 1 < script.length) {
     const c = script[p]; x.ac_flow_reset(script[p + 1]); p += 2;
     while (p < script.length && script[p] !== -9) {
       const step = script[p], before = x.ac_flow_screen();
+      if (step === -3) { x.ac_flow_swap(script[p + 1], script[p + 2]); out.push(`X swap slot=${script[p + 1]} faction=${script[p + 2]} setup=${hex(x.ac_setup_hash())}`); p += 3; continue; }
+      if (step === -4) { x.ac_flow_seed(script[p + 1]); out.push(`X seed=${script[p + 1]}`); p += 2; continue; }
       let mask = 0; for (let i = 19; i >= 0; i--) mask = mask * 2 + (x.ac_flow_open(c, i) === 1 ? 1 : 0);
       let pick, r;
       if (step === -2) { x.ac_flow_back(); pick = -2; r = 0; } else { pick = step === -1 ? x.ac_flow_default(c) : step; r = x.ac_flow_choose(c, pick); }
       out.push(`S caps=${c} scr=${before} open=${mask} item=${pick} res=${r} next=${x.ac_flow_screen()} quick=${x.ac_flow_quick()} setup=${hex(x.ac_setup_hash())}`);
       p++;
     }
+    const g = (k) => x.ac_setup_get(k);
+    out.push(`E game_rules=${g(9)} effective=${x.ac_setup_effective_rules()} faction=${g(8)} lineup=${[10, 11, 12, 13, 14, 15, 16].map(g).join(",")} renamed=${g(17)} random=${x.ac_flow_flag(0)} info=${x.ac_flow_flag(1)} valid=${x.ac_setup_valid(7)}`);
     p++;
   }
   x.ac_new(1);
@@ -117,6 +126,25 @@ if (mode === "oracle") {
   out.push(`F result=${res} w=${x.ac_map_width()} rows=${x.ac_map_rows()} tiles=${x.ac_map_tiles()} seed=${x.ac_map_seed()} hash=${hex(h)} counts=${counts.join(",")} yields=${y} places=${x.ac_map_labels()} warnings=${x.ac_map_warn_count()} dropped=${x.ac_map_warn_dropped()}`);
   for (let i = 0; i < x.ac_map_labels(); i++) out.push(`P ${i} ${[0, 1, 2, 3, 4].map((f) => x.ac_map_label(i, f)).join(" ")}`);
   for (let i = 0; i < x.ac_map_warn_count(); i++) out.push(`W ${[0, 1, 2].map((f) => x.ac_map_warn(i, f)).join(" ")}`);
+} else if (mode === "faction" || mode === "factions") {
+  const dump = () => {
+    const found = [0, 1, 2, 3].map((p) => x.ac_faction_found(p)).join("");
+    out.push(`F found=${found} lines=${[0, 1, 2, 3].map((p) => x.ac_faction_lines(p)).join(",")} rules=${x.ac_faction_rules()} warnings=${x.ac_faction_warn_count()} dropped=${x.ac_faction_warn_dropped()} hash=${hex(x.ac_faction_hash())}`);
+    out.push("V " + [0, 1, 2, 3, 4, 5, 6, 7].map((v) => x.ac_faction_value(v)).join(" "));
+    for (let p = 0; p < 4; p++) for (let i = 0; i < x.ac_faction_lines(p); i++) out.push(`L ${p} ${i} ${x.ac_faction_line(p, i, 0)} ${x.ac_faction_line(p, i, 1)}`);
+    for (let l = 0; l < 8; l++) for (let k = 0; k < x.ac_faction_fields(l); k++) out.push(`D ${l} ${k} ${x.ac_faction_field(l, k, 0)} ${x.ac_faction_field(l, k, 1)}`);
+    for (let i = 0; i < x.ac_faction_rules(); i++) out.push(`R ${i} ${[0, 1, 2, 3, 4, 5, 6].map((w) => x.ac_faction_rule(i, w)).join(" ")}`);
+    for (let i = 0; i < x.ac_faction_warn_count(); i++) out.push(`W ${[0, 1, 2].map((f) => x.ac_faction_warn(i, f)).join(" ")}`);
+  };
+  if (mode === "factions") {
+    for (let id = 0; id < 14; id++) { if (x.ac_faction_builtin(id) !== 0) throw new Error("builtin faction refused"); out.push(`B ${id}`); dump(); }
+  } else {
+    const bytes = readFileSync(textFile);
+    const n = Math.min(bytes.length, x.ac_text_capacity());
+    new Uint8Array(x.memory.buffer, x.ac_text_buffer(), n).set(bytes.subarray(0, n));
+    x.ac_faction_parse(n);
+    dump();
+  }
 } else if (mode === "builtin" || mode === "rules") {
   if (mode === "builtin") x.ac_rules_builtin();
   else {

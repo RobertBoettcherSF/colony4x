@@ -77,9 +77,37 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #ruleList .box { flex: 0 0 auto; width: 1em; text-align: center; }
 #ruleList .tag { margin-left: auto; font-size: 10px; color: #f0c27a; }
 #ruleList .tag.dormant { color: #6d8576; }
-#factionList { display: grid; grid-template-columns: 1fr 1fr; gap: 3px; background: rgba(5,12,9,.85); border: 1px solid #2d5a3c; padding: .35rem; font-size: 11px; }
-#factionList span { padding: .15rem .3rem; color: #87a090; border: 1px solid #1d3527; }
-#factionList span.sel { color: #d9f7df; border-color: #4f8a5f; }
+/* item 6: Choose Your Factions, a window at the top left over the title */
+#facWrap { position: absolute; left: 1.2rem; top: 1rem; width: min(780px, calc(100% - 2.4rem)); max-height: calc(100% - 2rem); overflow: auto; display: flex; flex-direction: column; gap: .5rem; z-index: 8; }
+#facWin, #facInfo { background: rgba(6,14,10,.95); border: 1px solid #4f8a5f; box-shadow: 0 0 30px rgba(0,0,0,.8); font: 13px system-ui, sans-serif; }
+#facHead { font: 700 12px system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #cfe9d5; text-align: center; padding: .4rem; border-bottom: 1px solid #2d5a3c; background: #0c2016; }
+#facPortraits { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: .45rem; }
+#facPortraits button { padding: 0; border: 1px solid #23402f; background: #050a08; border-radius: 0; aspect-ratio: 109 / 90; overflow: hidden; }
+#facPortraits button.sel { border-color: #b7f0c4; box-shadow: 0 0 0 1px #b7f0c4; }
+#facPortraits img, #facPortraits canvas, #facBig img, #facBig canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+#facBody { display: grid; grid-template-columns: 12rem 1fr; gap: .5rem; padding: 0 .45rem .45rem; }
+#facModes { display: flex; flex-direction: column; gap: .4rem; }
+#facModes .mi[aria-pressed="true"], #facButtons .mi[aria-pressed="true"] { border-color: #b7f0c4; background: #1d4a31; color: #e3ffe7; }
+#facList { display: flex; flex-direction: column; gap: 3px; }
+#facList .frow { display: flex; gap: 3px; }
+#facList .frow button { flex: 1; text-align: left; font: 12.5px system-ui, sans-serif; background: #0c1d14; color: #b9dcc0; border: 1px solid #23402f; border-radius: 0; padding: .28rem .5rem; }
+#facList .frow button.sel { color: #f2fff3; border-color: #8fd3a8; background: #17402e; }
+#facList select { width: 2.2rem; font-size: 12px; padding: .1rem; border-radius: 0; color: transparent; -webkit-appearance: none; appearance: none; border: 1px solid #23402f; cursor: pointer;
+  background: #0c1d14 url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0h10L5 6z' fill='%238fd3a8'/%3E%3C/svg%3E") center / 10px 6px no-repeat; }
+#facList select:hover { border-color: #8fd3a8; }
+#facList select option { color: #e8f5ec; background: #0c1d14; }
+#facList select:focus-visible { outline: 2px solid #8fd3a8; }
+#facButtons { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; padding: .45rem; border-top: 1px solid #2d5a3c; }
+#facInfo { display: flex; gap: .8rem; padding: .6rem; align-items: flex-start; }
+#facBig { flex: 0 0 9.5rem; aspect-ratio: 136 / 120; border: 1px solid #2d5a3c; background: #050a08; overflow: hidden; }
+#facText { flex: 1; min-width: 0; }
+#facText h3 { margin: 0 0 .3rem; font: 700 13px system-ui, sans-serif; color: #cfe9d5; }
+#facQuote { font: italic 14px/1.45 Georgia, "DejaVu Serif", serif; color: #dfe7e1; white-space: pre-line; }
+#facProfile { margin: 0; padding-left: 1.1rem; font-size: 13px; color: #d4e6d9; }
+#facProfile li { margin: .1rem 0; }
+#facNote { color: #8fa597; font-size: 11.5px; margin-top: .35rem; }
+#nameDlg label { display: flex; flex-direction: column; gap: .2rem; margin: .4rem 0; }
+@media (max-width: 640px) { #facBody { grid-template-columns: 1fr; } #facModes { flex-direction: row; } #facInfo { flex-direction: column; } #facBig { width: 9.5rem; } }
 #zipBox { position: absolute; left: 1.2rem; bottom: 2.4rem; max-width: 25rem; background: rgba(8,16,12,.86); border: 1px solid #284235; border-radius: 8px; padding: .55rem .7rem; font-size: 13px; z-index: 6; }
 #zipBox .row { margin: .3rem 0; gap: .35rem; }
 #zipBox button, #zipBox .filebtn { font-size: 12.5px; padding: .3rem .55rem; }
@@ -133,10 +161,24 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <div id="titleBlock"><div class="by" data-i18n="t_by"></div><div class="name">COLONY4X</div><div class="design" data-i18n="t_design"></div></div>
   <div id="menu">
     <div id="menuHead" hidden></div>
-    <div id="factionList" hidden></div>
     <div id="ruleList" role="group" hidden></div>
     <div id="menuItems"></div>
     <button id="menuBack" class="mi" data-i18n="m_back" hidden></button>
+  </div>
+  <div id="facWrap" hidden>
+    <div id="facWin" role="dialog" aria-labelledby="facHead">
+      <div id="facHead"></div>
+      <div id="facPortraits"></div>
+      <div id="facBody">
+        <div id="facModes"></div>
+        <div id="facList"></div>
+      </div>
+      <div id="facButtons"></div>
+    </div>
+    <div id="facInfo" aria-live="polite">
+      <div id="facBig"></div>
+      <div id="facText"><h3 id="facTitle"></h3><div id="facQuote"></div><ul id="facProfile" hidden></ul><div id="facNote"></div></div>
+    </div>
   </div>
   <div id="planetfall" hidden>
     <div class="box" role="dialog" aria-labelledby="pfHead">
@@ -209,6 +251,17 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <div class="row">
     <button id="reportGo" class="main" data-i18n="download_report"></button>
     <button id="reportCancel" data-i18n="cancel"></button>
+  </div>
+</dialog>
+
+<dialog id="nameDlg">
+  <h3 data-i18n="name_title"></h3>
+  <label><span data-i18n="name_leader"></span> <input id="nameLeader" type="text" maxlength="40"></label>
+  <label><span data-i18n="name_faction"></span> <input id="nameFaction" type="text" maxlength="48"></label>
+  <div class="row">
+    <button id="nameSave" class="main" data-i18n="name_save"></button>
+    <button id="nameReset" data-i18n="name_reset"></button>
+    <button id="nameCancel" data-i18n="cancel"></button>
   </div>
 </dialog>
 
@@ -489,7 +542,55 @@ const L6 = {
     rules_custom: "règles personnalisées", opts_std: "options standard", opts_n: "{a} options actives", opts: "Options",
     item1_note: "Étape 5 : personnaliser les règles (18 options, gardées pour la partie suivante), et la planète et le ciel du titre. Factions et unités à l'étape suivante." },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k]);
+// Item 6 words (our own UI text): Choose Your Factions, Change Name, the
+// faction profile in original-name mode.
+const L7 = {
+  en: { h_factions: "Choose your factions", fac_selected: "Play selected faction", fac_random: "Play random faction", fac_info: "Info", fac_name: "Change name",
+    fac_ok: "OK", fac_cancel: "Cancel", fac_swap: "Swap in another faction", fac_random_pick: "A random faction of these seven", fac_profile: "Profile", fac_leader: "Leader: {a}",
+    fac_later: "Faction strengths and weaknesses take effect in a later item.", fac_from_file: "From your file {a}.",
+    name_title: "Change name", name_leader: "Leader", name_faction: "Faction", name_save: "Save", name_reset: "Original names", pf_4: "Your leader: {a}.",
+    ef_0: "Economy", ef_1: "Efficiency", ef_2: "Support", ef_3: "Talent", ef_4: "Morale", ef_5: "Police", ef_6: "Growth", ef_7: "Harmony", ef_8: "Spycraft", ef_9: "Industry", ef_10: "Research",
+    rw_0: "Special rule {a}", rw_1n: "{a} free techs at the start", rw_1: "Starts with {a}", rw_2: "Morale {a}", rw_3: "Psi combat {a}%", rw_4: "A free {a} in every base",
+    rw_5: "+{a} research per base", rw_6: "One more discontent citizen per {a}", rw_7: "One more gifted citizen per {a}", rw_8: "{a} extra energy at the start",
+    rw_9: "Interest on energy reserves", rw_10: "Trade income +{a}", rw_11: "Base size limit {a}", rw_12: "Rush cost {a}%", rw_13: "An extra {a} at the start",
+    rw_14: "Research cost {a}%", rw_15: "Learns any tech known to {a} others", rw_16: "Cheaper raising and lowering of land", rw_17: "{a} {b}", rw_18: "Half the {a} penalties",
+    rw_19: "No {a} penalties", rw_20: "No penalties from one social choice", rw_21: "A penalty on one social choice", rw_22: "+{a} food from native growth",
+    rw_23: "+{a} minerals from native growth", rw_24: "+{a} energy from native growth", rw_25: "An extra contact channel", rw_26: "Hard to take over by force of mind",
+    rw_27: "Zeal: +25% attack", rw_28: "Council votes ×{a}", rw_29: "No prototype cost", rw_30: "A sea faction", rw_31: "Not human: an alien faction",
+    rw_32: "A free {a} in every base", rw_33: "Rival bases may defect ({a})", rw_34: "Fewer discontent citizens", rw_35: "Native life keeps order",
+    rw_36: "A free unit ability (#{a})", rw_37: "Spy actions cost {a}%", rw_38: "Defence {a}%", rw_39: "Attack {a}%", rw_40: "Learns any tech known to {a} others",
+    rw_41: "Takes a tech when it captures a base",
+    item1_note: "Item 6: Choose Your Factions (seven factions, swap in any of the 14, Play Selected or Random, Info, Change Name). Landing with your first units comes in the next item." },
+  de: { h_factions: "Fraktionen wählen", fac_selected: "Gewählte Fraktion spielen", fac_random: "Zufällige Fraktion spielen", fac_info: "Info", fac_name: "Namen ändern",
+    fac_ok: "OK", fac_cancel: "Abbrechen", fac_swap: "Andere Fraktion einsetzen", fac_random_pick: "Eine zufällige dieser sieben Fraktionen", fac_profile: "Profil", fac_leader: "Anführer: {a}",
+    fac_later: "Stärken und Schwächen der Fraktionen wirken in einem späteren Punkt.", fac_from_file: "Aus deiner Datei {a}.",
+    name_title: "Namen ändern", name_leader: "Anführer", name_faction: "Fraktion", name_save: "Speichern", name_reset: "Ursprüngliche Namen", pf_4: "Dein Anführer: {a}.",
+    ef_0: "Wirtschaft", ef_1: "Effizienz", ef_2: "Unterstützung", ef_3: "Talent", ef_4: "Moral", ef_5: "Polizei", ef_6: "Wachstum", ef_7: "Einklang", ef_8: "Spionage", ef_9: "Industrie", ef_10: "Forschung",
+    rw_0: "Sonderregel {a}", rw_1n: "{a} freie Techniken zu Beginn", rw_1: "Beginnt mit {a}", rw_2: "Moral {a}", rw_3: "Psi-Kampf {a} %", rw_4: "Gratis {a} in jeder Basis",
+    rw_5: "+{a} Forschung je Basis", rw_6: "Ein unzufriedener Bürger mehr je {a}", rw_7: "Ein begabter Bürger mehr je {a}", rw_8: "{a} Energie extra zu Beginn",
+    rw_9: "Zinsen auf Energiereserven", rw_10: "Handelseinkommen +{a}", rw_11: "Basisgrößen-Grenze {a}", rw_12: "Eilkosten {a} %", rw_13: "Ein zusätzlicher {a} zu Beginn",
+    rw_14: "Forschungskosten {a} %", rw_15: "Lernt jede Technik, die {a} andere kennen", rw_16: "Billigeres Heben und Senken von Land", rw_17: "{a} {b}", rw_18: "Halbe {a}-Nachteile",
+    rw_19: "Keine {a}-Nachteile", rw_20: "Keine Nachteile durch eine Gesellschaftswahl", rw_21: "Ein Nachteil bei einer Gesellschaftswahl", rw_22: "+{a} Nahrung aus einheimischem Bewuchs",
+    rw_23: "+{a} Mineralien aus einheimischem Bewuchs", rw_24: "+{a} Energie aus einheimischem Bewuchs", rw_25: "Ein zusätzlicher Kontaktkanal", rw_26: "Schwer durch Geisteskraft zu übernehmen",
+    rw_27: "Eifer: +25 % Angriff", rw_28: "Ratsstimmen ×{a}", rw_29: "Keine Prototypkosten", rw_30: "Eine Meeresfraktion", rw_31: "Nicht menschlich: eine Alien-Fraktion",
+    rw_32: "Gratis {a} in jeder Basis", rw_33: "Rivalenbasen können überlaufen ({a})", rw_34: "Weniger unzufriedene Bürger", rw_35: "Einheimisches Leben hält Ordnung",
+    rw_36: "Eine freie Einheitenfähigkeit (#{a})", rw_37: "Spionage kostet {a} %", rw_38: "Verteidigung {a} %", rw_39: "Angriff {a} %", rw_40: "Lernt jede Technik, die {a} andere kennen",
+    rw_41: "Erbeutet eine Technik beim Erobern einer Basis",
+    item1_note: "Punkt 6: Fraktionen wählen (sieben Fraktionen, jede der 14 einsetzbar, gewählte oder zufällige, Info, Namen ändern). Die Landung mit den ersten Einheiten folgt im nächsten Punkt." },
+  es: { h_factions: "Elige tus facciones", fac_selected: "Jugar la facción elegida", fac_random: "Jugar una facción al azar", fac_info: "Info", fac_name: "Cambiar nombre",
+    fac_ok: "Aceptar", fac_cancel: "Cancelar", fac_swap: "Cambiar por otra facción", fac_random_pick: "Una facción al azar de estas siete", fac_profile: "Perfil", fac_leader: "Líder: {a}",
+    fac_later: "Las fuerzas y debilidades de las facciones actúan en un punto posterior.", fac_from_file: "De tu archivo {a}.",
+    name_title: "Cambiar nombre", name_leader: "Líder", name_faction: "Facción", name_save: "Guardar", name_reset: "Nombres originales", pf_4: "Tu líder: {a}.",
+    ef_0: "Economía", ef_1: "Eficiencia", ef_2: "Apoyo", ef_3: "Talento", ef_4: "Moral", ef_5: "Policía", ef_6: "Crecimiento", ef_7: "Armonía", ef_8: "Espionaje", ef_9: "Industria", ef_10: "Investigación",
+    item1_note: "Punto 6: elige tus facciones (siete facciones, cualquiera de las 14, elegida o al azar, Info, cambiar nombre). El aterrizaje con las primeras unidades llega en el siguiente punto." },
+  fr: { h_factions: "Choisir ses factions", fac_selected: "Jouer la faction choisie", fac_random: "Jouer une faction au hasard", fac_info: "Info", fac_name: "Changer le nom",
+    fac_ok: "OK", fac_cancel: "Annuler", fac_swap: "Remplacer par une autre faction", fac_random_pick: "Une faction au hasard parmi ces sept", fac_profile: "Profil", fac_leader: "Chef : {a}",
+    fac_later: "Les forces et faiblesses des factions agiront dans une étape ultérieure.", fac_from_file: "D'après votre fichier {a}.",
+    name_title: "Changer le nom", name_leader: "Chef", name_faction: "Faction", name_save: "Enregistrer", name_reset: "Noms d'origine", pf_4: "Votre chef : {a}.",
+    ef_0: "Économie", ef_1: "Efficacité", ef_2: "Soutien", ef_3: "Talent", ef_4: "Moral", ef_5: "Police", ef_6: "Croissance", ef_7: "Harmonie", ef_8: "Espionnage", ef_9: "Industrie", ef_10: "Recherche",
+    item1_note: "Étape 6 : choisir ses factions (sept factions, n'importe laquelle des 14, choisie ou au hasard, Info, changer le nom). L'atterrissage avec les premières unités arrive à l'étape suivante." },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -581,7 +682,7 @@ function refresh() {
   if (!ada) return;
   document.getElementById("turn").textContent = ada.ac_turn();
   document.getElementById("year").textContent = t("my", { a: ada.ac_year() });
-  document.getElementById("setupInfo").textContent = setupInfo ? mapWords(setupInfo) + " · " + diffName(setupInfo.difficulty) + " · " + rulesWords(setupInfo) + ", " + optsWords(setupInfo) + " · " + factionName(setupInfo.faction) : "–";
+  document.getElementById("setupInfo").textContent = setupInfo ? mapWords(setupInfo) + " · " + diffName(setupInfo.difficulty) + " · " + rulesWords(setupInfo) + ", " + optsWords(setupInfo) + " · " + displayFaction(setupInfo.faction) : "–";
   document.getElementById("seed").textContent = seed;
   document.getElementById("hash").textContent = hex(ada.ac_hash());
   document.getElementById("actions").textContent = ada.ac_log_count();
@@ -614,7 +715,9 @@ function show(which) {
 // ---------- start flow (item 4): screens and choices come from AC.Setup (Ada) ----------
 const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11, CUSTOM_RULES: 12 };
 const SCR_HEAD = [null, "h_map", "h_size", "h_ocean", "h_erosion", "h_life", "h_clouds", "h_diff", "h_rules", "h_factions", null, null, "h_custom_rules"];
-const SETUP_FIELDS = ["map", "size", "ocean", "erosion", "life", "clouds", "difficulty", "rules", "faction", "game_rules"];
+const SETUP_FIELDS = ["map", "size", "ocean", "erosion", "life", "clouds", "difficulty", "rules", "faction", "game_rules",
+  "slot_0", "slot_1", "slot_2", "slot_3", "slot_4", "slot_5", "slot_6", "renamed"];
+const FAC = { OK: 0, CANCEL: 1, SELECTED: 2, RANDOM: 3, INFO: 4, NAME: 5, SLOT0: 6 };
 // Game rule options (item 5), bit = AC.Setup rule id. Only the live ones
 // change the game today; the rest are stored, hashed and reported.
 const RULE_KEYS = ["win_transcend", "win_conquest", "win_diplomatic", "win_economic", "win_cooperative", "do_or_die", "look_first", "tech_slow", "spoils",
@@ -663,18 +766,20 @@ async function zipReady() {
     } catch (err) { hlog("names", "rules names: " + err); }
     ada.ac_rules_builtin();
   }
-  // Faction names: the first field of each faction file's own section.
-  for (const key of names.rows[13] || []) {
-    let nm = "";
+  // Faction files (item 6): each key's own .txt, read by AC.Faction_File:
+  // names, ideology, leader, quote and profile, kept only in this page.
+  names.facFiles = []; names.keys = (names.rows[13] || []).slice();
+  for (const key of names.keys) {
+    let info = null;
     const fe = key && zipIndex.find((x) => x.key === key.toLowerCase() + ".txt");
     if (fe) {
-      try {
-        const lines = cp1252.decode(await readEntry(await sourceFor(fe), fe)).split(/\r?\n/), at = lines.findIndex((l) => l.trim().toUpperCase() === "#" + key.toUpperCase());
-        for (let k = at + 1; at >= 0 && k < lines.length; k++) { const l = lines[k].trim(); if (l && !l.startsWith(";")) { nm = l.split(",")[0].trim(); break; } }
-      } catch (err) { hlog("names", fe.key + ": " + err); }
+      try { info = readFactionFile(await readEntry(await sourceFor(fe), fe), fe.key); }
+      catch (err) { hlog("names", fe.key + ": " + err); }
     }
-    names.factions.push(nm || (key ? titleCase(key) : ""));
+    names.facFiles.push(info);
+    names.factions.push((info && info.formal) || (key ? titleCase(key) : ""));
   }
+  portraits = {};
   smacNames = names;
   // Customize Rules labels from your own script.txt, if it has them.
   scriptRuleLabels = null;
@@ -711,6 +816,223 @@ function sizeName(i) {
 }
 function diffName(i) { return curMode() === "ac" && smacNames && smacNames.diff[i] ? smacNames.diff[i] : ORIGINAL_DIFF[i]; }
 function factionName(i) { return curMode() === "ac" && smacNames && smacNames.factions[i] ? smacNames.factions[i] : ORIGINAL.factions[i]; }
+// ---------- factions (item 6) ----------
+// One faction file through AC.Faction_File: the words are cut from the
+// bytes at the offsets the Ada reader returns.
+function readFactionFile(d, file) {
+  const n = Math.min(d.length, ada.ac_text_capacity());
+  new Uint8Array(ada.memory.buffer, ada.ac_text_buffer(), n).set(d.subarray(0, n));
+  const warn = ada.ac_faction_parse(n), txt = d.subarray(0, n);
+  // The game's files are Windows-1252; a copy saved as UTF-8 is read as UTF-8.
+  let dec = cp1252;
+  if (txt.some((b) => b > 127)) { try { new TextDecoder("utf-8", { fatal: true }).decode(txt); dec = new TextDecoder("utf-8"); } catch (e) { dec = cp1252; } }
+  const cut = (off, len) => (len > 0 && off + len <= txt.length ? dec.decode(txt.subarray(off, off + len)) : "");
+  const field = (l, k) => (k < ada.ac_faction_fields(l) ? cut(ada.ac_faction_field(l, k, 0), ada.ac_faction_field(l, k, 1)) : "");
+  const lines = (p) => Array.from({ length: ada.ac_faction_lines(p) }, (_, i) => cut(ada.ac_faction_line(p, i, 0), ada.ac_faction_line(p, i, 1)));
+  const rules = Array.from({ length: ada.ac_faction_rules() }, (_, i) => ({ code: ada.ac_faction_rule(i, 0), param: ada.ac_faction_rule(i, 1), effect: ada.ac_faction_rule(i, 2),
+    delta: ada.ac_faction_rule(i, 3), ref: ada.ac_faction_rule(i, 4), text: cut(ada.ac_faction_rule(i, 5), ada.ac_faction_rule(i, 6)) }));
+  const warnings = Array.from({ length: warn }, (_, i) => ({ code: ada.ac_faction_warn(i, 0), line: ada.ac_faction_warn(i, 1), field: ada.ac_faction_warn(i, 2) }));
+  const data1 = lines(2), leaderLine = data1.find((l) => /^\^?\s*LEADER\s*:/i.test(l));
+  const leaderFull = leaderLine ? leaderLine.replace(/^\^?\s*LEADER\s*:\s*/i, "").replace(/[{}]/g, "").trim() : "";
+  return { file, formal: field(0, 0), desc: field(0, 1), noun: field(0, 2), leader: field(0, 5), title: field(6, 0), leaderFull,
+    blurb: lines(1), data1, data2: lines(3), rules, warnings, values: [0, 1, 2, 3, 4, 5, 6, 7].map((v) => ada.ac_faction_value(v)), hash: hex(ada.ac_faction_hash()) };
+}
+function builtinFaction(i) {
+  if (ada.ac_faction_builtin(i) !== 0) return { rules: [] };
+  return { rules: Array.from({ length: ada.ac_faction_rules() }, (_, k) => ({ code: ada.ac_faction_rule(k, 0), param: ada.ac_faction_rule(k, 1), effect: ada.ac_faction_rule(k, 2),
+    delta: ada.ac_faction_rule(k, 3), ref: ada.ac_faction_rule(k, 4), text: "" })) };
+}
+const facFile = (i) => (curMode() === "ac" && smacNames && smacNames.facFiles ? smacNames.facFiles[i] || null : null);
+let facNames = {};
+try { facNames = JSON.parse(localStorage.getItem("ac.facnames") || "{}") || {}; } catch (e) { facNames = {}; }
+function customNames(i) { return ada && ((ada.ac_setup_get(17) >> i) & 1) === 1 && facNames[i] ? facNames[i] : null; }
+function displayFaction(i) { const c = customNames(i); return (c && c.faction) || factionName(i); }
+function leaderName(i) {
+  const f = facFile(i);
+  if (f && (f.leaderFull || f.leader)) {
+    const name = f.leaderFull || f.leader;
+    return (f.title && !name.toLowerCase().startsWith(f.title.toLowerCase() + " ") ? f.title + " " + name : name).trim();
+  }
+  return ORIGINAL_FAC[i].leader;
+}
+function displayLeader(i) { const c = customNames(i); return (c && c.leader) || leaderName(i); }
+function factionDesc(i) { const f = facFile(i); return f ? f.desc : curMode() === "ac" ? "" : ORIGINAL_FAC[i].desc; }
+function factionTitle(i) { const d = factionDesc(i); return displayFaction(i) + (d ? " (" + d + ")" : ""); }
+const signed = (n) => (n > 0 ? "+" + n : String(n));
+// One special rule in our own words (original-name mode, or a file without
+// a profile).
+function ruleWords(r) {
+  const c = r.code, p = r.param;
+  switch (c) {
+    case 1: return r.ref >= 0 ? t("rw_1", { a: ORIGINAL.technology[r.ref] || "#" + r.ref }) : p >= 0 ? t("rw_1n", { a: p }) : t("rw_1", { a: r.text || "?" });
+    case 2: return t("rw_2", { a: signed(p) });
+    case 4: case 32: return t("rw_" + c, { a: ORIGINAL.facilities[p - 1] || "#" + p });
+    case 11: return t("rw_11", { a: signed(p) });
+    case 13: return t("rw_13", { a: ORIGINAL.units[p] || "#" + p });
+    case 17: return t("rw_17", { a: signed(r.delta), b: t("ef_" + r.effect) });
+    case 18: case 19: return t("rw_" + c, { a: r.effect >= 0 ? t("ef_" + r.effect) : r.text });
+    case 33: return t("rw_33", { a: p + "%" });
+    case 0: return t("rw_0", { a: r.text || "?" });
+    default: return t("rw_" + c, { a: p });
+  }
+}
+function facProfile(i) {
+  const f = facFile(i);
+  const clean = (l) => l.replace(/^\^/, "").replace(/[{}]/g, "").trim();
+  if (f && f.data1.length + f.data2.length > 0) return f.data1.concat(f.data2).map(clean).filter(Boolean);
+  const rules = f && f.rules.length ? f.rules : builtinFaction(i).rules;
+  return [t("fac_leader", { a: displayLeader(i) })].concat(rules.map(ruleWords));
+}
+function facQuote(i) {
+  const f = facFile(i);
+  if (f && f.blurb.length) {
+    let out = "";
+    for (const l of f.blurb) { if (l.startsWith("^")) out += "\n" + l.slice(1).trim(); else out += (out && !out.endsWith("\n") ? " " : "") + l.trim(); }
+    return out.trim();
+  }
+  return ORIGINAL_FAC[i].quote + "\n— " + displayLeader(i);
+}
+// Leader portraits from your own faction art (<key>.pcx): the atlas has
+// the portraits in a band below the base pictures; rows that are mostly
+// picture (not the transparent colour or the caption colours) are found,
+// not assumed. The small council portrait goes into the top row, the
+// diplomacy portrait into the info box. Without a portrait: our emblem.
+let portraits = {};
+const PORTRAIT_SMALL = [80, 189], PORTRAIT_BIG = [295, 431], PORTRAIT_BAND = [450, 640];
+function portraitRuns(img, x0, x1) {
+  const runs = [], w = x1 - x0, d = img.data;
+  let start = -1;
+  for (let y = PORTRAIT_BAND[0]; y <= PORTRAIT_BAND[1]; y++) {
+    let n = 0;
+    if (y < PORTRAIT_BAND[1] && y < img.height) for (let x = x0; x < x1; x++) {
+      const o = (y * img.width + x) * 4, r = d[o], g = d[o + 1], b = d[o + 2];
+      if (d[o + 3] !== 0 && !(r === 255 && g === 0 && b === 255) && !(r === 0 && g === 255 && (b === 255 || b === 0))) n++;
+    }
+    const on = n / w >= 0.55;
+    if (on && start < 0) start = y;
+    else if (!on && start >= 0) { if (y - start >= 20) runs.push([start, y]); start = -1; }
+  }
+  return runs;
+}
+async function loadPortraits(i) {
+  if (portraits[i] !== undefined) return portraits[i];
+  portraits[i] = null;
+  const key = smacNames && smacNames.keys && smacNames.keys[i], e = key && zipIndex && zipIndex.find((x) => x.key === key.toLowerCase() + ".pcx");
+  if (!e) return null;
+  try {
+    const cv = decodePcx(await readEntry(await sourceFor(e), e));
+    if (cv.width < PORTRAIT_BIG[1] || cv.height < PORTRAIT_BAND[1]) throw new Error("smaller than expected (" + cv.width + "x" + cv.height + ")");
+    const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
+    const crop = ([x0, x1]) => { const r = portraitRuns(img, x0, x1)[0]; if (!r) return null; const c = document.createElement("canvas"); c.width = x1 - x0; c.height = r[1] - r[0]; c.getContext("2d").drawImage(cv, x0, r[0], c.width, c.height, 0, 0, c.width, c.height); return c.toDataURL(); };
+    const big = crop(PORTRAIT_BIG), small = crop(PORTRAIT_SMALL) || big;
+    portraits[i] = big || small ? { big: big || small, small, file: e.key } : null;
+    hlog("art", e.key + (portraits[i] ? " portraits found" : " no portrait rows found"));
+  } catch (err) { hlog("art", e.key + ": " + err); errors.push({ kind: "art", file: e.key, line: 0, detail: String(err) }); }
+  if (ada && ada.ac_flow_screen() === SCR.FACTIONS) renderFactions();
+  return portraits[i];
+}
+// Our own emblem: a diamond in the faction's colour with its initials.
+function emblem(i, w, h) {
+  const c = document.createElement("canvas"); c.width = w; c.height = h;
+  const g = c.getContext("2d"), col = ORIGINAL_FAC[i].color;
+  g.fillStyle = "#06100b"; g.fillRect(0, 0, w, h);
+  const cx = w / 2, cy = h / 2, r = Math.min(w, h) * 0.38;
+  g.fillStyle = col; g.globalAlpha = 0.85; g.beginPath(); g.moveTo(cx, cy - r); g.lineTo(cx + r, cy); g.lineTo(cx, cy + r); g.lineTo(cx - r, cy); g.closePath(); g.fill();
+  g.globalAlpha = 1; g.strokeStyle = "#e8f5ec"; g.lineWidth = 1.5; g.stroke();
+  const ini = displayFaction(i).split(/\s+/).filter((x) => x && /[A-Za-zÀ-ÿ]/.test(x[0]) && !/^(of|the|der|die|das|de|la|le|el)$/i.test(x)).slice(0, 2).map((x) => x[0].toUpperCase()).join("");
+  g.fillStyle = "#04100a"; g.font = "700 " + Math.round(r * 0.62) + "px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(ini, cx, cy + 1);
+  c.dataset.emblem = String(i);
+  return c;
+}
+function portraitEl(i, big) {
+  const p = curMode() === "ac" ? portraits[i] : null;
+  if (p && (big ? p.big : p.small)) { const im = document.createElement("img"); im.src = big ? p.big : p.small; im.alt = displayLeader(i); im.dataset.portrait = String(i); return im; }
+  if (curMode() === "ac" && portraits[i] === undefined && zipIndex) loadPortraits(i);
+  return emblem(i, big ? 136 : 109, big ? 120 : 90);
+}
+const lineupNow = () => [0, 1, 2, 3, 4, 5, 6].map((k) => ada.ac_setup_get(10 + k));
+function facButton(label, item, pressed) {
+  const b = document.createElement("button"); b.className = "mi"; b.textContent = label; b.dataset.item = String(item);
+  if (pressed !== undefined) b.setAttribute("aria-pressed", String(pressed));
+  b.onclick = () => choose(item, "click"); return b;
+}
+function renderFactions() {
+  if (!ada || ada.ac_flow_screen() !== SCR.FACTIONS) return;
+  const lu = lineupNow(), cur = ada.ac_setup_get(8), rnd = ada.ac_flow_flag(0) === 1, info = ada.ac_flow_flag(1) === 1;
+  document.getElementById("facHead").textContent = t("h_factions");
+  const pr = document.getElementById("facPortraits"); pr.innerHTML = "";
+  lu.forEach((f, k) => {
+    const b = document.createElement("button"); b.dataset.item = String(FAC.SLOT0 + k); b.title = factionTitle(f); b.setAttribute("aria-label", factionTitle(f));
+    if (f === cur && !rnd) b.className = "sel";
+    b.appendChild(portraitEl(f, false)); b.onclick = () => choose(FAC.SLOT0 + k, "click"); pr.appendChild(b);
+  });
+  const md = document.getElementById("facModes"); md.innerHTML = "";
+  md.append(facButton(t("fac_selected"), FAC.SELECTED, !rnd), facButton(t("fac_random"), FAC.RANDOM, rnd));
+  const ls = document.getElementById("facList"); ls.innerHTML = "";
+  lu.forEach((f, k) => {
+    const row = document.createElement("div"); row.className = "frow";
+    const b = document.createElement("button"); b.dataset.item = String(FAC.SLOT0 + k); b.textContent = factionTitle(f);
+    if (f === cur && !rnd) b.className = "sel";
+    b.onclick = () => choose(FAC.SLOT0 + k, "click");
+    const sel = document.createElement("select"); sel.dataset.slot = String(k); sel.title = t("fac_swap"); sel.setAttribute("aria-label", t("fac_swap") + ": " + displayFaction(f));
+    for (let i = 0; i < 14; i++) { const o = document.createElement("option"); o.value = String(i); o.textContent = displayFaction(i); if (i === f) o.selected = true; sel.appendChild(o); }
+    sel.onchange = () => swapFaction(k, +sel.value, "click");
+    row.append(b, sel); ls.appendChild(row);
+  });
+  const bt = document.getElementById("facButtons"); bt.innerHTML = "";
+  bt.append(facButton(t("fac_info"), FAC.INFO, info), facButton(t("fac_name"), FAC.NAME), facButton(t("fac_ok"), FAC.OK), facButton(t("fac_cancel"), FAC.CANCEL));
+  bt.querySelector('[data-item="0"]').classList.add("cur");
+  const big = document.getElementById("facBig"); big.innerHTML = "";
+  big.appendChild(rnd ? emblemRandom() : portraitEl(cur, true));
+  document.getElementById("facTitle").textContent = rnd ? t("fac_random_pick") : factionTitle(cur) + " · " + displayLeader(cur);
+  const q = document.getElementById("facQuote"), pl = document.getElementById("facProfile"), note = document.getElementById("facNote");
+  q.hidden = info; pl.hidden = !info; pl.innerHTML = ""; note.textContent = "";
+  if (rnd) { q.hidden = false; pl.hidden = true; q.textContent = ""; return; }
+  if (info) {
+    for (const line of facProfile(cur)) { const li = document.createElement("li"); li.textContent = line; pl.appendChild(li); }
+    const f = facFile(cur); note.textContent = (f ? t("fac_from_file", { a: f.file }) + " " : "") + t("fac_later");
+  } else q.textContent = facQuote(cur);
+}
+function emblemRandom() {
+  const c = document.createElement("canvas"); c.width = 136; c.height = 120; const g = c.getContext("2d");
+  g.fillStyle = "#06100b"; g.fillRect(0, 0, 136, 120); g.fillStyle = "#8fd3a8"; g.font = "700 64px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", 68, 62);
+  return c;
+}
+function swapFaction(slot, f, who) {
+  if (!ada || entering) return;
+  const r = ada.ac_flow_swap(slot, f);
+  hlog("flow", who + " swap slot " + slot + " faction " + f + " result " + r + " lineup " + lineupNow().join(",") + " faction " + ada.ac_setup_get(8));
+  saveSetup("swap"); renderFlow();
+}
+const nameDlg = document.getElementById("nameDlg");
+function openNames() {
+  const f = ada.ac_setup_get(8);
+  document.getElementById("nameLeader").value = displayLeader(f); document.getElementById("nameFaction").value = displayFaction(f);
+  nameDlg.dataset.faction = String(f);
+  if (nameDlg.showModal) nameDlg.showModal(); else nameDlg.setAttribute("open", "");
+  document.getElementById("nameLeader").focus();
+}
+function closeNames() { if (nameDlg.close) nameDlg.close(); else nameDlg.removeAttribute("open"); }
+function setNames(f, names) {
+  const bits = ada.ac_setup_get(17);
+  if (names) { facNames[f] = names; ada.ac_setup_set(17, bits | (1 << f)); } else { delete facNames[f]; ada.ac_setup_set(17, bits & ~(1 << f)); }
+  localStorage.setItem("ac.facnames", JSON.stringify(facNames));
+  hlog("flow", "names faction " + f + (names ? " renamed" : " back to the original names"));
+  saveSetup("names"); renderFlow();
+}
+document.getElementById("nameSave").onclick = () => {
+  const f = +nameDlg.dataset.faction, leader = document.getElementById("nameLeader").value.trim(), faction = document.getElementById("nameFaction").value.trim();
+  closeNames();
+  if (leader === leaderName(f) && faction === factionName(f)) setNames(f, null);
+  else setNames(f, { leader: leader || leaderName(f), faction: faction || factionName(f) });
+};
+document.getElementById("nameReset").onclick = () => { closeNames(); setNames(+nameDlg.dataset.faction, null); };
+document.getElementById("nameCancel").onclick = closeNames;
+function saveSetup(why) {
+  if (!ada) return;
+  const st = readSetup(); localStorage.setItem("ac.setup", JSON.stringify(st));
+  hlog("setup", "saved (" + why + ") " + SETUP_FIELDS.map((f) => st[f]).join(","));
+}
 function itemLabel(scr, i) {
   switch (scr) {
     case SCR.TITLE: return t(["m_start", "m_quick", "m_scenario", "m_load", "m_multi", "m_credits", "m_exit"][i]);
@@ -719,7 +1041,7 @@ function itemLabel(scr, i) {
     case SCR.OCEAN: return t("oc_" + i); case SCR.EROSION: return t("er_" + i); case SCR.LIFE: return t("lf_" + i); case SCR.CLOUDS: return t("cl_" + i);
     case SCR.DIFF: return diffName(i);
     case SCR.RULES: return t("r_" + i);
-    case SCR.FACTIONS: return t("f_continue", { a: factionName(ada.ac_setup_get(8)) });
+    case SCR.FACTIONS: return t("f_continue", { a: displayFaction(ada.ac_setup_get(8)) });
     case SCR.PLANETFALL: return t("pf_ok");
     case SCR.CUSTOM_RULES: return i === ada.ac_rules_option_count() ? t("ro_standard") : t("ro_ok");
   }
@@ -737,21 +1059,17 @@ function renderFlow() {
   show("title");
   document.getElementById("zipBox").hidden = scr !== SCR.TITLE;
   const head = document.getElementById("menuHead"); head.hidden = !SCR_HEAD[scr]; head.textContent = SCR_HEAD[scr] ? t(SCR_HEAD[scr]) : "";
-  const fl = document.getElementById("factionList"); fl.hidden = scr !== SCR.FACTIONS; fl.innerHTML = "";
-  if (scr === SCR.FACTIONS) {
-    const cur = ada.ac_setup_get(8);
-    for (let i = 0; i < 14; i++) { const sp = document.createElement("span"); sp.textContent = factionName(i); if (i === cur) sp.className = "sel"; sp.setAttribute("aria-disabled", "true"); fl.appendChild(sp); }
-    const note = document.createElement("span"); note.textContent = t("f_later"); note.style.gridColumn = "1 / -1"; fl.appendChild(note);
-  }
+  document.getElementById("facWrap").hidden = scr !== SCR.FACTIONS;
+  if (scr === SCR.FACTIONS) renderFactions();
   const rl = document.getElementById("ruleList"); rl.hidden = scr !== SCR.CUSTOM_RULES; rl.innerHTML = "";
   document.getElementById("menu").classList.toggle("wide", scr === SCR.CUSTOM_RULES);
   const box = document.getElementById("menuItems"); box.innerHTML = "";
   const pf = document.getElementById("planetfall"); pf.hidden = scr !== SCR.PLANETFALL;
-  document.getElementById("menu").hidden = scr === SCR.PLANETFALL;
+  document.getElementById("menu").hidden = scr === SCR.PLANETFALL || scr === SCR.FACTIONS;
   const def = ada.ac_flow_default(caps);
   if (scr === SCR.PLANETFALL) {
     const st = readSetup(), el = document.getElementById("pfText"); el.innerHTML = "";
-    for (const line of [t("pf_1", { a: factionName(st.faction) }), t("pf_2", { a: mapWords(st), b: diffName(st.difficulty) }), t("pf_3", { a: rulesWords(st) + ", " + optsWords(st) })]) { const p = document.createElement("p"); p.textContent = line; el.appendChild(p); }
+    for (const line of [t("pf_1", { a: displayFaction(st.faction) }), t("pf_4", { a: displayLeader(st.faction) }), t("pf_2", { a: mapWords(st), b: diffName(st.difficulty) }), t("pf_3", { a: rulesWords(st) + ", " + optsWords(st) })]) { const p = document.createElement("p"); p.textContent = line; el.appendChild(p); }
     document.getElementById("pfOk").disabled = entering;
   } else {
     const bits = ada.ac_setup_get(9), nOpts = ada.ac_rules_option_count();
@@ -826,10 +1144,13 @@ async function choose(i, who) {
   const scr = ada.ac_flow_screen(), caps = flowCaps();
   if (scr === SCR.TITLE && (i === 0 || i === 1) && importing) return;
   if (!ada.ac_flow_open(caps, i) && scr !== SCR.PLANETFALL) return;
+  if (scr === SCR.FACTIONS && i === FAC.NAME) { hlog("flow", who + " screen " + scr + " item " + i + " (change name)"); openNames(); return; }
+  if (scr === SCR.FACTIONS && i === FAC.OK) { const seed = (crypto.getRandomValues(new Uint32Array(1))[0] & 0x3fffffff); ada.ac_flow_seed(seed); }
   const r = ada.ac_flow_choose(caps, i), quick = ada.ac_flow_quick();
   hlog("flow", who + " screen " + scr + " item " + i + " result " + r + " next " + ada.ac_flow_screen() + (quick ? " quick" : ""));
   if (r === 3) { setAuto(false); location.href = new URL("../", location.href).href; return; }
   if (ada.ac_flow_screen() === SCR.GAME) { await startPlay(quick); return; }
+  if (scr !== SCR.TITLE || ada.ac_flow_screen() !== SCR.TITLE) saveSetup("choose");
   renderFlow();
 }
 function back() {
@@ -839,13 +1160,16 @@ function back() {
 }
 document.getElementById("menuBack").onclick = back;
 document.getElementById("pfOk").onclick = () => choose(0, "click");
-document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !dlg.open) back(); });
+document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !dlg.open && !nameDlg.open) back(); });
 // Quick Start repeats the last setup; the first time: the defaults from AC.Setup.
 function restoreSetup() {
   ada.ac_flow_reset(0);
   try {
     const st = JSON.parse(localStorage.getItem("ac.setup") || "null");
-    if (st) { let bad = false; SETUP_FIELDS.forEach((f, k) => { if (Number.isInteger(st[f]) && ada.ac_setup_set(k, st[f]) !== 0) bad = true; }); if (bad) ada.ac_flow_reset(0); }
+    if (st) {
+      let bad = false; SETUP_FIELDS.forEach((f, k) => { if (Number.isInteger(st[f]) && ada.ac_setup_set(k, st[f]) !== 0) bad = true; });
+      if (bad || ada.ac_setup_valid(7) !== 1) { hlog("setup", "stored setup not valid, defaults used"); ada.ac_flow_reset(0); }
+    }
   } catch (e) { hlog("setup", "stored setup unreadable: " + e); ada.ac_flow_reset(0); }
   ada.ac_flow_reset(1);
   hlog("setup", "last setup " + JSON.stringify(readSetup()));
@@ -1219,6 +1543,25 @@ const ORIGINAL = {
   factions: ["Verdant Covenant", "Iron Meridian", "Lumen Collective", "Free Drift Syndicate", "Steel Vanguard", "Choir of the Dawn", "Concord Assembly", "Circuit Union", "Tidewake Raiders",
     "Foundry Commune", "Veil Network", "Spore Kin", "Wardens of the Root", "Ascendant Host"],
 };
+// Original-name mode (item 6): our own ideology, leader, colour and line
+// for each of the 14 factions. The numbers behind them are the built-in
+// faction numbers (AC.Faction_File.Builtin).
+const ORIGINAL_FAC = [
+  ["The Gardeners", "Warden Isla Moor", "#3f9a4a", "We plant slowly, and we stay."],
+  ["The Wardens of Order", "Chairman Teo Varn", "#8a8f99", "One will, many hands."],
+  ["The Seekers", "Provost Anton Belik", "#4f8fd8", "Every question is a lamp we carry into the dark."],
+  ["The Traders", "Director Lena Holt", "#d8b84a", "Everything has a price. We like to know it first."],
+  ["The Defenders", "Marshal Ines Calder", "#a0603a", "Readiness is the only kindness that lasts."],
+  ["The Faithful", "Speaker Ruth Amsel", "#c8a0d8", "We sing until the sky answers."],
+  ["The Mediators", "Envoy Rafael Ortiz", "#5fb0b0", "Every voice at one table, even the loud ones."],
+  ["The Thinking Engine", "Node Seren-4", "#7ad0e0", "An error is only data that arrived early."],
+  ["The Sea Rovers", "Captain Bram Ostby", "#2f6fa0", "The sea keeps no borders, and neither do we."],
+  ["The Workers", "Foreman Jaro Mkhize", "#c8743a", "Hands first. Speeches later."],
+  ["The Unseen", "Ghost Mira Kade", "#b05a9a", "A lock is a suggestion."],
+  ["The Listeners", "Elder Oren Vale", "#8a6a3a", "The ground remembers us. We should remember it."],
+  ["The Keepers", "Keeper Ashi-Ta", "#5a8a7a", "We guard what you have not yet understood."],
+  ["The Claimants", "Prime Vor-Kal", "#a03a3a", "What was left behind is ours to take."],
+].map(([desc, leader, color, quote]) => ({ desc, leader, color, quote }));
 const KIND_NUM = 0, KIND_TECH = 1, KIND_FLAGS = 2, KIND_CHASSIS = 3, KIND_WEAPON = 4, KIND_DEFENSE = 5;
 const REF_SECTION = { [KIND_TECH]: 6, [KIND_CHASSIS]: 7, [KIND_WEAPON]: 9, [KIND_DEFENSE]: 10 };
 let rulesText = null, rulesFile = "", rulesInfo = null, rulesTab = 6;
@@ -1787,12 +2130,19 @@ function buildReport(exp, reason) {
   const actions = [];
   if (ada) for (let i = 1; i <= ada.ac_log_count(); i++) actions.push({ turn: ada.ac_log(i, 0), code: ada.ac_log(i, 1), a: ada.ac_log(i, 2), b: ada.ac_log(i, 3), c: ada.ac_log(i, 4), result: ada.ac_log(i, 5) });
   const turn = ada ? ada.ac_turn() : 0, h = ada ? hex(ada.ac_hash()) : "";
+  // The report tells what is on screen: before a game starts, the mode and
+  // rule options of the setup being chosen; in a game, those of the game.
+  const inGame = !!ada && ada.ac_flow_screen() === SCR.GAME && !!setupInfo, repMode = inGame ? mode : curMode();
+  const ruleBits = !ada ? 0 : inGame ? ada.ac_game_rules() : ada.ac_setup_effective_rules();
+  const now = ada ? readSetup() : null, setupHash = ada ? hex(ada.ac_setup_hash()) : "";
+  const sumSetup = inGame ? setupInfo : now;
+  const factions = ada ? factionReport(inGame ? setupInfo : now) : null;
   const env = { user_agent: navigator.userAgent, url: location.href, viewport: innerWidth + "x" + innerHeight, language: navigator.language, ui_language: lang,
     reduced_motion: matchMedia("(prefers-reduced-motion: reduce)").matches, sound: soundOn, decompression_stream: typeof DecompressionStream === "function",
     indexeddb: typeof indexedDB !== "undefined", abi: ada ? ada.ac_abi_version() : 0, engine_check: engineCheck, page_ms: Math.round(performance.now() - T0) };
-  const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + mode + " seed=" + seed + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount
+  const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + repMode + " seed=" + seed + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount
     + (rulesInfo ? " rules=" + rulesInfo.source + ":" + rulesInfo.hash + " rows=" + rulesInfo.rows_total + " warnings=" + rulesInfo.warnings.length : "")
-    + (setupInfo ? " setup=" + SETUP_FIELDS.map((f) => setupInfo[f]).join(",") + ":" + setupInfo.setup_hash + " year=" + (ada ? ada.ac_year() : 0) + " game_rules=" + (ada ? ada.ac_game_rules() : 0) : "")
+    + (sumSetup ? " setup=" + SETUP_FIELDS.map((f) => sumSetup[f]).join(",") + ":" + (inGame ? setupInfo.setup_hash : setupHash) + (inGame ? " year=" + ada.ac_year() : " screen=" + ada.ac_flow_screen()) + " game_rules=" + ruleBits : "")
     + (mapInfo ? " map=" + (mapInfo.file || mapInfo.size) + ":" + mapInfo.seed + ":" + mapInfo.hash + " tiles=" + mapInfo.tiles + " art=" + mapInfo.art + " places=" + mapInfo.places.length : "")];
   return {
     schema: "poncelet-report", schema_version: "v1", stamp: STAMP, seeds: { map: seed, ai: seed }, test_key: reason, expected: exp,
@@ -1800,12 +2150,14 @@ function buildReport(exp, reason) {
     custom: {
       summary,
       col_feedback: { format: "col-feedback", version: "ac-" + STAMP.split(" ")[0], seed, turn, reason, exportedAt: new Date().toISOString(),
-        summary: { mode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode, autoplay: params.get("autoplay") === "1" },
+        summary: { mode: repMode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode: repMode, autoplay: params.get("autoplay") === "1" },
         errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
-      assets: zipInfo ? Object.assign({ mode }, zipInfo) : { mode, verdict: "none" },
-      game_rules: { bits: ada ? ada.ac_game_rules() : 0, standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ada.ac_game_rules()) : [],
+      assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
+      game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],
         live: RULE_KEYS.filter((k, i) => RULE_LIVE.has(i)), dormant: RULE_KEYS.filter((k, i) => !RULE_LIVE.has(i)) },
-      setup: setupInfo ? Object.assign({}, setupInfo, { year: ada ? ada.ac_year() : 0, screen: ada ? ada.ac_flow_screen() : -1 }) : { screen: ada ? ada.ac_flow_screen() : -1 },
+      setup: inGame ? Object.assign({}, setupInfo, { year: ada.ac_year(), screen: ada.ac_flow_screen() })
+        : Object.assign({}, now || {}, { screen: ada ? ada.ac_flow_screen() : -1, setup_hash: setupHash, effective_rules: ruleBits, valid: ada ? ada.ac_setup_valid(flowCaps()) === 1 : false }),
+      factions,
       map: mapInfo,       // seed, size, hash, settings and tile counts per terrain class
       rules: rulesInfo,   // row counts, warnings and every parsed number, integers only
       host_log: hostLog.slice(-400),
@@ -1819,7 +2171,17 @@ function downloadReport(exp, reason) {
   document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
   hlog("report", "downloaded " + name);
 }
-window.acReport = buildReport;   // for the browser test
+window.acReport = buildReport;
+// Factions for the report: numbers and the names on screen (your own
+// renamings included); for your files only the file name, counts and hash.
+function factionReport(st) {
+  if (!st) return null;
+  const lineup = [0, 1, 2, 3, 4, 5, 6].map((k) => st["slot_" + k]);
+  return { player: st.faction, lineup, random: ada.ac_flow_flag(0) === 1, info: ada.ac_flow_flag(1) === 1, renamed: st.renamed,
+    names: lineup.map((i) => ({ id: i, faction: displayFaction(i), leader: displayLeader(i), custom: !!customNames(i) })),
+    files: smacNames && smacNames.facFiles ? smacNames.facFiles.map((f, i) => (f ? { id: i, file: f.file, warnings: f.warnings, rules: f.rules.length, hash: f.hash } : { id: i, file: null })) : [],
+    portraits: Object.keys(portraits).filter((k) => portraits[k]).length };
+}   // for the browser test
 
 // ---------- stamp checks (D-005) ----------
 function checkVersions() {

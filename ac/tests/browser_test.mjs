@@ -30,6 +30,22 @@ for y in range(h):
         i += n
 pal = bytes([12]) + bytes(((k * 37) % 256, (k * 91) % 256, (k * 53) % 256)[j] for k in range(256) for j in range(3))
 pcx = bytes(hdr) + bytes(body) + pal
+# A made-up faction atlas (FIRSTONE.PCX): transparent index 255 everywhere,
+# two invented blocks where the portraits sit; no SMAC art.
+fw, fh = 448, 660
+fhdr = bytearray(128); fhdr[0:4] = bytes([10, 5, 1, 8]); fhdr[8:10] = (fw - 1).to_bytes(2, "little"); fhdr[10:12] = (fh - 1).to_bytes(2, "little")
+fhdr[65] = 1; fhdr[66:68] = fw.to_bytes(2, "little")
+fbody = bytearray()
+for y in range(fh):
+    row = [((x * 3 + y) % 200) + 1 if 470 <= y < 560 and (80 <= x < 189 or 295 <= x < 431) else 255 for x in range(fw)]
+    i = 0
+    while i < fw:
+        n = 1
+        while i + n < fw and n < 63 and row[i + n] == row[i]: n += 1
+        if n > 1 or row[i] >= 0xC0: fbody += bytes([0xC0 | n, row[i]])
+        else: fbody.append(row[i])
+        i += n
+fpal = bytes([12]) + b"".join(bytes(((k * 29) % 256, (k * 67) % 256, (k * 41) % 256)) if k < 255 else bytes((255, 0, 255)) for k in range(256))
 top = "Sid Meier's Alpha Centauri/"
 with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr(top + "AlphaX.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-alphax.txt"))}, "rb").read())
@@ -40,6 +56,8 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
     z.writestr(top + "fx/beep.wav", b"RIFF synthetic")
     z.writestr(top + "Script.txt", "; synthetic\\r\\n#RULES\\r\\n#caption Made-up\\r\\n#itemlist\\r\\n" + "".join(f"Made-up option {i + 1}\\r\\n" for i in range(18)) + "\\r\\n#END\\r\\n")
     z.writestr(top + "movies/skip.wve", b"not cached")
+    z.writestr(top + "FIRSTONE.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-faction.txt"))}, "rb").read())
+    z.writestr(top + "firstone.pcx", bytes(fhdr) + bytes(fbody) + fpal)
 `]);
 const MIME = process.env.MIME || "text/html";
 const server = createServer((req, res) => {
@@ -66,7 +84,8 @@ const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 
 const screen = (page) => page.evaluate(() => ada.ac_flow_screen());
 const atScreen = (page, s, timeout = 8000) => page.waitForFunction((x) => ada.ac_flow_screen() === x, s, { timeout });
 async function pick(page, item, want) {   // click a menu item, check where it leads
-  await page.click(`#menuItems button[data-item="${item}"]`);
+  if (await screen(page) === SCR.FACTIONS) await page.locator(`#facWrap button[data-item="${item}"]`).last().click();
+  else await page.click(`#menuItems button[data-item="${item}"]`);
   if (want !== undefined) await atScreen(page, want);
 }
 const openItems = (page) => page.$$eval("#menuItems button", (bs) => bs.map((b) => (b.disabled ? 0 : 1)).join(""));
@@ -137,11 +156,37 @@ for (const name of names) {
       if (!(await page.textContent("#ruleList button[data-item='17']")).includes("Made-up option 18")) throw new Error("script.txt labels " + await page.textContent("#ruleList button[data-item='17']"));
       await page.click("#menuBack"); await atScreen(page, SCR.RULES);
       await pick(page, 1, SCR.FACTIONS);
-      if (await page.locator("#factionList span[aria-disabled]").count() !== 14) throw new Error("faction list");
-      await page.click("#menuBack"); await atScreen(page, SCR.RULES); await pick(page, 1, SCR.FACTIONS);
+      // Choose Your Factions: seven portraits, seven slots, the made-up FIRSTONE file.
+      if (!(await page.isVisible("#facWin")) || await page.isVisible("#menu")) throw new Error("faction window");
+      if (await page.locator("#facPortraits button").count() !== 7 || await page.locator("#facList .frow").count() !== 7 || await page.locator("#facList select").first().locator("option").count() !== 14) throw new Error("faction window items");
+      const slot0 = await page.textContent("#facList .frow:nth-child(1) button");
+      if (slot0 !== "Order of the Test Bench (The Prober)") throw new Error("slot 0 label " + slot0);
+      await page.waitForSelector('#facPortraits img[data-portrait="0"]', { timeout: 10000 }); await page.waitForSelector('#facBig img[data-portrait="0"]');
+      if (await page.locator('#facPortraits canvas[data-emblem="1"]').count() !== 1) throw new Error("emblem for a faction without art");
+      if (!/Every claim is a promise[\s\S]*-Warden Quill/.test(await page.textContent("#facQuote"))) throw new Error("quote " + await page.textContent("#facQuote"));
+      if (!(await page.textContent("#facTitle")).includes("Warden Quill")) throw new Error("leader " + await page.textContent("#facTitle"));
+      await page.click('#facButtons button[data-item="4"]');
+      const prof = await page.$$eval("#facProfile li", (ls) => ls.map((l) => l.textContent));
+      if (await page.isHidden("#facProfile") || !prof.includes("LEADER: Quill") || !/FIRSTONE\.TXT/i.test(await page.textContent("#facNote"))) throw new Error("info " + JSON.stringify(prof));
+      await page.click('#facButtons button[data-item="4"]');
+      if (await page.isVisible("#facProfile")) throw new Error("info toggle");
+      await page.selectOption('#facList select[data-slot="3"]', "10");
+      await page.click("#facList .frow:nth-child(2) button");
+      const lu = await page.evaluate(() => [lineupNow().join(","), ada.ac_setup_get(8), JSON.parse(localStorage.getItem("ac.setup")).slot_3]);
+      if (JSON.stringify(lu) !== '["0,1,2,10,4,5,6",1,10]') throw new Error("swap/select " + JSON.stringify(lu));
+      await page.click('#facButtons button[data-item="5"]');
+      if (!(await page.evaluate(() => nameDlg.open))) throw new Error("name dialog");
+      await page.fill("#nameFaction", "Bench Club"); await page.fill("#nameLeader", "Ada Q"); await page.click("#nameSave");
+      if (await page.textContent("#facList .frow:nth-child(2) button") !== "Bench Club" || await page.evaluate(() => ada.ac_setup_get(17)) !== 2) throw new Error("rename " + await page.textContent("#facList .frow:nth-child(2) button"));
+      await page.click('#facModes button[data-item="3"]');
+      if (await page.getAttribute('#facModes button[data-item="3"]', "aria-pressed") !== "true" || await page.textContent("#facTitle") !== "A random faction of these seven") throw new Error("random");
+      await page.click('#facModes button[data-item="2"]');
+      await page.keyboard.press("Escape"); await atScreen(page, SCR.RULES); await pick(page, 1, SCR.FACTIONS);
+      await pick(page, 1, SCR.TITLE); await pick(page, 0, SCR.MAP); await pick(page, 2, SCR.DIFF); await pick(page, 2, SCR.RULES); await pick(page, 1, SCR.FACTIONS);
+      if (await page.evaluate(() => lineupNow().join(",") + ":" + ada.ac_setup_get(8)) !== "0,1,2,10,4,5,6:1") throw new Error("lineup lost on Cancel/Back");
       await pick(page, 0, SCR.PLANETFALL);
       const pf = await page.textContent("#planetfall");
-      if (!/PLANETFALL!/.test(pf) || !/2100/.test(pf) || !/Map of Planet/.test(pf)) throw new Error("planetfall text " + pf);
+      if (!/PLANETFALL!/.test(pf) || !/2100/.test(pf) || !/Map of Planet/.test(pf) || !/Bench Club/.test(pf) || !/Ada Q/.test(pf)) throw new Error("planetfall text " + pf);
       await page.click("#pfOk");
       await inGame(page);
       if (await page.textContent("#year") !== "M.Y. 2100") throw new Error("year " + await page.textContent("#year"));
@@ -164,6 +209,14 @@ for (const name of names) {
       await page.click("#endTurnBtn");
       if (await page.textContent("#turn") !== "2" || await page.textContent("#year") !== "M.Y. 2101") throw new Error("turn/year after End turn");
       if (!/^ok/.test(await page.textContent("#engineCheck"))) throw new Error("engine check");
+      if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed].join()) !== "10,1,2") throw new Error("setup factions " + await page.evaluate(() => JSON.stringify(setupInfo)));
+      // Quick Start keeps the seven, the player's faction and the new names.
+      await page.reload();
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
+      await pick(page, 1, SCR.PLANETFALL);
+      if (!/Bench Club/.test(await page.textContent("#planetfall"))) throw new Error("quick start names " + await page.textContent("#planetfall"));
+      await page.click("#pfOk"); await inGame(page);
+      if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed, setupInfo.quick].join()) !== "10,1,2,true") throw new Error("quick start factions");
       // SMAC-mode random map: landmarks only, named from your planet maps.
       await page.click("#backBtn"); await atScreen(page, SCR.TITLE);
       await pick(page, 0, SCR.MAP); await pick(page, 0, SCR.SIZE); await pick(page, 2, SCR.DIFF); await pick(page, 0, SCR.RULES); await pick(page, 0, SCR.FACTIONS); await pick(page, 0, SCR.PLANETFALL);
@@ -263,6 +316,25 @@ for (const name of names) {
       await page.click("#autoBtn"); await inGame(page); await page.click("#autoBtn");
       const walked2 = await page.evaluate(() => hostLog.filter((e) => e.kind === "flow" && /^auto /.test(e.msg)).map((e) => e.msg.replace(/^auto screen (\d+) item (\d+).*/, "$1:$2")).join(" "));
       if (!walked2.includes("8:2 12:19 9:0") || await page.evaluate(() => ada.ac_game_rules()) !== CUST) throw new Error("auto walk (custom) " + walked2);
+      // Robert's picks (SMAC names): game options 1 and 14 only (16386). Saved at
+      // once, and the F9 report on the faction screen shows them and the real mode.
+      await page.evaluate(() => localStorage.setItem("ac.names", "smac"));
+      await page.goto(base + "?mapseed=7919");
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
+      // (The Map of Planet: the made-up alphax.txt has no world-builder rows for a random map.)
+      await pick(page, 0, SCR.MAP); await pick(page, 2, SCR.DIFF); await pick(page, 2, SCR.RULES); await pick(page, 2, SCR.CUSTOM_RULES);
+      if (await ruleState(page) !== "011110010100100000".replace(/./g, (c, i) => ((CUST >> i) & 1 ? "1" : "0"))) throw new Error("remembered toggles " + await ruleState(page));
+      await pick(page, 18);
+      for (const i of [0, 2, 4, 3, 9, 14]) await page.click(`#ruleList button[data-item='${i}']`);
+      await pick(page, 19, SCR.FACTIONS);
+      const rr6 = await page.evaluate(() => { const r = acReport("", "test"); return [r.custom.summary[2], r.custom.game_rules.bits, r.custom.game_rules.from, r.custom.setup.game_rules, r.custom.assets.mode, r.custom.factions.lineup.length, JSON.parse(localStorage.getItem("ac.setup")).game_rules]; });
+      if (!rr6[0].includes("mode=ac ") || !rr6[0].includes(" game_rules=16386") || rr6[1] !== 16386 || rr6[2] !== "setup" || rr6[3] !== 16386 || rr6[4] !== "ac" || rr6[5] !== 7 || rr6[6] !== 16386) throw new Error("report on the faction screen " + JSON.stringify(rr6));
+      await pick(page, 0, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      if (await page.evaluate(() => [ada.ac_game_rules(), acReport("", "test").custom.game_rules.bits, acReport("", "test").custom.summary[2].includes("mode=ac ")].join()) !== "16386,16386,true") throw new Error("game rules 16386");
+      await page.goto(base + "?mapseed=7919");
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
+      await pick(page, 1, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      if (await page.evaluate(() => ada.ac_game_rules()) !== 16386) throw new Error("quick start 16386");
       // Autoplay + F9 report, SMAC names again.
       await page.evaluate(() => { localStorage.setItem("ac.names", "smac"); localStorage.removeItem("ac.setup"); });
       await page.goto(base + "?autoplay=1&seed=42&mapseed=7919&menudelay=30");
@@ -286,12 +358,12 @@ for (const name of names) {
       if (!mp.places.some((p) => p.name === "Ember Peak")) throw new Error("report: SMAC landmark names");
       const c = mp.counts;
       if (c.trench + c.ocean + c.shelf + c.low + c.m1000 + c.m2000 + c.m3000 !== mp.tiles || c.arid + c.moist + c.rainy !== c.low + c.m1000 + c.m2000 + c.m3000) throw new Error("report map counts");
-      if (!rep.custom.summary[2].includes(" map=" + mp.size + ":7919:" + mp.hash) || !rep.custom.summary[2].includes(" setup=0,2,1,1,1,1,0,0,0,543:")) throw new Error("summary " + rep.custom.summary[2]);
+      if (!rep.custom.summary[2].includes(" map=" + mp.size + ":7919:" + mp.hash) || !rep.custom.summary[2].includes(" setup=0,2,1,1,1,1,0,0,0,543,0,1,2,3,4,5,6,0:")) throw new Error("summary " + rep.custom.summary[2]);
       if (!rr.tables.facilities.every((row) => row.every(Number.isInteger))) throw new Error("report rules not integers");
       if (!(await page.evaluate(() => autoOn))) throw new Error("auto not restored after the report");
       if (errs.length) throw new Error("page errors: " + errs.join(" | "));
       console.log(`${label}: ok (deflate ${deflate}, auto walk ${walked}, custom auto walk ${walked2}, autoplay to turn ${rep.custom.col_feedback.turn}, report ${rep.action_log.length} actions)`);
-    } catch (e) { failed++; console.error(`${label}: FAIL ${e.message}`); }
+    } catch (e) { failed++; console.error(`${label}: FAIL ${e.message}`); if (process.env.TEST_STACK) console.error(e.stack, JSON.stringify(await page.evaluate(() => hostLog.slice(-15).map((x) => x.kind + ":" + String(x.msg).slice(0, 160))).catch(() => []), null, 1)); }
     await ctx.close();
   }
   { // file:// open, first Quick Start (defaults), End turn

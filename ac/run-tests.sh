@@ -103,5 +103,49 @@ if ! cmp -s obj/native-flow.txt tests/fixtures/flow.expect; then
   diff tests/fixtures/flow.expect obj/native-flow.txt | head -6 >&2
   exit 1
 fi
-echo "flow ok: $(grep -c '^S ' obj/native-flow.txt) menu steps, $(grep -c '^Y ' obj/native-flow.txt) year lines"
+echo "flow ok: $(grep -c '^S ' obj/native-flow.txt) menu steps, $(grep -c '^E ' obj/native-flow.txt) setups, $(grep -c '^Y ' obj/native-flow.txt) year lines"
+# Faction files (item 6): a made-up file in the faction file format with
+# one problem per warning, its pinned dump, seeded mutations with all
+# checks on, and the pinned built-in faction numbers.
+./obj/native/ac_check faction tests/fixtures/sample-faction.txt > obj/native-faction.txt
+if ! cmp -s obj/native-faction.txt tests/fixtures/sample-faction.expect; then
+  echo "sample-faction.txt dump differs from tests/fixtures/sample-faction.expect:" >&2
+  diff tests/fixtures/sample-faction.expect obj/native-faction.txt | head -6 >&2
+  exit 1
+fi
+./obj/native/ac_check factionfuzz tests/fixtures/sample-faction.txt
+./obj/native/ac_check factions > obj/native-factions.txt
+if ! cmp -s obj/native-factions.txt tests/fixtures/factions.expect; then
+  echo "built-in factions differ from tests/fixtures/factions.expect" >&2
+  exit 1
+fi
+echo "factions ok: sample file $(grep -c '^R ' obj/native-faction.txt) rules, $(grep -c '^W ' obj/native-faction.txt) expected warnings; built-in $(grep -c '^B ' obj/native-factions.txt) factions, $(grep -c '^R ' obj/native-factions.txt) rules"
+# Box only: Robert's own faction files (never committed) must read with no
+# warnings, and their special rules must equal the built-in numbers.
+if [ -n "${SMAC_FACTIONS:-}" ] && [ -d "$SMAC_FACTIONS" ] && [ -n "${SMAC_ALPHAX:-}" ]; then
+  python3 - "$SMAC_FACTIONS" "$SMAC_ALPHAX" <<'PY'
+import os, subprocess, sys
+folder, alphax = sys.argv[1], sys.argv[2]
+lines = open(alphax, "rb").read().decode("cp1252").splitlines()
+def section(name):
+    out, on = [], False
+    for l in lines:
+        t = l.strip()
+        if t.upper() == "#" + name: on = True; continue
+        if on and t.startswith("#"): break
+        if on and t and not t.startswith(";"): out.append(t)
+    return out
+keys = [l.split(",")[0].strip() for l in section("FACTIONS") + section("NEWFACTIONS")]
+built = open("obj/native-factions.txt").read().split("B ")[1:]
+for i, k in enumerate(keys):
+    name = next(f for f in os.listdir(folder) if f.lower() == k.lower() + ".txt")
+    d = subprocess.run(["./obj/native/ac_check", "faction", os.path.join(folder, name)], check=True, capture_output=True, text=True).stdout
+    if " warnings=0 " not in d.split("\n")[0]: sys.exit(name + ": " + d.split("\n")[0])
+    real = [l.split()[2:6] for l in d.split("\n") if l.startswith("R ")]
+    want = [l.split()[2:6] for l in built[i].split("\n") if l.startswith("R ")]
+    if real != want: sys.exit(name + ": special rules differ from the built-in numbers")
+print("real faction files: %d read with 0 warnings, rules = built-in" % len(keys))
+PY
+  for F in "$SMAC_FACTIONS"/*.[tT][xX][tT]; do ./obj/native/ac_check factionfuzz "$F" > /dev/null; done
+fi
 echo "smoke ok"

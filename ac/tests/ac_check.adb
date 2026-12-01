@@ -2,12 +2,15 @@
 --  lines that tools/js_oracle.mjs (game.js) and tools/wasm_check.mjs
 --  (the wasm build) must reproduce exactly, then a small smoke.
 --  Usage: ac_check oracle | game | builtin | rules FILE | fuzz FILE | map
---         | mapfile FILE | mapfuzz FILE | flow
+--         | mapfile FILE | mapfuzz FILE | flow | faction FILE
+--         | factionfuzz FILE | factions
 
 with Ada.Command_Line;
 with Ada.Streams.Stream_IO;
 with Ada.Text_IO;
 with AC;
+with AC.Faction_File;
+with AC.Faction_File.Builtin;
 with AC.Game;
 with AC.Hash;
 with AC.Map;
@@ -242,6 +245,90 @@ procedure AC_Check is
       end loop;
    end Fuzz;
 
+   --  Faction files (item 6): one dump per file, the same lines as
+   --  tools/wasm_check.mjs faction. F is the summary, V the line-1
+   --  numbers, L the lines of each part, D the fields of the first
+   --  lines, R the special rules, W the warnings.
+   Fac : AC.Faction_File.File_Info;
+
+   procedure Faction_Dump is
+      package FF renames AC.Faction_File;
+      Found : String (1 .. 4);
+   begin
+      for P in FF.Part_Id loop
+         Found (P + 1) := (if Fac.Found (P) then '1' else '0');
+      end loop;
+      Put_Line ("F found=" & Found & " lines=" & Img (Fac.Lines_N (0)) & "," & Img (Fac.Lines_N (1))
+                & "," & Img (Fac.Lines_N (2)) & "," & Img (Fac.Lines_N (3))
+                & " rules=" & Img (Fac.Rules_N) & " warnings=" & Img (Fac.Warn_N)
+                & " dropped=" & Img (Fac.Warn_Dropped) & " hash=" & Hex (FF.Hash (Fac)));
+      Put ("V");
+      for V in FF.Value_Id loop
+         Put (" " & Img (Fac.Values (V)));
+      end loop;
+      New_Line;
+      for P in FF.Part_Id loop
+         for I in 1 .. Fac.Lines_N (P) loop
+            Put_Line ("L " & Img (P) & " " & Img (I - 1) & " " & Img (Fac.Lines (P, I).Off)
+                      & " " & Img (Fac.Lines (P, I).Len));
+         end loop;
+      end loop;
+      for L in 1 .. FF.Max_Head_Lines loop
+         for K in 1 .. Fac.Fields_N (L) loop
+            Put_Line ("D " & Img (L - 1) & " " & Img (K - 1) & " " & Img (Fac.Fields (L, K).Off)
+                      & " " & Img (Fac.Fields (L, K).Len));
+         end loop;
+      end loop;
+      for I in 1 .. Fac.Rules_N loop
+         Put_Line ("R " & Img (I - 1) & " " & Img (Fac.Rules (I).Code) & " " & Img (Fac.Rules (I).Param)
+                   & " " & Img (Fac.Rules (I).Effect) & " " & Img (Fac.Rules (I).Delta_N)
+                   & " " & Img (Fac.Rules (I).Ref) & " " & Img (Fac.Rules (I).Text.Off)
+                   & " " & Img (Fac.Rules (I).Text.Len));
+      end loop;
+      for I in 1 .. Fac.Warn_N loop
+         Put_Line ("W " & Img (Fac.Warn (I).Code) & " " & Img (Fac.Warn (I).Line) & " "
+                   & Img (Fac.Warn (I).Field));
+      end loop;
+   end Faction_Dump;
+
+   procedure Faction_Fuzz (Name : String) is
+      Len   : Natural;
+      G     : AC.Random.Generator;
+      K, P, C : Natural;
+      Total : Natural := 0;
+      Picks : constant array (0 .. 11) of AC.U8 :=
+        [44, 59, 35, 10, 13, 45, 43, 94, 32, 48, 70, 77];
+   begin
+      Parse_File (Name);
+      Len := Rules_Len;
+      AC.Random.Reset (G, 20261201);
+      for Iter in 1 .. 2_000 loop
+         declare
+            Copy : AC.Rules.Byte_Array := Buf;
+            N    : Natural := Len;
+         begin
+            AC.Random.Below (G, 12, K);
+            for M in 0 .. K loop
+               pragma Unreferenced (M);
+               exit when N = 0;
+               AC.Random.Below (G, Natural'Min (N, AC.Random.Max_Below), P);
+               AC.Random.Below (G, 13, C);
+               if C = 12 then
+                  N := P;
+               else
+                  Copy (P) := Picks (C);
+               end if;
+            end loop;
+            AC.Faction_File.Parse (Copy, N, Fac);
+            pragma Assert (AC.Faction_File.Well_Formed (Fac, N));
+            Total := Total + Fac.Warn_N;
+            if Iter = 2_000 then
+               Put_Line ("F iterations=" & Img (Iter) & " warnings=" & Img (Total) & " ok");
+            end if;
+         end;
+      end loop;
+   end Faction_Fuzz;
+
    --  Maps: the same lines as tools/wasm_check.mjs map. Every seed and
    --  size twice: the second run must give the same hash.
    Map_A, Map_B : AC.Map.Map_State;
@@ -431,7 +518,17 @@ procedure AC_Check is
       7, 0, 0, 1, 4, 0, 2, 2, 0, 5, 1, 0, 0, -9,
       0, 1, 1, 0, -9,
       3, 0, 0, 3, -1, -1, -1, -1, -9,
-      0, 1, 1, 0, -9];
+      0, 1, 1, 0, -9,
+      --  Item 6: Robert's Customize Rules picks (game options 1 and 14
+      --  on, from the standard set), then Quick Start keeps them.
+      0, 0, 0, 0, 2, 5, 2, 0, 2, 4, 3, 9, 14, 19, 0, 0, -9,
+      0, 1, 1, 0, -9,
+      --  Choose Your Factions: select, swap (-3 slot faction), Info,
+      --  Change Name, Play Random with a seed (-4 seed), OK, Back, Cancel;
+      --  then Quick Start carries the seven and the faction.
+      0, 1, 0, 0, -1, -1, 0, 9, -3, 3, 10, 4, 4, 5, -3, 0, 10, 3, -4, 12345, 0, -2, 1, -9,
+      0, 1, 1, 0, -9,
+      0, 1, 0, 0, -1, -1, 0, 12, 2, 4, -2, -9];
 
    Year_Turns : constant array (1 .. 4) of AC.Turn_Number := [1, 2, 100, 401];
 
@@ -463,7 +560,19 @@ procedure AC_Check is
             for I in reverse 0 .. AC.Setup.Max_Items - 1 loop
                Mask := Mask * 2 + (if AC.Setup.Open (F, C, I) then 1 else 0);
             end loop;
-            if Step = -2 then
+            if Step = -3 then
+               --  -3 slot faction: put a faction into a slot of the seven.
+               AC.Setup.Swap (F.Setup, Flow_Script (P + 1), Flow_Script (P + 2));
+               Put_Line ("X swap slot=" & Img (Flow_Script (P + 1)) & " faction="
+                         & Img (Flow_Script (P + 2)) & " setup=" & Hex (AC.Setup.Hash (F.Setup)));
+               P := P + 2;
+               goto Next_Step;
+            elsif Step = -4 then
+               F.Seed := Flow_Script (P + 1);
+               Put_Line ("X seed=" & Img (F.Seed));
+               P := P + 1;
+               goto Next_Step;
+            elsif Step = -2 then
                AC.Setup.Back (F);
                Pick := -2;
                R := AC.Setup.R_Next;
@@ -475,8 +584,18 @@ procedure AC_Check is
                       & " item=" & Img (Pick) & " res=" & Img (R) & " next=" & Img (F.Scr)
                       & " quick=" & (if F.Quick then "1" else "0")
                       & " setup=" & Hex (AC.Setup.Hash (F.Setup)));
+            <<Next_Step>>
             P := P + 1;
          end loop;
+         Put ("E game_rules=" & Img (F.Setup.Game_Rules) & " effective="
+              & Img (AC.Setup.Effective_Rules (F.Setup)) & " faction=" & Img (F.Setup.Faction)
+              & " lineup=");
+         for I in AC.Setup.Slot loop
+            Put ((if I > 0 then "," else "") & Img (F.Setup.Factions (I)));
+         end loop;
+         Put_Line (" renamed=" & Img (F.Setup.Renamed) & " random=" & (if F.Random then "1" else "0")
+                   & " info=" & (if F.Info then "1" else "0")
+                   & " valid=" & (if AC.Setup.Valid_Setup (F.Setup, 7) then "1" else "0"));
          P := P + 1;
       end loop;
       for T of Year_Turns loop
@@ -492,6 +611,25 @@ begin
      and then Ada.Command_Line.Argument (1) = "flow"
    then
       Flow_Lines;
+   elsif Ada.Command_Line.Argument_Count = 2
+     and then Ada.Command_Line.Argument (1) = "faction"
+   then
+      Parse_File (Ada.Command_Line.Argument (2));
+      --  The rule tables of the last parse are not needed here.
+      AC.Faction_File.Parse (Buf, Rules_Len, Fac);
+      Faction_Dump;
+   elsif Ada.Command_Line.Argument_Count = 2
+     and then Ada.Command_Line.Argument (1) = "factionfuzz"
+   then
+      Faction_Fuzz (Ada.Command_Line.Argument (2));
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "factions"
+   then
+      for Id in 0 .. AC.Faction_File.Builtin.Factions - 1 loop
+         AC.Faction_File.Builtin.Load (Id, Fac);
+         Put_Line ("B " & Img (Id));
+         Faction_Dump;
+      end loop;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "map"
    then

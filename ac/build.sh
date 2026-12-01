@@ -43,6 +43,18 @@ node tools/wasm_check.mjs obj/wasm/ac.wasm map > obj/wasm-map.txt
 cmp -s obj/native-map.txt obj/wasm-map.txt || { echo "native and wasm maps differ" >&2; diff obj/native-map.txt obj/wasm-map.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm flow > obj/wasm-flow.txt
 cmp -s obj/native-flow.txt obj/wasm-flow.txt || { echo "native and wasm start flow differ" >&2; diff obj/native-flow.txt obj/wasm-flow.txt | head -5 >&2; exit 1; }
+node tools/wasm_check.mjs obj/wasm/ac.wasm faction tests/fixtures/sample-faction.txt > obj/wasm-faction.txt
+cmp -s obj/native-faction.txt obj/wasm-faction.txt || { echo "native and wasm faction file reads differ" >&2; diff obj/native-faction.txt obj/wasm-faction.txt | head -5 >&2; exit 1; }
+node tools/wasm_check.mjs obj/wasm/ac.wasm factions > obj/wasm-factions.txt
+cmp -s obj/native-factions.txt obj/wasm-factions.txt || { echo "native and wasm built-in factions differ" >&2; exit 1; }
+if [ -n "${SMAC_FACTIONS:-}" ] && [ -d "$SMAC_FACTIONS" ]; then
+  for F in "$SMAC_FACTIONS"/*.[tT][xX][tT]; do
+    ./obj/native/ac_check faction "$F" > obj/native-smac-faction.txt
+    node tools/wasm_check.mjs obj/wasm/ac.wasm faction "$F" > obj/wasm-smac-faction.txt
+    cmp -s obj/native-smac-faction.txt obj/wasm-smac-faction.txt || { echo "native and wasm differ on $F" >&2; exit 1; }
+  done
+  FACTIONS_LINE=", real faction files $(ls "$SMAC_FACTIONS"/*.[tT][xX][tT] | wc -l)"
+fi
 node tools/wasm_check.mjs obj/wasm/ac.wasm mapfile tests/fixtures/sample-map.mp > obj/wasm-mapfile.txt
 cmp -s obj/native-mapfile.txt obj/wasm-mapfile.txt || { echo "native and wasm map-file reads differ" >&2; exit 1; }
 if [ -n "${SMAC_MAPS:-}" ] && [ -d "$SMAC_MAPS" ]; then
@@ -53,7 +65,7 @@ if [ -n "${SMAC_MAPS:-}" ] && [ -d "$SMAC_MAPS" ]; then
   done
   MAPS_LINE=", real map files $(ls "$SMAC_MAPS"/*.[mM][pP] | wc -l)"
 fi
-RULES_LINES="$(grep -c "result=0" obj/wasm-map.txt) map hashes, $(grep -c "^D " obj/wasm-map.txt) no-scatter maps, $(grep -c '^S ' obj/wasm-flow.txt) flow steps, map file fixture${MAPS_LINE:-}, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
+RULES_LINES="$(grep -c "result=0" obj/wasm-map.txt) map hashes, $(grep -c "^D " obj/wasm-map.txt) no-scatter maps, $(grep -c '^S ' obj/wasm-flow.txt) flow steps, faction file fixture + 14 built-in factions${FACTIONS_LINE:-}, map file fixture${MAPS_LINE:-}, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
 if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
   node tools/wasm_check.mjs obj/wasm/ac.wasm rules "$SMAC_ALPHAX" > obj/wasm-smac.txt
   cmp -s obj/native-smac.txt obj/wasm-smac.txt || { echo "native and wasm parse of the real alphax.txt differ" >&2; exit 1; }

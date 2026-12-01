@@ -1,0 +1,36 @@
+; A made-up faction file in the faction file format, our own words.
+; It exercises the reader: one bad letter, an unknown rule keyword, a
+; social effect we do not know, a keyword without its parameter, and
+; no #DATALINKS2 part.
+;
+
+#TESTERS
+Order of the Test Bench, The Prober, Testers, X, 2, Quill, F, 1, 0, 1, 0, 1,
+  TECH, Ecology, TECH, 2, SOCIAL, ++RESEARCH, SOCIAL, -POLICE, SOCIAL, +LUCK, WOBBLE, 3, FACILITY, 8, UNIT
+  Economics, Planned, INDUSTRY
+  Values, Power, nil
+  Tester, Testers,
+  Ada, Byron, Analytical Rest
+  Warden, careful, thorough, patient, fussy,
+  Bench Fusspot
+
+#BASES
+First Bench
+Second Bench
+#END
+
+#BLURB
+Every claim is a promise to be checked. We keep our promises by
+checking them again.
+^
+^       -Warden Quill,
+^       "Notes from the Bench"
+
+#DATALINKS1
+^LEADER: {Quill}
+^BACKGROUND: {Test Bench}
+^AGENDA: {Proof}
+^TECH: {Native Ecology}
+^
+
+# ; end of file
