@@ -23,5 +23,7 @@ T t=27500 steps=5745 spin=275 draw=1000 presents=0 title=1000 pulse=0
 T t=134000 steps=43011 spin=340 draw=1000 presents=0 title=1000 pulse=1000
 T t=134600 steps=43289 spin=346 draw=1000 presents=0 title=1000 pulse=750
 T t=176000 steps=64269 spin=760 draw=1000 presents=0 title=1000 pulse=1000
+T t=196000 steps=75697 spin=960 draw=1000 presents=0 title=1000 pulse=1000
+T t=196600 steps=76053 spin=966 draw=834 presents=0 title=1000 pulse=750
 T t=199600 steps=77844 spin=996 draw=0 presents=0 title=1000 pulse=0
 T t=past steps=77844 draw=0

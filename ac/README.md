@@ -110,6 +110,8 @@ music and the list of everything the game still needs are in
 
 **v0.19.4:** the skip hint is a row of its own under the title, and the title shrinks to fit the column beside the side panel with a margin on both sides, including on a narrow phone.
 
+**v0.19.5:** a few seconds after the title is up, a quiet continue hint appears in that same row. From 0:45 the picture drifts slowly and its colour moves from green to teal to violet; at 2:14, 2:56 and 3:16 it brightens and spreads, still never crossing the text. Timing, fonts and audio are unchanged. Reduced-motion keeps the motion minimal.
+
 ## Your SMAC files
 
 Right-click your *Sid Meier's Alpha Centauri* folder, choose Compress…, and

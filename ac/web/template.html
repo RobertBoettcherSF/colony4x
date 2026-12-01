@@ -676,13 +676,13 @@ const L9 = {
 };
 // Item 9 words: the intro splash.
 const L10 = {
-  en: { intro_presents: "Robert Boettcher presents", intro_click: "Click or press a key to begin (your browser holds back sound until then)", intro_loading: "Loading the music…", intro_skip: "Click or press a key to skip", intro_on: "Intro: on", intro_off: "Intro: off",
+  en: { intro_presents: "Robert Boettcher presents", intro_click: "Click or press a key to begin (your browser holds back sound until then)", intro_loading: "Loading the music…", intro_skip: "Click or press a key to skip", intro_continue: "Click or press a key to continue", intro_tap: "Tap to continue", intro_on: "Intro: on", intro_off: "Intro: off",
     item1_note: "Item 9: an intro splash with a Lorenz attractor and the intro music (click or key to skip; Intro button in the side panel), menu music behind the start screens, and all sounds, voices and music brought to the same loudness. Landing with your first units comes next." },
-  de: { intro_presents: "Robert Boettcher präsentiert", intro_click: "Klicke oder drücke eine Taste zum Start (dein Browser hält den Ton bis dahin zurück)", intro_loading: "Die Musik wird geladen…", intro_skip: "Klicken oder Taste drücken zum Überspringen", intro_on: "Intro: an", intro_off: "Intro: aus",
+  de: { intro_presents: "Robert Boettcher präsentiert", intro_click: "Klicke oder drücke eine Taste zum Start (dein Browser hält den Ton bis dahin zurück)", intro_loading: "Die Musik wird geladen…", intro_skip: "Klicken oder Taste drücken zum Überspringen", intro_continue: "Klicke oder drücke eine Taste, um fortzufahren", intro_tap: "Tippe, um fortzufahren", intro_on: "Intro: an", intro_off: "Intro: aus",
     item1_note: "Punkt 9: ein Intro mit Lorenz-Attraktor und Intro-Musik (Klick oder Taste überspringt; Intro-Knopf in der Seitenleiste), Menümusik hinter den Startbildschirmen und alle Töne, Stimmen und Musik auf gleicher Lautstärke. Die Landung mit den ersten Einheiten folgt." },
-  es: { intro_presents: "Robert Boettcher presenta", intro_click: "Haz clic o pulsa una tecla para empezar (tu navegador retiene el sonido hasta entonces)", intro_loading: "Cargando la música…", intro_skip: "Clic o tecla para saltar", intro_on: "Intro: sí", intro_off: "Intro: no",
+  es: { intro_presents: "Robert Boettcher presenta", intro_click: "Haz clic o pulsa una tecla para empezar (tu navegador retiene el sonido hasta entonces)", intro_loading: "Cargando la música…", intro_skip: "Clic o tecla para saltar", intro_continue: "Haz clic o pulsa una tecla para continuar", intro_tap: "Toca para continuar", intro_on: "Intro: sí", intro_off: "Intro: no",
     item1_note: "Punto 9: una intro con un atractor de Lorenz y su música (clic o tecla para saltar; botón Intro en el panel), música de menú tras las pantallas de inicio y todos los sonidos, voces y música al mismo volumen. El aterrizaje llega después." },
-  fr: { intro_presents: "Robert Boettcher présente", intro_click: "Cliquez ou appuyez sur une touche pour commencer (le navigateur retient le son jusque-là)", intro_loading: "Chargement de la musique…", intro_skip: "Cliquez ou appuyez sur une touche pour passer", intro_on: "Intro : oui", intro_off: "Intro : non",
+  fr: { intro_presents: "Robert Boettcher présente", intro_click: "Cliquez ou appuyez sur une touche pour commencer (le navigateur retient le son jusque-là)", intro_loading: "Chargement de la musique…", intro_skip: "Cliquez ou appuyez sur une touche pour passer", intro_continue: "Cliquez ou appuyez sur une touche pour continuer", intro_tap: "Touchez pour continuer", intro_on: "Intro : oui", intro_off: "Intro : non",
     item1_note: "Étape 9 : une intro avec un attracteur de Lorenz et sa musique (clic ou touche pour passer ; bouton Intro dans le panneau), musique de menu derrière les écrans de départ, et tous les sons, voix et musiques au même volume. L'atterrissage suit." },
 };
 for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k]);
@@ -692,7 +692,7 @@ if (!L[lang]) lang = "en";
 const t = (k, v) => (L[lang][k] || L.en[k] || k).replace("{a}", v && v.a).replace("{b}", v && v.b);
 function applyLang() {
   document.documentElement.lang = lang === "en" ? "en-GB" : lang;
-  { const ip = document.getElementById("introPresents"); if (ip) { ip.textContent = t("intro_presents"); const by = document.querySelector("#introTitle .by"); if (by) by.textContent = t("t_by"); introFitText(); } }
+  { const ip = document.getElementById("introPresents"); if (ip) { ip.textContent = t("intro_presents"); const by = document.querySelector("#introTitle .by"); if (by) by.textContent = t("t_by"); introFitText(); } const im = document.getElementById("introMsg"); if (im && im.dataset.key) im.textContent = t(im.dataset.key); }
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("#flags button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   refreshButtons(); if (zipInfo) showZip(zipInfo); if (ada) refresh(); if (typeof rulesInfo !== "undefined" && rulesInfo) renderRules();
@@ -1597,8 +1597,9 @@ window.addEventListener("pointerdown", gestureStart, true);
 window.addEventListener("keydown", gestureStart, true);
 
 // The intro splash: a Lorenz attractor (AC.Intro, integers) draws itself to the intro music,
-// "presents" at 0:05 (gone by 0:18), the title at 0:25, light pulses at 2:14 and 2:56; the menu
-// loop fades in at 3:16. The picture stays in the upper area; the texts sit in a band below it.
+// "presents" at 0:05 (gone by 0:18), the title at 0:25, a continue hint from 0:30, a slow drift
+// and colour shift from 0:45, light pulses at 2:14, 2:56 and 3:16; the menu loop fades in at 3:16.
+// The picture stays in the upper area; the texts sit in a band below it.
 // A click or key skips it. If the browser blocks sound until a click it asks for one;
 // Sound off, or no music file (a page opened from disk), gives the same splash without sound.
 const introSt = { phase: "off", info: {}, raf: 0, src: null, fade: null, startAt: 0, perfBase: 0, withAudio: false, menuQueued: false, endPerf: 0, seek: 0 };
@@ -1607,7 +1608,23 @@ const introPts = { x: new Float32Array(INTRO_CAP), y: new Float32Array(INTRO_CAP
 let introStars = null, introUV = new Float32Array(INTRO_CAP * 2);
 function introEnabled() { return params.get("autoplay") !== "1" && params.get("intro") !== "0" && localStorage.getItem("ac.intro") !== "off"; }
 const introEl = () => document.getElementById("intro");
-function introMsg(key) { const m = document.getElementById("introMsg"); m.textContent = key ? t(key) : ""; m.style.opacity = key ? 1 : 0; }
+function introMsg(key) { const m = document.getElementById("introMsg"); m.dataset.key = key || ""; m.textContent = key ? t(key) : ""; m.style.opacity = key ? 1 : 0; }
+function introContinueKey() {
+  try { return matchMedia("(pointer: coarse)").matches && !matchMedia("(pointer: fine)").matches ? "intro_tap" : "intro_continue"; }
+  catch (e) { return "intro_continue"; }
+}
+// Early skip hint for the first 6 s of the music; from 0:30 a quiet continue hint in the same row.
+function introHintAt(ms) {
+  const msg = document.getElementById("introMsg"); if (!msg || introSt.phase !== "run") return;
+  if (ms < 6000) { if (msg.dataset.key !== "intro_skip") introMsg("intro_skip"); return; }
+  if (ms >= 30000) {
+    const key = introContinueKey();
+    if (msg.dataset.key !== key) { msg.dataset.key = key; msg.textContent = t(key); }
+    msg.style.opacity = Math.min(0.85, (ms - 30000) / 2500 * 0.85).toFixed(3);
+    return;
+  }
+  if (msg.style.opacity !== "0") msg.style.opacity = "0";
+}
 function introClock() {
   if (introSt.withAudio && audio && introSt.src) return Math.max(introSt.seek * 1000, (audio.currentTime - introSt.startAt) * 1000 + introSt.seek * 1000);
   return Math.max(0, performance.now() - introSt.perfBase);
@@ -1674,7 +1691,7 @@ function beginIntro(withAudio) {
     Object.assign(introSt, { src, fade, startAt: start, withAudio: true }); introSt.info.audio = "playing " + m.source + ", " + round1(m.buf.duration) + " s";
     loadMusic("menu").catch(() => {});   // ready before the crossfade
   } else { introSt.perfBase = performance.now() + 80 - introSt.seek * 1000; if (!introSt.info.audio) introSt.info.audio = "silent"; }
-  introMsg("intro_skip"); setTimeout(() => { if (introSt.phase === "run") introMsg(""); }, 6000);
+  introHintAt(introSt.seek * 1000);
   hlog("intro", "running (" + introSt.info.audio + ")");
   cancelAnimationFrame(introSt.raf); introSt.raf = requestAnimationFrame(introFrame);
 }
@@ -1735,19 +1752,38 @@ function introFrame() {
   if (t >= total + 60) { finishIntro("music ended"); return; }
   introSt.raf = requestAnimationFrame(introFrame);
 }
+function introPalette(t, q, reduced) {
+  // Stroke colour: the original green, then from 0:45 a slow shift green -> teal -> violet.
+  const g0 = [30 + 120 * q, 90 + 150 * q, 140 + 30 * q];
+  if (reduced || t < 45000) return g0;
+  const ev = Math.max(0, Math.min(1, (t - 45000) / (196000 - 45000)));
+  const teal = [20 + 80 * q, 140 + 90 * q, 160 + 70 * q], vio = [80 + 100 * q, 60 + 80 * q, 160 + 80 * q];
+  const mix = (a, b, u) => a.map((v, i) => v + (b[i] - v) * u), u = ev <= 0.5 ? ev * 2 : (ev - 0.5) * 2;
+  const rgb = ev <= 0.5 ? mix(g0, teal, u) : mix(teal, vio, u);
+  return rgb.map((v) => Math.round(v));
+}
+function introDrawStars(g, aDraw, ox, oy) {
+  if (!introStars) return;
+  g.globalAlpha = Math.min(1, aDraw * 1.2);
+  const sw = introStars.width, sh = introStars.height, x = ((ox % sw) + sw) % sw, y = ((oy % sh) + sh) % sh;
+  g.drawImage(introStars, x, y); g.drawImage(introStars, x - sw, y); g.drawImage(introStars, x, y - sh); g.drawImage(introStars, x - sw, y - sh);
+  g.globalAlpha = 1;
+}
 function introDraw(t) {
   const cv = document.getElementById("introCanvas"), g = cv.getContext("2d"), w = cv.width, h = cv.height, dpr = w / Math.max(1, cv.clientWidth);
   const aDraw = ada.ac_intro_alpha(0, Math.round(t)) / 1000, pulse = ada.ac_intro_alpha(3, Math.round(t)) / 1000;
   const reduced = introSt.info.reduced_motion;
+  const evSec = reduced ? 0 : Math.max(0, t - 45000) / 1000;   // seconds of the slow drift after 0:45
   g.globalCompositeOperation = "source-over"; g.globalAlpha = 1; g.fillStyle = "#000"; g.fillRect(0, 0, w, h);
-  if (introStars) { g.globalAlpha = Math.min(1, aDraw * 1.2); g.drawImage(introStars, 0, 0); g.globalAlpha = 1; }
-  // Keep the figure in the area above the text band, with a gap; clip plus a fade stop any stray swing.
+  introDrawStars(g, aDraw, reduced ? 0 : -evSec * 1.6 * dpr, reduced ? 0 : Math.sin(evSec * 0.07) * 10 * dpr);
+  // Keep the figure in the area above the text band, with a gap; clip plus a fade stop any stray swing, including pulse spread.
   const band = document.getElementById("introBand");
   const cvBox = cv.getBoundingClientRect(), bandBox = band ? band.getBoundingClientRect() : null;
   const bandTop = bandBox ? Math.max(0, (bandBox.top - cvBox.top) * dpr) : h * 0.68;
   const gap = Math.max(24 * dpr, h * 0.03), glow = 28 * dpr;
   const areaBottom = Math.max(h * 0.34, bandTop - gap);
-  const ang = reduced ? 0.6 : 6.2832 * ada.ac_intro_spin(Math.round(t)) / 1000, ca = Math.cos(ang), sa = Math.sin(ang), tilt = 0.38, ct = Math.cos(tilt), st = Math.sin(tilt);
+  const ang = reduced ? 0.6 : 6.2832 * ada.ac_intro_spin(Math.round(t)) / 1000 + evSec * 0.02;
+  const tilt = 0.38 + (reduced ? 0 : 0.05 * Math.sin(evSec * 0.11)), ca = Math.cos(ang), sa = Math.sin(ang), ct = Math.cos(tilt), st = Math.sin(tilt);
   const bound = 42;   // Lorenz units after the tilted projection, including perspective (widest swing)
   const sc = Math.min((w * 0.48) / bound, Math.max(glow, areaBottom / 2 - glow) / bound);
   const figR = bound * sc, cx = w / 2;
@@ -1764,18 +1800,20 @@ function introDraw(t) {
   const B = 8;
   for (let b = 0; b < B && n > 2; b++) {
     const i0 = Math.floor(n * b / B), i1 = Math.min(n - 1, Math.floor(n * (b + 1) / B) + 1), q = (b + 1) / B;
-    const r = Math.round(30 + 120 * q), gr = Math.round(90 + 150 * q), bl = Math.round(140 + 30 * q), a = aDraw * (0.05 + 0.65 * q * q);
-    g.strokeStyle = `rgba(${r},${gr},${bl},${a.toFixed(3)})`; g.lineWidth = (0.7 + 1.1 * q + pulse * 1.6) * dpr;
+    const [r, gr, bl] = introPalette(t, q, reduced), a = aDraw * (0.05 + 0.65 * q * q) * (1 + 0.35 * pulse);
+    g.strokeStyle = `rgba(${r},${gr},${bl},${Math.min(1, a).toFixed(3)})`; g.lineWidth = (0.7 + 1.1 * q + pulse * 2.6) * dpr;
     g.beginPath(); g.moveTo(uv[2 * i0], uv[2 * i0 + 1]); for (let i = i0 + 1; i <= i1; i++) g.lineTo(uv[2 * i], uv[2 * i + 1]); g.stroke();
   }
   if (n > 0) {   // the point that is drawing it, with a glow
-    const hx = uv[2 * (n - 1)], hy = uv[2 * (n - 1) + 1], rad = (10 + pulse * 18) * dpr, gl = g.createRadialGradient(hx, hy, 0, hx, hy, rad);
-    gl.addColorStop(0, `rgba(235,255,240,${(0.95 * aDraw).toFixed(3)})`); gl.addColorStop(0.3, `rgba(130,230,160,${(0.5 * aDraw).toFixed(3)})`); gl.addColorStop(1, "rgba(0,0,0,0)");
+    const hx = uv[2 * (n - 1)], hy = uv[2 * (n - 1) + 1], rad = (10 + pulse * 28) * dpr, [cr, cg, cb] = introPalette(t, 1, reduced);
+    const gl = g.createRadialGradient(hx, hy, 0, hx, hy, rad);
+    gl.addColorStop(0, `rgba(235,255,240,${(0.95 * aDraw).toFixed(3)})`); gl.addColorStop(0.3, `rgba(${cr},${cg},${cb},${(0.55 * aDraw).toFixed(3)})`); gl.addColorStop(1, "rgba(0,0,0,0)");
     g.fillStyle = gl; g.beginPath(); g.arc(hx, hy, rad, 0, 6.2832); g.fill();
   }
-  if (pulse > 0) {   // a soft flash behind the picture at 2:14 and 2:56 (kept out of the text band)
-    const gl = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, areaBottom) * 0.55);
-    gl.addColorStop(0, `rgba(120,200,150,${(0.22 * pulse * aDraw).toFixed(3)})`); gl.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gl; g.fillRect(0, 0, w, areaBottom);
+  if (pulse > 0) {   // a soft flash behind the picture at 2:14, 2:56 and 3:16 (clipped to the attractor area)
+    const [cr, cg, cb] = introPalette(t, 1, reduced);
+    const gl = g.createRadialGradient(cx, cy, 0, cx, cy, Math.max(w, areaBottom) * (0.55 + 0.15 * pulse));
+    gl.addColorStop(0, `rgba(${cr},${cg},${cb},${(0.28 * pulse * aDraw).toFixed(3)})`); gl.addColorStop(1, "rgba(0,0,0,0)"); g.fillStyle = gl; g.fillRect(0, 0, w, areaBottom);
   }
   g.restore();
   g.globalCompositeOperation = "source-over";
@@ -1786,6 +1824,7 @@ function introDraw(t) {
   pr.style.opacity = (ada.ac_intro_alpha(1, Math.round(t)) / 1000).toFixed(3);
   const ta = ada.ac_intro_alpha(2, Math.round(t)) / 1000; ti.style.opacity = ta.toFixed(3);
   ti.style.textShadow = `0 0 ${Math.round(8 + 50 * pulse)}px rgba(116,189,102,${(0.25 + 0.6 * pulse).toFixed(2)})`;
+  introHintAt(t);
   // From the menu crossfade on, the whole splash fades out and shows the title screen underneath.
   introEl().style.opacity = t >= ada.ac_intro_time(1) ? aDraw.toFixed(3) : 1;
 }
@@ -1924,8 +1963,8 @@ async function runScan(opts) {
       const A = (c, t) => ada.ac_intro_alpha(c, t), okT = ada.ac_intro_time(0) === 199600 && ada.ac_intro_time(1) === 196000
         && A(1, 6250) === 500 && A(1, 18000) === 0
         && A(2, 25000) === 0 && A(2, 26250) === 500 && A(2, 27500) === 1000 && A(2, 100000) === 1000 && A(2, 199600) === 1000
-        && A(3, 134000) === 1000 && A(0, 199600) === 0 && A(0, 100000) === 1000;
-      add("intro", "timeline (Ada)", okT, okT ? "presents 0:05–0:18, title 0:25 (stays to the end), pulses 2:14 and 2:56, menu crossfade 3:16, end 3:19.6" : "cue times differ from AC.Intro");
+        && A(3, 134000) === 1000 && A(3, 176000) === 1000 && A(3, 196000) === 1000 && A(3, 199600) === 0 && A(0, 199600) === 0 && A(0, 100000) === 1000;
+      add("intro", "timeline (Ada)", okT, okT ? "presents 0:05–0:18, title 0:25 (stays to the end), pulses 2:14, 2:56 and 3:16, menu crossfade 3:16, end 3:19.6" : "cue times differ from AC.Intro");
       if (introSt.phase === "run" || introSt.phase === "ready" || introSt.phase === "wait" || introSt.phase === "loading") add("intro", "attractor (Ada)", true, "not rechecked while the splash runs (" + introSt.phase + ")");
       else {
         ada.ac_intro_reset(); while (ada.ac_intro_done() < 1000) ada.ac_intro_step();

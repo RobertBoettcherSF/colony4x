@@ -622,8 +622,8 @@ procedure AC_Check is
    --  through the wasm build.
    procedure Intro_Lines is
       Marks : constant array (1 .. 9) of Natural := [1, 10, 100, 1_000, 5_000, 20_000, 50_000, 70_000, 77_000];
-      Times : constant array (1 .. 15) of Natural :=
-        [0, 1_000, 4_999, 5_000, 6_250, 7_500, 15_000, 18_000, 25_000, 26_250, 27_500, 134_000, 134_600, 176_000, 199_600];
+      Times : constant array (1 .. 17) of Natural :=
+        [0, 1_000, 4_999, 5_000, 6_250, 7_500, 15_000, 18_000, 25_000, 26_250, 27_500, 134_000, 134_600, 176_000, 196_000, 196_600, 199_600];
       S : AC.Intro.Lorenz := AC.Intro.Start;
       Cap : constant Natural := AC.Intro.Steps_Until (AC.Intro.Total_Ms);
       Max_X, Max_Y, Max_Z : AC.Intro.Coord := 0;

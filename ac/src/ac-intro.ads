@@ -44,6 +44,7 @@ package AC.Intro with Pure is
    Title_Full_Ms    : constant := 27_500;   --  same 2.5 s fade-in as presents; then stays to the end
    Pulse_1_Ms       : constant := 134_000;  --  2:14
    Pulse_2_Ms       : constant := 176_000;  --  2:56
+   Pulse_3_Ms       : constant := 196_000;  --  3:16, the close of the music
    Pulse_Len_Ms     : constant := 2_400;
 
    Cue_Draw     : constant := 0;   --  the attractor: fades in, fades out at the end

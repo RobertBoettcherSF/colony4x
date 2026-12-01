@@ -57,7 +57,8 @@ package body AC.Intro is
          when Cue_Title =>
             return Ramp (T, Title_In_Ms, Title_Full_Ms);
          when Cue_Pulse =>
-            return Natural'Max (Pulse (T, Pulse_1_Ms), Pulse (T, Pulse_2_Ms));
+            return Natural'Max (Pulse (T, Pulse_1_Ms),
+                                Natural'Max (Pulse (T, Pulse_2_Ms), Pulse (T, Pulse_3_Ms)));
       end case;
    end Alpha;
 

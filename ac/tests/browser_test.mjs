@@ -632,6 +632,16 @@ for (const name of names) {
       if (at30.pr !== 0 || at30.ti !== 1 || at30.aTi !== 1000 || at30.aEnd !== 1000) throw new Error("title should stay from 0:27.5 to the end " + JSON.stringify(at30));
       await assertIntroLayout(page, "desktop t=30s");
       await ctx.close();
+      [ctx, page] = await mk("?introseek=33&mapseed=7919");
+      await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 15000 });
+      if (await page.evaluate(() => introSt.phase) === "wait") await page.click("#intro");
+      await page.waitForFunction(() => introSt.phase === "run", null, { timeout: 20000 });
+      await page.waitForFunction(() => { const m = document.getElementById("introMsg"); return +m.style.opacity >= 0.7 && /continue/i.test(m.textContent); }, null, { timeout: 8000 });
+      const hint = await page.evaluate(() => ({ text: document.getElementById("introMsg").textContent, op: +document.getElementById("introMsg").style.opacity, pulse3: ada.ac_intro_alpha(3, 196000), pulseEnd: ada.ac_intro_alpha(3, 199600) }));
+      if (hint.op < 0.7 || !/click or press a key to continue/i.test(hint.text)) throw new Error("continue hint " + JSON.stringify(hint));
+      if (hint.pulse3 !== 1000 || hint.pulseEnd !== 0) throw new Error("3:16 pulse " + JSON.stringify(hint));
+      await assertIntroLayout(page, "desktop t=33s");
+      await ctx.close();
       [ctx, page] = await mk("?introseek=8&mapseed=7919");
       await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 15000 });
       if (await page.evaluate(() => introSt.phase) === "wait") await page.click("#intro");
