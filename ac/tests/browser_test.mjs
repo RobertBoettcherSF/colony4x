@@ -209,7 +209,7 @@ for (const name of names) {
       if (!kinds.some((k) => /^toggle:.*switch1\.wav$/.test(k)) || !kinds.some((k) => /^select:\d+$/.test(k))) throw new Error("event sounds " + JSON.stringify(kinds));
       // Scan: per-check results, a JSON download, samples of each sound kind.
       const [sdl] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), page.evaluate(() => runScan({ sampleMs: 120, voiceMs: 150 }))]);
-      if (!/^colony4x-scan-v0\.\d+_b\d{8}-\d{4}_[0-9a-f]{7}\+?\.json$/.test(sdl.suggestedFilename())) throw new Error("scan file " + sdl.suggestedFilename());
+      if (!/^colony4x-scan-v0\.\d+(?:\.\d+)*_b\d{8}-\d{4}_[0-9a-f]{7}\+?\.json$/.test(sdl.suggestedFilename())) throw new Error("scan file " + sdl.suggestedFilename());
       const sc = await page.evaluate(() => lastScan);
       const okOf = (cat, name) => (sc.checks.find((c) => c.category === cat && c.check === name) || {}).ok;
       for (const [c, n] of [["sound", "leader voice"], ["sound", "opening narration"], ["sound", "menu ok"], ["sound", "menu cancel"], ["sound", "menu toggle"], ["cache", "cache version"], ["setup", "lineup"], ["setup", "saved = current"], ["files", "rules"]])
@@ -521,7 +521,7 @@ for (const name of names) {
         const mr = await page.evaluate(() => musicReport());
         const m = mr.in_use.menu;
         if (!m || !(m.bytes > 1000000)) throw new Error("menu bytes " + JSON.stringify(m));
-        if (!m || m.source !== "assets" || Math.abs(m.seconds - 64.8) > 0.2 || !(m.loop_end > 64.0 && m.loop_end < 64.6) || !(m.loop_start < 0.25)) throw new Error("menu loop " + JSON.stringify(mr));
+        if (!m || m.source !== "assets" || Math.abs(m.seconds - 158.4) > 0.3 || !(m.loop_end > 158.0 && m.loop_end <= m.seconds + 0.01) || !(m.loop_start > 0.05 && m.loop_start < 0.25)) throw new Error("menu loop " + JSON.stringify(mr));
         if (await page.evaluate(() => { const l = musicSt.menu.src; return !(l.loop && l.loopEnd > l.loopStart && l.loopEnd < l.buffer.duration + 0.01); })) throw new Error("menu loop is not a gapless buffer loop");
         // Equal loudness: both tracks levelled to the target (or held by the peak ceiling), reported by F9.
         const lv = await page.evaluate(() => loudnessReport().items.filter((l) => /^music\//.test(l.id)));

@@ -88,7 +88,7 @@ pick; Planetfall plays the opening narration (male or female by your
 leader); menu sounds differ for OK, Cancel, option toggles, faction picks
 and opening windows, chosen from the names of your own sound files.
 
-**Item 9 (this build):** an intro splash before the start screen: a Lorenz
+**Item 9:** an intro splash before the start screen: a Lorenz
 attractor (integer maths in `AC.Intro`) draws itself to the intro music,
 "Robert Boettcher presents" fades in at 0:05, "Colony4X" at 1:31, the picture
 pulses at 2:14 and 2:56, and the menu music fades in at 3:16. Click or press a
@@ -100,6 +100,8 @@ and stays off in the game. All sounds, voices and music are measured and
 brought to the same loudness (-20 LUFS); F9 and Scan list each level. Our own
 music and the list of everything the game still needs are in
 [`assets/`](assets/ASSETS.md); the page uses them when the zip has no equivalent.
+
+**v0.19.1:** the menu loop is now Robert's Suno track "Unresolved Note" (2:38).
 
 ## Your SMAC files
 
