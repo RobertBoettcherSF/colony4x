@@ -88,7 +88,7 @@ if (mode === "oracle") {
 } else if (mode === "intro") {
   // Same lines as ac_check intro: the attractor at fixed step counts, its largest swing, the cues.
   const marks = [1, 10, 100, 1000, 5000, 20000, 50000, 70000, 77000];
-  const times = [0, 1000, 4999, 5000, 6250, 7500, 15000, 18000, 91000, 93000, 134000, 134600, 176000, 199600];
+  const times = [0, 1000, 4999, 5000, 6250, 7500, 15000, 18000, 25000, 26250, 27500, 134000, 134600, 176000, 199600];
   const pos = () => [x.ac_intro_pos(0), x.ac_intro_pos(1), x.ac_intro_pos(2)];
   x.ac_intro_reset();
   const cap = x.ac_intro_target(199600);

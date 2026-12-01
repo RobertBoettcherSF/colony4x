@@ -55,8 +55,7 @@ package body AC.Intro is
             return Natural'Min (Ramp (T, Presents_In_Ms, Presents_Full_Ms),
                                 1000 - Ramp (T, Presents_Out_Ms, Presents_Gone_Ms));
          when Cue_Title =>
-            return Natural'Min (Ramp (T, Title_In_Ms, Title_Full_Ms),
-                                1000 - Ramp (T, Crossfade_Ms, Total_Ms));
+            return Ramp (T, Title_In_Ms, Title_Full_Ms);
          when Cue_Pulse =>
             return Natural'Max (Pulse (T, Pulse_1_Ms), Pulse (T, Pulse_2_Ms));
       end case;

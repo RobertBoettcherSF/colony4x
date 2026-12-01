@@ -30,7 +30,7 @@ which is never committed.
 
 | Asset | Used for | Status | Source | Notes |
 |---|---|---|---|---|
-| `music/intro.mp3` | intro splash | done | Suno ("Strange Attractor") | 3:20.0, A, no quiet coda, peak at ~3:16, sound ends 3:19.6; -13.8 LUFS, -3.6 dBFS peak, so the page plays it 6.2 dB down. Timing used: "Robert Boettcher presents" 0:05, "Colony4X" 1:31, pulses 2:14 and 2:56, menu loop fades in at 3:16. 4.7 MB. |
+| `music/intro.mp3` | intro splash | done | Suno ("Strange Attractor") | 3:20.0, A, no quiet coda, peak at ~3:16, sound ends 3:19.6; -13.8 LUFS, -3.6 dBFS peak, so the page plays it 6.2 dB down. Timing used: "Robert Boettcher presents" 0:05–0:18, "Robert Boettcher's Colony4X" 0:25 (stays to the end), pulses 2:14 and 2:56, menu loop fades in at 3:16. 4.7 MB. |
 | `music/menu.mp3` | start screens, Choose Your Factions, Enter Your Name | done | Suno ("Unresolved Note") | 2:38.4 (158.4 s), calm plucked loop, no drums; -15.6 LUFS, -4.1 dBFS peak (plays 4.4 dB down). Loop points found by the page: 0.145 s to 158.4 s (0.15 s of leading silence trimmed, no trailing silence). 3.3 MB. Fades out at Planetfall, silent in the game. The file's own title tag is "Unresolved Note" (not "Night on Chiron"). |
 | in-game music (one or two calm tracks, maybe one for the Planetfall landing) | the map | to-make | Suno (prompts by the bot, Robert makes them) | Not started: item 10 (in-game interface) |
 | ambience loops (wind, hum) | the map | to-make | Suno or ours | optional |

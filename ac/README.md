@@ -90,8 +90,9 @@ and opening windows, chosen from the names of your own sound files.
 
 **Item 9:** an intro splash before the start screen: a Lorenz
 attractor (integer maths in `AC.Intro`) draws itself to the intro music,
-"Robert Boettcher presents" fades in at 0:05, "Colony4X" at 1:31, the picture
-pulses at 2:14 and 2:56, and the menu music fades in at 3:16. Click or press a
+"Robert Boettcher presents" fades in at 0:05 and out by 0:18, "Robert Boettcher's
+Colony4X" (the same type as the menu title) fades in at 0:25 and stays until the
+music ends, the picture pulses at 2:14 and 2:56, and the menu music fades in at 3:16. Click or press a
 key to skip; the Intro button in the side panel switches it off (`?intro=0`
 does too). If your browser holds back sound until a click, the splash asks
 for one; with Sound off it runs silently. The menu music loops gaplessly
@@ -102,6 +103,8 @@ music and the list of everything the game still needs are in
 [`assets/`](assets/ASSETS.md); the page uses them when the zip has no equivalent.
 
 **v0.19.1:** the menu loop is now Robert's Suno track "Unresolved Note" (2:38).
+
+**v0.19.2:** the intro title is now "Robert Boettcher's Colony4X", in the menu title's type, fading in 7 seconds after "presents" has gone and staying until the music ends.
 
 ## Your SMAC files
 

@@ -40,8 +40,8 @@ package AC.Intro with Pure is
    Presents_Full_Ms : constant := 7_500;
    Presents_Out_Ms  : constant := 15_000;
    Presents_Gone_Ms : constant := 18_000;
-   Title_In_Ms      : constant := 91_000;   --  "Colony4X", the big transition
-   Title_Full_Ms    : constant := 95_000;
+   Title_In_Ms      : constant := 25_000;   --  "Robert Boettcher's Colony4X", 7 s after presents is gone
+   Title_Full_Ms    : constant := 27_500;   --  same 2.5 s fade-in as presents; then stays to the end
    Pulse_1_Ms       : constant := 134_000;  --  2:14
    Pulse_2_Ms       : constant := 176_000;  --  2:56
    Pulse_Len_Ms     : constant := 2_400;
