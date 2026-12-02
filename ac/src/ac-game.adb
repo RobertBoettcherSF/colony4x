@@ -2,6 +2,9 @@ with AC.Hash;
 
 package body AC.Game is
 
+   DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+   DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+
    procedure Push_Event (G : in out State; Kind : Event_Kind; A, B : Integer) is
    begin
       if G.Ev_Used < Event_Capacity then
@@ -11,6 +14,87 @@ package body AC.Game is
          G.Ev_Dropped := G.Ev_Dropped + 1;
       end if;
    end Push_Event;
+
+   function Wrap_X (G : State; X : Integer) return Natural is
+      W : constant Integer := Integer'Max (1, G.Width);
+   begin
+      return Natural ((X mod W + W) mod W);
+   end Wrap_X;
+
+   function Tile (G : State; X, Y : Integer) return Integer is
+      Xw : constant Natural := Wrap_X (G, X);
+   begin
+      if G.Width < 2 or else Y < 0 or else Y >= G.Rows then
+         return -1;
+      end if;
+      if (Xw + Y) mod 2 /= 0 then
+         return -1;
+      end if;
+      return Y * (G.Width / 2) + Xw / 2;
+   end Tile;
+
+   function On_Land (G : State; X, Y : Integer) return Boolean is
+      I : constant Integer := Tile (G, X, Y);
+   begin
+      return I >= 0 and then G.Is_Land (I);
+   end On_Land;
+
+   function Dist (G : State; X1, Y1, X2, Y2 : Integer) return Natural is
+      W  : constant Integer := Integer'Max (1, G.Width);
+      AX : constant Integer := Wrap_X (G, X1);
+      BX : constant Integer := Wrap_X (G, X2);
+      DX0 : Integer := abs (AX - BX);
+      DY0 : constant Integer := abs (Y1 - Y2);
+   begin
+      if DX0 > W - DX0 then
+         DX0 := W - DX0;
+      end if;
+      return Natural ((DX0 + DY0) / 2);
+   end Dist;
+
+   function Adjacent (G : State; X1, Y1, X2, Y2 : Integer) return Boolean is
+      D : constant Natural := Dist (G, X1, Y1, X2, Y2);
+   begin
+      return D = 1;
+   end Adjacent;
+
+   procedure Refresh_Yields (G : in out State) is
+      N : Natural;
+   begin
+      for S in 0 .. G.Side_N - 1 loop
+         N := 0;
+         for I in 1 .. G.B_N loop
+            if G.B (I).Faction = S then
+               N := N + 1;
+            end if;
+         end loop;
+         G.Side (S).Econ := N;
+         G.Side (S).Labs := N;
+         G.Side (S).Psych := 0;
+      end loop;
+   end Refresh_Yields;
+
+   function Find_Unit (G : State; Id : Integer) return Natural is
+   begin
+      if Id < 1 then
+         return 0;
+      end if;
+      for I in 1 .. G.U_N loop
+         if G.U (I).Id = Id then
+            return I;
+         end if;
+      end loop;
+      return 0;
+   end Find_Unit;
+
+   procedure Reset_Moves (G : in out State) is
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive then
+            G.U (I).Moves := G.U (I).Max;
+         end if;
+      end loop;
+   end Reset_Moves;
 
    procedure Start (G : out State; Seed : Integer;
                     Rules : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules) is
@@ -24,23 +108,329 @@ package body AC.Game is
       G.Ev := [others => <>];
       G.Ev_Used := 0;
       G.Ev_Dropped := 0;
+      G.Ready := False;
+      G.Width := 0;
+      G.Rows := 0;
+      G.Is_Land := [others => False];
+      G.Base_At := [others => 0];
+      G.Side := [others => <>];
+      G.Side_N := 0;
+      G.Player := 0;
+      G.U := [others => <>];
+      G.U_N := 0;
+      G.B := [others => <>];
+      G.B_N := 0;
       Push_Event (G, Ev_Game_Started, Seed, 0);
    end Start;
 
+   function Land_Tiles (G : State) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 0 .. Integer'Max (0, G.Width / 2 * G.Rows) - 1 loop
+         if G.Is_Land (I) then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Land_Tiles;
+
+   procedure Nth_Land (G : State; N : Natural; X, Y : out Natural) is
+      Seen : Natural := 0;
+      Count : constant Natural := Integer'Max (0, G.Width / 2 * G.Rows);
+   begin
+      X := 0;
+      Y := 0;
+      for I in 0 .. Count - 1 loop
+         if G.Is_Land (I) then
+            if Seen = N then
+               X := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
+               Y := I / (G.Width / 2);
+               return;
+            end if;
+            Seen := Seen + 1;
+         end if;
+      end loop;
+   end Nth_Land;
+
+   procedure Place_Unit (G : in out State; Slot : Faction_Index;
+                         Kind : Unit_Kind; X, Y : Natural) is
+   begin
+      if G.U_N = Max_Units then
+         return;
+      end if;
+      G.U_N := G.U_N + 1;
+      G.U (G.U_N) :=
+        (Id => G.U_N, Faction => Slot, Kind => Kind, X => X, Y => Y,
+         Moves => 1, Max => 1, Alive => True);
+   end Place_Unit;
+
+   procedure Scout_Tile (G : State; PX, PY : Natural; X, Y : out Natural) is
+      SX, SY : Integer;
+   begin
+      X := PX;
+      Y := PY;
+      for K in 0 .. 7 loop
+         SX := PX + DX (K);
+         SY := PY + DY (K);
+         if On_Land (G, SX, SY) then
+            X := Wrap_X (G, SX);
+            Y := Natural (SY);
+            return;
+         end if;
+      end loop;
+   end Scout_Tile;
+
+   procedure Land
+     (G      : in out State;
+      M      : AC.Map.Map_State;
+      Player : Faction_Index;
+      Ids    : Faction_Id_Array;
+      Count  : Faction_Count;
+      Result : out Result_Code)
+   is
+      type Point is record
+         X, Y : Natural := 0;
+      end record;
+      type Point_Array is array (Faction_Index) of Point;
+      Starts : Point_Array;
+      N_Land, Pick, Seen, Tiles, T, CX, CY, D, Best_D, SX, SY : Integer;
+      Scout_X, Scout_Y : Natural;
+      Have : Natural := 0;
+   begin
+      if G.Ready or else Count = 0 or else Player >= Count
+        or else M.Count = 0 or else not AC.Map.Valid (M)
+      then
+         Result := Err_Bad_Argument;
+         return;
+      end if;
+      G.Width := M.Width;
+      G.Rows := M.Rows;
+      Tiles := M.Count;
+      for I in 0 .. Tiles - 1 loop
+         G.Is_Land (I) := AC.Map.Is_Land (M.Tiles (I));
+         G.Base_At (I) := 0;
+      end loop;
+      N_Land := Land_Tiles (G);
+      if N_Land < Count then
+         G.Width := 0;
+         G.Rows := 0;
+         G.Is_Land := [others => False];
+         Result := Err_Not_Land;
+         return;
+      end if;
+      --  First landing: a uniform pick among land tiles. Later landings
+      --  go to the land tile farthest from those already chosen.
+      AC.Random.Below (G.Rng, N_Land, Pick);
+      Nth_Land (G, Pick, Starts (0).X, Starts (0).Y);
+      Have := 1;
+      for S in 1 .. Count - 1 loop
+         Best_D := -1;
+         Seen := 0;
+         SX := Starts (0).X;
+         SY := Starts (0).Y;
+         for I in 0 .. Tiles - 1 loop
+            if G.Is_Land (I) then
+               CX := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
+               CY := I / (G.Width / 2);
+               D := 10_000;
+               for K in 0 .. Have - 1 loop
+                  T := Dist (G, CX, CY, Starts (K).X, Starts (K).Y);
+                  if T < D then
+                     D := T;
+                  end if;
+               end loop;
+               if D > Best_D or else (D = Best_D and then Seen = 0) then
+                  --  Keep the first among equals so the site is unique.
+                  if D > Best_D then
+                     Best_D := D;
+                     SX := CX;
+                     SY := CY;
+                     Seen := 1;
+                  end if;
+               end if;
+            end if;
+         end loop;
+         --  Walk again to take the first tile at Best_D (stable).
+         for I in 0 .. Tiles - 1 loop
+            if G.Is_Land (I) then
+               CX := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
+               CY := I / (G.Width / 2);
+               D := 10_000;
+               for K in 0 .. Have - 1 loop
+                  T := Dist (G, CX, CY, Starts (K).X, Starts (K).Y);
+                  if T < D then
+                     D := T;
+                  end if;
+               end loop;
+               if D = Best_D then
+                  SX := CX;
+                  SY := CY;
+                  exit;
+               end if;
+            end if;
+         end loop;
+         Starts (S).X := SX;
+         Starts (S).Y := SY;
+         Have := Have + 1;
+      end loop;
+      G.Side_N := Count;
+      G.Player := Player;
+      for S in 0 .. Count - 1 loop
+         G.Side (S) :=
+           (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
+            Labs => 0, Found => 0);
+         Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
+         Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
+         Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
+      end loop;
+      G.Ready := True;
+      Refresh_Yields (G);
+      Result := OK;
+   end Land;
+
+   procedure Do_Found (G : in out State; Uix : Unit_Index; Result : out Result_Code) is
+      U : Unit_Rec renames G.U (Uix);
+      I : Integer;
+      Slot : Faction_Index;
+   begin
+      if not U.Alive then
+         Result := Err_No_Unit;
+         return;
+      end if;
+      if U.Kind /= Kind_Pod then
+         Result := Err_Not_Pod;
+         return;
+      end if;
+      I := Tile (G, U.X, U.Y);
+      if I < 0 or else not G.Is_Land (I) then
+         Result := Err_Not_Land;
+         return;
+      end if;
+      if G.Base_At (I) /= 0 then
+         Result := Err_Tile_Taken;
+         return;
+      end if;
+      if G.B_N = Max_Bases then
+         Result := Err_Tile_Taken;
+         return;
+      end if;
+      Slot := U.Faction;
+      G.B_N := G.B_N + 1;
+      G.Side (Slot).Found := G.Side (Slot).Found + 1;
+      G.B (G.B_N) :=
+        (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
+         Name => G.Side (Slot).Found);
+      G.Base_At (I) := G.B_N;
+      U.Alive := False;
+      U.Moves := 0;
+      if G.Side (Slot).Energy <= Natural'Last - 2 then
+         G.Side (Slot).Energy := G.Side (Slot).Energy + 2;
+      end if;
+      Refresh_Yields (G);
+      Push_Event (G, Ev_Founded, G.B_N, I);
+      Result := OK;
+   end Do_Found;
+
+   procedure Do_Move
+     (G : in out State; Uix : Unit_Index; X, Y : Integer; Result : out Result_Code)
+   is
+      U : Unit_Rec renames G.U (Uix);
+      I : Integer;
+      TX : Natural;
+      TY : Integer;
+   begin
+      if not U.Alive then
+         Result := Err_No_Unit;
+         return;
+      end if;
+      if U.Moves = 0 then
+         Result := Err_No_Moves;
+         return;
+      end if;
+      TY := Y;
+      if not Adjacent (G, U.X, U.Y, X, TY) then
+         Result := Err_Not_Reachable;
+         return;
+      end if;
+      if not On_Land (G, X, TY) then
+         Result := Err_Not_Land;
+         return;
+      end if;
+      I := Tile (G, X, TY);
+      if I >= 0 and then G.Base_At (I) /= 0
+        and then G.B (G.Base_At (I)).Faction /= U.Faction
+      then
+         Result := Err_Tile_Taken;
+         return;
+      end if;
+      TX := Wrap_X (G, X);
+      U.X := TX;
+      U.Y := Natural (TY);
+      U.Moves := U.Moves - 1;
+      Push_Event (G, Ev_Moved, U.Id, I);
+      Result := OK;
+   end Do_Move;
+
+   procedure AI_Side (G : in out State; Slot : Faction_Index) is
+      R : Result_Code;
+      Acts : Natural := 0;
+      Dir, NX, NY, Pick : Integer;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Faction = Slot then
+            if G.U (I).Kind = Kind_Pod then
+               Do_Found (G, I, R);
+               if R = OK then
+                  Acts := Acts + 1;
+               end if;
+            elsif G.U (I).Moves > 0 then
+               AC.Random.Below (G.Rng, 8, Pick);
+               for S in 0 .. 7 loop
+                  Dir := (Pick + S) mod 8;
+                  NX := G.U (I).X + DX (Dir);
+                  NY := G.U (I).Y + DY (Dir);
+                  Do_Move (G, I, NX, NY, R);
+                  if R = OK then
+                     Acts := Acts + 1;
+                     exit;
+                  end if;
+               end loop;
+            end if;
+         end if;
+      end loop;
+      Push_Event (G, Ev_AI_Turn, Slot, Acts);
+   end AI_Side;
+
    procedure Do_End_Turn (G : in out State; Result : out Result_Code) is
+      S : Faction_Index;
    begin
       if G.Turn = Turn_Number'Last then
          Result := Err_Turn_Limit;
-      else
-         G.Turn := G.Turn + 1;
-         Push_Event (G, Ev_Turn_Ended, G.Turn, 0);
-         Result := OK;
+         return;
       end if;
+      if G.Ready then
+         for J in 1 .. G.Side_N loop
+            S := (G.Player + J) mod G.Side_N;
+            if S /= G.Player then
+               AI_Side (G, S);
+            end if;
+         end loop;
+         for S2 in 0 .. G.Side_N - 1 loop
+            if G.Side (S2).Energy <= Natural'Last - G.Side (S2).Econ then
+               G.Side (S2).Energy := G.Side (S2).Energy + G.Side (S2).Econ;
+            end if;
+         end loop;
+         Reset_Moves (G);
+      end if;
+      G.Turn := G.Turn + 1;
+      Push_Event (G, Ev_Turn_Ended, G.Turn, 0);
+      Result := OK;
    end Do_End_Turn;
 
    procedure Act
      (G : in out State; Code, A, B, C : Integer; Result : out Result_Code) is
       At_Turn : constant Turn_Number := G.Turn;
+      Uix : Natural;
    begin
       if G.Log_Used = Log_Capacity then
          Result := Err_Log_Full;
@@ -53,6 +443,34 @@ package body AC.Game is
                Result := Err_Bad_Argument;
             else
                Do_End_Turn (G, Result);
+            end if;
+         when Act_Move =>
+            if not G.Ready then
+               Result := Err_Not_Ready;
+            else
+               Uix := Find_Unit (G, A);
+               if Uix = 0 or else not G.U (Uix).Alive then
+                  Result := Err_No_Unit;
+               elsif G.U (Uix).Faction /= G.Player then
+                  Result := Err_No_Unit;
+               else
+                  Do_Move (G, Uix, B, C, Result);
+               end if;
+            end if;
+         when Act_Found =>
+            if not G.Ready then
+               Result := Err_Not_Ready;
+            elsif B /= 0 or else C /= 0 then
+               Result := Err_Bad_Argument;
+            else
+               Uix := Find_Unit (G, A);
+               if Uix = 0 or else not G.U (Uix).Alive then
+                  Result := Err_No_Unit;
+               elsif G.U (Uix).Faction /= G.Player then
+                  Result := Err_No_Unit;
+               else
+                  Do_Found (G, Uix, Result);
+               end if;
             end if;
          when others =>
             Result := Err_Unknown_Code;
@@ -103,6 +521,49 @@ package body AC.Game is
       G.Ev_Used := 0;
    end Clear_Events;
 
+   function Landed (G : State) return Boolean is (G.Ready);
+   function Factions (G : State) return Faction_Count is (G.Side_N);
+   function Player_Of (G : State) return Faction_Index is (G.Player);
+   function Faction_Kind (G : State; Slot : Faction_Index) return Faction_Id is
+     (G.Side (Slot).Kind);
+   function Stock (G : State; Slot : Faction_Index; F : Stock_Field) return Natural is
+     (case F is
+         when S_Energy => G.Side (Slot).Energy,
+         when S_Econ   => G.Side (Slot).Econ,
+         when S_Psych  => G.Side (Slot).Psych,
+         when S_Labs   => G.Side (Slot).Labs);
+
+   function Units (G : State) return Unit_Count is (G.U_N);
+
+   function Unit_Value (G : State; I : Unit_Index; F : Unit_Field) return Integer is
+      U : constant Unit_Rec := G.U (I);
+   begin
+      case F is
+         when U_Id      => return U.Id;
+         when U_Faction => return U.Faction;
+         when U_Kind    => return U.Kind;
+         when U_X       => return U.X;
+         when U_Y       => return U.Y;
+         when U_Moves   => return U.Moves;
+         when U_Max     => return U.Max;
+         when U_Alive   => return (if U.Alive then 1 else 0);
+      end case;
+   end Unit_Value;
+
+   function Bases (G : State) return Base_Count is (G.B_N);
+
+   function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer is
+      B : constant Base_Rec := G.B (I);
+   begin
+      case F is
+         when B_Id      => return B.Id;
+         when B_Faction => return B.Faction;
+         when B_X       => return B.X;
+         when B_Y       => return B.Y;
+         when B_Name    => return B.Name;
+      end case;
+   end Base_Value;
+
    function Hash (G : State) return U32 is
       H : U32 := AC.Hash.Offset_Basis;
    begin
@@ -114,6 +575,52 @@ package body AC.Game is
       AC.Hash.Add_Int (H, G.Log_Used);
       AC.Hash.Add_Char (H, ',');
       AC.Hash.Add_Int (H, G.Rules);
+      AC.Hash.Add_Char (H, ',');
+      AC.Hash.Add_Int (H, G.Side_N);
+      AC.Hash.Add_Char (H, ',');
+      AC.Hash.Add_Int (H, G.U_N);
+      AC.Hash.Add_Char (H, ',');
+      AC.Hash.Add_Int (H, G.B_N);
+      for S in 0 .. G.Side_N - 1 loop
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Kind);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Energy);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Econ);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Psych);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Labs);
+      end loop;
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive then
+            AC.Hash.Add_Char (H, ',');
+            AC.Hash.Add_Int (H, G.U (I).Id);
+            AC.Hash.Add_Char (H, ',');
+            AC.Hash.Add_Int (H, G.U (I).Faction);
+            AC.Hash.Add_Char (H, ',');
+            AC.Hash.Add_Int (H, G.U (I).Kind);
+            AC.Hash.Add_Char (H, ',');
+            AC.Hash.Add_Int (H, G.U (I).X);
+            AC.Hash.Add_Char (H, ',');
+            AC.Hash.Add_Int (H, G.U (I).Y);
+            AC.Hash.Add_Char (H, ',');
+            AC.Hash.Add_Int (H, G.U (I).Moves);
+         end if;
+      end loop;
+      for I in 1 .. G.B_N loop
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.B (I).Id);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.B (I).Faction);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.B (I).X);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.B (I).Y);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.B (I).Name);
+      end loop;
       AC.Hash.Add_Char (H, ']');
       return H;
    end Hash;

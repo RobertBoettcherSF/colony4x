@@ -19,6 +19,13 @@ if ldd obj/native/ac_check 2>/dev/null | grep -q libgnat; then
 fi
 ./obj/native/ac_check game > obj/native-game.txt
 cat obj/native-game.txt
+./obj/native/ac_check play > obj/native-play.txt
+if ! cmp -s obj/native-play.txt tests/fixtures/play.expect; then
+  echo "play hash differs from tests/fixtures/play.expect:" >&2
+  diff tests/fixtures/play.expect obj/native-play.txt | head -6 >&2
+  exit 1
+fi
+echo "play ok: $(cat obj/native-play.txt)"
 ./obj/native/ac_check oracle > obj/native-oracle.txt
 if command -v node >/dev/null 2>&1; then
   node tools/js_oracle.mjs > obj/js-oracle.txt

@@ -32,6 +32,8 @@ EXPORTS=$(sed -n 's/.*External_Name => "\(ac_[a-z_]*\)".*/--export=\1/p' ../../s
   -o ac.wasm ./*.o
 cd ../..
 node tools/wasm_check.mjs obj/wasm/ac.wasm game > obj/wasm-game.txt
+node tools/wasm_check.mjs obj/wasm/ac.wasm play > obj/wasm-play.txt
+cmp -s obj/native-play.txt obj/wasm-play.txt || { echo "native and wasm play hashes differ" >&2; diff obj/native-play.txt obj/wasm-play.txt >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm oracle > obj/wasm-oracle.txt
 cmp -s obj/native-game.txt obj/wasm-game.txt || { echo "native and wasm game hashes differ" >&2; diff obj/native-game.txt obj/wasm-game.txt >&2; exit 1; }
 cmp -s obj/native-oracle.txt obj/wasm-oracle.txt || { echo "native and wasm oracle lines differ" >&2; exit 1; }
@@ -73,5 +75,5 @@ if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
   cmp -s obj/native-smac.txt obj/wasm-smac.txt || { echo "native and wasm parse of the real alphax.txt differ" >&2; exit 1; }
   RULES_LINES="$RULES_LINES, real alphax.txt"
 fi
-echo "native = wasm: $(wc -l < obj/wasm-game.txt) game hashes, $(wc -l < obj/wasm-oracle.txt) oracle lines, $RULES_LINES"
+echo "native = wasm: $(wc -l < obj/wasm-game.txt) game hashes, play $(cat obj/wasm-play.txt | tr -d \"\n\"), $(wc -l < obj/wasm-oracle.txt) oracle lines, $RULES_LINES"
 python3 tools/embed.py obj/wasm/ac.wasm web/template.html index.html version.txt

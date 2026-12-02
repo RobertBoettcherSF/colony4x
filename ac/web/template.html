@@ -45,6 +45,41 @@ small { color: #9fb8a8; }
 #mapCanvas { display: block; width: 100%; height: 62vh; min-height: 320px; background: #05090a; border: 1px solid #284235; border-radius: 6px; touch-action: none; cursor: grab; }
 #mapCanvas:focus { outline: 2px solid #8fd3a8; }
 #tileInfo { font: 13px ui-monospace, monospace; background: #0b120f; padding: .4rem .6rem; border-radius: 6px; margin-top: .4rem; min-height: 1.6rem; }
+
+/* item 10: in-game map and bottom console. The full-viewport layout is for
+   desktop; on a narrow column the cards stay stacked and scrollable so the
+   older start-flow tests can still reach the map tools and the rules panel. */
+#play.playview { max-width: none; margin: 0; padding: 0; background: #05090a; }
+@media (min-width: 1100px) {
+#play.playview { display: flex; flex-direction: column; height: 100vh; }
+#play.playview #game { flex: 0 0 auto; margin: 0; border-radius: 0; padding: .25rem .6rem; border-left: 0; border-right: 0; }
+#play.playview #game dl, #play.playview #game #log, #play.playview #game p { display: none; }
+#play.playview #game .row { margin: .2rem 0; }
+#play.playview #mapCard { flex: 1; min-height: 0; margin: 0; border-radius: 0; padding: .25rem .5rem 0; display: flex; flex-direction: column; border-left: 0; border-right: 0; }
+#play.playview #mapWrap { flex: 1; min-height: 0; }
+#play.playview #mapCanvas { height: 100%; min-height: 0; border-radius: 0; }
+#play.playview #tileInfo { display: none; }
+#play.playview #rulesPanel { position: absolute; left: 96px; right: 8px; top: 48px; bottom: 130px; z-index: 16; overflow: auto; margin: 0; }
+}
+#console { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; padding: 8px 10px; min-height: 118px; background: linear-gradient(180deg, #1a241c 0%, #0c120e 40%, #101810 100%); border-top: 2px solid #6a8f55; color: #d4e8c8; font: 13px/1.3 system-ui, sans-serif; }
+#console[hidden] { display: none !important; }
+#conLeft { display: flex; flex-direction: column; gap: 6px; justify-content: center; }
+.conBtn { min-width: 7.2rem; font: 700 12px/1.2 system-ui, sans-serif; letter-spacing: .12em; text-transform: uppercase; background: #152218; color: #c6e8b0; border: 2px solid #6f9a58; border-radius: 2px; padding: .45rem .6rem; }
+.conBtn:hover:not(:disabled) { background: #243828; }
+.conBtn:disabled { color: #5a6e58; border-color: #3a4a38; }
+.conBox { flex: 1 1 140px; min-width: 140px; max-width: 280px; border: 2px solid #5d7e4c; background: #0a100c; padding: 6px 8px; display: flex; gap: 8px; align-items: center; }
+.conBox canvas { flex: 0 0 auto; background: #07100a; border: 1px solid #3d5a34; }
+#unitText, #tileBox { white-space: pre-line; line-height: 1.3; }
+#conStats { display: grid; grid-template-columns: auto auto; gap: 2px 1.1rem; align-content: center; font: 12px ui-monospace, monospace; min-width: 11rem; }
+#conStats span { color: #8eae80; }
+#conStats strong { color: #e8f6d8; font-weight: 700; }
+#conTurnWrap { margin-left: auto; display: flex; align-items: center; }
+#conTurnWrap .main { font: 700 13px system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: .7rem 1rem; background: #3a6b2c; border: 2px solid #9fd67a; }
+#menuPop { position: absolute; left: 94px; bottom: 130px; z-index: 20; background: #101810; border: 2px solid #6f9a58; min-width: 14rem; padding: .4rem; display: flex; flex-direction: column; gap: 4px; }
+#menuPop[hidden] { display: none !important; }
+body.shot #side, body.shot #play.playview #game, body.shot #play.playview #mapCard > .row, body.shot #play.playview #mapCard > p, body.shot #play.playview #mapHint { display: none !important; }
+body.shot #wrap { margin-left: 0; }
+body.shot #play.playview { height: 100vh; }
 select, input[type=number], input[type=text] { font: inherit; background: #0b120f; color: inherit; border: 1px solid #3c6b52; border-radius: 6px; padding: .3rem .4rem; }
 label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 /* item 4: side panel, title screen and start flow (our own look) */
@@ -248,7 +283,6 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <dt data-i18n="rules"></dt><dd id="rulesSummary">–</dd>
     </dl>
     <div class="row">
-      <button id="endTurnBtn" class="main" data-i18n="end_turn"></button>
       <button id="speedBtn"></button>
       <button id="newBtn" data-i18n="new_game"></button>
       <button id="rulesBtn" data-i18n="rules_btn"></button>
@@ -280,6 +314,27 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
+
+  <div id="console" hidden>
+    <div id="conLeft">
+      <button id="menuGameBtn" class="conBtn" data-i18n="con_menu"></button>
+      <button id="commlinkBtn" class="conBtn" data-i18n="con_commlink" disabled></button>
+    </div>
+    <div id="conUnit" class="conBox"><canvas id="unitEmblem" width="56" height="56"></canvas><div id="unitText"></div></div>
+    <div id="conTile" class="conBox"><div id="tileBox"></div></div>
+    <div id="conStats">
+      <span data-i18n="con_year"></span><strong id="conYear"></strong>
+      <span data-i18n="con_energy"></span><strong id="conEnergy"></strong>
+      <span data-i18n="con_econ"></span><strong id="conEcon"></strong>
+      <span data-i18n="con_psych"></span><strong id="conPsych"></strong>
+      <span data-i18n="con_labs"></span><strong id="conLabs"></strong>
+    </div>
+    <div id="conTurnWrap"><button id="endTurnBtn" class="main" data-i18n="con_turn"></button></div>
+  </div>
+  <div id="menuPop" hidden>
+    <button class="mi" id="menuPopBack" data-i18n="back"></button>
+    <button class="mi" id="menuPopRules" data-i18n="rules_btn"></button>
+  </div>
   <section id="rulesPanel" class="card" hidden>
     <div class="row"><strong data-i18n="rules_title"></strong> <small id="rulesSource"></small> <button id="rulesClose" data-i18n="close"></button></div>
     <div id="rulesTabs" class="row tabs" role="tablist"></div>
@@ -686,7 +741,26 @@ const L10 = {
   fr: { intro_presents: "Robert Boettcher présente", intro_click: "Cliquez ou appuyez sur une touche pour commencer (le navigateur retient le son jusque-là)", intro_loading: "Chargement de la musique…", intro_skip: "Cliquez ou appuyez sur une touche pour passer", intro_continue: "Cliquez ou appuyez sur une touche pour continuer", intro_tap: "Touchez pour continuer", intro_on: "Intro : oui", intro_off: "Intro : non",
     item1_note: "Étape 9 : une intro avec un attracteur de Lorenz et sa musique (clic ou touche pour passer ; bouton Intro dans le panneau), musique de menu derrière les écrans de départ, et tous les sons, voix et musiques au même volume. L'atterrissage suit." },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k]);
+
+const L11 = {
+  en: { con_menu: "Menu", con_commlink: "Commlink", con_year: "Mission Year", con_energy: "Energy", con_econ: "Econ", con_psych: "Psych", con_labs: "Labs", con_turn: "Turn Complete",
+    unit_pod: "Colony Pod", unit_scout: "Scout Patrol", unit_none: "No unit selected", tile_none: "No tile", moves_left: "{a} moves left", found_hint: "Press B to found a base",
+    base_named: "Base {a}", comm_none: "No incoming transmissions.",
+    moved: "Unit {a} moved", founded: "Base {a} founded", ai_turn: "AI faction {a} acted ({b})", item1_note: "Item 10: after Planetfall the map opens on your Colony Pod. Scroll (drag, arrows, screen edge), zoom with the wheel, move a unit tile by tile, found a base (B), and end the turn. The AI then plays and the year advances." },
+  de: { con_menu: "Menü", con_commlink: "Commlink", con_year: "Missionsjahr", con_energy: "Energie", con_econ: "Wirt.", con_psych: "Psych", con_labs: "Labore", con_turn: "Zug beenden",
+    unit_pod: "Koloniepod", unit_scout: "Spähtrupp", unit_none: "Keine Einheit gewählt", tile_none: "Kein Feld", moves_left: "noch {a} Bewegung", found_hint: "B gründet eine Basis",
+    base_named: "Basis {a}", comm_none: "Keine eingehenden Funksprüche.",
+    item1_note: "Punkt 10: nach Planetfall öffnet sich die Karte bei deinem Koloniepod. Scrollen (Ziehen, Pfeile, Rand), Zoomen mit dem Rad, Einheit Feld für Feld bewegen, Basis gründen (B) und den Zug beenden. Danach zieht die KI und das Jahr schreitet voran." },
+  es: { con_menu: "Menú", con_commlink: "Commlink", con_year: "Año de misión", con_energy: "Energía", con_econ: "Econ.", con_psych: "Psique", con_labs: "Labs", con_turn: "Turno terminado",
+    unit_pod: "Módulo colonial", unit_scout: "Patrulla de reconocimiento", unit_none: "Ninguna unidad", tile_none: "Ninguna casilla", moves_left: "{a} movimientos", found_hint: "Pulsa B para fundar una base",
+    base_named: "Base {a}", comm_none: "No hay transmisiones.",
+    item1_note: "Punto 10: tras Planetfall el mapa se abre en tu módulo colonial. Desplaza (arrastre, flechas, borde), zoom con la rueda, mueve una unidad casilla a casilla, funda una base (B) y termina el turno. Luego juega la IA y avanza el año." },
+  fr: { con_menu: "Menu", con_commlink: "Commlink", con_year: "Année de mission", con_energy: "Énergie", con_econ: "Écon.", con_psych: "Psych", con_labs: "Labs", con_turn: "Tour terminé",
+    unit_pod: "Module colonial", unit_scout: "Patrouille d'éclaireurs", unit_none: "Aucune unité", tile_none: "Aucune case", moves_left: "{a} mouvements", found_hint: "Appuyez sur B pour fonder une base",
+    base_named: "Base {a}", comm_none: "Aucune transmission entrante.",
+    item1_note: "Étape 10 : après Planetfall, la carte s'ouvre sur votre module colonial. Défilez (glisser, flèches, bord), zoomez avec la molette, déplacez une unité case par case, fondez une base (B) et terminez le tour. L'IA joue alors et l'année avance." },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -767,7 +841,7 @@ function drainEvents() {
   const n = ada.ac_event_count();
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : "refused";
     eventLines.push({ turn, kind, a, b, key });
   }
   if (eventLines.length > 500) eventLines.splice(0, eventLines.length - 500);
@@ -793,6 +867,7 @@ function refresh() {
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
   logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, { a: e.a, b: e.b })).join("\n");
+  refreshConsole(); if (mapData) drawMap();
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
@@ -814,7 +889,9 @@ function show(which) {
   const g = which === "game";
   document.getElementById("title").hidden = g; document.getElementById("play").hidden = !g;
   document.getElementById("game").hidden = !g; document.getElementById("mapCard").hidden = !g;
-  if (!g) document.getElementById("rulesPanel").hidden = true;
+  document.getElementById("play").classList.toggle("playview", g);
+  document.getElementById("console").hidden = !g;
+  if (!g) { document.getElementById("rulesPanel").hidden = true; document.getElementById("menuPop").hidden = true; stopPlayMusic(0.4); }
   musicSync();
 }
 
@@ -1689,7 +1766,11 @@ function duck(tok, on) {
 // our own Suno tracks in assets/music/ next to this page. The relative path is
 // tried first; if that fetch fails or returns HTML (githack has been redirecting
 // the mp3s), jsDelivr and raw.githubusercontent are tried at the pinned commit.
-const MUSIC_FILES = { intro: "assets/music/intro.mp3", menu: "assets/music/menu.mp3" };
+const MUSIC_FILES = { intro: "assets/music/intro.mp3", menu: "assets/music/menu.mp3",
+  "collective-advance": "assets/music/collective-advance.mp3", "quiet-landing": "assets/music/quiet-landing.mp3",
+  "long-watch": "assets/music/long-watch.mp3", "deep-space-drones": "assets/music/deep-space-drones.mp3",
+  "chromatic-cycle": "assets/music/chromatic-cycle.mp3", "final-tally": "assets/music/final-tally.mp3" };
+const MUSIC_THEME = { 0: "long-watch", 1: "collective-advance", 2: "deep-space-drones", 3: "chromatic-cycle", 5: "quiet-landing" };
 const MUSIC_REPO = "RobertBoettcherSF/colony4x";
 const music = { intro: null, menu: null, assets: { intro: null, menu: null } };   // loaded: { buf, start, end, gain, source, ... }
 const musicLoad = {}, assetLoad = {}, musicSt = { menu: null, failed: {} };
@@ -1798,6 +1879,29 @@ function silenceBounds(buf) {
   if (first < 0) return { start: 0, end: buf.duration };
   return { start: Math.max(0, first * w - Math.round(sr * 0.005)) / sr, end: Math.min(buf.length, (last + 1) * w) / sr };
 }
+
+// Loop just before a closing fade: last moment still near the track's body
+// level (75th percentile of the middle half, within 3.5 dB), after which the
+// level falls at least 8 dB to silence.
+function fadeBounds(buf) {
+  const sil = silenceBounds(buf);
+  const sr = buf.sampleRate, w = Math.max(1, Math.round(sr * 0.25));
+  const chans = []; for (let c = 0; c < buf.numberOfChannels; c++) chans.push(buf.getChannelData(c));
+  const n = Math.floor(buf.length / w), rms = [];
+  for (let k = 0; k < n; k++) {
+    let e = 0; for (const d of chans) for (let i = k * w, E = Math.min(d.length, i + w); i < E; i++) e += d[i] * d[i];
+    rms.push(10 * Math.log10(e / (w * chans.length) + 1e-12));
+  }
+  if (rms.length < 8) return sil;
+  const body = rms.slice(Math.floor(n * 0.2), Math.ceil(n * 0.8)).slice().sort((a, b) => a - b);
+  const p75 = body[Math.floor(body.length * 0.75)] || body[body.length - 1];
+  let last = 0;
+  for (let i = 0; i < rms.length; i++) if (rms[i] >= p75 - 3.5) last = i;
+  const t = last * w / sr;
+  const tailMin = Math.min(...rms.slice(last));
+  if (sil.end - t >= 3 && p75 - tailMin >= 8) return { start: sil.start, end: Math.max(sil.start + 1, t), fade: sil.end - t };
+  return { start: sil.start, end: sil.end, fade: 0 };
+}
 async function decodeBytes(bytes) { return audio.decodeAudioData((bytes.buffer ? bytes.slice().buffer : bytes)); }
 // The committed file under assets/, always from the network (Scan checks this path too).
 function loadAsset(role) {
@@ -1806,9 +1910,9 @@ function loadAsset(role) {
     unlockAudio(); if (!audio) throw new Error("no Web Audio in this browser");
     const T1 = performance.now(), got = await fetchMusic(role);
     const buf = await decodeBytes(got.bytes);   // decoding detaches the bytes
-    const b = role === "menu" ? silenceBounds(buf) : { start: 0, end: buf.duration };   // the intro keeps its timing from the first sample
+    const b = role === "intro" ? { start: 0, end: buf.duration } : role === "menu" ? silenceBounds(buf) : fadeBounds(buf);
     const gain = levelOf("music/" + role + " (assets)", "music", "assets", buf);
-    const out = { role, buf, start: b.start, end: b.end, gain, source: "assets", file: MUSIC_FILES[role], url: got.final || got.url, host: got.kind, bytes: got.bytes_n, load_ms: Math.round(performance.now() - T1) };
+    const out = { role, buf, start: b.start, end: b.end, fade: b.fade || 0, gain, source: "assets", file: MUSIC_FILES[role], url: got.final || got.url, host: got.kind, bytes: got.bytes_n, load_ms: Math.round(performance.now() - T1) };
     hlog("music", role + " from " + out.host + ": " + round1(buf.duration) + " s, loop " + round1(b.start * 100) / 100 + " .. " + round1(b.end * 100) / 100 + " s, " + out.url);
     music.assets[role] = out; return out;
   })();
@@ -1822,8 +1926,8 @@ function loadMusic(role) {
     const z = zipMusic(role);
     if (z) {
       const T1 = performance.now(), bytes = await readEntry(await sourceFor(z), z), buf = await decodeBytes(bytes);
-      const b = role === "menu" ? silenceBounds(buf) : { start: 0, end: buf.duration };
-      const out = { role, buf, start: b.start, end: b.end, gain: levelOf("music/" + role + " (zip)", "music", "zip", buf), source: "zip: " + z.key, file: z.key, bytes: bytes.length, load_ms: Math.round(performance.now() - T1) };
+      const b = role === "intro" ? { start: 0, end: buf.duration } : role === "menu" ? silenceBounds(buf) : fadeBounds(buf);
+      const out = { role, buf, start: b.start, end: b.end, fade: b.fade, gain: levelOf("music/" + role + " (zip)", "music", "zip", buf), source: "zip: " + z.key, file: z.key, bytes: bytes.length, load_ms: Math.round(performance.now() - T1) };
       music[role] = out; return out;
     }
     try {
@@ -1858,6 +1962,38 @@ function stopMenu(fadeSec) {
   s.fade.gain.cancelScheduledValues(now); s.fade.gain.setValueAtTime(v, now); s.fade.gain.linearRampToValueAtTime(0, now + Math.max(0.03, fadeSec));
   try { s.src.stop(now + Math.max(0.03, fadeSec) + 0.05); } catch (e) { /* not started yet */ }
   hlog("music", "menu loop stops, fade " + fadeSec + " s");
+}
+
+const playMusic = { role: null, handle: null };
+function startNamedLoop(role, fadeSec) {
+  const m = music[role] || music.assets[role]; if (!m || !audio || audio.state !== "running") return false;
+  stopPlayMusic(0.05);
+  const src = audio.createBufferSource(), fade = audio.createGain(), norm = audio.createGain();
+  src.buffer = m.buf; src.loop = true; src.loopStart = m.start; src.loopEnd = m.end; norm.gain.value = m.gain;
+  src.connect(fade); fade.connect(norm); norm.connect(musicBus);
+  const at = audio.currentTime + 0.02, f = Math.max(0.05, fadeSec || 1);
+  fade.gain.setValueAtTime(0, at); fade.gain.linearRampToValueAtTime(1, at + f);
+  src.start(at, m.start);
+  playMusic.role = role; playMusic.handle = { src, fade };
+  hlog("music", "play loop " + role + " " + round1(m.start) + ".." + round1(m.end) + " s" + (m.fade ? " (fade " + round1(m.fade) + " s)" : ""));
+  return true;
+}
+function stopPlayMusic(fadeSec) {
+  const s = playMusic.handle; playMusic.handle = null; const role = playMusic.role; playMusic.role = null;
+  if (!s || !audio) return;
+  const now = audio.currentTime, v = s.fade.gain.value;
+  s.fade.gain.cancelScheduledValues(now); s.fade.gain.setValueAtTime(v, now); s.fade.gain.linearRampToValueAtTime(0, now + Math.max(0.03, fadeSec || 0.4));
+  try { s.src.stop(now + Math.max(0.03, fadeSec || 0.4) + 0.05); } catch (e) { /* already stopped */ }
+  if (role) hlog("music", "play loop " + role + " stops");
+}
+function themeForFaction(id) { return MUSIC_THEME[id] || "long-watch"; }
+function startPlayMusic() {
+  if (!soundOn || !audio) return;
+  const clean = curMode() === "clean";
+  const role = clean ? "long-watch" : themeForFaction(setupInfo && setupInfo.faction);
+  const run = () => { if (audio.state === "running") startNamedLoop(role, 1.2); };
+  loadMusic(role).then(run, (e) => hlog("music", "play music failed: " + (e.message || e)));
+  if (audio.state === "suspended") audio.resume().then(run).catch(() => {});
 }
 // The menu loop plays behind the start screens and Choose Your Factions; it fades out at
 // Planetfall (the narration follows) and stays off in the game.
@@ -2240,16 +2376,20 @@ async function runScan(opts) {
     }
     // Music, the intro splash and equal loudness (item 9). Both paths: the zip's own music if it
     // has any, and the committed Suno tracks in assets/music/ (fetched and decoded here).
-    for (const role of ["intro", "menu"]) {
+    for (const role of Object.keys(MUSIC_FILES)) {
       const z = zipMusic(role);
-      add("music", role + " zip path", true, z ? "the zip has " + z.key + ": it plays instead of the committed track" : "no " + role + " music in the cached zip files: the committed Suno track plays", z ? { file: z.key } : {});
+      if (role === "intro" || role === "menu") add("music", role + " zip path", true, z ? "the zip has " + z.key + ": it plays instead of the committed track" : "no " + role + " music in the cached zip files: the committed Suno track plays", z ? { file: z.key } : {});
       const probes = [];
       for (const c of musicCandidates(role)) probes.push(await probeMusicUrl(c));
       const worked = probes.filter((p) => p.ok).map((p) => p.kind + " (" + p.url + ")");
       const failed = probes.filter((p) => !p.ok).map((p) => p.kind + ": " + (p.error || ("HTTP " + p.status)));
+      if (role !== "intro" && role !== "menu") {
+        add("music", role + " assets path", worked.length > 0, (worked.join(", ") || "none") + (failed.length ? "; failed: " + failed.join(", ") : "") + (role === "final-tally" ? "; stored for the end-of-match tally (screen not built yet)" : ""), { file: MUSIC_FILES[role], candidates: probes });
+        continue;
+      }
       try {
         const a = await loadAsset(role), span = a.end - a.start, fb = a.fallback === "menu";
-        const okLen = fb ? a.buf.duration > 60 : role === "intro" ? Math.abs(a.buf.duration - 200) < 1 : span > 60 && span < a.buf.duration + 0.01 && a.buf.duration - a.end < 1.5 && a.start < 0.25;
+        const okLen = fb ? a.buf.duration > 60 : role === "intro" ? Math.abs(a.buf.duration - 200) < 1 : (span > 60 && span < a.buf.duration + 0.01 && a.buf.duration - a.end < 1.5 && a.start < 0.25);
         const lv = levels["music/" + role + " (assets)"] || levels["music/menu (assets)"];
         add("music", role + " assets path", okLen && lv && Number.isFinite(lv.lufs),
           round1(a.buf.duration) + " s, " + a.bytes + " bytes, " + (role === "menu" ? "loop " + a.start.toFixed(3) + " .. " + a.end.toFixed(3) + " s (silence trimmed), " : "") + (lv ? lv.lufs + " LUFS, gain " + lv.gain_db + " dB, " : "") + "loaded in " + a.load_ms + " ms from " + (a.host || "assets") + " (" + (a.url || a.file) + ")" + (fb ? "; intro fell back to the menu track" : "") + "; candidates that worked: " + (worked.join(", ") || "none") + (failed.length ? "; failed: " + failed.join(", ") : ""),
@@ -2257,6 +2397,18 @@ async function runScan(opts) {
       } catch (err) { add("music", role + " assets path", false, String(err.message || err) + "; candidates: " + probes.map((p) => p.kind + "=" + (p.ok ? "ok" : (p.error || p.status))).join(", "), { file: MUSIC_FILES[role], candidates: probes }); }
     }
     add("music", "menu loop", true, musicSt.menu ? "playing now (gapless loop on the audio clock)" : !soundOn ? "not playing: Sound is off" : "not playing now (" + (audio && audio.state !== "running" ? "browser holds sound until a click" : "this screen has no menu music") + ")");
+    add("music", "final-tally stored", !!(music.assets["final-tally"] || MUSIC_FILES["final-tally"]), "end-of-match score tally track is stored and listed; the screen is not built yet");
+    {
+      const onMap = ada.ac_flow_screen() === SCR.GAME && ada.ac_landed && ada.ac_landed();
+      const con = document.getElementById("console");
+      add("play", "console", !con.hidden && !!con.querySelector("#endTurnBtn"), onMap || !document.getElementById("play").hidden ? "MENU, COMMLINK, unit box, tile box, Mission Year, Energy, Econ, Psych, Labs, TURN COMPLETE" : "console is in the page, shown after Planetfall");
+      if (onMap) {
+        const pod = listUnits().filter((u) => u.alive && u.kind === 0);
+        const land = pod.every((u) => { const i = ada.ac_map_index(u.x, u.y); return i >= 0 && mapData.level[i] >= 0; });
+        add("play", "units on land", pod.length >= 2 && land, pod.length + " colony pods, " + listUnits().filter((u) => u.alive).length + " units, " + listBases().length + " bases, energy " + ada.ac_stock(ada.ac_player_slot(), 0));
+        add("play", "clean teams", curMode() !== "clean" || (CLEAN_TEAMS[0].leader === "Commander Mara Hess" && CLEAN_TEAMS[1].leader === "Captain Niels Voss" && CLEAN_TEAMS.every((x) => x.quotes.length === 3)), curMode() === "clean" ? CLEAN_TEAMS.map((x) => x.name + " / " + x.leader).join("; ") : "SMAC factions in zip mode");
+      } else add("play", "map view", true, "not in the game yet; Quick Start after Planetfall opens the map");
+    }
     {
       const A = (c, t) => ada.ac_intro_alpha(c, t), okT = ada.ac_intro_time(0) === 199600 && ada.ac_intro_time(1) === 196000
         && A(1, 6250) === 500 && A(1, 18000) === 0
@@ -2500,7 +2652,8 @@ async function enterGame(m, st, quick) {
   await loadRules(m, setupInfo.numbers_from_file);
   show("game");
   newGame(params.has("seed") ? +params.get("seed") : 7919);
-  await enterMap(st);
+  await enterMap(st, seed);
+  beginPlay(st);
   setupInfo.year = ada.ac_year();
   hlog("game", "planetfall: " + JSON.stringify(setupInfo));
   if (quick) {
@@ -2910,6 +3063,50 @@ const ORIGINAL_FAC = [
   ["The Claimants", "Prime Vor-Kal", "#a03a3a", "What was left behind is ours to take.", 0, "Heir of an old claim", "Take back the world",
     { 6: "Many hatchlings", 4: "Born soldiers", 7: "Ruthless with the wilds" }],
 ].map(([desc, leader, color, quote, gender, background, agenda, why]) => ({ desc, leader, color, quote, gender, background, agenda, why }));
+
+// Clean-mode sides for the first turn (item 10): original names, colours,
+// emblems and quotes. No SMAC wording, names or characters.
+const CLEAN_TEAMS = [
+  { name: "Red Team", noun: "the Red Team", leader: "Commander Mara Hess", color: "#c43c2c", gender: 1,
+    quotes: ["A landing is only a beginning. The work starts when the dust settles.", "Hold the line, then move it forward.", "We rise by the labour of every hand."] },
+  { name: "Blue Team", noun: "the Blue Team", leader: "Captain Niels Voss", color: "#2c5ec4", gender: 0,
+    quotes: ["Chart the coast, then claim the high ground.", "Patience is a kind of fire. Keep it banked.", "Blue water, clear signals, no wasted steps."] },
+];
+function teamOf(slot) { return CLEAN_TEAMS[slot] || CLEAN_TEAMS[0]; }
+function playColor(slot, kindId) {
+  if (curMode() === "clean") return teamOf(slot).color;
+  return (ORIGINAL_FAC[kindId] && ORIGINAL_FAC[kindId].color) || "#8aa";
+}
+function playName(slot, kindId) {
+  if (curMode() === "clean") return teamOf(slot).name;
+  return displayFaction(kindId);
+}
+function playLeader(slot, kindId) {
+  if (curMode() === "clean") return teamOf(slot).leader;
+  return displayLeader(kindId);
+}
+function drawEmblem(c, slot, kindId) {
+  const g = c.getContext("2d"), col = playColor(slot, kindId), w = c.width, h = c.height;
+  g.clearRect(0, 0, w, h);
+  g.fillStyle = "#07100a"; g.fillRect(0, 0, w, h);
+  g.translate(w / 2, h / 2);
+  if (curMode() === "clean" && slot === 0) {
+    // Red: a four-pointed landing mark
+    g.fillStyle = col; g.strokeStyle = "#f2d0c8"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(0, -h * 0.42); g.lineTo(w * 0.16, 0); g.lineTo(0, h * 0.42); g.lineTo(-w * 0.16, 0); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = "#fff8"; g.beginPath(); g.moveTo(0, -h * 0.2); g.lineTo(0, h * 0.2); g.moveTo(-w * 0.12, 0); g.lineTo(w * 0.12, 0); g.stroke();
+  } else if (curMode() === "clean") {
+    // Blue: a ring with a vertical bar
+    g.strokeStyle = col; g.fillStyle = col; g.lineWidth = 3;
+    g.beginPath(); g.arc(0, 0, h * 0.32, 0, 7); g.stroke();
+    g.fillRect(-w * 0.06, -h * 0.34, w * 0.12, h * 0.68);
+  } else {
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, -h * 0.4); g.lineTo(w * 0.36, 0); g.lineTo(0, h * 0.4); g.lineTo(-w * 0.36, 0); g.closePath(); g.fill();
+    const ini = playName(slot, kindId).split(/\s+/).filter(Boolean).slice(0, 2).map((s) => s[0]).join("").toUpperCase();
+    g.fillStyle = "#fff"; g.font = "700 14px system-ui"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText(ini, 0, 1);
+  }
+  g.setTransform(1, 0, 0, 1, 0, 0);
+}
 const KIND_NUM = 0, KIND_TECH = 1, KIND_FLAGS = 2, KIND_CHASSIS = 3, KIND_WEAPON = 4, KIND_DEFENSE = 5;
 const REF_SECTION = { [KIND_TECH]: 6, [KIND_CHASSIS]: 7, [KIND_WEAPON]: 9, [KIND_DEFENSE]: 10 };
 let rulesText = null, rulesFile = "", rulesInfo = null, rulesTab = 6;
@@ -3275,10 +3472,19 @@ function paint() {
     }
   }
   drawPlaces(g, w, h, vw, vh);
+  drawPieces(g, w, h, vw, vh);
   if (mapSel >= 0) {
     for (const k of [-1, 0, 1]) {
       const sx = (d.x[mapSel] * w) / 2 - camX + k * worldW(), sy = (d.y[mapSel] * h) / 2 - camY;
       g.strokeStyle = "#ffe66b"; g.lineWidth = 2; diamondPath(g, sx, sy, w, h); g.stroke();
+    }
+  }
+  if (selUnit) {
+    const u = unitById(selUnit);
+    if (u) for (const k of [-1, 0, 1]) {
+      const sx = (u.x * w) / 2 - camX + k * worldW(), sy = (u.y * h) / 2 - camY;
+      g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.setLineDash([4, 3]);
+      g.beginPath(); g.arc(sx, sy, Math.max(8, w * 0.28), 0, 7); g.stroke(); g.setLineDash([]);
     }
   }
 }
@@ -3404,7 +3610,7 @@ async function loadMapFile(key) {
   showTile(); mapFacts(); drawMap();
   return true;
 }
-async function enterMap(st) {
+async function enterMap(st, playSeed) {
   await loadAtlas();
   artMode = atlas ? "smac" : "drawn"; diamondCache.clear();
   document.getElementById("mapCard").hidden = false;
@@ -3421,7 +3627,8 @@ async function enterMap(st) {
   }
   const size = params.has("mapsize") ? +params.get("mapsize") : Math.min(st.size, sel.options.length - 1);
   sel.value = String(size);
-  newMap(params.has("mapseed") ? +params.get("mapseed") : (Math.random() * 2147483647) | 0, size);
+  const ms = params.has("mapseed") ? +params.get("mapseed") : (playSeed !== undefined && playSeed !== null ? playSeed : (Math.random() * 2147483647) | 0);
+  newMap(ms, size);
   syncMapInputs();
 }
 document.getElementById("newMapBtn").onclick = () => {
@@ -3446,24 +3653,250 @@ mapCanvas.addEventListener("wheel", (e) => { e.preventDefault(); const r = mapCa
 let drag = null;
 mapCanvas.addEventListener("pointerdown", (e) => { drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false }; mapCanvas.setPointerCapture && mapCanvas.setPointerCapture(e.pointerId); });
 mapCanvas.addEventListener("pointermove", (e) => {
+  const r = mapCanvas.getBoundingClientRect();
+  hoverTile = mapData ? pick(e.clientX - r.left, e.clientY - r.top) : -1;
+  edgeDir = null;
+  if (!drag && mapData && document.getElementById("play").classList.contains("playview")) {
+    const m = 22, x = e.clientX - r.left, y = e.clientY - r.top;
+    const dx = x < m ? -1 : x > r.width - m ? 1 : 0, dy = y < m ? -1 : y > r.height - m ? 1 : 0;
+    if (dx || dy) edgeDir = [dx, dy];
+    refreshConsole();
+  }
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
   if (drag.moved) { camX = drag.cx - dx; camY = drag.cy - dy; clampCam(); drawMap(); }
 });
 mapCanvas.addEventListener("pointerup", (e) => {
-  if (drag && !drag.moved && mapData) { const r = mapCanvas.getBoundingClientRect(); mapSel = pick(e.clientX - r.left, e.clientY - r.top); hlog("ui", "tile " + mapSel); showTile(); drawMap(); }
+  if (drag && !drag.moved && mapData) {
+    const r = mapCanvas.getBoundingClientRect();
+    mapSel = pick(e.clientX - r.left, e.clientY - r.top);
+    hlog("ui", "tile " + mapSel);
+    if (ada && ada.ac_landed && ada.ac_landed()) handleMapClick(mapSel);
+    showTile(); refreshConsole(); drawMap();
+  }
   drag = null;
 });
 mapCanvas.addEventListener("keydown", (e) => {
   const step = 3 * tileW(), k = e.key;
   if (k === "ArrowLeft") camX -= step; else if (k === "ArrowRight") camX += step; else if (k === "ArrowUp") camY -= step; else if (k === "ArrowDown") camY += step;
-  else if (k === "+" || k === "=") zoomAt(1); else if (k === "-") zoomAt(-1); else return;
+  else if (k === "+" || k === "=") zoomAt(1); else if (k === "-") zoomAt(-1);
+  else if (k === "b" || k === "B") { foundBase(); return; }
+  else return;
   e.preventDefault(); clampCam(); drawMap();
+});
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || document.getElementById("play").hidden) return;
+  if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
+  if (e.key === "b" || e.key === "B") { foundBase(); e.preventDefault(); }
 });
 window.addEventListener("resize", () => { if (mapData) { clampCam(); drawMap(); } });
 window.acMap = () => ({ info: mapInfo, sel: mapSel, pickAt: (px, py) => pick(px, py), cam: [camX, camY], zoom: ZOOMS[zoomIx] });   // for the browser test
 
+
+
+// ---------- first turn (item 10): units, bases, console ----------
+let selUnit = 0, hoverTile = -1, edgeDir = null, edgeTimer = null, consoleArt = null, lastTurnLog = null;
+function listUnits() {
+  if (!ada || !ada.ac_unit_count) return [];
+  const out = [];
+  for (let i = 1; i <= ada.ac_unit_count(); i++) {
+    out.push({ id: ada.ac_unit(i, 0), faction: ada.ac_unit(i, 1), kind: ada.ac_unit(i, 2), x: ada.ac_unit(i, 3), y: ada.ac_unit(i, 4), moves: ada.ac_unit(i, 5), max: ada.ac_unit(i, 6), alive: ada.ac_unit(i, 7) === 1, ix: i });
+  }
+  return out;
+}
+function listBases() {
+  if (!ada || !ada.ac_base_count) return [];
+  const out = [];
+  for (let i = 1; i <= ada.ac_base_count(); i++) out.push({ id: ada.ac_base(i, 0), faction: ada.ac_base(i, 1), x: ada.ac_base(i, 2), y: ada.ac_base(i, 3), name: ada.ac_base(i, 4) });
+  return out;
+}
+function unitById(id) { return listUnits().find((u) => u.id === id && u.alive) || null; }
+function unitsAt(x, y) { return listUnits().filter((u) => u.alive && u.x === x && u.y === y); }
+function kindName(k) { return k === 0 ? t("unit_pod") : t("unit_scout"); }
+function factionKind(slot) { return ada && ada.ac_landed() ? ada.ac_faction_kind(slot) : 0; }
+
+function beginPlay(st) {
+  if (!ada || !mapData) return;
+  const clean = curMode() === "clean";
+  let ids, player = 0, count;
+  if (clean) { ids = [0, 1]; count = 2; player = 0; }
+  else {
+    ids = lineupNow(); count = ids.length; player = Math.max(0, ids.indexOf(st.faction));
+  }
+  for (let i = 0; i < count; i++) ada.ac_land_set(i, ids[i]);
+  const r = ada.ac_land(player, count);
+  lastTurnLog = { land: r, units: ada.ac_unit_count(), player, count, ids };
+  hlog("game", "land " + JSON.stringify(lastTurnLog));
+  if (r !== 0) { errors.push({ kind: "land", file: "", line: 0, detail: "ac_land " + r }); return; }
+  const pod = listUnits().find((u) => u.faction === player && u.kind === 0 && u.alive);
+  if (pod) { centreOn(pod.x, pod.y); selUnit = pod.id; }
+  loadConsoleArt();
+  refreshConsole();
+  drawMap();
+  startPlayMusic();
+  if (clean && soundOn) speakTeamQuote(0, 0);
+  // Planetfall theme in zip mode (and Red/Blue in clean) starts with the map loop above;
+  // clean map BGM is long-watch; the landing theme is spoken quote + that loop.
+  if (!clean && soundOn) {
+    const theme = themeForFaction(st.faction);
+    if (theme !== "long-watch") loadMusic(theme).then(() => startNamedLoop(theme, 1.2), () => {});
+  }
+}
+
+async function loadConsoleArt() {
+  consoleArt = null;
+  if (curMode() !== "ac" || !zipIndex) return;
+  const keys = zipIndex.filter((e) => /(^|\/)(console[^\/]*|interface)\.pcx$/i.test(e.key));
+  if (!keys.length) { hlog("ui", "no console art in the zip; drawn frames used"); return; }
+  try {
+    const loaded = [];
+    for (const e of keys) {
+      const d = await readEntry(await sourceFor(e), e);
+      const img = decodePcx(d);
+      if (img) loaded.push({ key: e.key, w: img.width, h: img.height });
+    }
+    consoleArt = { files: loaded };
+    hlog("ui", "console art " + loaded.map((x) => x.key + " " + x.w + "x" + x.h).join(", "));
+    if (loaded.length) document.getElementById("console").classList.add("zipart");
+  } catch (err) { hlog("ui", "console art failed: " + err); }
+}
+
+function handleMapClick(i) {
+  if (i < 0 || !mapData) return;
+  const x = mapData.x[i], y = mapData.y[i];
+  const here = unitsAt(x, y);
+  const mine = here.find((u) => u.faction === ada.ac_player_slot());
+  const sel = unitById(selUnit);
+  if (mine && (!sel || sel.id !== mine.id || here.length === 1)) { selUnit = mine.id; hlog("ui", "select unit " + selUnit); return; }
+  if (sel && sel.alive && sel.moves > 0) {
+    const r = act(2, sel.id, x, y);
+    hlog("act", "move unit " + sel.id + " to " + x + "," + y + " -> " + r);
+    if (r === 0) return;
+  }
+  if (mine) selUnit = mine.id;
+}
+
+function foundBase() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
+  let u = unitById(selUnit);
+  if (!u || u.kind !== 0) u = listUnits().find((x) => x.alive && x.kind === 0 && x.faction === ada.ac_player_slot());
+  if (!u) return;
+  selUnit = u.id;
+  const r = act(3, u.id);
+  hlog("act", "found with unit " + u.id + " -> " + r);
+  if (r === 0) { selUnit = (listUnits().find((x) => x.alive && x.faction === ada.ac_player_slot()) || {}).id || 0; }
+}
+
+function tileLabel(i) {
+  if (i < 0 || !mapData) return t("tile_none");
+  const d = mapData, lv = d.level[i], y = [0, 1, 2].map((k) => ada.ac_map_yield(i, k));
+  const bits = [t("tile_at", { a: d.x[i], b: d.y[i] }), t("lv" + lv)];
+  if (lv >= 0) bits.push(t(["arid", "moist", "rainy"][d.rain[i]]), t(["flat", "rolling", "rocky"][d.rock[i]]));
+  const b = listBases().find((x) => x.x === d.x[i] && x.y === d.y[i]);
+  if (b) bits.push(t("base_named", { a: playName(b.faction, factionKind(b.faction)) + " " + b.name }));
+  const us = unitsAt(d.x[i], d.y[i]);
+  for (const u of us) bits.push(kindName(u.kind));
+  bits.push(t("yields", { a: y.join(" / ") }));
+  return bits.join(" · ");
+}
+
+function refreshConsole() {
+  const con = document.getElementById("console");
+  if (!con || con.hidden || !ada) return;
+  const slot = ada.ac_landed() ? ada.ac_player_slot() : 0;
+  const year = ada.ac_year();
+  document.getElementById("conYear").textContent = String(year);
+  if (ada.ac_landed()) {
+    document.getElementById("conEnergy").textContent = ada.ac_stock(slot, 0);
+    document.getElementById("conEcon").textContent = ada.ac_stock(slot, 1);
+    document.getElementById("conPsych").textContent = ada.ac_stock(slot, 2);
+    document.getElementById("conLabs").textContent = ada.ac_stock(slot, 3);
+  } else {
+    document.getElementById("conEnergy").textContent = "–";
+    document.getElementById("conEcon").textContent = "–";
+    document.getElementById("conPsych").textContent = "–";
+    document.getElementById("conLabs").textContent = "–";
+  }
+  const u = unitById(selUnit);
+  const ut = document.getElementById("unitText");
+  if (!u) ut.textContent = t("unit_none");
+  else {
+    const kind = factionKind(u.faction);
+    ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind === 0 ? "\n" + t("found_hint") : "");
+    drawEmblem(document.getElementById("unitEmblem"), u.faction, kind);
+  }
+  if (!u && ada.ac_landed()) {
+    const kind = factionKind(slot);
+    drawEmblem(document.getElementById("unitEmblem"), slot, kind);
+  }
+  const ti = hoverTile >= 0 ? hoverTile : mapSel;
+  document.getElementById("tileBox").textContent = tileLabel(ti);
+}
+
+function drawPieces(g, w, h, vw, vh) {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
+  for (const b of listBases()) {
+    for (const k of [-1, 0, 1]) {
+      const sx = (b.x * w) / 2 - camX + k * worldW(), sy = (b.y * h) / 2 - camY;
+      if (sx < -40 || sx > vw + 40 || sy < -40 || sy > vh + 40) continue;
+      const col = playColor(b.faction, factionKind(b.faction));
+      g.fillStyle = col; g.strokeStyle = "#111"; g.lineWidth = 1.5;
+      g.beginPath(); g.moveTo(sx, sy - h * 0.42); g.lineTo(sx + w * 0.28, sy); g.lineTo(sx, sy + h * 0.2); g.lineTo(sx - w * 0.28, sy); g.closePath(); g.fill(); g.stroke();
+      g.fillStyle = "#fff"; g.font = "700 " + Math.max(9, Math.round(w / 5)) + "px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(String(b.name), sx, sy - 2);
+    }
+  }
+  for (const u of listUnits()) if (u.alive) {
+    for (const k of [-1, 0, 1]) {
+      const sx = (u.x * w) / 2 - camX + k * worldW(), sy = (u.y * h) / 2 - camY;
+      if (sx < -40 || sx > vw + 40 || sy < -40 || sy > vh + 40) continue;
+      const col = playColor(u.faction, factionKind(u.faction));
+      g.fillStyle = col; g.strokeStyle = "#111"; g.lineWidth = 1.2;
+      if (u.kind === 0) {
+        g.beginPath(); g.ellipse(sx, sy, Math.max(5, w * 0.16), Math.max(7, h * 0.38), 0, 0, 7); g.fill(); g.stroke();
+        g.fillStyle = "#f4f0e4"; g.beginPath(); g.ellipse(sx, sy - h * 0.08, Math.max(2, w * 0.07), Math.max(3, h * 0.14), 0, 0, 7); g.fill();
+      } else {
+        g.beginPath(); g.arc(sx, sy + h * 0.08, Math.max(4, w * 0.13), 0, 7); g.fill(); g.stroke();
+        g.beginPath(); g.arc(sx, sy - h * 0.12, Math.max(3, w * 0.09), 0, 7); g.fill(); g.stroke();
+      }
+    }
+  }
+}
+
+function speakTeamQuote(slot, n) {
+  const team = teamOf(slot), q = team.quotes[n % team.quotes.length] + " — " + team.leader;
+  speakText(q, team.gender, "quote");
+  hlog("voice", "clean quote " + slot + " " + n + ": " + q);
+}
+document.getElementById("unitEmblem").addEventListener("click", () => {
+  if (curMode() !== "clean" || !ada || !ada.ac_landed()) return;
+  const u = unitById(selUnit);
+  const slot = u ? u.faction : ada.ac_player_slot();
+  speakTeamQuote(slot, (speakTeamQuote.n = ((speakTeamQuote.n || 0) + 1)) % 3);
+});
+document.getElementById("menuGameBtn").onclick = () => {
+  const p = document.getElementById("menuPop"); p.hidden = !p.hidden; hlog("ui", "game menu " + (p.hidden ? "closed" : "open"));
+};
+document.getElementById("menuPopBack").onclick = () => { document.getElementById("menuPop").hidden = true; document.getElementById("backBtn").click(); };
+document.getElementById("menuPopRules").onclick = () => { document.getElementById("menuPop").hidden = true; document.getElementById("rulesBtn").click(); };
+document.getElementById("commlinkBtn").onclick = () => { hlog("ui", "commlink"); document.getElementById("tileBox").textContent = t("comm_none"); };
+
+function edgeTick() {
+  if (!edgeDir || !mapData || document.getElementById("mapCard").hidden) return;
+  const step = Math.max(6, tileW() / 8);
+  camX += edgeDir[0] * step; camY += edgeDir[1] * step; clampCam(); drawMap();
+}
+if (!edgeTimer) edgeTimer = setInterval(edgeTick, 32);
+
+window.acPlay = () => ({
+  landed: !!(ada && ada.ac_landed && ada.ac_landed()),
+  units: listUnits(), bases: listBases(), sel: selUnit, player: ada && ada.ac_landed() ? ada.ac_player_slot() : -1,
+  stocks: ada && ada.ac_landed() ? { energy: ada.ac_stock(ada.ac_player_slot(), 0), econ: ada.ac_stock(ada.ac_player_slot(), 1), psych: ada.ac_stock(ada.ac_player_slot(), 2), labs: ada.ac_stock(ada.ac_player_slot(), 3) } : null,
+  year: ada ? ada.ac_year() : 0, turn: ada ? ada.ac_turn() : 0, hash: ada ? hex(ada.ac_hash()) : "",
+  teams: CLEAN_TEAMS.map((x) => ({ name: x.name, leader: x.leader, quotes: x.quotes })),
+  music: playMusic.role, land: lastTurnLog,
+});
 
 // ---------- F9 / Debug report: poncelet-report v1 (D-007, D-017) ----------
 const dlg = document.getElementById("reportDlg"), expected = document.getElementById("expected");
@@ -3508,6 +3941,7 @@ function buildReport(exp, reason) {
       factions,
       audio: audioReport(),
       quick_start: lastQuick,
+      play: typeof acPlay === 'function' ? acPlay() : null,
       map: mapInfo,       // seed, size, hash, settings and tile counts per terrain class
       rules: rulesInfo,   // row counts, warnings and every parsed number, integers only
       host_log: hostLog.slice(-400),

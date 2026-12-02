@@ -1,4 +1,4 @@
-// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map|mapfile FILE|flow|faction FILE|factions|intro`,
+// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map|mapfile FILE|flow|faction FILE|factions|intro|play`,
 // through the wasm build.
 // build.sh compares them byte for byte with the native output.
 import { readFileSync } from "node:fs";
@@ -7,7 +7,7 @@ const { instance } = await WebAssembly.instantiate(readFileSync(file), {
   env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
 });
 const x = instance.exports;
-if (x.ac_ready() !== 1 || x.ac_abi_version() !== 10) { console.error("engine did not start"); process.exit(1); }
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 11) { console.error("engine did not start"); process.exit(1); }
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
@@ -191,6 +191,38 @@ if (mode === "oracle") {
   }
   for (let i = 0; i < x.ac_rules_warn_count(); i++) out.push(`W ${[0, 1, 2, 3].map((f) => x.ac_rules_warn(i, f)).join(" ")}`);
   out.push(`T source=${x.ac_rules_source()} warnings=${x.ac_rules_warn_count()} dropped=${x.ac_rules_warn_dropped()} hash=${hex(x.ac_rules_hash())}`);
+
+} else if (mode === "play") {
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  if (x.ac_map_new(7919, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+  if (x.ac_start(7919, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+  if (x.ac_land_set(0, 0) !== 0 || x.ac_land_set(1, 1) !== 0) throw new Error("land set");
+  if (x.ac_land(0, 2) !== 0) throw new Error("land " + x.ac_land(0, 2));
+  if (x.ac_unit_count() !== 4) throw new Error("units " + x.ac_unit_count());
+  let pod = 0, scout = 0;
+  for (let i = 1; i <= x.ac_unit_count(); i++) {
+    if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 7) === 1) {
+      if (x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
+      if (x.ac_unit(i, 2) === 1) scout = x.ac_unit(i, 0);
+    }
+  }
+  const mx = x.ac_unit(scout, 3), my = x.ac_unit(scout, 4);
+  const DX = [2, -2, 0, 0, 1, 1, -1, -1], DY = [0, 0, 2, -2, 1, -1, 1, -1];
+  let r = 1;
+  for (let k = 0; k < 8; k++) { r = x.ac_act(2, scout, mx + DX[k], my + DY[k]); if (r === 0) break; }
+  if (r !== 0) throw new Error("scout move refused");
+  if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found refused");
+  if (x.ac_base_count() !== 1) throw new Error("bases after found");
+  if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn");
+  if (x.ac_turn() !== 2 || x.ac_base_count() !== 2) throw new Error("after AI turn");
+  const log = [];
+  for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
+  const line = `P seed=7919 size=2 factions=2 units=${x.ac_unit_count()} bases=${x.ac_base_count()} turn=${x.ac_turn()} actions=${x.ac_log_count()} energy=${x.ac_stock(0, 0)} hash=${hex(x.ac_hash())}`;
+  const h = x.ac_hash() >>> 0;
+  x.ac_start(7919, x.ac_game_rules());
+  if (x.ac_land_set(0, 0) !== 0 || x.ac_land_set(1, 1) !== 0 || x.ac_land(0, 2) !== 0) throw new Error("replay land");
+  for (const [c, a, b, cc, rr] of log) if (x.ac_act(c, a, b, cc) !== rr) throw new Error("replay result differs");
+  out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
 } else {
   const runs = seeds.map((s) => [s, x.ac_rules_standard_bits()]).concat([[7919, 0], [7919, 2 ** x.ac_rules_option_count() - 1]]);
   for (const [s, bits] of runs) {

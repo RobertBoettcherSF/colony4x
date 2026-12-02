@@ -546,4 +546,81 @@ package body AC.API is
       return H;
    end Intro_Hash;
 
+
+   ------------------------------------------------------------------
+   --  First turn: landing, units and bases (item 10).
+
+   Lineup : AC.Game.Faction_Id_Array := [others => 0];
+
+   function Land_Set (Slot, Kind : Integer) return Integer is
+   begin
+      if Slot not in AC.Game.Faction_Index or else Kind not in AC.Game.Faction_Id then
+         return Err_Bad_Argument;
+      end if;
+      Lineup (Slot) := Kind;
+      return OK;
+   end Land_Set;
+
+   function Land (Player, Count : Integer) return Integer is
+      R : Result_Code;
+   begin
+      if Count not in 1 .. AC.Game.Max_Factions
+        or else Player not in 0 .. Count - 1
+        or else not AC.Map.Valid (The_Map) or else The_Map.Count = 0
+      then
+         return Err_Bad_Argument;
+      end if;
+      if AC.Game.Landed (The_Game) then
+         return Err_Not_Ready;
+      end if;
+      AC.Game.Land (The_Game, The_Map, Player, Lineup, Count, R);
+      return R;
+   end Land;
+
+   function Landed return Integer is (Boolean'Pos (AC.Game.Landed (The_Game)));
+   function Faction_Count return Integer is (AC.Game.Factions (The_Game));
+   function Player_Slot return Integer is (AC.Game.Player_Of (The_Game));
+
+   function Faction_Kind (Slot : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) then
+         return -1;
+      end if;
+      return AC.Game.Faction_Kind (The_Game, Slot);
+   end Faction_Kind;
+
+   function Stock (Slot, Fld : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game)
+        or else Fld not in AC.Game.Stock_Field
+      then
+         return 0;
+      end if;
+      return AC.Game.Stock (The_Game, Slot, Fld);
+   end Stock;
+
+   function Unit_Count return Integer is (AC.Game.Units (The_Game));
+
+   function Unit (I, Fld : Integer) return Integer is
+   begin
+      if I < 1 or else I > AC.Game.Units (The_Game)
+        or else Fld not in AC.Game.Unit_Field
+      then
+         return 0;
+      end if;
+      return AC.Game.Unit_Value (The_Game, I, Fld);
+   end Unit;
+
+   function Base_Count return Integer is (AC.Game.Bases (The_Game));
+
+   function Base (I, Fld : Integer) return Integer is
+   begin
+      if I < 1 or else I > AC.Game.Bases (The_Game)
+        or else Fld not in AC.Game.Base_Field
+      then
+         return 0;
+      end if;
+      return AC.Game.Base_Value (The_Game, I, Fld);
+   end Base;
+
 end AC.API;

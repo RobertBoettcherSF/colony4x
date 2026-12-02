@@ -34,7 +34,12 @@ which is never committed.
 |---|---|---|---|---|
 | `music/intro.mp3` | intro splash | done | Suno ("Strange Attractor") | 3:20.0, A, no quiet coda, peak at ~3:16, sound ends 3:19.6; -13.8 LUFS, -3.6 dBFS peak, so the page plays it 6.2 dB down. Timing used: "Robert Boettcher presents" 0:05–0:18, "Robert Boettcher's Colony4X" 0:25 (stays to the end), pulses 2:14 and 2:56, menu loop fades in at 3:16. 4.7 MB. |
 | `music/menu.mp3` | start screens, Choose Your Factions, Enter Your Name | done | Suno ("Unresolved Note") | 2:38.4 (158.4 s), calm plucked loop, no drums; -15.6 LUFS, -4.1 dBFS peak (plays 4.4 dB down). Loop points found by the page: 0.145 s to 158.4 s (0.15 s of leading silence trimmed, no trailing silence). 3.3 MB. Fades out at Planetfall, silent in the game. The file's own title tag is "Unresolved Note" (not "Night on Chiron"). |
-| in-game music (one or two calm tracks, maybe one for the Planetfall landing) | the map | to-make | Suno (prompts by the bot, Robert makes them) | Not started: item 10 (in-game interface) |
+| `music/collective-advance.mp3` | zip: Human Hive / Yang planetfall; clean: Red Team landing | done | ours (Robert, Suno) | 1:58.6, loops before a ~7 s fade (detected at ~1:50). Played at -20 LUFS. |
+| `music/quiet-landing.mp3` | zip: Lord's Believers / Miriam planetfall | done | ours (Robert, Suno) | 1:37.2, loops before a short fade (~4 s). |
+| `music/long-watch.mp3` | zip: Gaia's Stepdaughters planetfall; clean: map background | done | ours (Robert, Suno) | 3:14.4, loops before a short fade. Clean-mode map BGM. |
+| `music/deep-space-drones.mp3` | zip: University / Zakharov planetfall | done | ours (Robert, Suno) | 3:28.4, loops before a short fade. |
+| `music/chromatic-cycle.mp3` | zip: Morgan Industries planetfall; clean: Blue Team landing | done | ours (Robert, Suno) | 3:18.3, loops before a short fade. |
+| `music/final-tally.mp3` | end-of-match score tally (screen not built yet) | done (stored) | ours (Robert, Suno) | 3:34.0, stored and listed; not played in this release. |
 | ambience loops (wind, hum) | the map | to-make | Suno or ours | optional |
 | zip music | - | zip-only | SMAC `.amb` files and any music | not read yet; if the zip ever has `music/intro*` or `music/menu*` it is used instead of the files above |
 
@@ -66,15 +71,16 @@ which is never committed.
 | intro splash: Lorenz attractor, stars, titles | intro | done | ours (code, `AC.Intro` integer maths) |
 | menu buttons, panels, dialogs (Choose Your Factions, Customize, Enter Your Name, Planetfall) | all start screens | done | ours (CSS) |
 | 14 leader portraits (109x90 small, 136x120 big) | faction screen, info box | placeholder (a diamond in the faction colour with its initials) | ours (code); real portraits are zip-only (SMAC `.pcx`) |
-| 14 faction emblems / flags | later: map, diplomacy | to-make | ours |
+| Red Team and Blue Team emblems (clean mode) | map console, unit box | done | ours (code) |
+| 14 faction emblems / flags | later: map, diplomacy | placeholder (initials in the faction colour) | ours (code) |
 | title and menu background art as in AC | start screen | to-make (ours) / zip-only | - |
 | terrain tiles: ocean, shallows, flat, rolling, rocky, fungus, forest, river, ice | map | placeholder (flat colours with relief shading) | ours (code); textured tiles are zip-only (`texture.pcx`, `ter1.pcx`) |
 | resource and landmark icons (nutrient, mineral, energy, pods, monolith, ...) | map | to-make | ours |
-| unit sprites: Scout Patrol, Colony Pod, then the chassis | map (item 10) | to-make | ours; SMAC `Units.pcx` is zip-only |
-| base sprites by size and faction colour | map | to-make | ours |
+| unit sprites: Scout Patrol, Colony Pod, then the chassis | map (item 10) | placeholder (code-drawn pod and scout) | ours (code); SMAC `Units.pcx` is zip-only |
+| base sprites by size and faction colour | map | placeholder (code-drawn diamond in the faction colour) | ours (code) |
 | facility and secret-project icons (about 70 + 28) | base screen | to-make | ours |
-| bottom console, MENU and COMMLINK buttons, unit box, tile box, Mission Year / Econ / Psych / Labs | in-game interface (item 10) | to-make | ours (CSS and canvas) |
-| cursor and selection markers | map | to-make | ours |
+| bottom console, MENU and COMMLINK buttons, unit box, tile box, Mission Year / Energy / Econ / Psych / Labs, TURN COMPLETE | in-game interface (item 10) | done (drawn frames by default; zip `console*.pcx` / `interface.pcx` used when present) | ours (CSS and canvas); zip-only art |
+| cursor and selection markers | map | done (tile outline and a dashed ring on the selected unit) | ours (code) |
 | fonts | all text | done (system fonts) | the SMAC Arial Narrow `.ttf` is zip-only |
 
 ## Video
@@ -88,7 +94,6 @@ which is never committed.
 
 ## What is next on the list
 
-1. In-game interface (item 10): map view, unit and tile boxes, console, first units: unit sprites, base
-   sprites, icons, map sounds, one in-game music track.
-2. Own leader portraits and emblems, and own voices, so the game is complete without the zip.
-3. Own menu sounds.
+1. Own leader portraits and voices, so the game is complete without the zip.
+2. Own menu sounds and map sounds (move, found a base, end turn).
+3. The end-of-match score tally screen (the `final-tally` track is already stored).

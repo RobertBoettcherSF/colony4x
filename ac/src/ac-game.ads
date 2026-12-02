@@ -2,9 +2,12 @@
 --  Autoplay all change the game only through Act. Every call is logged
 --  (refusals too), so a seed plus the action log replays to the same hash.
 --
---  Item 1 holds only the turn counter, the random stream, the action log
---  and the event queue. Rules arrive in later items.
+--  Item 10 adds the first units and bases: Land places a Colony Pod and a
+--  Scout on land for each faction; Act_Move and Act_Found are the player's
+--  orders; End_Turn runs a simple AI for the other factions and advances
+--  the year. The map itself stays in AC.Map; Land copies the land/sea mask.
 
+with AC.Map;
 with AC.Random;
 with AC.Setup;
 
@@ -12,11 +15,21 @@ package AC.Game is
 
    Log_Capacity   : constant := 8192;
    Event_Capacity : constant := 256;
+   Max_Units      : constant := 256;
+   Max_Bases      : constant := 128;
+   Max_Factions   : constant := 8;
 
    subtype Log_Count is Natural range 0 .. Log_Capacity;
    subtype Log_Index is Positive range 1 .. Log_Capacity;
    subtype Event_Count is Natural range 0 .. Event_Capacity;
    subtype Event_Index is Positive range 1 .. Event_Capacity;
+   subtype Unit_Count is Natural range 0 .. Max_Units;
+   subtype Unit_Index is Positive range 1 .. Max_Units;
+   subtype Base_Count is Natural range 0 .. Max_Bases;
+   subtype Base_Index is Positive range 1 .. Max_Bases;
+   subtype Faction_Count is Natural range 0 .. Max_Factions;
+   subtype Faction_Index is Natural range 0 .. Max_Factions - 1;
+   subtype Faction_Id is Natural range 0 .. 13;
 
    --  Fields of a log entry and of an event, as the host asks for them.
    Field_Turn   : constant := 0;
@@ -28,15 +41,66 @@ package AC.Game is
    subtype Log_Field is Integer range Field_Turn .. Field_Result;
    subtype Event_Field is Integer range 0 .. 3;  --  turn, kind, a, b
 
+   --  Unit fields for the host: id, faction slot, kind, x, y, moves left,
+   --  moves per turn, alive (1/0).
+   U_Id      : constant := 0;
+   U_Faction : constant := 1;
+   U_Kind    : constant := 2;
+   U_X       : constant := 3;
+   U_Y       : constant := 4;
+   U_Moves   : constant := 5;
+   U_Max     : constant := 6;
+   U_Alive   : constant := 7;
+   subtype Unit_Field is Integer range U_Id .. U_Alive;
+
+   --  Base fields: id, faction slot, x, y, name index (1 + slot's found count).
+   B_Id      : constant := 0;
+   B_Faction : constant := 1;
+   B_X       : constant := 2;
+   B_Y       : constant := 3;
+   B_Name    : constant := 4;
+   subtype Base_Field is Integer range B_Id .. B_Name;
+
+   --  Stock fields: energy, econ, psych, labs.
+   S_Energy : constant := 0;
+   S_Econ   : constant := 1;
+   S_Psych  : constant := 2;
+   S_Labs   : constant := 3;
+   subtype Stock_Field is Integer range S_Energy .. S_Labs;
+
+   type Faction_Id_Array is array (Faction_Index) of Faction_Id;
+
    type State is limited private;
 
    --  A new game: the seed and the game rule options it was set up with
-   --  (item 5). Both are part of the replay key.
+   --  (item 5). Both are part of the replay key. Units are placed later
+   --  with Land, once the map exists.
    procedure Start (G : out State; Seed : Integer;
                     Rules : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules)
    with Post => Turn (G) = 1 and then Actions (G) = 0
                 and then Seed_Of (G) = Seed and then Events (G) = 1
-                and then Rules_Of (G) = Rules;
+                and then Rules_Of (G) = Rules
+                and then not Landed (G) and then Units (G) = 0
+                and then Bases (G) = 0;
+
+   --  Place one Colony Pod and one Scout on land for each faction. Player
+   --  is the slot that Act_Move and Act_Found will accept (0 .. Count-1).
+   --  Uses the game RNG, so a seed, map, and lineup always land the same way.
+   procedure Land
+     (G      : in out State;
+      M      : AC.Map.Map_State;
+      Player : Faction_Index;
+      Ids    : Faction_Id_Array;
+      Count  : Faction_Count;
+      Result : out Result_Code)
+   with Pre  => AC.Map.Valid (M) and then not Landed (G)
+                and then Turn (G) = 1 and then Actions (G) = 0,
+        Post => (if Result = OK then Landed (G)
+                   and then Factions (G) = Count
+                   and then Units (G) = 2 * Count
+                   and then Bases (G) = 0
+                   and then Player_Of (G) = Player
+                 else not Landed (G) and then Units (G) = 0);
 
    procedure Act
      (G : in out State; Code, A, B, C : Integer; Result : out Result_Code)
@@ -61,7 +125,25 @@ package AC.Game is
    procedure Clear_Events (G : in out State)
    with Post => Events (G) = 0 and Turn (G) = Turn (G)'Old;
 
-   --  AC state hash, canonical text v2: FNV-1a of "[rs,turn,actions,rules]".
+   function Landed (G : State) return Boolean;
+   function Factions (G : State) return Faction_Count;
+   function Player_Of (G : State) return Faction_Index;
+   function Faction_Kind (G : State; Slot : Faction_Index) return Faction_Id
+   with Pre => Slot < Factions (G);
+   function Stock (G : State; Slot : Faction_Index; F : Stock_Field) return Natural
+   with Pre => Slot < Factions (G);
+
+   function Units (G : State) return Unit_Count;
+   function Unit_Value (G : State; I : Unit_Index; F : Unit_Field) return Integer
+   with Pre => I <= Units (G);
+
+   function Bases (G : State) return Base_Count;
+   function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer
+   with Pre => I <= Bases (G);
+
+   --  AC state hash, canonical text v2: FNV-1a of
+   --  "[rs,turn,actions,rules,nf,nu,nb," then each faction, live unit and
+   --  base, then "]".
    function Hash (G : State) return U32;
 
 private
@@ -81,6 +163,38 @@ private
    end record;
    type Event_Array is array (Event_Index) of Event_Entry;
 
+   type Unit_Rec is record
+      Id      : Natural := 0;
+      Faction : Faction_Index := 0;
+      Kind    : Unit_Kind := Kind_Pod;
+      X, Y    : Natural := 0;
+      Moves   : Natural := 0;
+      Max     : Natural := 1;
+      Alive   : Boolean := False;
+   end record;
+   type Unit_Array is array (Unit_Index) of Unit_Rec;
+
+   type Base_Rec is record
+      Id      : Natural := 0;
+      Faction : Faction_Index := 0;
+      X, Y    : Natural := 0;
+      Name    : Natural := 0;
+   end record;
+   type Base_Array is array (Base_Index) of Base_Rec;
+
+   type Faction_Rec is record
+      Kind   : Faction_Id := 0;
+      Energy : Natural := 0;
+      Econ   : Natural := 0;
+      Psych  : Natural := 0;
+      Labs   : Natural := 0;
+      Found  : Natural := 0;
+   end record;
+   type Faction_Array is array (Faction_Index) of Faction_Rec;
+
+   type Land_Array is array (AC.Map.Tile_Index) of Boolean;
+   type Occ_Array is array (AC.Map.Tile_Index) of Natural range 0 .. Max_Bases;
+
    type State is limited record
       Seed      : Integer := 0;
       Rules     : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules;
@@ -91,6 +205,18 @@ private
       Ev        : Event_Array;
       Ev_Used   : Event_Count := 0;
       Ev_Dropped : Natural := 0;
+      Ready     : Boolean := False;
+      Width     : Natural range 0 .. AC.Map.Max_Width := 0;
+      Rows      : Natural range 0 .. AC.Map.Max_Rows := 0;
+      Is_Land   : Land_Array := [others => False];
+      Base_At   : Occ_Array := [others => 0];
+      Side      : Faction_Array := [others => <>];
+      Side_N    : Faction_Count := 0;
+      Player    : Faction_Index := 0;
+      U         : Unit_Array := [others => <>];
+      U_N       : Unit_Count := 0;
+      B         : Base_Array := [others => <>];
+      B_N       : Base_Count := 0;
    end record;
 
 end AC.Game;

@@ -80,7 +80,7 @@ const server = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/" || u.pathname === "/index.html") { res.writeHead(200, { "content-type": MIME }); res.end(readFileSync(path.join(ac, "index.html"))); return; }
   if (u.pathname === "/version.txt") { res.writeHead(200, { "content-type": "text/plain" }); res.end(readFileSync(path.join(ac, "version.txt"))); return; }
-  if (u.pathname.startsWith("/assets/music/") && /^[a-z]+\.mp3$/.test(u.pathname.slice(14))) {
+  if (u.pathname.startsWith("/assets/music/") && /^[a-z0-9-]+\.mp3$/.test(u.pathname.slice(14))) {
     const body = readFileSync(path.join(ac, u.pathname.slice(1)));
     res.writeHead(200, { "content-type": "audio/mpeg", "accept-ranges": "bytes", "content-length": body.length, "access-control-allow-origin": "*" });
     if (req.method === "HEAD") { res.end(); return; }
@@ -780,7 +780,7 @@ for (const name of names) {
     } catch (e) { failed++; console.error(`${name} portrait layout: FAIL ${e.message}`); }
     await ctx.close();
   }
-  { // v0.19.7: Quick Start from a fresh profile (clean, then zip) reaches planetfall; F9 logs it.
+  { // v0.20.0: Quick Start from a fresh profile (clean, then zip) reaches the map; a turn can be completed.
     const runQuick = async (label, withZip) => {
       const ctx = await newCtx(browser, { viewport: { width: 1280, height: 800 } });
       const page = await ctx.newPage();
@@ -801,7 +801,26 @@ for (const name of names) {
           throw new Error("quick start " + JSON.stringify(q));
         if (withZip ? q.last.mode !== "ac" : q.last.mode !== "clean") throw new Error("quick start mode " + JSON.stringify(q.last));
         if (q.errs && q.errs.length) throw new Error("engine errors " + JSON.stringify(q.errs));
-        console.log(`${name} fresh Quick Start (${label}): ok`);
+        await page.click("#pfOk"); await inGame(page);
+        const play = await page.evaluate(() => acPlay());
+        if (!play.landed || play.units.filter((u) => u.alive && u.kind === 0).length < 2)
+          throw new Error("not on the map " + JSON.stringify(play));
+        if (await page.isHidden("#console") || !/2100/.test(await page.textContent("#conYear")))
+          throw new Error("console " + await page.textContent("#console"));
+        const pods = play.units.filter((u) => u.alive && u.kind === 0 && u.faction === play.player);
+        if (!pods.length) throw new Error("no player pod");
+        await page.evaluate((id) => { selUnit = id; foundBase(); }, pods[0].id);
+        if (await page.evaluate(() => acPlay().bases.length) < 1) throw new Error("did not found a base");
+        const h1 = await page.evaluate(() => acPlay().hash);
+        await page.click("#endTurnBtn");
+        const after = await page.evaluate(() => acPlay());
+        if (after.turn !== 2 || after.year !== 2101 || !after.bases.length) throw new Error("turn not completed " + JSON.stringify(after));
+        const replay = await page.evaluate(() => acReport("", "quick-start").custom.play);
+        if (!replay || replay.turn !== 2) throw new Error("F9 play " + JSON.stringify(replay));
+        const q2 = await page.evaluate(() => acReport("", "quick-start").custom.quick_start);
+        if (!q2 || !q2.ok || q2.screen !== 11) throw new Error("quick start after planetfall " + JSON.stringify(q2));
+        void h1;
+        console.log(`${name} fresh Quick Start (${label}): ok (map, found, turn 2)`);
       } catch (e) { failed++; console.error(`${name} fresh Quick Start (${label}): FAIL ${e.message}`); }
       await ctx.close();
     };

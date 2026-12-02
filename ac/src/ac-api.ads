@@ -213,6 +213,33 @@ package AC.API is
    function Retire_Year return Integer
    with Export, Convention => C, External_Name => "ac_retire_year";
 
+   --  First turn (item 10): Land places a Colony Pod and a Scout on land
+   --  for each faction already written with Land_Set. Player is the slot
+   --  that may move and found; Count is the number of factions (2 .. 8).
+   function Land_Set (Slot, Kind : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_land_set";
+   function Land (Player, Count : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_land";
+   function Landed return Integer
+   with Export, Convention => C, External_Name => "ac_landed";
+   function Faction_Count return Integer
+   with Export, Convention => C, External_Name => "ac_faction_count";
+   function Player_Slot return Integer
+   with Export, Convention => C, External_Name => "ac_player_slot";
+   function Faction_Kind (Slot : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_faction_kind";
+   function Stock (Slot, Fld : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_stock";
+   function Unit_Count return Integer
+   with Export, Convention => C, External_Name => "ac_unit_count";
+   function Unit (I, Fld : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_unit";
+   function Base_Count return Integer
+   with Export, Convention => C, External_Name => "ac_base_count";
+   function Base (I, Fld : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_base";
+
+
    --  Game rule options (item 5): the options the set-up game starts
    --  with, whether its rule numbers come from the player's file, the
    --  standard options, the number of options, and No Unity Scattering on

@@ -3,7 +3,7 @@
 --  (the wasm build) must reproduce exactly, then a small smoke.
 --  Usage: ac_check oracle | game | builtin | rules FILE | fuzz FILE | map
 --         | mapfile FILE | mapfuzz FILE | flow | faction FILE
---         | factionfuzz FILE | factions | intro
+--         | factionfuzz FILE | factions | intro | play
 
 with Ada.Command_Line;
 with Ada.Streams.Stream_IO;
@@ -659,6 +659,78 @@ procedure AC_Check is
                 & Img (AC.Intro.Alpha (AC.Intro.Cue_Draw, 10_000_000)));
    end Intro_Lines;
 
+
+   procedure Play_Lines is
+      Res, MX, MY, Pod, Scout, R : Integer;
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      Replay : Boolean;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK and then Map_A.Count > 0);
+      Ids (0) := 0;
+      Ids (1) := 1;
+      AC.Game.Start (G1, 7919, AC.Setup.Standard_Rules);
+      AC.Game.Land (G1, Map_A, 0, Ids, 2, R);
+      pragma Assert (R = AC.OK);
+      pragma Assert (AC.Game.Units (G1) = 4);
+      pragma Assert (AC.Game.Stock (G1, 0, AC.Game.S_Energy) = 10);
+      Pod := 0;
+      Scout := 0;
+      for I in 1 .. AC.Game.Units (G1) loop
+         if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0
+           and then AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1
+         then
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+            elsif AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Scout then
+               Scout := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+            end if;
+         end if;
+      end loop;
+      pragma Assert (Pod > 0 and then Scout > 0);
+      MX := AC.Game.Unit_Value (G1, Scout, AC.Game.U_X);
+      MY := AC.Game.Unit_Value (G1, Scout, AC.Game.U_Y);
+      declare
+         DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+         DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      begin
+         for K in 0 .. 7 loop
+            AC.Game.Act (G1, AC.Act_Move, Scout, MX + DX (K), MY + DY (K), R);
+            exit when R = AC.OK;
+         end loop;
+         pragma Assert (R = AC.OK);
+      end;
+      AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+      pragma Assert (R = AC.OK);
+      pragma Assert (AC.Game.Bases (G1) = 1);
+      AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+      pragma Assert (R = AC.OK);
+      pragma Assert (AC.Game.Turn (G1) = 2);
+      pragma Assert (AC.Game.Bases (G1) = 2);
+      AC.Game.Start (G2, AC.Game.Seed_Of (G1), AC.Game.Rules_Of (G1));
+      AC.Game.Land (G2, Map_A, 0, Ids, 2, R);
+      pragma Assert (R = AC.OK);
+      for I in 1 .. AC.Game.Actions (G1) loop
+         AC.Game.Act
+           (G2,
+            AC.Game.Log_Value (G1, I, AC.Game.Field_Code),
+            AC.Game.Log_Value (G1, I, AC.Game.Field_A),
+            AC.Game.Log_Value (G1, I, AC.Game.Field_B),
+            AC.Game.Log_Value (G1, I, AC.Game.Field_C), R);
+         pragma Assert (R = AC.Game.Log_Value (G1, I, AC.Game.Field_Result));
+      end loop;
+      Replay := AC.Game.Hash (G1) = AC.Game.Hash (G2);
+      pragma Assert (Replay);
+      Put_Line ("P seed=7919 size=2 factions=2 units=" & Img (AC.Game.Units (G1))
+                & " bases=" & Img (AC.Game.Bases (G1))
+                & " turn=" & Img (AC.Game.Turn (G1))
+                & " actions=" & Img (AC.Game.Actions (G1))
+                & " energy=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Energy))
+                & " hash=" & Hex (AC.Game.Hash (G1))
+                & " replay=" & (if Replay then "ok" else "FAIL"));
+   end Play_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "intro"
@@ -707,6 +779,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "oracle"
    then
       Oracle;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "play"
+   then
+      Play_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"
    then
