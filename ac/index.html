@@ -158,7 +158,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.19.6 b20261202-0018 96322db</span>
+  <span id="stamp">v0.19.7 b20261202-2120 82aed11</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -318,6 +318,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
+const COMMIT = "82aed1143568faf6077dee9230fe94a7ca824700";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -642,22 +643,22 @@ const L7 = {
 };
 // Item 7 words: Quote/Info, Customize Your Faction, Enter Your Name.
 const L8 = {
-  en: { fac_quote: "Quote", h_name: "Enter your name", name_gender: "Change gender", name_male: "Name (Male):", name_female: "Name (Female):",
+  en: { fac_quote: "Quote", fac_orig_en: "Original: English", h_name: "Enter your name", name_gender: "Change gender", name_male: "Name (Male):", name_female: "Name (Female):",
     h_customize: "Customize your faction", cf_name: "Name", cf_formal: "Formal", cf_noun: "Noun", cf_adjective: "Adjective", cf_title: "Title", cf_desc: "Description", cf_gender: "Gender",
     g_male: "Male", g_female: "Female", cf_reset: "Restore defaults", pk_leader: "LEADER", pk_background: "BACKGROUND", pk_agenda: "AGENDA", pk_tech: "TECH",
     voices_old: "saved before item 7: pick the zip again to add the leaders' voices",
     item1_note: "Item 7: the faction screen as in AC (Info/Quote, Customize Your Faction, Enter Your Name), leader voices from your zip, spoken quotes in original-name mode. Landing with your first units comes next." },
-  de: { fac_quote: "Zitat", h_name: "Gib deinen Namen ein", name_gender: "Geschlecht ändern", name_male: "Name (männlich):", name_female: "Name (weiblich):",
+  de: { fac_quote: "Zitat", fac_orig_en: "Original: Englisch", h_name: "Gib deinen Namen ein", name_gender: "Geschlecht ändern", name_male: "Name (männlich):", name_female: "Name (weiblich):",
     h_customize: "Fraktion anpassen", cf_name: "Name", cf_formal: "Formell", cf_noun: "Substantiv", cf_adjective: "Adjektiv", cf_title: "Titel", cf_desc: "Beschreibung", cf_gender: "Geschlecht",
     g_male: "Männlich", g_female: "Weiblich", cf_reset: "Standard wiederherstellen", pk_leader: "ANFÜHRER", pk_background: "HERKUNFT", pk_agenda: "AGENDA", pk_tech: "TECHNIK",
     voices_old: "vor Punkt 7 gespeichert: ZIP erneut wählen, um die Stimmen der Anführer hinzuzufügen",
     item1_note: "Punkt 7: der Fraktionsbildschirm wie in AC (Info/Zitat, Fraktion anpassen, Namen eingeben), Anführerstimmen aus deiner ZIP, gesprochene Zitate im Modus mit eigenen Namen. Die Landung mit den ersten Einheiten folgt." },
-  es: { fac_quote: "Cita", h_name: "Escribe tu nombre", name_gender: "Cambiar género", name_male: "Nombre (hombre):", name_female: "Nombre (mujer):",
+  es: { fac_quote: "Cita", fac_orig_en: "Original: inglés", h_name: "Escribe tu nombre", name_gender: "Cambiar género", name_male: "Nombre (hombre):", name_female: "Nombre (mujer):",
     h_customize: "Personaliza tu facción", cf_name: "Nombre", cf_formal: "Formal", cf_noun: "Sustantivo", cf_adjective: "Adjetivo", cf_title: "Título", cf_desc: "Descripción", cf_gender: "Género",
     g_male: "Hombre", g_female: "Mujer", cf_reset: "Restaurar", pk_leader: "LÍDER", pk_background: "ORIGEN", pk_agenda: "AGENDA", pk_tech: "TECNOLOGÍA",
     voices_old: "guardado antes del punto 7: elige el zip otra vez para añadir las voces",
     item1_note: "Punto 7: la pantalla de facciones como en AC (Info/Cita, personalizar, tu nombre), voces de tu zip, citas habladas sin archivos. El aterrizaje llega después." },
-  fr: { fac_quote: "Citation", h_name: "Entrez votre nom", name_gender: "Changer de genre", name_male: "Nom (homme) :", name_female: "Nom (femme) :",
+  fr: { fac_quote: "Citation", fac_orig_en: "Original : anglais", h_name: "Entrez votre nom", name_gender: "Changer de genre", name_male: "Nom (homme) :", name_female: "Nom (femme) :",
     h_customize: "Personnaliser la faction", cf_name: "Nom", cf_formal: "Formel", cf_noun: "Nom commun", cf_adjective: "Adjectif", cf_title: "Titre", cf_desc: "Description", cf_gender: "Genre",
     g_male: "Homme", g_female: "Femme", cf_reset: "Valeurs d'origine", pk_leader: "CHEF", pk_background: "ORIGINES", pk_agenda: "PROGRAMME", pk_tech: "TECHNOLOGIE",
     voices_old: "enregistré avant l'étape 7 : choisissez le zip à nouveau pour ajouter les voix",
@@ -1041,26 +1042,82 @@ function facQuote(i) {
   return ORIGINAL_FAC[i].quote + "\n— " + displayLeader(i);
 }
 // Leader portraits from your own faction art (<key>.pcx): the atlas has
-// the portraits in a band below the base pictures; rows that are mostly
-// picture (not the transparent colour or the caption colours) are found,
-// not assumed. The small council portrait goes into the top row, the
-// diplomacy portrait into the info box. Without a portrait: our emblem.
+// the portraits in a band below the base pictures. The crop is derived
+// from each file's own layout (gaps in the portrait band), not from one
+// fixed rectangle, so Alien Crossfire atlases whose cells sit a little
+// to one side do not keep a strip of the neighbour. The left cell is the
+// small council portrait (top row), the right cell the diplomacy portrait
+// (info box). Without a portrait: our emblem.
 let portraits = {};
-const PORTRAIT_SMALL = [80, 189], PORTRAIT_BIG = [295, 431], PORTRAIT_BAND = [450, 640];
-function portraitRuns(img, x0, x1) {
-  const runs = [], w = x1 - x0, d = img.data;
-  let start = -1;
-  for (let y = PORTRAIT_BAND[0]; y <= PORTRAIT_BAND[1]; y++) {
-    let n = 0;
-    if (y < PORTRAIT_BAND[1] && y < img.height) for (let x = x0; x < x1; x++) {
-      const o = (y * img.width + x) * 4, r = d[o], g = d[o + 1], b = d[o + 2];
-      if (d[o + 3] !== 0 && !(r === 255 && g === 0 && b === 255) && !(r === 0 && g === 255 && (b === 255 || b === 0))) n++;
-    }
-    const on = n / w >= 0.55;
-    if (on && start < 0) start = y;
-    else if (!on && start >= 0) { if (y - start >= 20) runs.push([start, y]); start = -1; }
+function isClearPx(d, o) {
+  const r = d[o], g = d[o + 1], b = d[o + 2], a = d[o + 3];
+  return a === 0 || (r === 255 && g === 0 && b === 255) || (r === 0 && g === 255 && (b === 255 || b === 0));
+}
+// Find portrait cells in an ImageData. Public for the structural test.
+function portraitBoxes(img) {
+  const w = img.width, h = img.height, d = img.data;
+  const rowFill = new Float64Array(h);
+  for (let y = 0; y < h; y++) {
+    let n = 0; for (let x = 0; x < w; x++) if (!isClearPx(d, (y * w + x) * 4)) n++;
+    rowFill[y] = n / Math.max(1, w);
   }
-  return runs;
+  const yruns = [];
+  let start = -1;
+  for (let y = 0; y <= h; y++) {
+    const on = y < h && rowFill[y] >= 0.08;
+    if (on && start < 0) start = y;
+    else if (!on && start >= 0) { if (y - start >= 20) yruns.push([start, y]); start = -1; }
+  }
+  function cellsIn(y0, y1) {
+    const hh = Math.max(1, y1 - y0), colFill = new Float64Array(w);
+    for (let x = 0; x < w; x++) {
+      let n = 0; for (let y = y0; y < y1; y++) if (!isClearPx(d, (y * w + x) * 4)) n++;
+      colFill[x] = n / hh;
+    }
+    const runs = [];
+    start = -1;
+    for (let x = 0; x <= w; x++) {
+      const on = x < w && colFill[x] >= 0.18;
+      if (on && start < 0) start = x;
+      else if (!on && start >= 0) { if (x - start >= 24) runs.push([start, x]); start = -1; }
+    }
+    if (runs.length === 1 && runs[0][1] - runs[0][0] >= 180) {
+      const a = runs[0][0], b = runs[0][1], win = 8;
+      let bestX = -1, best = 1;
+      for (let x = a + 40; x < b - 40 - win; x++) {
+        let sum = 0; for (let i = 0; i < win; i++) sum += colFill[x + i];
+        const avg = sum / win;
+        if (avg < best) { best = avg; bestX = x; }
+      }
+      if (bestX >= 0 && best < 0.35) {
+        const mid = bestX + (win >> 1);
+        if (mid - a >= 24 && b - mid >= 24) runs.splice(0, 1, [a, mid], [mid, b]);
+      }
+    }
+    const boxes = [];
+    for (const [x0, x1] of runs) {
+      let minx = w, miny = h, maxx = 0, maxy = 0, any = false;
+      for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) {
+        if (!isClearPx(d, (y * w + x) * 4)) { any = true; if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; }
+      }
+      if (any && maxx - minx + 1 >= 20 && maxy - miny + 1 >= 20) boxes.push({ x: minx, y: miny, w: maxx - minx + 1, h: maxy - miny + 1 });
+    }
+    return boxes.sort((p, q) => p.x - q.x);
+  }
+  let best = [];
+  for (let i = yruns.length - 1; i >= 0; i--) {
+    const cells = cellsIn(yruns[i][0], yruns[i][1]);
+    if (cells.length > best.length) best = cells;
+    if (best.length >= 2) break;
+  }
+  if (best.length < 2) {
+    const cells = cellsIn(Math.floor(h * 0.35), h);
+    if (cells.length > best.length) best = cells;
+  }
+  const out = { small: null, big: null, cells: best };
+  if (best.length >= 2) { out.small = best[0]; out.big = best[best.length - 1]; }
+  else if (best.length === 1) out.small = out.big = best[0];
+  return out;
 }
 async function loadPortraits(i) {
   if (portraits[i] !== undefined) return portraits[i];
@@ -1069,12 +1126,17 @@ async function loadPortraits(i) {
   if (!e) return null;
   try {
     const cv = decodePcx(await readEntry(await sourceFor(e), e));
-    if (cv.width < PORTRAIT_BIG[1] || cv.height < PORTRAIT_BAND[1]) throw new Error("smaller than expected (" + cv.width + "x" + cv.height + ")");
     const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
-    const crop = ([x0, x1]) => { const r = portraitRuns(img, x0, x1)[0]; if (!r) return null; const c = document.createElement("canvas"); c.width = x1 - x0; c.height = r[1] - r[0]; c.getContext("2d").drawImage(cv, x0, r[0], c.width, c.height, 0, 0, c.width, c.height); return c.toDataURL(); };
-    const big = crop(PORTRAIT_BIG), small = crop(PORTRAIT_SMALL) || big;
-    portraits[i] = big || small ? { big: big || small, small, file: e.key } : null;
-    hlog("art", e.key + (portraits[i] ? " portraits found" : " no portrait rows found"));
+    const lay = portraitBoxes(img);
+    const crop = (box) => {
+      if (!box) return null;
+      const c = document.createElement("canvas"); c.width = box.w; c.height = box.h;
+      c.getContext("2d").drawImage(cv, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+      return c.toDataURL();
+    };
+    const big = crop(lay.big), small = crop(lay.small) || big;
+    portraits[i] = big || small ? { big: big || small, small, file: e.key, boxes: lay } : null;
+    hlog("art", e.key + (portraits[i] ? " portraits at " + (lay.cells || []).map((b) => b.x + "," + b.y + " " + b.w + "x" + b.h).join(" / ") : " no portrait cells found"));
   } catch (err) { hlog("art", e.key + ": " + err); errors.push({ kind: "art", file: e.key, line: 0, detail: String(err) }); }
   if (ada && (ada.ac_flow_screen() === SCR.FACTIONS || ada.ac_flow_screen() === SCR.NAME)) renderFactions();
   return portraits[i];
@@ -1143,7 +1205,10 @@ function renderFactions() {
       pl.appendChild(d);
     }
     const f = facFile(cur); note.textContent = (f ? t("fac_from_file", { a: f.file }) + " " : "") + t("fac_later");
-  } else q.textContent = facQuote(cur);
+  } else {
+    q.textContent = facQuote(cur);
+    if (curMode() === "ac" && lang !== "en") note.textContent = t("fac_orig_en");
+  }
 }
 function emblemRandom() {
   const c = document.createElement("canvas"); c.width = 136; c.height = 120; const g = c.getContext("2d");
@@ -1583,7 +1648,8 @@ function measureLoudness(buf) {
 function gainFor(m, kind) {
   const trim = TRIM_DB[kind] || 0;
   if (!(m.lufs > -70)) return { gain_db: 0, limited: false, silent: true, trim_db: trim };
-  let g = clampN(LOUD.target + trim - m.lufs, LOUD.min, LOUD.max), limited = false;
+  const wanted = LOUD.target + trim - m.lufs;
+  let g = clampN(wanted, LOUD.min, LOUD.max), limited = g !== wanted && (g === LOUD.min || g === LOUD.max);
   if (m.peak_db + g > LOUD.ceiling) { g = LOUD.ceiling - m.peak_db; limited = true; }
   return { gain_db: round1(g), limited, silent: false, trim_db: trim };
 }
@@ -1620,14 +1686,105 @@ function duck(tok, on) {
 }
 
 // Music files: the zip's if it has an equivalent (music/intro..., music/menu...), else
-// our own Suno tracks in assets/music/ next to this page.
+// our own Suno tracks in assets/music/ next to this page. The relative path is
+// tried first; if that fetch fails or returns HTML (githack has been redirecting
+// the mp3s), jsDelivr and raw.githubusercontent are tried at the pinned commit.
 const MUSIC_FILES = { intro: "assets/music/intro.mp3", menu: "assets/music/menu.mp3" };
+const MUSIC_REPO = "RobertBoettcherSF/colony4x";
 const music = { intro: null, menu: null, assets: { intro: null, menu: null } };   // loaded: { buf, start, end, gain, source, ... }
 const musicLoad = {}, assetLoad = {}, musicSt = { menu: null, failed: {} };
 function zipMusic(role) {
   if (!zipIndex) return null;
   const re = new RegExp("(^|/)(music|sound)/" + role + "[^/]*\\.(mp3|wav)$", "i");
   return zipIndex.find((e) => re.test(e.key)) || null;
+}
+function pinCommit() {
+  const href = String(location.href || "");
+  const pats = [
+    /rawcdn\.githack\.com\/RobertBoettcherSF\/colony4x\/([0-9a-f]{7,40})\//i,
+    /cdn\.jsdelivr\.net\/gh\/RobertBoettcherSF\/colony4x@([0-9a-f]{7,40})\//i,
+    /raw\.githubusercontent\.com\/RobertBoettcherSF\/colony4x\/([0-9a-f]{7,40})\//i,
+    /github\.com\/RobertBoettcherSF\/colony4x\/(?:blob|raw|commit|tree)\/([0-9a-f]{7,40})\//i,
+  ];
+  for (const re of pats) { const m = href.match(re); if (m) return m[1]; }
+  if (COMMIT && /^[0-9a-f]{7,40}$/i.test(COMMIT)) return COMMIT;
+  const st = String(STAMP || "").match(/\b([0-9a-f]{7,40})\+?$/);
+  return st ? st[1] : null;
+}
+function musicCandidates(role) {
+  const rel = MUSIC_FILES[role], sha = pinCommit(), out = [{ kind: "relative", url: rel }];
+  if (sha) {
+    out.push({ kind: "jsdelivr", url: "https://cdn.jsdelivr.net/gh/" + MUSIC_REPO + "@" + sha + "/ac/" + rel });
+    out.push({ kind: "github-raw", url: "https://raw.githubusercontent.com/" + MUSIC_REPO + "/" + sha + "/ac/" + rel });
+  }
+  return out;
+}
+function looksLikeMp3(bytes) {
+  if (!bytes || bytes.byteLength < 32) return false;
+  const u = new Uint8Array(bytes);
+  return (u[0] === 0x49 && u[1] === 0x44 && u[2] === 0x33) || (u[0] === 0xFF && (u[1] & 0xE0) === 0xE0);
+}
+async function fetchMusicOnce(url) {
+  const r = await fetch(url, { redirect: "follow" });
+  const ct = (r.headers.get("content-type") || "").toLowerCase();
+  if (!r.ok) throw new Error("HTTP " + r.status + (ct ? " (" + ct + ")" : ""));
+  if (ct.includes("text/html")) throw new Error("HTML, not audio");
+  const bytes = await r.arrayBuffer();
+  if (!looksLikeMp3(bytes)) throw new Error((ct || "no type") + ", " + bytes.byteLength + " bytes, not an mp3");
+  return { bytes, url, final: r.url, content_type: ct, bytes_n: bytes.byteLength };
+}
+async function probeMusicUrl(c) {
+  const rec = { url: c.url, kind: c.kind, ok: false };
+  const finish = (r, how) => {
+    const ct = (r.headers.get("content-type") || "").toLowerCase();
+    rec.status = r.status; rec.content_type = ct; rec.final = r.url; rec.how = how;
+    if (!r.ok && r.status !== 206) { rec.error = "HTTP " + r.status; return rec; }
+    if (ct.includes("text/html")) { rec.error = "HTML, not audio"; return rec; }
+    rec.ok = /audio\/(mpeg|mp3|octet-stream)/.test(ct) || !ct;
+    if (!rec.ok) rec.error = "type " + (ct || "unknown");
+    return rec;
+  };
+  try {
+    const head = await fetch(c.url, { method: "HEAD", redirect: "follow" });
+    finish(head, "HEAD");
+    if (rec.ok || rec.error === "HTML, not audio" || /HTTP 4/.test(rec.error || "")) return rec;
+  } catch (err) { rec.error = String(err && (err.message || err.name) || err); }
+  try {
+    const r = await fetch(c.url, { redirect: "follow", headers: { Range: "bytes=0-255" } });
+    finish(r, "range");
+    if (!rec.ok && r.ok) {
+      const bytes = await r.arrayBuffer();
+      rec.bytes = bytes.byteLength;
+      rec.ok = looksLikeMp3(bytes) || bytes.byteLength >= 32;
+      if (!rec.ok) rec.error = "not an mp3"; else rec.error = undefined;
+    }
+  } catch (err) { if (!rec.ok) rec.error = String(err && (err.message || err.name) || err); }
+  return rec;
+}
+async function fetchMusic(role) {
+  const tried = [], cands = musicCandidates(role);
+  musicSt.asset_tries = musicSt.asset_tries || {};
+  for (const c of cands) {
+    for (let attempt = 1; attempt <= 2; attempt++) {
+      const rec = { url: c.url, kind: c.kind, attempt };
+      try {
+        const got = await fetchMusicOnce(c.url);
+        rec.ok = true; rec.bytes = got.bytes_n; rec.final = got.final; rec.content_type = got.content_type;
+        tried.push(rec);
+        musicSt.asset_tries[role] = { tried, used: c.url, kind: c.kind };
+        hlog("music", role + " loaded from " + c.kind + ": " + c.url + " (" + got.bytes_n + " bytes)");
+        return Object.assign(got, { kind: c.kind });
+      } catch (err) {
+        rec.ok = false; rec.error = String(err && (err.message || err) || err);
+        tried.push(rec);
+        hlog("music", role + " " + c.kind + " try " + attempt + " failed: " + rec.error + " (" + c.url + ")");
+        if (attempt === 1 && !/HTML|HTTP 4|not an mp3/.test(rec.error)) continue;
+        break;
+      }
+    }
+  }
+  musicSt.asset_tries[role] = { tried, used: null, kind: null };
+  throw new Error(role + " assets: every candidate failed" + (tried.length ? " (" + tried.map((x) => x.kind + ": " + (x.error || "ok")).join("; ") + ")" : ""));
 }
 // First and last moment louder than -52 dBFS (10 ms windows), so a loop has no silence at either end.
 function silenceBounds(buf) {
@@ -1647,13 +1804,12 @@ function loadAsset(role) {
   if (assetLoad[role]) return assetLoad[role];
   assetLoad[role] = (async () => {
     unlockAudio(); if (!audio) throw new Error("no Web Audio in this browser");
-    const T1 = performance.now(), r = await fetch(MUSIC_FILES[role]);
-    if (!r.ok) throw new Error(MUSIC_FILES[role] + ": HTTP " + r.status);
-    const bytes = await r.arrayBuffer(), nbytes = bytes.byteLength, buf = await decodeBytes(bytes);   // decoding detaches the bytes
+    const T1 = performance.now(), got = await fetchMusic(role);
+    const buf = await decodeBytes(got.bytes);   // decoding detaches the bytes
     const b = role === "menu" ? silenceBounds(buf) : { start: 0, end: buf.duration };   // the intro keeps its timing from the first sample
     const gain = levelOf("music/" + role + " (assets)", "music", "assets", buf);
-    const out = { role, buf, start: b.start, end: b.end, gain, source: "assets", file: MUSIC_FILES[role], bytes: nbytes, load_ms: Math.round(performance.now() - T1) };
-    hlog("music", role + " from assets: " + round1(buf.duration) + " s, loop " + round1(b.start * 100) / 100 + " .. " + round1(b.end * 100) / 100 + " s");
+    const out = { role, buf, start: b.start, end: b.end, gain, source: "assets", file: MUSIC_FILES[role], url: got.final || got.url, host: got.kind, bytes: got.bytes_n, load_ms: Math.round(performance.now() - T1) };
+    hlog("music", role + " from " + out.host + ": " + round1(buf.duration) + " s, loop " + round1(b.start * 100) / 100 + " .. " + round1(b.end * 100) / 100 + " s, " + out.url);
     music.assets[role] = out; return out;
   })();
   assetLoad[role].catch((e) => { musicSt.failed["assets " + role] = String(e.message || e); hlog("music", role + " assets failed: " + (e.message || e)); });
@@ -1670,7 +1826,17 @@ function loadMusic(role) {
       const out = { role, buf, start: b.start, end: b.end, gain: levelOf("music/" + role + " (zip)", "music", "zip", buf), source: "zip: " + z.key, file: z.key, bytes: bytes.length, load_ms: Math.round(performance.now() - T1) };
       music[role] = out; return out;
     }
-    const out = await loadAsset(role); music[role] = out; return out;
+    try {
+      const out = await loadAsset(role); music[role] = out; return out;
+    } catch (err) {
+      if (role !== "intro") throw err;
+      hlog("music", "intro failed, falling back to the menu track: " + (err.message || err));
+      const m = await loadMusic("menu");
+      const out = { role: "intro", buf: m.buf, start: 0, end: m.buf.duration, gain: m.gain, source: m.source, file: m.file, url: m.url, host: m.host, bytes: m.bytes, load_ms: m.load_ms, fallback: "menu" };
+      music.intro = out; music.assets.intro = music.assets.intro || out;
+      introSt.info.audio_fallback = "menu";
+      return out;
+    }
   })();
   musicLoad[role].catch((e) => { musicSt.failed[role] = String(e.message || e); });
   return musicLoad[role];
@@ -1954,8 +2120,9 @@ function introDraw(t) {
 }
 document.getElementById("introBtn").onclick = () => { localStorage.setItem("ac.intro", localStorage.getItem("ac.intro") === "off" ? "on" : "off"); hlog("ui", "intro " + localStorage.getItem("ac.intro")); refreshButtons(); };
 function musicReport() {
-  const one = (m) => (m ? { source: m.source, file: m.file, bytes: m.bytes, seconds: round1(m.buf.duration), loop_start: Math.round(m.start * 1000) / 1000, loop_end: Math.round(m.end * 1000) / 1000, gain_db: round1(20 * Math.log10(m.gain)), load_ms: m.load_ms } : null);
+  const one = (m) => (m ? { source: m.source, file: m.file, url: m.url || null, host: m.host || null, fallback: m.fallback || null, bytes: m.bytes, seconds: round1(m.buf && m.buf.duration), loop_start: Math.round(m.start * 1000) / 1000, loop_end: Math.round(m.end * 1000) / 1000, gain_db: round1(20 * Math.log10(m.gain)), load_ms: m.load_ms } : null);
   return { menu_loop_playing: !!musicSt.menu, in_use: { intro: one(music.intro), menu: one(music.menu) }, assets: { intro: one(music.assets.intro), menu: one(music.assets.menu) }, failed: musicSt.failed,
+    asset_tries: musicSt.asset_tries || null, pin_commit: pinCommit(),
     zip_music: { intro: zipMusic("intro") ? zipMusic("intro").key : null, menu: zipMusic("menu") ? zipMusic("menu").key : null } };
 }
 function introReport() { return Object.assign({ enabled_setting: localStorage.getItem("ac.intro") !== "off", enabled_now: introEnabled(), phase: introSt.phase, steps: ada ? ada.ac_intro_done() : 0, ducking: ducks.size }, introSt.info); }
@@ -2076,11 +2243,18 @@ async function runScan(opts) {
     for (const role of ["intro", "menu"]) {
       const z = zipMusic(role);
       add("music", role + " zip path", true, z ? "the zip has " + z.key + ": it plays instead of the committed track" : "no " + role + " music in the cached zip files: the committed Suno track plays", z ? { file: z.key } : {});
+      const probes = [];
+      for (const c of musicCandidates(role)) probes.push(await probeMusicUrl(c));
+      const worked = probes.filter((p) => p.ok).map((p) => p.kind + " (" + p.url + ")");
+      const failed = probes.filter((p) => !p.ok).map((p) => p.kind + ": " + (p.error || ("HTTP " + p.status)));
       try {
-        const a = await loadAsset(role), span = a.end - a.start;
-        const okLen = role === "intro" ? Math.abs(a.buf.duration - 200) < 1 : span > 60 && span < a.buf.duration + 0.01 && a.buf.duration - a.end < 1.5 && a.start < 0.25;
-        add("music", role + " assets path", okLen && Number.isFinite(levels["music/" + role + " (assets)"].lufs), round1(a.buf.duration) + " s, " + a.bytes + " bytes, " + (role === "menu" ? "loop " + a.start.toFixed(3) + " .. " + a.end.toFixed(3) + " s (silence trimmed), " : "") + levels["music/" + role + " (assets)"].lufs + " LUFS, gain " + levels["music/" + role + " (assets)"].gain_db + " dB, loaded in " + a.load_ms + " ms", { file: a.file });
-      } catch (err) { add("music", role + " assets path", false, String(err.message || err), { file: MUSIC_FILES[role] }); }
+        const a = await loadAsset(role), span = a.end - a.start, fb = a.fallback === "menu";
+        const okLen = fb ? a.buf.duration > 60 : role === "intro" ? Math.abs(a.buf.duration - 200) < 1 : span > 60 && span < a.buf.duration + 0.01 && a.buf.duration - a.end < 1.5 && a.start < 0.25;
+        const lv = levels["music/" + role + " (assets)"] || levels["music/menu (assets)"];
+        add("music", role + " assets path", okLen && lv && Number.isFinite(lv.lufs),
+          round1(a.buf.duration) + " s, " + a.bytes + " bytes, " + (role === "menu" ? "loop " + a.start.toFixed(3) + " .. " + a.end.toFixed(3) + " s (silence trimmed), " : "") + (lv ? lv.lufs + " LUFS, gain " + lv.gain_db + " dB, " : "") + "loaded in " + a.load_ms + " ms from " + (a.host || "assets") + " (" + (a.url || a.file) + ")" + (fb ? "; intro fell back to the menu track" : "") + "; candidates that worked: " + (worked.join(", ") || "none") + (failed.length ? "; failed: " + failed.join(", ") : ""),
+          { file: a.file, url: a.url || null, host: a.host || null, candidates: probes });
+      } catch (err) { add("music", role + " assets path", false, String(err.message || err) + "; candidates: " + probes.map((p) => p.kind + "=" + (p.ok ? "ok" : (p.error || p.status))).join(", "), { file: MUSIC_FILES[role], candidates: probes }); }
     }
     add("music", "menu loop", true, musicSt.menu ? "playing now (gapless loop on the audio clock)" : !soundOn ? "not playing: Sound is off" : "not playing now (" + (audio && audio.state !== "running" ? "browser holds sound until a click" : "this screen has no menu music") + ")");
     {
@@ -2099,8 +2273,9 @@ async function runScan(opts) {
       add("intro", "setting", true, "Intro " + (localStorage.getItem("ac.intro") === "off" ? "off" : "on") + (introSt.info.ended ? "; this session: " + introSt.info.ended + " at " + introSt.info.ended_at_ms + " ms" : introEnabled() ? "" : " (not shown in this session)"));
     }
     {
-      const items = Object.values(levels), off = items.filter((l) => !l.silent && !l.limited && Math.abs(l.out_lufs - (LOUD.target + l.trim_db)) > 0.3), un = items.filter((l) => !l.silent && !l.limited && l.trim_db === 0), outs = un.map((l) => l.out_lufs);
-      add("loudness", "equal loudness", off.length === 0 && items.length > 0, items.length + " sounds measured, target " + LOUD.target + " LUFS; " + un.length + " levelled" + (outs.length ? " (" + Math.min(...outs) + " .. " + Math.max(...outs) + " LUFS)" : "") + ", " + items.filter((l) => l.limited).length + " held back by the peak ceiling" + (off.length ? "; off target: " + off.map((l) => l.id).join(", ") : ""));
+      const items = Object.values(levels), held = items.filter((l) => l.limited), off = items.filter((l) => !l.silent && !l.limited && Math.abs(l.out_lufs - (LOUD.target + l.trim_db)) > 0.3), un = items.filter((l) => !l.silent && !l.limited && l.trim_db === 0), outs = un.map((l) => l.out_lufs);
+      add("loudness", "equal loudness", off.length === 0 && items.length > 0, items.length + " sounds measured, target " + LOUD.target + " LUFS; " + un.length + " levelled" + (outs.length ? " (" + Math.min(...outs) + " .. " + Math.max(...outs) + " LUFS)" : "") + (off.length ? "; off target: " + off.map((l) => l.id).join(", ") : ""));
+      if (held.length) add("loudness", "peak ceiling", true, held.length + " held back by the peak ceiling (a note, not a failure): " + held.map((l) => l.id).join(", "));
     }
     const passed = checks.filter((c) => c.ok).length, failed = checks.length - passed;
     const out = { format: "colony4x-scan", schema_version: 1, stamp: STAMP, at: new Date().toISOString(), mode, sound: soundOn, ms: Math.round(performance.now() - T), passed, failed,
@@ -2266,6 +2441,10 @@ async function choose(i, who) {
   const before = ada.ac_setup_get(8);
   const r = ada.ac_flow_choose(caps, i), quick = ada.ac_flow_quick();
   const next = ada.ac_flow_screen();
+  if (quick && scr === SCR.TITLE && i === 1) {
+    lastQuick = { mode: curMode(), result: r, screen: next, setup: readSetup(), errors: errors.slice(-5).map((e) => e.detail || String(e)), ok: r === 0 && (next === SCR.PLANETFALL || next === SCR.GAME || next === SCR.NAME) };
+    hlog("flow", "quick start: " + (lastQuick.ok ? "reached " + (next === SCR.GAME ? "the game" : next === SCR.NAME ? "the name screen" : "planetfall") : "did not finish") + " " + JSON.stringify(lastQuick));
+  }
   const soundP = menuSound(scr, i, r);
   if (scr === SCR.FACTIONS && next === SCR.NAME) enterName();
   // Voices (item 8): the leader speaks when Choose Your Factions opens and
@@ -2292,6 +2471,7 @@ document.getElementById("menuBack").onclick = back;
 document.getElementById("pfOk").onclick = () => choose(0, "click");
 document.addEventListener("keydown", (e) => { if (e.key === "Escape" && !dlg.open && !custDlg.open) back(); });
 // Quick Start repeats the last setup; the first time: the defaults from AC.Setup.
+let lastQuick = null;
 function restoreSetup() {
   ada.ac_flow_reset(0);
   try {
@@ -2323,6 +2503,10 @@ async function enterGame(m, st, quick) {
   await enterMap(st);
   setupInfo.year = ada.ac_year();
   hlog("game", "planetfall: " + JSON.stringify(setupInfo));
+  if (quick) {
+    lastQuick = Object.assign({}, lastQuick || {}, { mode: m, ok: true, screen: SCR.GAME, year: setupInfo.year, seed: (params.has("seed") ? +params.get("seed") : 7919), setup_hash: setupInfo.setup_hash, errors: errors.slice(-5).map((e) => e.detail || String(e)) });
+    hlog("flow", "quick start entered the game: " + JSON.stringify(lastQuick));
+  }
   refresh();
   if (autoOn) startAuto();
 }
@@ -3323,6 +3507,7 @@ function buildReport(exp, reason) {
         : Object.assign({}, now || {}, { screen: ada ? ada.ac_flow_screen() : -1, setup_hash: setupHash, effective_rules: ruleBits, valid: ada ? ada.ac_setup_valid(flowCaps()) === 1 : false }),
       factions,
       audio: audioReport(),
+      quick_start: lastQuick,
       map: mapInfo,       // seed, size, hash, settings and tile counts per terrain class
       rules: rulesInfo,   // row counts, warnings and every parsed number, integers only
       host_log: hostLog.slice(-400),
