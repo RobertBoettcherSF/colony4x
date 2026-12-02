@@ -80,7 +80,12 @@ const server = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/" || u.pathname === "/index.html") { res.writeHead(200, { "content-type": MIME }); res.end(readFileSync(path.join(ac, "index.html"))); return; }
   if (u.pathname === "/version.txt") { res.writeHead(200, { "content-type": "text/plain" }); res.end(readFileSync(path.join(ac, "version.txt"))); return; }
-  if (u.pathname.startsWith("/assets/music/") && /^[a-z]+\.mp3$/.test(u.pathname.slice(14))) { res.writeHead(200, { "content-type": "audio/mpeg" }); res.end(readFileSync(path.join(ac, u.pathname.slice(1)))); return; }
+  if (u.pathname.startsWith("/assets/music/") && /^[a-z]+\.mp3$/.test(u.pathname.slice(14))) {
+    const body = readFileSync(path.join(ac, u.pathname.slice(1)));
+    res.writeHead(200, { "content-type": "audio/mpeg", "accept-ranges": "bytes", "content-length": body.length, "access-control-allow-origin": "*" });
+    if (req.method === "HEAD") { res.end(); return; }
+    res.end(body); return;
+  }
   res.writeHead(404); res.end();
 }).listen(0);
 // The intro splash would cover the menus in every other test; they start with it off (the intro tests set it on).
@@ -198,6 +203,16 @@ for (const name of names) {
       if (await page.textContent("#facProfile .key") !== "LEADER: " || await page.textContent('#facButtons button[data-item="4"]') !== "Quote") throw new Error("info keys / quote button");
       await page.click('#facButtons button[data-item="4"]');
       if (await page.isVisible("#facProfile")) throw new Error("info toggle");
+      // v0.19.7: zip-mode quotes in a non-English UI carry an "Original: English" note.
+      await page.click('#flags button[data-lang="de"]');
+      if ((await page.textContent("#facNote")).trim() !== "Original: Englisch") throw new Error("de original note " + JSON.stringify(await page.textContent("#facNote")));
+      await page.click('#flags button[data-lang="fr"]');
+      if ((await page.textContent("#facNote")).trim() !== "Original : anglais") throw new Error("fr original note " + JSON.stringify(await page.textContent("#facNote")));
+      await page.click('#flags button[data-lang="en"]');
+      if ((await page.textContent("#facNote")).trim() !== "") throw new Error("en should have no original note " + JSON.stringify(await page.textContent("#facNote")));
+      const lay0 = await page.evaluate(() => portraits[0] && portraits[0].boxes);
+      if (!lay0 || !lay0.small || !lay0.big || lay0.small.x !== 80 || lay0.small.w !== 109 || lay0.big.x !== 295 || lay0.big.w !== 136 || lay0.small.y !== 470 || lay0.small.h !== 90)
+        throw new Error("FIRSTONE crop " + JSON.stringify(lay0));
       // The faction's voice from the zip (voices/FIRSTONE.wav), menu click from fx/menuclick.wav.
       await page.click("#facList .frow:nth-child(1) button");
       await page.waitForFunction(() => audioLog.requests.some((r) => r.what === "leader voice" && r.why === "picked again"), null, { timeout: 8000 }).catch(async () => { throw new Error("voice on pick " + JSON.stringify(await page.evaluate(() => audioLog.requests))); });
@@ -560,6 +575,12 @@ for (const name of names) {
         const m = mr.in_use.menu;
         if (!m || !(m.bytes > 1000000)) throw new Error("menu bytes " + JSON.stringify(m));
         if (!m || m.source !== "assets" || Math.abs(m.seconds - 158.4) > 0.3 || !(m.loop_end > 158.0 && m.loop_end <= m.seconds + 0.01) || !(m.loop_start > 0.05 && m.loop_start < 0.25)) throw new Error("menu loop " + JSON.stringify(mr));
+        const cands = await page.evaluate(() => ({ pin: pinCommit(), intro: musicCandidates("intro"), used: music.assets.intro && { host: music.assets.intro.host, url: music.assets.intro.url } }));
+        if (!cands.pin || cands.intro[0].kind !== "relative" || cands.intro[0].url !== "assets/music/intro.mp3"
+            || !cands.intro.some((c) => c.kind === "jsdelivr" && c.url.includes(cands.pin) && c.url.includes("/ac/assets/music/intro.mp3"))
+            || !cands.intro.some((c) => c.kind === "github-raw" && c.url.includes(cands.pin)))
+          throw new Error("music candidates " + JSON.stringify(cands));
+        if (cands.used && cands.used.host && cands.used.host !== "relative") throw new Error("local test should use the relative path " + JSON.stringify(cands.used));
         if (await page.evaluate(() => { const l = musicSt.menu.src; return !(l.loop && l.loopEnd > l.loopStart && l.loopEnd < l.buffer.duration + 0.01); })) throw new Error("menu loop is not a gapless buffer loop");
         // Equal loudness: both tracks levelled to the target (or held by the peak ceiling), reported by F9.
         const lv = await page.evaluate(() => loudnessReport().items.filter((l) => /^music\//.test(l.id)));
@@ -724,6 +745,68 @@ for (const name of names) {
       if (errs.length) throw new Error("errors: " + errs.join(" | "));
       console.log(`${name} intro splash, menu music, loudness: ok${chromium ? "" : " (audio assertions need Chromium)"}`);
     } catch (e) { failed++; console.error(`${name} intro: FAIL ${e.message}`); }
+  }
+  { // v0.19.7: portrait crops from each atlas's own layout (synthetic; no SMAC files).
+    const ctx = await newCtx(browser, { viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    try {
+      await page.goto(base + "?mapseed=7919&intro=0");
+      await page.waitForFunction(() => typeof portraitBoxes === "function" && ada);
+      const r = await page.evaluate(() => {
+        const atlas = (w, h, rects) => {
+          const cv = document.createElement("canvas"); cv.width = w; cv.height = h;
+          const g = cv.getContext("2d"); g.fillStyle = "rgb(255,0,255)"; g.fillRect(0, 0, w, h);
+          for (const rec of rects) { g.fillStyle = "rgb(" + rec.r + "," + rec.g + "," + rec.b + ")"; g.fillRect(rec.x, rec.y, rec.w, rec.h); }
+          return g.getImageData(0, 0, w, h);
+        };
+        const classic = portraitBoxes(atlas(448, 660, [
+          { x: 80, y: 470, w: 109, h: 90, r: 20, g: 80, b: 20 },
+          { x: 295, y: 470, w: 136, h: 90, r: 20, g: 40, b: 120 },
+        ]));
+        // AC-like: the left cell reaches past the old big-crop left edge (295), with a
+        // 10 px gap; a fixed 295–431 window would keep a strip of the neighbour.
+        const ac = portraitBoxes(atlas(500, 660, [
+          { x: 80, y: 470, w: 230, h: 90, r: 200, g: 30, b: 30 },
+          { x: 320, y: 470, w: 140, h: 120, r: 30, g: 30, b: 200 },
+        ]));
+        const bleed = ac.big && ac.big.x < 320;
+        return { classic, ac, bleed };
+      });
+      if (!r.classic.small || r.classic.small.x !== 80 || r.classic.small.w !== 109 || r.classic.big.x !== 295 || r.classic.big.w !== 136)
+        throw new Error("classic crop " + JSON.stringify(r.classic));
+      if (!r.ac.small || r.ac.small.x !== 80 || r.ac.small.w !== 230 || !r.ac.big || r.ac.big.x !== 320 || r.ac.big.w !== 140 || r.bleed)
+        throw new Error("AC-like crop " + JSON.stringify(r));
+      console.log(`${name} portrait layout: ok`);
+    } catch (e) { failed++; console.error(`${name} portrait layout: FAIL ${e.message}`); }
+    await ctx.close();
+  }
+  { // v0.19.7: Quick Start from a fresh profile (clean, then zip) reaches planetfall; F9 logs it.
+    const runQuick = async (label, withZip) => {
+      const ctx = await newCtx(browser, { viewport: { width: 1280, height: 800 } });
+      const page = await ctx.newPage();
+      const errs = [];
+      page.on("pageerror", (e) => errs.push(String(e)));
+      try {
+        await page.goto(base + "?mapseed=7919");
+        await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7);
+        await page.evaluate(() => { localStorage.removeItem("ac.setup"); localStorage.removeItem("ac.player"); localStorage.removeItem("ac.facnames"); ada.ac_flow_reset(0); ada.ac_flow_reset(1); renderFlow(); });
+        if (withZip) {
+          await page.setInputFiles("#zipInput", zipPath);
+          await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 15000 });
+        }
+        await pick(page, 1, SCR.PLANETFALL);
+        const q = await page.evaluate(() => ({ last: lastQuick, report: acReport("", "quick-start").custom.quick_start, errs: errors.slice(), mode: curMode(), screen: ada.ac_flow_screen() }));
+        if (errs.length) throw new Error("page errors " + errs.join("; "));
+        if (!q.last || !q.last.ok || q.screen !== SCR.PLANETFALL || !q.report || !q.report.ok)
+          throw new Error("quick start " + JSON.stringify(q));
+        if (withZip ? q.last.mode !== "ac" : q.last.mode !== "clean") throw new Error("quick start mode " + JSON.stringify(q.last));
+        if (q.errs && q.errs.length) throw new Error("engine errors " + JSON.stringify(q.errs));
+        console.log(`${name} fresh Quick Start (${label}): ok`);
+      } catch (e) { failed++; console.error(`${name} fresh Quick Start (${label}): FAIL ${e.message}`); }
+      await ctx.close();
+    };
+    await runQuick("clean", false);
+    await runQuick("zip", true);
   }
   { // file:// open, first Quick Start (defaults), End turn
     const ctx = await newCtx(browser); const page = await ctx.newPage();

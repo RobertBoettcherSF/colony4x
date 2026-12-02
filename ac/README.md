@@ -114,6 +114,8 @@ music and the list of everything the game still needs are in
 
 **v0.19.6:** on Choose Your Factions, changing faction plays a short click (under half a second; in zip mode a short `fx` sound by measured length, otherwise the usual one faded at 0.4 s). When a leader's voice starts, that click fades out, and a new pick stops the previous voice at once. F9 logs the file, its length, and any cut.
 
+**v0.19.7:** the committed intro and menu tracks are fetched from the relative path first, then from jsDelivr and raw.githubusercontent at the pinned commit (a retry on a network failure); if the intro file still cannot load, the menu track plays instead. Scan lists every candidate and which one worked. Faction portraits are cropped from the layout of each `.pcx` (the Alien Crossfire files do not share one fixed rectangle). Quick Start from a fresh profile is logged in F9. In a non-English UI, zip-mode quotes carry a short "Original: English" note. Sounds held back by the peak ceiling are a Scan note, not a failure.
+
 ## Your SMAC files
 
 Right-click your *Sid Meier's Alpha Centauri* folder, choose Compress…, and

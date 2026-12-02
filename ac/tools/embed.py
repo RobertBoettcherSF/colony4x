@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-VERSION = "v0.19.6"
+VERSION = "v0.19.7"
 wasm_path, template_path, html_path, version_path = sys.argv[1:5]
 ac_dir = Path(__file__).resolve().parent.parent
 
@@ -36,9 +36,11 @@ html = Path(template_path).read_text(encoding="utf-8")
 wasm = Path(wasm_path).read_bytes()
 html = html.replace("__WASM_BASE64__", base64.b64encode(wasm).decode("ascii"))
 html = html.replace("__STAMP__", stamp)
+commit = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=ac_dir, text=True).strip()
+html = html.replace("__COMMIT__", commit)
 planet = Path(template_path).with_name("planet.webp").read_bytes()
 html = html.replace("__PLANET_WEBP__", base64.b64encode(planet).decode("ascii"))
-if "__WASM_BASE64__" in html or "__STAMP__" in html or "__PLANET_WEBP__" in html:
+if "__WASM_BASE64__" in html or "__STAMP__" in html or "__COMMIT__" in html or "__PLANET_WEBP__" in html:
     raise SystemExit("template placeholders left unreplaced")
 Path(html_path).write_text(html, encoding="utf-8")
 Path(version_path).write_text(stamp + "\n", encoding="utf-8")

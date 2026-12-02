@@ -16,9 +16,11 @@ which is never committed.
   **Never** any SMAC / Alien Crossfire file, sample, screenshot or the original intro music or video.
 - Layout: `assets/music/` (mp3), later `assets/images/` (webp or png), `assets/sfx/` (wav or mp3),
   `assets/voices/` (mp3), `assets/video/` (mp4/webm). File names are lower case, no spaces.
-- The page looks for each file next to `index.html` (`assets/music/menu.mp3`). It works from the
-  commit-pinned githack link and from GitHub Pages; opened straight from disk (`file://`) the browser
-  blocks the fetch, and the game then runs without those files (the intro is silent).
+- The page looks for each file next to `index.html` (`assets/music/menu.mp3`). If that fetch fails
+  (githack has been redirecting the mp3s in a way Chrome rejects), it tries the same path on jsDelivr
+  and on raw.githubusercontent, always at the pinned commit, with one retry. If the intro file still
+  cannot load, the menu track is used. Scan and F9 record which URL worked. Opened straight from disk
+  (`file://`) the relative fetch is blocked; the CDN fallbacks may still load.
 - **Equal loudness:** every sound the game plays (zip or assets) is measured when it is decoded
   (ITU-R BS.1770 K-weighted LUFS, gated) and brought to **-20 LUFS**, peaks held below -1 dBFS. So new
   files need no loudness work, only to be clean, and files are not re-encoded for level. F9 and Scan list
