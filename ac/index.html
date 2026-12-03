@@ -107,7 +107,7 @@ small { color: #9fb8a8; }
 #console.ac-art #conTile { position: relative; padding: 4px 4px 0 4px; }
 #console.ac-art #tilePic { display: block; width: 84px; height: 42px; margin: 2px auto 6px; background: transparent; border: 0; }
 #console.ac-art #tileBox { white-space: pre; font: inherit; color: var(--c-green); padding-left: 2px; }
-#console.ac-art #tileXY { position: absolute; right: 6px; bottom: 4px; color: var(--c-green); white-space: pre; }
+#console.ac-art #tileXY { display: block; position: absolute; right: 6px; bottom: 4px; color: var(--c-green); white-space: pre; }
 #console.ac-art #conStats { display: grid; grid-template-columns: max-content 1fr; column-gap: .3rem; row-gap: 0; align-content: start; padding: 6px 8px; font: inherit; color: var(--c-green); }
 #console.ac-art #conStats span { color: var(--c-green); }
 #console.ac-art #conStats strong { color: var(--c-val); font-weight: 400; }
@@ -252,7 +252,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.22.2 b20261203-1452 99fb1a1</span>
+  <span id="stamp">v0.22.2 b20261203-1458 7d2859d</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -440,7 +440,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "99fb1a1acf6c1f3d358e249e674aa88c6e8e3865";
+const COMMIT = "7d2859db2e6fe1b6d4b97fa1bf51087147b70ef5";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
