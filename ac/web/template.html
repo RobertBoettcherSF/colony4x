@@ -60,6 +60,10 @@ small { color: #9fb8a8; }
 #play.playview #mapCanvas { height: 100%; min-height: 0; border-radius: 0; }
 #play.playview #tileInfo { display: none; }
 #play.playview #rulesPanel { position: absolute; left: 96px; right: 8px; top: 48px; bottom: 130px; z-index: 16; overflow: auto; margin: 0; }
+#play.playview #mapCard > .row, #play.playview #mapHint { display: none; }
+#play.playview.debug-map #mapCard > .row { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; }
+#play.playview.debug-map #mapHint { display: block; }
+#play.playview #mapCard { padding-top: 0; }
 }
 #console { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; padding: 8px 10px; min-height: 118px; background: linear-gradient(180deg, #1a241c 0%, #0c120e 40%, #101810 100%); border-top: 2px solid #6a8f55; color: #d4e8c8; font: 13px/1.3 system-ui, sans-serif; }
 #console[hidden] { display: none !important; }
@@ -75,6 +79,25 @@ small { color: #9fb8a8; }
 #conStats strong { color: #e8f6d8; font-weight: 700; }
 #conTurnWrap { margin-left: auto; display: flex; align-items: center; }
 #conTurnWrap .main { font: 700 13px system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: .7rem 1rem; background: #3a6b2c; border: 2px solid #9fd67a; }
+#conArt { display: none; }
+#unitFlag, #tilePic { display: none; }
+#conStack, #conRightMeta, #conMI { display: none; }
+#console.ac-art { position: relative; display: grid; grid-template-columns: 7.2rem minmax(14rem, 18rem) minmax(11rem, 16rem) minmax(14rem, 1fr) auto 16rem; grid-template-rows: auto 1fr auto; gap: 4px 8px; align-items: stretch; width: 100%; min-height: 148px; padding: 10px 14px 8px; background: #05070a; border-top: 0; color: #c6d6a0; font: 12px/1.25 "Courier New", ui-monospace, monospace; flex-wrap: unset; }
+#console.ac-art #conArt { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
+#console.ac-art > *:not(#conArt) { position: relative; z-index: 1; }
+#console.ac-art #conLeft { display: contents; }
+#console.ac-art #menuGameBtn { grid-column: 1; grid-row: 1; align-self: start; justify-self: start; z-index: 3; background: rgba(28, 24, 10, .92); color: #e8d080; border: 1px solid #c9a040; min-width: 6.2rem; }
+#console.ac-art #commlinkBtn { grid-column: 6; grid-row: 1; justify-self: end; align-self: start; z-index: 3; background: rgba(28, 24, 10, .92); color: #e8d080; border: 1px solid #c9a040; }
+#console.ac-art #conUnit { grid-column: 2; grid-row: 1 / span 3; max-width: none; background: rgba(0,0,0,.35); }
+#console.ac-art #conTile { grid-column: 3; grid-row: 1 / span 2; max-width: none; background: rgba(0,0,0,.35); }
+#console.ac-art #conStats { grid-column: 4; grid-row: 1 / span 2; }
+#console.ac-art #conStack { display: flex; gap: 4px; align-items: center; grid-column: 3 / span 2; grid-row: 3; min-height: 28px; }
+#console.ac-art #conTurnWrap { grid-column: 6; grid-row: 2 / span 2; margin: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; }
+#console.ac-art #conRightMeta { display: grid; grid-template-columns: auto auto; gap: 2px 1rem; font: 12px ui-monospace, monospace; }
+#console.ac-art #unitFlag, #console.ac-art #tilePic { display: block; }
+#console.ac-art #conMI { display: flex; flex-direction: column; gap: 4px; grid-column: 5; grid-row: 1 / span 2; justify-content: center; }
+#console.ac-art #conMI button { width: 1.6rem; height: 1.6rem; font: 700 11px system-ui; background: #1a2010; color: #d0e090; border: 1px solid #8a9a40; }
+#console.ac-art .conBtn, #console.ac-art #endTurnBtn { background: rgba(20,24,12,.55); }
 #menuPop { position: absolute; left: 94px; bottom: 130px; z-index: 20; background: #101810; border: 2px solid #6f9a58; min-width: 14rem; padding: .4rem; display: flex; flex-direction: column; gap: 4px; }
 #menuPop[hidden] { display: none !important; }
 body.shot #side, body.shot #play.playview #game, body.shot #play.playview #mapCard > .row, body.shot #play.playview #mapCard > p, body.shot #play.playview #mapHint { display: none !important; }
@@ -316,12 +339,13 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
   </section>
 
   <div id="console" hidden>
+    <canvas id="conArt" width="1024" height="160" aria-hidden="true"></canvas>
     <div id="conLeft">
       <button id="menuGameBtn" class="conBtn" data-i18n="con_menu"></button>
       <button id="commlinkBtn" class="conBtn" data-i18n="con_commlink" disabled></button>
     </div>
-    <div id="conUnit" class="conBox"><canvas id="unitEmblem" width="56" height="56"></canvas><div id="unitText"></div></div>
-    <div id="conTile" class="conBox"><div id="tileBox"></div></div>
+    <div id="conUnit" class="conBox"><canvas id="unitFlag" width="24" height="32"></canvas><canvas id="unitEmblem" width="56" height="56"></canvas><div id="unitText"></div></div>
+    <div id="conTile" class="conBox"><canvas id="tilePic" width="72" height="36"></canvas><div id="tileBox"></div></div>
     <div id="conStats">
       <span data-i18n="con_year"></span><strong id="conYear"></strong>
       <span data-i18n="con_energy"></span><strong id="conEnergy"></strong>
@@ -329,7 +353,11 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <span data-i18n="con_psych"></span><strong id="conPsych"></strong>
       <span data-i18n="con_labs"></span><strong id="conLabs"></strong>
     </div>
-    <div id="conTurnWrap"><button id="endTurnBtn" class="main" data-i18n="con_turn"></button></div>
+    <div id="conMI"><button type="button" id="conM">M</button><button type="button" id="conI">I</button></div>
+    <div id="conStack"></div>
+    <div id="conTurnWrap"><button id="endTurnBtn" class="main" data-i18n="con_turn"></button>
+      <div id="conRightMeta"><span data-i18n="con_year"></span><strong id="conYear2"></strong><span data-i18n="con_energy"></span><strong id="conEnergy2"></strong></div>
+    </div>
   </div>
   <div id="menuPop" hidden>
     <button class="mi" id="menuPopBack" data-i18n="back"></button>
@@ -744,21 +772,21 @@ const L10 = {
 
 const L11 = {
   en: { con_menu: "Menu", con_commlink: "Commlink", con_year: "Mission Year", con_energy: "Energy", con_econ: "Econ", con_psych: "Psych", con_labs: "Labs", con_turn: "Turn Complete",
-    unit_pod: "Colony Pod", unit_scout: "Scout Patrol", unit_none: "No unit selected", tile_none: "No tile", moves_left: "{a} moves left", found_hint: "Press B to found a base",
+    unit_pod: "Colony Pod", unit_scout: "Scout Patrol", unit_none: "No unit selected", tile_none: "No tile", moves_left: "Moves {a}", elev_m: "Elev {a}m", rock_rain: "{a} & {b}", morale_green: "Green", no_orders: "No Orders", map_tools: "Map tools", attack: "(1-1-1)", found_hint: "Press B to found a base",
     base_named: "Base {a}", comm_none: "No incoming transmissions.",
-    moved: "Unit {a} moved", founded: "Base {a} founded", ai_turn: "AI faction {a} acted ({b})", item1_note: "Item 10: after Planetfall the map opens on your Colony Pod. Scroll (drag, arrows, screen edge), zoom with the wheel, move a unit tile by tile, found a base (B), and end the turn. The AI then plays and the year advances." },
+    moved: "Unit {a} moved", founded: "Base {a} founded", ai_turn: "AI faction {a} acted ({b})", item1_note: "Item 11: after Planetfall the map opens in a close view on your units, with fog of war, raised terrain, unit labels, and in zip mode the original console art and faction ambience." },
   de: { con_menu: "Menü", con_commlink: "Commlink", con_year: "Missionsjahr", con_energy: "Energie", con_econ: "Wirt.", con_psych: "Psych", con_labs: "Labore", con_turn: "Zug beenden",
-    unit_pod: "Koloniepod", unit_scout: "Spähtrupp", unit_none: "Keine Einheit gewählt", tile_none: "Kein Feld", moves_left: "noch {a} Bewegung", found_hint: "B gründet eine Basis",
+    unit_pod: "Koloniepod", unit_scout: "Spähtrupp", unit_none: "Keine Einheit gewählt", tile_none: "Kein Feld", moves_left: "Bewegung {a}", elev_m: "Höhe {a}m", rock_rain: "{a} & {b}", morale_green: "Grün", no_orders: "Keine Befehle", map_tools: "Kartenwerkzeuge", attack: "(1-1-1)", found_hint: "B gründet eine Basis",
     base_named: "Basis {a}", comm_none: "Keine eingehenden Funksprüche.",
-    item1_note: "Punkt 10: nach Planetfall öffnet sich die Karte bei deinem Koloniepod. Scrollen (Ziehen, Pfeile, Rand), Zoomen mit dem Rad, Einheit Feld für Feld bewegen, Basis gründen (B) und den Zug beenden. Danach zieht die KI und das Jahr schreitet voran." },
+    item1_note: "Punkt 11: nach Planetfall öffnet sich die Karte nah bei deinen Einheiten, mit Nebel, Relief, Beschriftungen und im ZIP-Modus der Original-Konsole und Atmosphäre." },
   es: { con_menu: "Menú", con_commlink: "Commlink", con_year: "Año de misión", con_energy: "Energía", con_econ: "Econ.", con_psych: "Psique", con_labs: "Labs", con_turn: "Turno terminado",
-    unit_pod: "Módulo colonial", unit_scout: "Patrulla de reconocimiento", unit_none: "Ninguna unidad", tile_none: "Ninguna casilla", moves_left: "{a} movimientos", found_hint: "Pulsa B para fundar una base",
+    unit_pod: "Módulo colonial", unit_scout: "Patrulla de reconocimiento", unit_none: "Ninguna unidad", tile_none: "Ninguna casilla", moves_left: "Movimientos {a}", elev_m: "Elev. {a}m", rock_rain: "{a} y {b}", morale_green: "Verde", no_orders: "Sin órdenes", map_tools: "Herramientas del mapa", attack: "(1-1-1)", found_hint: "Pulsa B para fundar una base",
     base_named: "Base {a}", comm_none: "No hay transmisiones.",
-    item1_note: "Punto 10: tras Planetfall el mapa se abre en tu módulo colonial. Desplaza (arrastre, flechas, borde), zoom con la rueda, mueve una unidad casilla a casilla, funda una base (B) y termina el turno. Luego juega la IA y avanza el año." },
+    item1_note: "Punto 11: tras Planetfall el mapa se abre cerca de tus unidades, con niebla, relieve, etiquetas y, en modo zip, la consola y el ambiente originales." },
   fr: { con_menu: "Menu", con_commlink: "Commlink", con_year: "Année de mission", con_energy: "Énergie", con_econ: "Écon.", con_psych: "Psych", con_labs: "Labs", con_turn: "Tour terminé",
-    unit_pod: "Module colonial", unit_scout: "Patrouille d'éclaireurs", unit_none: "Aucune unité", tile_none: "Aucune case", moves_left: "{a} mouvements", found_hint: "Appuyez sur B pour fonder une base",
+    unit_pod: "Module colonial", unit_scout: "Patrouille d'éclaireurs", unit_none: "Aucune unité", tile_none: "Aucune case", moves_left: "Mouvements {a}", elev_m: "Élév. {a}m", rock_rain: "{a} et {b}", morale_green: "Vert", no_orders: "Aucun ordre", map_tools: "Outils de carte", attack: "(1-1-1)", found_hint: "Appuyez sur B pour fonder une base",
     base_named: "Base {a}", comm_none: "Aucune transmission entrante.",
-    item1_note: "Étape 10 : après Planetfall, la carte s'ouvre sur votre module colonial. Défilez (glisser, flèches, bord), zoomez avec la molette, déplacez une unité case par case, fondez une base (B) et terminez le tour. L'IA joue alors et l'année avance." },
+    item1_note: "Étape 11 : après Planetfall, la carte s'ouvre près de vos unités, avec brouillard, relief, libellés, et en mode zip la console et l'ambiance d'origine." },
 };
 for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
@@ -867,6 +895,8 @@ function refresh() {
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
   logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, { a: e.a, b: e.b })).join("\n");
+  if (typeof readFog === "function") readFog();
+  if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
 }
 function refreshButtons() {
@@ -1989,10 +2019,97 @@ function stopPlayMusic(fadeSec) {
 function themeForFaction(id) { return MUSIC_THEME[id] || "long-watch"; }
 function startPlayMusic() {
   if (!soundOn || !audio) return;
-  const clean = curMode() === "clean";
-  const role = clean ? "long-watch" : themeForFaction(setupInfo && setupInfo.faction);
-  const run = () => { if (audio.state === "running") startNamedLoop(role, 1.2); };
-  loadMusic(role).then(run, (e) => hlog("music", "play music failed: " + (e.message || e)));
+  if (curMode() === "clean") {
+    const run = () => { if (audio.state === "running") startNamedLoop("long-watch", 1.2); };
+    loadMusic("long-watch").then(run, (e) => hlog("music", "play music failed: " + (e.message || e)));
+    if (audio.state === "suspended") audio.resume().then(run).catch(() => {});
+    return;
+  }
+  startZipMapAudio();
+}
+function zipMusicAny() {
+  if (!zipIndex) return [];
+  const voice = /(^|\/)voices\//i;
+  const re = /(^|\/)([^/]*(music|theme|track|song|score|bgm)[^/]*|music\/[^/]+)\.(mp3|ogg|wav)$/i;
+  return zipIndex.filter((e) => re.test(e.key) && !voice.test(e.key));
+}
+function ambNameFor(kindId) {
+  const map = { 0: "gset1.amb", 1: "mset1.amb", 2: "uset2.amb", 3: "mset1.amb", 4: "sset1.amb", 5: "bset1.amb", 6: "gset1.amb" };
+  return map[kindId] || "aset1.amb";
+}
+function findZipFx(name) {
+  if (!zipIndex || !name) return null;
+  const want = name.replace(/\\/g, "/").toLowerCase();
+  return zipIndex.find((e) => e.key === want || e.key.endsWith("/" + want) || e.key.split("/").pop() === want) || null;
+}
+function ambHeader(bytes) {
+  const n = Math.min(32, bytes.length);
+  const hex = Array.from(bytes.subarray(0, n)).map((b) => b.toString(16).padStart(2, "0")).join(" ");
+  let ascii = "";
+  for (let i = 0; i < n; i++) ascii += bytes[i] >= 32 && bytes[i] < 127 ? String.fromCharCode(bytes[i]) : ".";
+  const riff = bytes.length >= 12 && bytes[0] === 0x52 && bytes[1] === 0x49 && bytes[2] === 0x46 && bytes[3] === 0x46;
+  return { bytes: bytes.length, hex, ascii, wav_like: riff };
+}
+let ambienceInfo = null;
+async function playLoopBuffer(buf, label, file) {
+  if (!audio || audio.state !== "running" || !buf) return false;
+  stopPlayMusic(0.05);
+  const src = audio.createBufferSource(), fade = audio.createGain(), norm = audio.createGain();
+  const gain = (levels[file] || levels[label] || {}).gain;
+  norm.gain.value = Number.isFinite(gain) ? Math.pow(10, gain / 20) : levelOf(file || label, "sfx", "zip", buf);
+  src.buffer = buf; src.loop = true; src.loopStart = 0; src.loopEnd = buf.duration;
+  src.connect(fade); fade.connect(norm); norm.connect(musicBus);
+  const at = audio.currentTime + 0.02;
+  fade.gain.setValueAtTime(0, at); fade.gain.linearRampToValueAtTime(1, at + 1.2);
+  src.start(at, 0);
+  playMusic.role = label; playMusic.handle = { src, fade };
+  hlog("music", "play loop " + label + " 0.." + round1(buf.duration) + " s");
+  return true;
+}
+async function startZipMapAudio() {
+  if (!soundOn || !audio) return;
+  const run = async () => {
+    if (audio.state !== "running") return;
+    const tracks = zipMusicAny();
+    if (tracks.length) {
+      try {
+        const e = tracks[0], buf = await decodeEntry(e);
+        ambienceInfo = { kind: "zip-music", file: e.key, tracks: tracks.map((x) => x.key) };
+        hlog("music", "zip music " + e.key + " (" + tracks.length + " track-like file(s) in the zip)");
+        await playLoopBuffer(buf, "zip-music", e.key);
+        return;
+      } catch (err) { hlog("music", "zip music failed: " + err); }
+    }
+    const kindId = setupInfo ? setupInfo.faction : 0;
+    const name = ambNameFor(kindId);
+    const entry = findZipFx(name) || findZipFx("aset1.amb");
+    const loops = zipIndex ? zipIndex.filter((e) => /(^|\/)fx\/[^/]*loop[^/]*\.(wav|mp3)$/i.test(e.key) || /(^|\/)fx\/[^/]*bgrnd[^/]*\.(wav|mp3)$/i.test(e.key)) : [];
+    if (entry) {
+      const raw = await readEntry(await sourceFor(entry), entry);
+      const head = ambHeader(new Uint8Array(raw));
+      ambienceInfo = { kind: head.wav_like ? "amb-wav" : "amb-script", file: entry.key, header: head, faction: kindId, mapped: name };
+      hlog("audio", "ambience " + entry.key + " " + (head.wav_like ? "wav-like, looping" : "not wav-like; header " + head.ascii + " / " + head.hex));
+      if (head.wav_like) {
+        try {
+          const buf = await decodeEntry(entry);
+          await playLoopBuffer(buf, "ambience:" + entry.key, entry.key);
+          return;
+        } catch (err) { hlog("audio", "ambience decode failed: " + err); ambienceInfo.error = String(err); }
+      }
+    } else {
+      ambienceInfo = { kind: "none", file: null, mapped: name };
+      hlog("audio", "no " + name + " in the zip");
+    }
+    if (loops.length) {
+      try {
+        const buf = await decodeEntry(loops[0]);
+        ambienceInfo = Object.assign({}, ambienceInfo || {}, { fallback: loops[0].key });
+        hlog("audio", "ambience fallback loop " + loops[0].key);
+        await playLoopBuffer(buf, "ambience:" + loops[0].key, loops[0].key);
+      } catch (err) { hlog("audio", "ambience fallback failed: " + err); }
+    }
+  };
+  run();
   if (audio.state === "suspended") audio.resume().then(run).catch(() => {});
 }
 // The menu loop plays behind the start screens and Choose Your Factions; it fades out at
@@ -2407,7 +2524,30 @@ async function runScan(opts) {
         const land = pod.every((u) => { const i = ada.ac_map_index(u.x, u.y); return i >= 0 && mapData.level[i] >= 0; });
         add("play", "units on land", pod.length >= 2 && land, pod.length + " colony pods, " + listUnits().filter((u) => u.alive).length + " units, " + listBases().length + " bases, energy " + ada.ac_stock(ada.ac_player_slot(), 0));
         add("play", "clean teams", curMode() !== "clean" || (CLEAN_TEAMS[0].leader === "Commander Mara Hess" && CLEAN_TEAMS[1].leader === "Captain Niels Voss" && CLEAN_TEAMS.every((x) => x.quotes.length === 3)), curMode() === "clean" ? CLEAN_TEAMS.map((x) => x.name + " / " + x.leader).join("; ") : "SMAC factions in zip mode");
+        if (ada.ac_fog_count) {
+          const fc = ada.ac_fog_count(ada.ac_player_slot()), n = mapData ? mapData.n : 0;
+          add("play", "fog of war", fc > 0 && fc < n, "player has explored " + fc + " of " + n + " tiles (sight 1, hashed in the state)");
+        }
+        add("play", "default zoom", ZOOMS[zoomIx] >= 1.4, "zoom " + ZOOMS[zoomIx] + " (in-game default " + ZOOMS[PLAY_ZOOM_IX] + ")");
+        const toolsShown = document.getElementById("play").classList.contains("debug-map");
+        add("play", "map tools hidden", !toolsShown, toolsShown ? "Debug map tools are visible" : "map seed/size/New map/Art hidden; toggle with Debug");
+        add("play", "sprites", true, spriteArt.note || "not loaded");
+        add("play", "console art", curMode() !== "ac" || !!(consoleArt && consoleArt.files && consoleArt.files.length), curMode() === "ac" ? (consoleArt && consoleArt.files ? consoleArt.files.map((x) => x.key + " " + x.w + "x" + x.h).join(", ") : "no console*.pcx / interface.pcx; drawn frames") : "drawn frames (clean mode)");
       } else add("play", "map view", true, "not in the game yet; Quick Start after Planetfall opens the map");
+      if (zipIndex) {
+        const ambs = zipIndex.filter((e) => /\.amb$/i.test(e.key));
+        for (const e of ambs.slice(0, 12)) {
+          try {
+            const raw = new Uint8Array(await readEntry(await sourceFor(e), e));
+            const head = ambHeader(raw);
+            add("audio", "ambience " + e.key, true, head.wav_like ? "wav-like, " + raw.length + " bytes, can loop" : "not wav-like (" + raw.length + " bytes); header " + head.ascii + " / " + head.hex);
+          } catch (err) { add("audio", "ambience " + e.key, false, String(err)); }
+        }
+        if (!ambs.length) add("audio", "ambience", true, "no .amb files in the zip");
+        const tracks = zipMusicAny();
+        add("music", "zip map music", true, tracks.length ? tracks.map((e) => e.key).join(", ") : "no music/track-like files in the zip; map uses faction .amb or a loop wav, not the committed Suno tracks");
+        if (ambienceInfo) add("audio", "map ambience now", true, JSON.stringify(ambienceInfo));
+      }
     }
     {
       const A = (c, t) => ada.ac_intro_alpha(c, t), okT = ada.ac_intro_time(0) === 199600 && ada.ac_intro_time(1) === 196000
@@ -2653,7 +2793,7 @@ async function enterGame(m, st, quick) {
   show("game");
   newGame(params.has("seed") ? +params.get("seed") : 7919);
   await enterMap(st, seed);
-  beginPlay(st);
+  await beginPlay(st);
   setupInfo.year = ada.ac_year();
   hlog("game", "planetfall: " + JSON.stringify(setupInfo));
   if (quick) {
@@ -3219,7 +3359,8 @@ const PLACE_LANDMARKS = ["Hollow Ring Basin", "Ash Crown", "Steamwood Tangle", "
   "Sweetwater Basin", "Table Rock", "Deep Cut Gorge", "Steam Vent Shoals", "Spine of Embers", "Heat Wells", "Old Gate Circle", "Starfall Wreck", "Bone Shelf Ridge"];
 const PLACE_SEAS = ["Outer Deep", "Quiet Expanse", "Bright Water", "Long Sound"];
 const PLACE_LANDS = ["First Shore", "Highland Reach", "Far Coast", "Lone Isle"];
-const ZOOMS = [0.25, 0.35, 0.5, 0.7, 1, 1.4, 2];
+const ZOOMS = [0.25, 0.35, 0.5, 0.7, 1, 1.4, 2, 2.8];
+const PLAY_ZOOM_IX = 6;   // default in-game zoom (~2x), close on the landing units
 let mapReady = false, mapData = null, mapInfo = null, mapSel = -1, zoomIx = 3, camX = 0, camY = 0, atlas = null, atlasNote = "not loaded", artMode = "drawn";
 let mapSettings = { ocean: 1, erosion: 1, life: 1, clouds: 1 };
 const mapCanvas = document.getElementById("mapCanvas"), mapCtx = mapCanvas.getContext("2d");
@@ -3415,24 +3556,174 @@ function pick(px, py) {
 const RIVER_DIRS = [[0, -2], [0, 2], [2, 0], [-2, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]];
 let drawQueued = false;
 function drawMap() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; paint(); }); } }
+let fogBuf = null, spriteArt = { units: null, flags: null, bases: {}, note: "not loaded" };
+function tileLift(i, h) {
+  if (!mapData || i < 0 || i >= mapData.n) return 0;
+  return (mapData.elev[i] / 1000) * h * 0.55;
+}
+function fogAt(i) {
+  if (!fogBuf || i < 0 || i >= fogBuf.length) return 2;
+  return fogBuf[i];
+}
+function readFog() {
+  if (!mapData || !ada || !ada.ac_fog || !ada.ac_landed || !ada.ac_landed()) { fogBuf = null; return; }
+  const n = mapData.n, slot = ada.ac_player_slot(), buf = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const v = ada.ac_fog(slot, i); buf[i] = v < 0 ? 0 : v; }
+  fogBuf = buf;
+}
+function drawFogGrid(g, w, h, vw, vh) {
+  g.strokeStyle = "rgba(18, 48, 80, 0.55)"; g.lineWidth = 1;
+  const y0 = Math.floor((camY - h) / (h / 2)) - 2, y1 = Math.ceil((camY + vh + h) / (h / 2)) + 2;
+  const x0 = Math.floor((camX - w) / (w / 2)) - 2, x1 = Math.ceil((camX + vw + w) / (w / 2)) + 2;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0 + ((x0 + y) & 1); x <= x1; x += 2) {
+      const cx = (x * w) / 2 - camX, cy = (y * h) / 2 - camY;
+      if (cx < -w || cx > vw + w || cy < -h || cy > vh + h) continue;
+      g.beginPath(); g.moveTo(cx, cy - h / 2); g.lineTo(cx + w / 2, cy); g.lineTo(cx, cy + h / 2); g.lineTo(cx - w / 2, cy); g.closePath(); g.stroke();
+    }
+  }
+}
+function sliceSheet(cv, minW, minH) {
+  const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height), d = img.data, w = cv.width, h = cv.height;
+  const cells = [];
+  const clear = (x, y) => { const o = (y * w + x) * 4; return d[o + 3] === 0 || (d[o] === 255 && d[o + 1] === 0 && d[o + 2] === 255); };
+  const visited = new Uint8Array(w * h);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (visited[i] || clear(x, y)) continue;
+    let minx = x, miny = y, maxx = x, maxy = y;
+    const q = [i]; visited[i] = 1;
+    while (q.length) {
+      const p = q.pop(), px = p % w, py = (p - px) / w;
+      if (px < minx) minx = px; if (px > maxx) maxx = px; if (py < miny) miny = py; if (py > maxy) maxy = py;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = px + dx, ny = py + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const ni = ny * w + nx; if (visited[ni] || clear(nx, ny)) continue;
+        visited[ni] = 1; q.push(ni);
+      }
+    }
+    if (maxx - minx + 1 >= minW && maxy - miny + 1 >= minH) cells.push({ x: minx, y: miny, w: maxx - minx + 1, h: maxy - miny + 1 });
+  }
+  return cells.sort((a, b) => a.y - b.y || a.x - b.x);
+}
+function cropCanvas(src, box) {
+  const c = document.createElement("canvas"); c.width = box.w; c.height = box.h;
+  c.getContext("2d").drawImage(src, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+  return c;
+}
+function findZipPcx(name) {
+  if (!zipIndex) return null;
+  const want = name.toLowerCase();
+  return zipIndex.find((e) => e.key === want || e.key.endsWith("/" + want)) || null;
+}
+async function loadSpriteArt() {
+  spriteArt = { units: null, flags: null, bases: {}, note: "not loaded" };
+  if (curMode() !== "ac" || !zipIndex) { spriteArt.note = "clean mode (drawn sprites)"; return; }
+  const notes = [];
+  const u = findZipPcx("units.pcx");
+  if (u) {
+    try {
+      const cv = decodePcx(await readEntry(await sourceFor(u), u));
+      const cells = sliceSheet(cv, 16, 16);
+      spriteArt.units = { file: u.key, w: cv.width, h: cv.height, cells, images: cells.map((b) => cropCanvas(cv, b)) };
+      notes.push(u.key + " " + cv.width + "x" + cv.height + ", " + cells.length + " cells");
+    } catch (err) { notes.push("units.pcx unreadable: " + err); }
+  } else notes.push("units.pcx not in zip (regular Scout/Pod art is 3D .cvr in the original; drawn fallback used)");
+  const f = findZipPcx("flags.pcx");
+  if (f) {
+    try {
+      const cv = decodePcx(await readEntry(await sourceFor(f), f));
+      const cells = sliceSheet(cv, 8, 10);
+      spriteArt.flags = { file: f.key, w: cv.width, h: cv.height, cells, images: cells.map((b) => cropCanvas(cv, b)) };
+      notes.push(f.key + " " + cells.length + " flags");
+    } catch (err) { notes.push("flags.pcx unreadable: " + err); }
+  } else notes.push("flags.pcx not in zip");
+  spriteArt.note = notes.join("; ");
+  hlog("art", "sprites " + spriteArt.note);
+}
+function baseBoxes(img) {
+  const cells = [];
+  const w = img.width, h = img.height, d = img.data;
+  const clear = (x, y) => { const o = (y * w + x) * 4; return d[o + 3] === 0 || (d[o] === 255 && d[o + 1] === 0 && d[o + 2] === 255); };
+  // Prefer a 99x75 block in the upper half (faction atlas convention).
+  const y1 = Math.floor(h * 0.55);
+  const visited = new Uint8Array(w * y1);
+  for (let y = 0; y < y1; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (visited[i] || clear(x, y)) continue;
+    let minx = x, miny = y, maxx = x, maxy = y;
+    const q = [i]; visited[i] = 1;
+    while (q.length) {
+      const p = q.pop(), px = p % w, py = (p - px) / w;
+      if (px < minx) minx = px; if (px > maxx) maxx = px; if (py < miny) miny = py; if (py > maxy) maxy = py;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = px + dx, ny = py + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= y1) continue;
+        const ni = ny * w + nx; if (visited[ni] || clear(nx, ny)) continue;
+        visited[ni] = 1; q.push(ni);
+      }
+    }
+    const bw = maxx - minx + 1, bh = maxy - miny + 1;
+    if (bw >= 60 && bh >= 40 && bw <= 140 && bh <= 110) cells.push({ x: minx, y: miny, w: bw, h: bh });
+  }
+  return cells.sort((a, b) => Math.abs(a.w - 99) + Math.abs(a.h - 75) - (Math.abs(b.w - 99) + Math.abs(b.h - 75)));
+}
+
+function ensureBaseArt() {
+  if (curMode() !== "ac" || !ada || !ada.ac_landed || !ada.ac_landed()) return;
+  for (const b of listBases()) {
+    const k = factionKind(b.faction);
+    if (spriteArt.bases[k] === undefined) loadBaseArt(k).then(() => drawMap());
+  }
+}
+async function loadBaseArt(kindId) {
+  if (spriteArt.bases[kindId] !== undefined) return spriteArt.bases[kindId];
+  spriteArt.bases[kindId] = null;
+  const key = smacNames && smacNames.keys && smacNames.keys[kindId], e = key && zipIndex && zipIndex.find((x) => x.key === key.toLowerCase() + ".pcx");
+  if (!e) return null;
+  try {
+    const cv = decodePcx(await readEntry(await sourceFor(e), e));
+    const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
+    const boxes = baseBoxes(img);
+    if (boxes.length) {
+      spriteArt.bases[kindId] = { file: e.key, image: cropCanvas(cv, boxes[0]), box: boxes[0] };
+      hlog("art", e.key + " base at " + boxes[0].x + "," + boxes[0].y + " " + boxes[0].w + "x" + boxes[0].h);
+    }
+  } catch (err) { hlog("art", "base " + e.key + ": " + err); }
+  return spriteArt.bases[kindId];
+}
+function flagImage(kindId) {
+  const f = spriteArt.flags;
+  if (!f || !f.images.length) return null;
+  return f.images[Math.max(0, kindId) % f.images.length];
+}
+function unitImage(kind) {
+  const u = spriteArt.units;
+  if (!u || !u.images.length) return null;
+  return u.images[Math.min(kind, u.images.length - 1)];
+}
+
 function paint() {
   if (!mapData || document.getElementById("mapCard").hidden) return;
   const dpr = window.devicePixelRatio || 1, [vw, vh] = viewSize();
   if (mapCanvas.width !== Math.round(vw * dpr) || mapCanvas.height !== Math.round(vh * dpr)) { mapCanvas.width = Math.round(vw * dpr); mapCanvas.height = Math.round(vh * dpr); }
   const g = mapCtx, w = tileW(), h = tileH(), d = mapData;
-  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#05090a"; g.fillRect(0, 0, vw, vh);
-  const y0 = Math.max(0, Math.floor((camY - h) / (h / 2))), y1 = Math.min(d.rows - 1, Math.ceil((camY + vh + h) / (h / 2)));
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = "#000"; g.fillRect(0, 0, vw, vh);
+  drawFogGrid(g, w, h, vw, vh);
+  const y0 = Math.max(0, Math.floor((camY - h * 2) / (h / 2))), y1 = Math.min(d.rows - 1, Math.ceil((camY + vh + h * 2) / (h / 2)));
   const x0 = Math.floor((camX - w) / (w / 2)), x1 = Math.ceil((camX + vw + w) / (w / 2));
   const rivers = [], marks = [];
   for (let y = y0; y <= y1; y++) {
     for (let x = x0 + ((x0 + y) & 1); x <= x1; x += 2) {
       const i = ada_index(x, y);
       if (i < 0) continue;
-      const cx = (x * w) / 2 - camX, cy = (y * h) / 2 - camY;
+      const fog = fogAt(i);
+      if (fog === 0) continue;
+      const cx = (x * w) / 2 - camX, cy = (y * h) / 2 - camY - tileLift(i, h);
       g.drawImage(diamond(i), cx - w / 2 - 0.5, cy - h / 2 - 0.5, w + 1, h + 1);
       relief(g, d, i, cx, cy, w, h);
+      if (fog === 1) { g.fillStyle = "rgba(0,0,0,0.45)"; diamondPath(g, cx, cy, w, h); g.fill(); }
       if (d.feat[i] & F_RIVER) rivers.push([i, x, y, cx, cy]);
-      if (d.feat[i] & (F_MONOLITH | F_BN | F_BM | F_BE)) marks.push([i, cx, cy]);
+      if (d.feat[i] & (F_MONOLITH | F_BN | F_BM | F_BE)) marks.push([i, cx, cy, fog]);
     }
   }
   // Rivers: our own line from each river tile to the neighbour it flows
@@ -3475,14 +3766,15 @@ function paint() {
   drawPieces(g, w, h, vw, vh);
   if (mapSel >= 0) {
     for (const k of [-1, 0, 1]) {
-      const sx = (d.x[mapSel] * w) / 2 - camX + k * worldW(), sy = (d.y[mapSel] * h) / 2 - camY;
+      const sx = (d.x[mapSel] * w) / 2 - camX + k * worldW(), sy = (d.y[mapSel] * h) / 2 - camY - tileLift(mapSel, h);
       g.strokeStyle = "#ffe66b"; g.lineWidth = 2; diamondPath(g, sx, sy, w, h); g.stroke();
     }
   }
   if (selUnit) {
     const u = unitById(selUnit);
     if (u) for (const k of [-1, 0, 1]) {
-      const sx = (u.x * w) / 2 - camX + k * worldW(), sy = (u.y * h) / 2 - camY;
+      const ui = ada_index(u.x, u.y);
+      const sx = (u.x * w) / 2 - camX + k * worldW(), sy = (u.y * h) / 2 - camY - (ui >= 0 ? tileLift(ui, h) : 0);
       g.strokeStyle = "#fff"; g.lineWidth = 1.5; g.setLineDash([4, 3]);
       g.beginPath(); g.arc(sx, sy, Math.max(8, w * 0.28), 0, 7); g.stroke(); g.setLineDash([]);
     }
@@ -3515,7 +3807,9 @@ function drawPlaces(g, w, h, vw, vh) {
   g.textAlign = "center"; g.textBaseline = "middle"; g.lineJoin = "round";
   for (const p of mapPlaces) {
     for (const k of [-1, 0, 1]) {
-      const sx = (p.x * w) / 2 - camX + k * worldW(), sy = (p.y * h) / 2 - camY;
+      const pi = ada_index(p.x, p.y);
+      if (fogAt(pi) === 0) continue;
+      const sx = (p.x * w) / 2 - camX + k * worldW(), sy = (p.y * h) / 2 - camY - (pi >= 0 ? tileLift(pi, h) : 0);
       if (sx < -200 || sx > vw + 200 || sy < -20 || sy > vh + 20) continue;
       const sea = p.kind === 16, land = p.kind === 17;
       g.font = (sea ? "italic " : land ? "600 " : "bold ") + (land ? fs + 1 : fs) + "px system-ui, sans-serif";
@@ -3716,7 +4010,7 @@ function unitsAt(x, y) { return listUnits().filter((u) => u.alive && u.x === x &
 function kindName(k) { return k === 0 ? t("unit_pod") : t("unit_scout"); }
 function factionKind(slot) { return ada && ada.ac_landed() ? ada.ac_faction_kind(slot) : 0; }
 
-function beginPlay(st) {
+async function beginPlay(st) {
   if (!ada || !mapData) return;
   const clean = curMode() === "clean";
   let ids, player = 0, count;
@@ -3730,22 +4024,22 @@ function beginPlay(st) {
   hlog("game", "land " + JSON.stringify(lastTurnLog));
   if (r !== 0) { errors.push({ kind: "land", file: "", line: 0, detail: "ac_land " + r }); return; }
   const pod = listUnits().find((u) => u.faction === player && u.kind === 0 && u.alive);
+  zoomIx = PLAY_ZOOM_IX;
   if (pod) { centreOn(pod.x, pod.y); selUnit = pod.id; }
-  loadConsoleArt();
+  readFog();
+  await loadSpriteArt();
+  if (!clean) for (const b of listBases()) await loadBaseArt(factionKind(b.faction));
+  await loadConsoleArt();
   refreshConsole();
   drawMap();
   startPlayMusic();
   if (clean && soundOn) speakTeamQuote(0, 0);
-  // Planetfall theme in zip mode (and Red/Blue in clean) starts with the map loop above;
-  // clean map BGM is long-watch; the landing theme is spoken quote + that loop.
-  if (!clean && soundOn) {
-    const theme = themeForFaction(st.faction);
-    if (theme !== "long-watch") loadMusic(theme).then(() => startNamedLoop(theme, 1.2), () => {});
-  }
 }
 
 async function loadConsoleArt() {
   consoleArt = null;
+  const con = document.getElementById("console");
+  con.classList.remove("ac-art", "zipart");
   if (curMode() !== "ac" || !zipIndex) return;
   const keys = zipIndex.filter((e) => /(^|\/)(console[^\/]*|interface)\.pcx$/i.test(e.key));
   if (!keys.length) { hlog("ui", "no console art in the zip; drawn frames used"); return; }
@@ -3754,12 +4048,33 @@ async function loadConsoleArt() {
     for (const e of keys) {
       const d = await readEntry(await sourceFor(e), e);
       const img = decodePcx(d);
-      if (img) loaded.push({ key: e.key, w: img.width, h: img.height });
+      if (img) loaded.push({ key: e.key, w: img.width, h: img.height, cv: img });
     }
-    consoleArt = { files: loaded };
-    hlog("ui", "console art " + loaded.map((x) => x.key + " " + x.w + "x" + x.h).join(", "));
-    if (loaded.length) document.getElementById("console").classList.add("zipart");
+    // Prefer the wider console bar (console2 1024x257, else console 800x257).
+    const bar = loaded.slice().sort((a, b) => (Math.abs(b.w - 1024) + Math.abs(b.h - 257)) - (Math.abs(a.w - 1024) + Math.abs(a.h - 257))).pop()
+      || loaded.find((x) => /console2?\.pcx$/i.test(x.key)) || loaded[0];
+    const pick = loaded.find((x) => /console2\.pcx$/i.test(x.key)) || loaded.find((x) => /(^|\/)console\.pcx$/i.test(x.key)) || bar;
+    consoleArt = { files: loaded.map((x) => ({ key: x.key, w: x.w, h: x.h })), bar: pick };
+    hlog("ui", "console art " + loaded.map((x) => x.key + " " + x.w + "x" + x.h).join(", ") + (pick ? "; bar " + pick.key : ""));
+    if (pick) { con.classList.add("ac-art", "zipart"); paintConsoleArt(); }
   } catch (err) { hlog("ui", "console art failed: " + err); }
+}
+function paintConsoleArt() {
+  const cv = document.getElementById("conArt"), bar = consoleArt && consoleArt.bar;
+  if (!cv || !bar || !bar.cv) return;
+  const con = document.getElementById("console"), w = Math.max(800, con.clientWidth || 1024), h = Math.max(130, con.clientHeight || 160);
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+  cv.style.width = w + "px"; cv.style.height = h + "px";
+  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const src = bar.cv, sw = src.width, sh = src.height;
+  // Use the lower band of the sheet if the file is taller than a HUD bar.
+  const sy = sh > 180 ? 40 : 0, shh = sh - sy;
+  const left = Math.min(160, Math.round(sw * 0.16)), right = Math.min(200, Math.round(sw * 0.2));
+  const mid = Math.max(1, sw - left - right);
+  g.drawImage(src, 0, sy, left, shh, 0, 0, left, h);
+  g.drawImage(src, left, sy, mid, shh, left, 0, Math.max(1, w - left - right), h);
+  g.drawImage(src, sw - right, sy, right, shh, w - right, 0, right, h);
 }
 
 function handleMapClick(i) {
@@ -3804,61 +4119,140 @@ function tileLabel(i) {
 function refreshConsole() {
   const con = document.getElementById("console");
   if (!con || con.hidden || !ada) return;
+  const zipUI = con.classList.contains("ac-art");
   const slot = ada.ac_landed() ? ada.ac_player_slot() : 0;
   const year = ada.ac_year();
   document.getElementById("conYear").textContent = String(year);
-  if (ada.ac_landed()) {
-    document.getElementById("conEnergy").textContent = ada.ac_stock(slot, 0);
-    document.getElementById("conEcon").textContent = ada.ac_stock(slot, 1);
-    document.getElementById("conPsych").textContent = ada.ac_stock(slot, 2);
-    document.getElementById("conLabs").textContent = ada.ac_stock(slot, 3);
+  const y2 = document.getElementById("conYear2"); if (y2) y2.textContent = String(year);
+  const energy = ada.ac_landed() ? ada.ac_stock(slot, 0) : null;
+  const econ = ada.ac_landed() ? ada.ac_stock(slot, 1) : null;
+  const psych = ada.ac_landed() ? ada.ac_stock(slot, 2) : null;
+  const labs = ada.ac_landed() ? ada.ac_stock(slot, 3) : null;
+  document.getElementById("conEnergy").textContent = energy === null ? "–" : energy;
+  const e2 = document.getElementById("conEnergy2"); if (e2) e2.textContent = energy === null ? "–" : energy;
+  if (zipUI && energy !== null) {
+    const inc = econ || 0;
+    document.getElementById("conEcon").textContent = "50% (+" + inc + "/turn)";
+    document.getElementById("conPsych").textContent = "0%";
+    document.getElementById("conLabs").textContent = "50%";
   } else {
-    document.getElementById("conEnergy").textContent = "–";
-    document.getElementById("conEcon").textContent = "–";
-    document.getElementById("conPsych").textContent = "–";
-    document.getElementById("conLabs").textContent = "–";
+    document.getElementById("conEcon").textContent = econ === null ? "–" : econ;
+    document.getElementById("conPsych").textContent = psych === null ? "–" : psych;
+    document.getElementById("conLabs").textContent = labs === null ? "–" : labs;
   }
   const u = unitById(selUnit);
   const ut = document.getElementById("unitText");
+  const flagCv = document.getElementById("unitFlag");
   if (!u) ut.textContent = t("unit_none");
   else {
     const kind = factionKind(u.faction);
-    ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind === 0 ? "\n" + t("found_hint") : "");
-    drawEmblem(document.getElementById("unitEmblem"), u.faction, kind);
+    if (zipUI) {
+      ut.textContent = kindName(u.kind) + "\n" + t("attack") + "\n" + t("morale_green") + "\nIndependent\n" + t("moves_left", { a: u.moves }) + "\n" + t("no_orders");
+    } else {
+      ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind === 0 ? "\n" + t("found_hint") : "");
+    }
+    const spr = unitImage(u.kind);
+    const em = document.getElementById("unitEmblem");
+    if (spr) { em.width = spr.width; em.height = spr.height; em.getContext("2d").clearRect(0, 0, em.width, em.height); em.getContext("2d").drawImage(spr, 0, 0); }
+    else drawEmblem(em, u.faction, kind);
+    if (flagCv) {
+      const fl = flagImage(kind);
+      const fg = flagCv.getContext("2d"); fg.clearRect(0, 0, flagCv.width, flagCv.height);
+      if (fl) fg.drawImage(fl, 0, 0, flagCv.width, flagCv.height);
+    }
   }
   if (!u && ada.ac_landed()) {
     const kind = factionKind(slot);
     drawEmblem(document.getElementById("unitEmblem"), slot, kind);
   }
   const ti = hoverTile >= 0 ? hoverTile : mapSel;
-  document.getElementById("tileBox").textContent = tileLabel(ti);
+  const seen = fogAt(ti) !== 0;
+  document.getElementById("tileBox").textContent = !seen ? t("tile_none") : (zipUI ? tileLabelZip(ti) : tileLabel(ti));
+  const pic = document.getElementById("tilePic");
+  if (pic && zipUI && seen && ti >= 0 && mapData) {
+    const g = pic.getContext("2d"); g.clearRect(0, 0, pic.width, pic.height);
+    g.drawImage(diamond(ti), 0, 0, pic.width, pic.height);
+  } else if (pic) pic.getContext("2d").clearRect(0, 0, pic.width, pic.height);
+  const stack = document.getElementById("conStack");
+  if (stack) {
+    stack.innerHTML = "";
+    if (zipUI && ti >= 0 && mapData && fogAt(ti) === 2) {
+      for (const uu of unitsAt(mapData.x[ti], mapData.y[ti])) {
+        const c = document.createElement("canvas"); c.width = 28; c.height = 28;
+        const spr = unitImage(uu.kind);
+        if (spr) c.getContext("2d").drawImage(spr, 0, 0, 28, 28);
+        else { const g = c.getContext("2d"); g.fillStyle = playColor(uu.faction, factionKind(uu.faction)); g.fillRect(4, 4, 20, 20); }
+        stack.appendChild(c);
+      }
+    }
+  }
+  if (zipUI && consoleArt && consoleArt.bar) paintConsoleArt();
+}
+function tileLabelZip(i) {
+  if (i < 0 || !mapData) return t("tile_none");
+  const d = mapData, rock = t(["flat", "rolling", "rocky"][d.rock[i] ] || "flat"), rain = t(["arid", "moist", "rainy"][d.rain[i]] || "moist");
+  const bits = [t("elev_m", { a: d.elev[i] })];
+  if (d.level[i] >= 0) bits.push(t("rock_rain", { a: rock, b: rain }));
+  else bits.push(t("lv" + d.level[i]));
+  bits.push("(" + d.x[i] + ", " + d.y[i] + ")");
+  return bits.join("\n");
 }
 
 function drawPieces(g, w, h, vw, vh) {
   if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
+  const player = ada.ac_player_slot();
+  const fs = Math.max(11, Math.min(16, Math.round(w / 5)));
   for (const b of listBases()) {
+    const bi = ada_index(b.x, b.y), fog = fogAt(bi);
+    if (fog === 0) continue;
     for (const k of [-1, 0, 1]) {
-      const sx = (b.x * w) / 2 - camX + k * worldW(), sy = (b.y * h) / 2 - camY;
+      const sx = (b.x * w) / 2 - camX + k * worldW(), sy = (b.y * h) / 2 - camY - (bi >= 0 ? tileLift(bi, h) : 0);
       if (sx < -40 || sx > vw + 40 || sy < -40 || sy > vh + 40) continue;
-      const col = playColor(b.faction, factionKind(b.faction));
-      g.fillStyle = col; g.strokeStyle = "#111"; g.lineWidth = 1.5;
-      g.beginPath(); g.moveTo(sx, sy - h * 0.42); g.lineTo(sx + w * 0.28, sy); g.lineTo(sx, sy + h * 0.2); g.lineTo(sx - w * 0.28, sy); g.closePath(); g.fill(); g.stroke();
+      const kind = factionKind(b.faction), art = spriteArt.bases[kind], col = playColor(b.faction, kind);
+      const bw = Math.max(28, w * 0.7), bh = bw * 0.75;
+      if (art && art.image) g.drawImage(art.image, sx - bw / 2, sy - bh / 2, bw, bh);
+      else {
+        g.fillStyle = col; g.strokeStyle = "#111"; g.lineWidth = 1.5;
+        g.beginPath(); g.moveTo(sx, sy - h * 0.42); g.lineTo(sx + w * 0.28, sy); g.lineTo(sx, sy + h * 0.2); g.lineTo(sx - w * 0.28, sy); g.closePath(); g.fill(); g.stroke();
+      }
       g.fillStyle = "#fff"; g.font = "700 " + Math.max(9, Math.round(w / 5)) + "px system-ui"; g.textAlign = "center"; g.textBaseline = "middle";
       g.fillText(String(b.name), sx, sy - 2);
     }
   }
   for (const u of listUnits()) if (u.alive) {
+    const ui = ada_index(u.x, u.y), fog = fogAt(ui);
+    if (u.faction !== player && fog < 2) continue;
+    const kindId = factionKind(u.faction), col = playColor(u.faction, kindId);
+    const spr = unitImage(u.kind), fl = flagImage(kindId);
     for (const k of [-1, 0, 1]) {
-      const sx = (u.x * w) / 2 - camX + k * worldW(), sy = (u.y * h) / 2 - camY;
-      if (sx < -40 || sx > vw + 40 || sy < -40 || sy > vh + 40) continue;
-      const col = playColor(u.faction, factionKind(u.faction));
-      g.fillStyle = col; g.strokeStyle = "#111"; g.lineWidth = 1.2;
-      if (u.kind === 0) {
-        g.beginPath(); g.ellipse(sx, sy, Math.max(5, w * 0.16), Math.max(7, h * 0.38), 0, 0, 7); g.fill(); g.stroke();
-        g.fillStyle = "#f4f0e4"; g.beginPath(); g.ellipse(sx, sy - h * 0.08, Math.max(2, w * 0.07), Math.max(3, h * 0.14), 0, 0, 7); g.fill();
-      } else {
-        g.beginPath(); g.arc(sx, sy + h * 0.08, Math.max(4, w * 0.13), 0, 7); g.fill(); g.stroke();
-        g.beginPath(); g.arc(sx, sy - h * 0.12, Math.max(3, w * 0.09), 0, 7); g.fill(); g.stroke();
+      const sx = (u.x * w) / 2 - camX + k * worldW(), sy = (u.y * h) / 2 - camY - (ui >= 0 ? tileLift(ui, h) : 0);
+      if (sx < -60 || sx > vw + 60 || sy < -60 || sy > vh + 60) continue;
+      const uw = Math.max(28, w * 0.62), uh = Math.max(32, h * 1.15);
+      if (spr) g.drawImage(spr, sx - uw / 2, sy - uh * 0.75, uw, uh);
+      else {
+        g.fillStyle = col; g.strokeStyle = "#111"; g.lineWidth = 1.4;
+        if (u.kind === 0) {
+          g.beginPath(); g.ellipse(sx, sy, Math.max(8, w * 0.22), Math.max(12, h * 0.5), 0, 0, 7); g.fill(); g.stroke();
+          g.fillStyle = "#f4f0e4"; g.beginPath(); g.ellipse(sx, sy - h * 0.1, Math.max(3, w * 0.1), Math.max(5, h * 0.18), 0, 0, 7); g.fill();
+        } else {
+          g.beginPath(); g.arc(sx, sy + h * 0.1, Math.max(7, w * 0.18), 0, 7); g.fill(); g.stroke();
+          g.beginPath(); g.arc(sx, sy - h * 0.16, Math.max(5, w * 0.13), 0, 7); g.fill(); g.stroke();
+        }
+      }
+      if (fl) g.drawImage(fl, sx + uw * 0.28, sy - uh * 0.7, Math.max(10, w * 0.22), Math.max(14, h * 0.45));
+      else {
+        g.fillStyle = col; g.fillRect(sx + uw * 0.28, sy - uh * 0.55, 3, Math.max(12, h * 0.4));
+        g.fillRect(sx + uw * 0.28 + 3, sy - uh * 0.55, Math.max(8, w * 0.16), Math.max(6, h * 0.18));
+      }
+      g.fillStyle = "#fff"; g.font = "700 " + Math.max(10, fs - 1) + "px system-ui"; g.textAlign = "center"; g.textBaseline = "top";
+      g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.85)";
+      g.strokeText(String(u.id), sx - uw * 0.4, sy - uh * 0.7); g.fillText(String(u.id), sx - uw * 0.4, sy - uh * 0.7);
+      if (u.id === selUnit) {
+        const line1 = playName(u.faction, kindId), line2 = "(" + kindName(u.kind) + ")";
+        g.font = "700 " + fs + "px system-ui, sans-serif"; g.fillStyle = "#ffe56a";
+        const ly = sy + Math.max(10, uh * 0.28);
+        g.strokeText(line1, sx, ly); g.fillText(line1, sx, ly);
+        g.strokeText(line2, sx, ly + fs); g.fillText(line2, sx, ly + fs);
       }
     }
   }
@@ -3896,6 +4290,9 @@ window.acPlay = () => ({
   year: ada ? ada.ac_year() : 0, turn: ada ? ada.ac_turn() : 0, hash: ada ? hex(ada.ac_hash()) : "",
   teams: CLEAN_TEAMS.map((x) => ({ name: x.name, leader: x.leader, quotes: x.quotes })),
   music: playMusic.role, land: lastTurnLog,
+  fog: ada && ada.ac_fog_count && ada.ac_landed && ada.ac_landed() ? { player: ada.ac_fog_count(ada.ac_player_slot()), tiles: mapData ? mapData.n : 0 } : null,
+  zoom: ZOOMS[zoomIx], console_art: !!(consoleArt && consoleArt.bar), sprites: spriteArt.note, ambience: ambienceInfo,
+  tools: document.getElementById("play").classList.contains("debug-map"),
 });
 
 // ---------- F9 / Debug report: poncelet-report v1 (D-007, D-017) ----------
@@ -3903,8 +4300,19 @@ const dlg = document.getElementById("reportDlg"), expected = document.getElement
 let wasAuto = false;
 function openReport() { wasAuto = autoOn; if (autoOn) setAuto(false); hlog("ui", "report opened"); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); expected.focus(); }
 function closeReport() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); if (wasAuto) setAuto(true); }
-document.getElementById("debugBtn").onclick = openReport;
+document.getElementById("debugBtn").onclick = () => {
+  const play = document.getElementById("play");
+  if (play && play.classList.contains("playview") && window.matchMedia("(min-width: 1100px)").matches) {
+    play.classList.toggle("debug-map");
+    hlog("ui", "map tools " + (play.classList.contains("debug-map") ? "shown" : "hidden"));
+    return;
+  }
+  openReport();
+};
 document.addEventListener("keydown", (e) => { if (e.key === "F9" || e.code === "F9") { e.preventDefault(); openReport(); } });
+document.getElementById("conM").onclick = () => hlog("ui", "console M");
+document.getElementById("conI").onclick = () => hlog("ui", "console I");
+window.addEventListener("resize", () => { if (consoleArt && consoleArt.bar) paintConsoleArt(); });
 document.getElementById("reportCancel").onclick = closeReport;
 document.getElementById("reportGo").onclick = () => { downloadReport(expected.value.trim(), "manual"); closeReport(); };
 function buildReport(exp, reason) {

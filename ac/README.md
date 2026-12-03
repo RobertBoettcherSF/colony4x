@@ -114,6 +114,20 @@ music and the list of everything the game still needs are in
 
 **v0.19.6:** on Choose Your Factions, changing faction plays a short click (under half a second; in zip mode a short `fx` sound by measured length, otherwise the usual one faded at 0.4 s). When a leader's voice starts, that click fades out, and a new pick stops the previous voice at once. F9 logs the file, its length, and any cut.
 
+**v0.21.0:** the original look in zip mode, on the desktop first. After
+Planetfall the map opens in a close view on your units. Unexplored tiles are
+black (a faint diamond grid is fine); fog is part of the hashed game state
+(ABI 12, sight 1). Terrain is drawn with elevation lift so hills stand up.
+Debug map controls (seed, size, New map, Art) are hidden unless you turn
+them on with Debug. Units show a sprite (from `Units.pcx` when the zip has
+it, otherwise a clearly sized drawn figure), a faction flag (`flags.pcx`),
+a unit number and a `Faction (Unit)` label. The zip console is built from
+`console*.pcx` / `interface.pcx`, stretched to the window width, with the
+original layout (MENU, unit box, tile box, centre stats, TURN COMPLETE);
+clean mode keeps our drawn frames. Unit text says `Moves 1`. Zip mode plays
+faction `.amb` ambience (or a loop wav if the `.amb` is not wav-like); our
+Suno tracks stay for clean mode. There is no music in a typical SMAC zip.
+
 **v0.20.0:** after Planetfall the map opens on your Colony Pod (and a Scout). Scroll with drag, arrow keys and the screen edge; zoom with the wheel. A bottom console shows MENU, COMMLINK, the selected unit, the tile under the cursor, Mission Year, Energy, Econ, Psych, Labs and TURN COMPLETE (drawn frames, or zip `console*.pcx` / `interface.pcx` when the zip is loaded). You can move a unit tile by tile, found a base with the Colony Pod (B), and end the turn; the AI then plays and the year advances. Every order is in the F9 action log and a replay of that log returns the same hash. Clean mode is Red Team (Commander Mara Hess) against Blue Team (Captain Niels Voss), with code-drawn emblems and three original quotes each, spoken by the browser. Robert's Suno tracks play at planetfall and as map music (equal loudness, looped before their fade-out). The placeholder map is gone.
 
 **v0.19.7:** the committed intro and menu tracks are fetched from the relative path first, then from jsDelivr and raw.githubusercontent at the pinned commit (a retry on a network failure); if the intro file still cannot load, the menu track plays instead. Scan lists every candidate and which one worked. Faction portraits are cropped from the layout of each `.pcx` (the Alien Crossfire files do not share one fixed rectangle). Quick Start from a fresh profile is logged in F9. In a non-English UI, zip-mode quotes carry a short "Original: English" note. Sounds held back by the peak ceiling are a Scan note, not a failure.

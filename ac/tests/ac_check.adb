@@ -675,6 +675,8 @@ procedure AC_Check is
       pragma Assert (R = AC.OK);
       pragma Assert (AC.Game.Units (G1) = 4);
       pragma Assert (AC.Game.Stock (G1, 0, AC.Game.S_Energy) = 10);
+      pragma Assert (AC.Game.Fog_Count (G1, 0) > 0);
+      pragma Assert (AC.Game.Fog_Count (G1, 1) > 0);
       Pod := 0;
       Scout := 0;
       for I in 1 .. AC.Game.Units (G1) loop
@@ -727,6 +729,7 @@ procedure AC_Check is
                 & " turn=" & Img (AC.Game.Turn (G1))
                 & " actions=" & Img (AC.Game.Actions (G1))
                 & " energy=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Energy))
+                & " fog=" & Img (AC.Game.Fog_Count (G1, 0))
                 & " hash=" & Hex (AC.Game.Hash (G1))
                 & " replay=" & (if Replay then "ok" else "FAIL"));
    end Play_Lines;

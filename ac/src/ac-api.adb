@@ -623,4 +623,25 @@ package body AC.API is
       return AC.Game.Base_Value (The_Game, I, Fld);
    end Base;
 
+
+   function Fog (Slot, Tile : Integer) return Integer is
+   begin
+      if not AC.Game.Landed (The_Game)
+        or else Slot < 0 or else Slot >= AC.Game.Factions (The_Game)
+      then
+         return -1;
+      end if;
+      return AC.Game.Fog (The_Game, Slot, Tile);
+   end Fog;
+
+   function Fog_Count (Slot : Integer) return Integer is
+   begin
+      if not AC.Game.Landed (The_Game)
+        or else Slot < 0 or else Slot >= AC.Game.Factions (The_Game)
+      then
+         return 0;
+      end if;
+      return AC.Game.Fog_Count (The_Game, Slot);
+   end Fog_Count;
+
 end AC.API;

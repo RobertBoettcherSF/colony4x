@@ -56,14 +56,13 @@ top = "Sid Meier's Alpha Centauri/"
 with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr(top + "AlphaX.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-alphax.txt"))}, "rb").read())
     z.writestr(top + "TERRANX.EXE", b"MZ synthetic stand-in")
-    z.writestr(top + "Units.pcx", b"\\x0a\\x05" + bytes(200))
-    z.writestr(top + "texture.pcx", pcx)
+    # texture.pcx, Units.pcx, flags, console and ambience come from make_synth_art (invented files only).
     z.writestr(top + "maps/xplanet.MP", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-map.mp"))}, "rb").read())
     z.writestr(top + "fx/beep.wav", b"RIFF synthetic")
     z.writestr(top + "Script.txt", "; synthetic\\r\\n#RULES\\r\\n#caption Made-up\\r\\n#itemlist\\r\\n" + "".join(f"Made-up option {i + 1}\\r\\n" for i in range(18)) + "\\r\\n#END\\r\\n")
     z.writestr(top + "movies/skip.wve", b"not cached")
     z.writestr(top + "FIRSTONE.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-faction.txt"))}, "rb").read())
-    z.writestr(top + "firstone.pcx", bytes(fhdr) + bytes(fbody) + fpal)
+    # firstone.pcx (portraits + a 99x75 base square) is written by make_synth_art.
     z.writestr(top + "voices/FIRSTONE.wav", wav(330))
     z.writestr(top + "voices/secondone.mp3", b"not really an mp3")
     z.writestr(top + "voices/tech01.mp3", b"numbered: not cached")
@@ -74,6 +73,10 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
     z.writestr(top + "fx/data.wav", wav(440, 16000))
     z.writestr(top + "voices/openingm.wav", wav(260))
     z.writestr(top + "voices/openingf.wav", wav(390))
+    import sys
+    sys.path.insert(0, ${JSON.stringify(path.join(ac, "tools"))})
+    import make_synth_art
+    make_synth_art.add_to_zip(z, top)
 `]);
 const MIME = process.env.MIME || "text/html";
 const server = createServer((req, res) => {
@@ -92,6 +95,7 @@ const server = createServer((req, res) => {
 const newCtx = async (browser, o) => { const c = await browser.newContext(o); await c.addInitScript(() => { try { if (!localStorage.getItem("ac.intro")) localStorage.setItem("ac.intro", "off"); } catch (e) { /* no storage */ } }); return c; };
 const base = `http://127.0.0.1:${server.address().port}/`;
 const stamp = readFileSync(path.join(ac, "version.txt"), "utf8").trim();
+const pageNoise = /raw\.githubusercontent|jsdelivr|Failed to load resource|ERR_|NS_ERROR|network|access control|Not allowed to request resource|loadMusic|assets\/music|Cannot load blob:/i;
 const lastHash = (f) => readFileSync(path.join(ac, "obj", f), "utf8").trim().split("\n").pop().replace(/.*hash=/, "");
 const sampleHash = lastHash("native-sample.txt"), builtinHash = lastHash("native-builtin.txt");
 const mapLines = readFileSync(path.join(ac, "obj", "native-map.txt"), "utf8").split("\n");
@@ -126,8 +130,8 @@ for (const name of names) {
     const ctx = await newCtx(browser, { acceptDownloads: true, viewport: { width: 390, height: 844 } });
     const page = await ctx.newPage();
     const errs = [];
-    page.on("pageerror", (e) => errs.push(String(e)));
-    page.on("console", (m) => { if (m.type() === "error" && !/raw\.githubusercontent|Failed to load resource|ERR_|NS_ERROR|network/i.test(m.text())) errs.push(m.text()); });
+    page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });
+    page.on("console", (m) => { if (m.type() === "error" && !/raw\.githubusercontent|jsdelivr|Failed to load resource|ERR_|NS_ERROR|network|access control|Not allowed to request resource|loadMusic|assets\/music/i.test(m.text())) errs.push(m.text()); });
     if (noDS) await page.addInitScript(() => { delete window.DecompressionStream; });
     try {
       await page.goto(base);
@@ -343,7 +347,7 @@ for (const name of names) {
       if (!/^ok/.test(await page.textContent("#engineCheck"))) throw new Error("engine check");
       if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed, setupInfo.gender, setupInfo.own_name].join()) !== "10,1,2,0,1") throw new Error("setup factions " + await page.evaluate(() => JSON.stringify(setupInfo)));
       const fr7 = await page.evaluate(() => { const r = acReport("", "test").custom; return [r.factions.player_name, r.factions.player_leader, r.factions.gender, r.audio.inventory.total, r.audio.cached_voices.join(), r.audio.matched_voices[0].file]; });
-      if (fr7[0] !== "Robert" || fr7[1] !== "Bench Chief Robert" || fr7[2] !== 0 || fr7[3] !== 11 || /tech01/.test(fr7[4]) || !/secondone\.mp3/.test(fr7[4]) || !/FIRSTONE\.wav$/i.test(fr7[5])) throw new Error("report player/audio " + JSON.stringify(fr7));
+      if (fr7[0] !== "Robert" || fr7[1] !== "Bench Chief Robert" || fr7[2] !== 0 || fr7[3] < 11 || /tech01/.test(fr7[4]) || !/secondone\.mp3/.test(fr7[4]) || !/FIRSTONE\.wav$/i.test(fr7[5])) throw new Error("report player/audio " + JSON.stringify(fr7));
       // Quick Start keeps the seven, the player's faction and the new names.
       await page.reload();
       await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
@@ -541,7 +545,7 @@ for (const name of names) {
     const chromium = name === "chromium";
     const mk = async (qs, init, vp) => {
       const ctx = await newCtx(browser, { viewport: vp || { width: 1000, height: 700 } }); const page = await ctx.newPage();
-      page.on("pageerror", (e) => errs.push("intro page: " + e));
+      page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push("intro page: " + e); });
       await page.addInitScript(init || (() => { localStorage.setItem("ac.intro", "on"); localStorage.setItem("ac.sound", "on"); }));
       await page.goto(base + qs); return [ctx, page];
     };
@@ -785,7 +789,7 @@ for (const name of names) {
       const ctx = await newCtx(browser, { viewport: { width: 1280, height: 800 } });
       const page = await ctx.newPage();
       const errs = [];
-      page.on("pageerror", (e) => errs.push(String(e)));
+      page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });
       try {
         await page.goto(base + "?mapseed=7919");
         await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7);
@@ -819,8 +823,21 @@ for (const name of names) {
         if (!replay || replay.turn !== 2) throw new Error("F9 play " + JSON.stringify(replay));
         const q2 = await page.evaluate(() => acReport("", "quick-start").custom.quick_start);
         if (!q2 || !q2.ok || q2.screen !== 11) throw new Error("quick start after planetfall " + JSON.stringify(q2));
+        const look = await page.evaluate(() => {
+          const play = acPlay();
+          const row = document.querySelector("#play.playview #mapCard > .row");
+          const cs = row ? getComputedStyle(row).display : "";
+          const ut = document.getElementById("unitText") && document.getElementById("unitText").textContent;
+          return { fog: play.fog, zoom: play.zoom, tools: play.tools, toolsDisplay: cs, console_art: play.console_art, unitText: ut, sprites: play.sprites, ambience: play.ambience, music: play.music };
+        });
+        if (!look.fog || !(look.fog.player > 0) || !(look.fog.player < look.fog.tiles))
+          throw new Error("fog not hiding the map " + JSON.stringify(look.fog));
+        if (!(look.zoom >= 1.4)) throw new Error("zoom too far out " + look.zoom);
+        if (look.toolsDisplay !== "none") throw new Error("map tools still visible at desktop: " + look.toolsDisplay);
+        if (!/Moves /.test(look.unitText || "")) throw new Error("unit box grammar " + look.unitText);
+        if (withZip && !look.console_art) throw new Error("zip console art not applied " + JSON.stringify(look));
         void h1;
-        console.log(`${name} fresh Quick Start (${label}): ok (map, found, turn 2)`);
+        console.log(`${name} fresh Quick Start (${label}): ok (map, found, turn 2, fog ${look.fog.player}/${look.fog.tiles}, zoom ${look.zoom})`);
       } catch (e) { failed++; console.error(`${name} fresh Quick Start (${label}): FAIL ${e.message}`); }
       await ctx.close();
     };

@@ -1,4 +1,6 @@
 with AC.Hash;
+with Interfaces;
+use type Interfaces.Unsigned_32;
 
 package body AC.Game is
 
@@ -58,6 +60,73 @@ package body AC.Game is
       return D = 1;
    end Adjacent;
 
+
+   Sight_Unit : constant := 1;
+   Sight_Base : constant := 1;
+
+   procedure Tile_XY (G : State; I : Integer; X, Y : out Integer) is
+      W2 : constant Integer := Integer'Max (1, G.Width / 2);
+   begin
+      Y := I / W2;
+      X := 2 * (I mod W2) + Y mod 2;
+   end Tile_XY;
+
+   function Fog_On (G : State; Slot : Faction_Index; I : Integer) return Boolean is
+      W : constant Fog_Word := I / 32;
+      B : constant U32 := Interfaces.Shift_Left (1, I mod 32);
+   begin
+      if I < 0 or else I >= G.Tiles then
+         return False;
+      end if;
+      return (G.Fog (Slot) (W) and B) /= 0;
+   end Fog_On;
+
+   procedure Mark_Fog (G : in out State; Slot : Faction_Index; I : Integer) is
+      W : Fog_Word;
+      B : U32;
+   begin
+      if I < 0 or else I >= G.Tiles then
+         return;
+      end if;
+      W := I / 32;
+      B := Interfaces.Shift_Left (1, I mod 32);
+      G.Fog (Slot) (W) := G.Fog (Slot) (W) or B;
+   end Mark_Fog;
+
+   procedure Reveal_Around
+     (G : in out State; Slot : Faction_Index; X, Y : Integer; Radius : Natural)
+   is
+      I, NX, NY : Integer;
+   begin
+      for DY0 in (-2) * Integer (Radius) .. 2 * Integer (Radius) loop
+         for DX0 in (-2) * Integer (Radius) .. 2 * Integer (Radius) loop
+            NX := X + DX0;
+            NY := Y + DY0;
+            if Dist (G, X, Y, NX, NY) <= Radius then
+               I := Tile (G, NX, NY);
+               if I >= 0 then
+                  Mark_Fog (G, Slot, I);
+               end if;
+            end if;
+         end loop;
+      end loop;
+   end Reveal_Around;
+
+   procedure Refresh_Fog (G : in out State) is
+   begin
+      if not G.Ready then
+         return;
+      end if;
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive then
+            Reveal_Around (G, G.U (I).Faction, G.U (I).X, G.U (I).Y, Sight_Unit);
+         end if;
+      end loop;
+      for I in 1 .. G.B_N loop
+         Reveal_Around (G, G.B (I).Faction, G.B (I).X, G.B (I).Y, Sight_Base);
+      end loop;
+   end Refresh_Fog;
+
    procedure Refresh_Yields (G : in out State) is
       N : Natural;
    begin
@@ -111,8 +180,10 @@ package body AC.Game is
       G.Ready := False;
       G.Width := 0;
       G.Rows := 0;
+      G.Tiles := 0;
       G.Is_Land := [others => False];
       G.Base_At := [others => 0];
+      G.Fog := [others => [others => 0]];
       G.Side := [others => <>];
       G.Side_N := 0;
       G.Player := 0;
@@ -206,6 +277,8 @@ package body AC.Game is
       G.Width := M.Width;
       G.Rows := M.Rows;
       Tiles := M.Count;
+      G.Tiles := Tiles;
+      G.Fog := [others => [others => 0]];
       for I in 0 .. Tiles - 1 loop
          G.Is_Land (I) := AC.Map.Is_Land (M.Tiles (I));
          G.Base_At (I) := 0;
@@ -214,7 +287,9 @@ package body AC.Game is
       if N_Land < Count then
          G.Width := 0;
          G.Rows := 0;
+         G.Tiles := 0;
          G.Is_Land := [others => False];
+         G.Fog := [others => [others => 0]];
          Result := Err_Not_Land;
          return;
       end if;
@@ -284,6 +359,7 @@ package body AC.Game is
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
       end loop;
       G.Ready := True;
+      Refresh_Fog (G);
       Refresh_Yields (G);
       Result := OK;
    end Land;
@@ -328,6 +404,7 @@ package body AC.Game is
       end if;
       Refresh_Yields (G);
       Push_Event (G, Ev_Founded, G.B_N, I);
+      Refresh_Fog (G);
       Result := OK;
    end Do_Found;
 
@@ -368,6 +445,7 @@ package body AC.Game is
       U.Y := Natural (TY);
       U.Moves := U.Moves - 1;
       Push_Event (G, Ev_Moved, U.Id, I);
+      Refresh_Fog (G);
       Result := OK;
    end Do_Move;
 
@@ -564,6 +642,52 @@ package body AC.Game is
       end case;
    end Base_Value;
 
+   function Fog_Count (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 0 .. G.Tiles - 1 loop
+         if Fog_On (G, Slot, I) then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Fog_Count;
+
+   function Visible (G : State; Slot : Faction_Index; Tile : Integer) return Boolean is
+      X, Y : Integer;
+   begin
+      if Tile < 0 or else Tile >= G.Tiles then
+         return False;
+      end if;
+      Tile_XY (G, Tile, X, Y);
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Faction = Slot
+           and then Dist (G, G.U (I).X, G.U (I).Y, X, Y) <= Sight_Unit
+         then
+            return True;
+         end if;
+      end loop;
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot
+           and then Dist (G, G.B (I).X, G.B (I).Y, X, Y) <= Sight_Base
+         then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Visible;
+
+   function Fog (G : State; Slot : Faction_Index; Tile : Integer) return Integer is
+   begin
+      if Tile < 0 or else Tile >= G.Tiles or else not Fog_On (G, Slot, Tile) then
+         return 0;
+      end if;
+      if Visible (G, Slot, Tile) then
+         return 2;
+      end if;
+      return 1;
+   end Fog;
+
    function Hash (G : State) return U32 is
       H : U32 := AC.Hash.Offset_Basis;
    begin
@@ -621,6 +745,20 @@ package body AC.Game is
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.B (I).Name);
       end loop;
+      if G.Ready then
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Char (H, 'f');
+         for S in 0 .. G.Side_N - 1 loop
+            AC.Hash.Add_Char (H, ',');
+            AC.Hash.Add_Int (H, Fog_Count (G, S));
+            for I in 0 .. G.Tiles - 1 loop
+               if Fog_On (G, S, I) then
+                  AC.Hash.Add_Char (H, ',');
+                  AC.Hash.Add_Int (H, I);
+               end if;
+            end loop;
+         end loop;
+      end if;
       AC.Hash.Add_Char (H, ']');
       return H;
    end Hash;

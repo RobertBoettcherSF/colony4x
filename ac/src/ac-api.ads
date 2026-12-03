@@ -238,6 +238,13 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_base_count";
    function Base (I, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_base";
+   --  Fog of war (v0.21 / ABI 12): 0 unexplored, 1 explored, 2 visible;
+   --  -1 if the slot or tile is out of range. Fog_Count is the number of
+   --  explored tiles for that slot.
+   function Fog (Slot, Tile : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_fog";
+   function Fog_Count (Slot : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_fog_count";
 
 
    --  Game rule options (item 5): the options the set-up game starts

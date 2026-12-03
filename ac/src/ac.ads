@@ -12,7 +12,7 @@ package AC with Pure is
 
    --  Engine and host interface versions. Bump ABI_Version when an
    --  export changes meaning.
-   ABI_Version : constant := 11;  --  2: rules (item 2), 3: map (item 3), 4: map files and places (3b), 5: start flow (4), 6: game rule options (5), 7: factions (6), 8: Enter Your Name (7), 9: sound events (8), 10: intro splash (9), 11: first turn, units, bases (10)
+   ABI_Version : constant := 12;  --  2: rules (item 2), 3: map (item 3), 4: map files and places (3b), 5: start flow (4), 6: game rule options (5), 7: factions (6), 8: Enter Your Name (7), 9: sound events (8), 10: intro splash (9), 11: first turn, units, bases (10), 12: fog of war (item 11 / v0.21)
 
    Max_Turn : constant := 100_000;
    subtype Turn_Number is Integer range 1 .. Max_Turn;

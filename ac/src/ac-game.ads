@@ -6,6 +6,11 @@
 --  Scout on land for each faction; Act_Move and Act_Found are the player's
 --  orders; End_Turn runs a simple AI for the other factions and advances
 --  the year. The map itself stays in AC.Map; Land copies the land/sea mask.
+--
+--  Item 11 / v0.21 adds fog of war: each faction explores tiles within
+--  sight of its units and bases. Sight is 1 (the unit's tile and its
+--  neighbours), the SMAC default when a unit has no Deep Radar. Explored
+--  tiles stay revealed; the bitmaps are part of the state hash.
 
 with AC.Map;
 with AC.Random;
@@ -141,9 +146,20 @@ package AC.Game is
    function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer
    with Pre => I <= Bases (G);
 
+   --  Fog of war (v0.21). Explored tiles stay revealed. Visible is the
+   --  current sight of that faction's living units and bases (radius 1).
+   --  Fog returns 0 unexplored, 1 explored, 2 visible.
+   function Fog (G : State; Slot : Faction_Index; Tile : Integer) return Integer
+     with Pre => Slot < Factions (G) and then Landed (G);
+   function Fog_Count (G : State; Slot : Faction_Index) return Natural
+     with Pre => Slot < Factions (G) and then Landed (G);
+   function Visible (G : State; Slot : Faction_Index; Tile : Integer) return Boolean
+     with Pre => Slot < Factions (G) and then Landed (G);
+
    --  AC state hash, canonical text v2: FNV-1a of
    --  "[rs,turn,actions,rules,nf,nu,nb," then each faction, live unit and
-   --  base, then "]".
+   --  base, then when landed ",f," and each faction's explored tile
+   --  indices, then "]".
    function Hash (G : State) return U32;
 
 private
@@ -195,6 +211,12 @@ private
    type Land_Array is array (AC.Map.Tile_Index) of Boolean;
    type Occ_Array is array (AC.Map.Tile_Index) of Natural range 0 .. Max_Bases;
 
+   --  Packed explored bits, one word array per faction.
+   Fog_Words : constant := AC.Map.Max_Tiles / 32;
+   subtype Fog_Word is Natural range 0 .. Fog_Words - 1;
+   type Fog_Bits is array (Fog_Word) of U32;
+   type Fog_Sides is array (Faction_Index) of Fog_Bits;
+
    type State is limited record
       Seed      : Integer := 0;
       Rules     : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules;
@@ -208,7 +230,9 @@ private
       Ready     : Boolean := False;
       Width     : Natural range 0 .. AC.Map.Max_Width := 0;
       Rows      : Natural range 0 .. AC.Map.Max_Rows := 0;
+      Tiles     : AC.Map.Tile_Count := 0;
       Is_Land   : Land_Array := [others => False];
+      Fog       : Fog_Sides := [others => [others => 0]];
       Base_At   : Occ_Array := [others => 0];
       Side      : Faction_Array := [others => <>];
       Side_N    : Faction_Count := 0;

@@ -7,7 +7,7 @@ const { instance } = await WebAssembly.instantiate(readFileSync(file), {
   env: { ac_host_crash: (a, line) => { throw new Error("Ada crash at line " + line); } },
 });
 const x = instance.exports;
-if (x.ac_ready() !== 1 || x.ac_abi_version() !== 11) { console.error("engine did not start"); process.exit(1); }
+if (x.ac_ready() !== 1 || x.ac_abi_version() !== 12) { console.error("engine did not start"); process.exit(1); }
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
@@ -217,7 +217,8 @@ if (mode === "oracle") {
   if (x.ac_turn() !== 2 || x.ac_base_count() !== 2) throw new Error("after AI turn");
   const log = [];
   for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
-  const line = `P seed=7919 size=2 factions=2 units=${x.ac_unit_count()} bases=${x.ac_base_count()} turn=${x.ac_turn()} actions=${x.ac_log_count()} energy=${x.ac_stock(0, 0)} hash=${hex(x.ac_hash())}`;
+  if (!(x.ac_fog_count(0) > 0) || !(x.ac_fog_count(1) > 0)) throw new Error("fog");
+  const line = `P seed=7919 size=2 factions=2 units=${x.ac_unit_count()} bases=${x.ac_base_count()} turn=${x.ac_turn()} actions=${x.ac_log_count()} energy=${x.ac_stock(0, 0)} fog=${x.ac_fog_count(0)} hash=${hex(x.ac_hash())}`;
   const h = x.ac_hash() >>> 0;
   x.ac_start(7919, x.ac_game_rules());
   if (x.ac_land_set(0, 0) !== 0 || x.ac_land_set(1, 1) !== 0 || x.ac_land(0, 2) !== 0) throw new Error("replay land");
