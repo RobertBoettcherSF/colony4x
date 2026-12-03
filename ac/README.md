@@ -77,6 +77,19 @@ neighbours and zip textures are drawn crisp. A click, Esc or Space during the
 intro skips to the title and stops the intro sound (the first click starts
 it when the browser needs a click for sound); F9 logs the skip.
 
+v0.23.0: in zip mode the zip's own art comes first everywhere; our drawings
+only fill gaps. Sheets without a full grid (lines that stop at block edges,
+blocks of different cell sizes) are cut into every rectangle enclosed by
+thin line colours, grouped into blocks. Rivers come from the texture sheet's
+16-cell river block (cell k joins the sides in the bits of k) and run from
+tile edge to tile edge. The console uses the zip's bar on top of panels whose
+frames, metal body and buttons are cut from interface.pcx regions where it
+has them. Units use fitting cells of the unit sheet's first chassis row,
+with the flag at the right, a health bar, the a-d-m label and Zzz on hold (H).
+Bases use a base sheet when the zip has one, with the name above and the
+population below. End Turn plays the zip's end-of-turn voice (found by name)
+at -20 LUFS. F9 "media_source" lists every drawn element, zip or own, and why.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check

@@ -70,43 +70,63 @@ def rect(pix, w, x, y, rw, rh, c, h=None):
 
 
 def texture_pcx() -> bytes:
-    # 1024x768, 56px cells on a 57 pitch with index-255 separator lines.
-    # Invented noise: land cells get greener further down, cells 4-8 of
-    # rows 1-3 are water, row 0 holds partly see-through rock overlays and
-    # row 9 fungus overlays. Two flat "mask" cells sit on the expected
-    # ocean and shelf spots so the content check has to reject them.
+    # 1024x768, 56px cells on a 57 pitch, in three by three blocks of cells
+    # framed by 1px cyan (index 254) lines that stop at the block edges, so
+    # no line crosses the sheet (gap columns 5 and 11, gap rows 4 and 9).
+    # Inside: index 255 (magenta key). Invented noise: land cells get
+    # greener further down, cells 6-8 of rows 1-3 are water, row 0 holds
+    # partly see-through rock overlays and row 10 fungus overlays. Two flat
+    # "mask" cells sit on the expected ocean and shelf spots so the content
+    # check has to reject them. Rows 5-8, columns 12-15 are a river block:
+    # cell k joins the sides in the bits of k (1 right, 2 bottom, 4 left,
+    # 8 top), drawn as invented blue strokes.
     w, h = 1024, 768
     pix = [255] * (w * h)
     seed = 12345
+    SEP = 254
 
     def rnd() -> int:
         nonlocal seed
         seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
         return seed >> 16
 
+    gap_c, gap_r = (5, 11), (4, 9)
     for r in range(13):
         for c in range(17):
             x0, y0 = 1 + c * 57, 1 + r * 57
-            if x0 + 56 > w or y0 + 56 > h:
+            if x0 + 56 > w or y0 + 56 > h or c in gap_c or r in gap_r or (c == 16 and 5 <= r <= 8):
                 continue
+            for k in range(-1, 57):          # the cell's frame
+                for (xx, yy) in ((x0 + k, y0 - 1), (x0 + k, y0 + 56), (x0 - 1, y0 + k), (x0 + 56, y0 + k)):
+                    if 0 <= xx < w and 0 <= yy < h:
+                        pix[yy * w + xx] = SEP
             flat = (c == 4 and r in (1, 2))
+            river = 5 <= r <= 8 and 12 <= c <= 15
+            mask = (r - 5) * 4 + (c - 12)
             for y in range(56):
                 for x in range(56):
                     n = rnd() % 6
                     if flat:
                         v = 250            # flat cyan mask
+                    elif river:
+                        dx, dy = x - 28, y - 28
+                        on = dx * dx + dy * dy < (100 if mask == 0 else 30)
+                        on = on or (mask & 1 and x >= 28 and abs(dy) < 4) or (mask & 4 and x <= 28 and abs(dy) < 4)
+                        on = on or (mask & 2 and y >= 28 and abs(dx) < 4) or (mask & 8 and y <= 28 and abs(dx) < 4)
+                        v = 120 + n if on else 255
                     elif r == 0 and c < 4:
                         v = 255 if (x - 28) ** 2 + (y - 28) ** 2 > 380 else 200 + n   # rock
-                    elif r == 9 and c >= 9:
+                    elif r == 10 and c >= 12:
                         v = 255 if (x + y) % 9 < 4 else 210 + n                         # fungus
-                    elif 1 <= r <= 3 and 5 <= c <= 8:
+                    elif 1 <= r <= 3 and 6 <= c <= 8:
                         v = 100 + n                                                      # water
                     else:
                         v = 10 + min(r, 9) * 8 + n                                       # land, greener lower down
                     pix[(y0 + y) * w + x0 + x] = v
-    cols: dict[int, tuple[int, int, int]] = {250: (0, 255, 255)}
+    cols: dict[int, tuple[int, int, int]] = {250: (0, 255, 255), SEP: (0, 255, 252)}
     for k in range(6):
         cols[100 + k] = (20 + 4 * k, 60 + 6 * k, 150 + 8 * k)
+        cols[120 + k] = (40 + 5 * k, 120 + 6 * k, 170 + 6 * k)
         cols[200 + k] = (120 + 6 * k, 118 + 6 * k, 112 + 6 * k)
         cols[210 + k] = (190 + 6 * k, 70 + 4 * k, 170 + 6 * k)
     for g in range(10):
@@ -151,6 +171,15 @@ def units_pcx() -> bytes:
         rect(pix, w, ox + fx - 1, oy + 16, 8, 12, 70)
         rect(pix, w, ox + fx, oy + 28, 3, 9, 50)
         rect(pix, w, ox + fx + 4, oy + 28, 3, 9, 50)
+    # r0 c1: a small grey capsule on treads (stands for a pod picture)
+    ox, oy = 1 + (cw + 1), 1
+    for y in range(ch):
+        for x in range(cw):
+            cx, cy = x - 32, y - 28
+            if cx * cx / 140 + cy * cy / 40 < 1:
+                pix[(oy + y) * w + ox + x] = 20
+            if 34 <= y <= 38 and 20 <= x <= 44:
+                pix[(oy + y) * w + ox + x] = 50
     # r1 c0: an ochre vehicle
     ox, oy = 1, 1 + (ch + 1)
     for y in range(ch):
@@ -165,6 +194,24 @@ def units_pcx() -> bytes:
         20: (200, 200, 160), 40: (180, 120, 40), 50: (60, 50, 40),
         70: (210, 200, 170), 80: (240, 230, 200), 90: (230, 200, 160),
     })
+    return pcx(w, h, pix, pal)
+
+
+def bases_pcx() -> bytes:
+    # Three invented building clusters (64x48 cells, grey lines, magenta key).
+    cw, ch, n = 64, 48, 3
+    w, h = n * (cw + 1) + 1, ch + 2
+    pix = fill(w, h, 255)
+    for y in range(h):
+        for x in range(w):
+            if x % (cw + 1) == 0 or y % (ch + 1) == 0:
+                pix[y * w + x] = 9
+    for i in range(n):
+        ox = 1 + i * (cw + 1)
+        for k, (bx, bw, bh) in enumerate(((12, 12, 18 + 4 * i), (26, 14, 26 + 2 * i), (42, 10, 14 + 3 * i))):
+            rect(pix, w, ox + bx, 1 + 40 - bh, bw, bh, 30 + k)
+        rect(pix, w, ox + 8, 1 + 40, 48, 3, 33)
+    pal = pal_rgb({9: (40, 40, 40), 30: (150, 160, 165), 31: (120, 130, 140), 32: (175, 180, 170), 33: (70, 70, 60)})
     return pcx(w, h, pix, pal)
 
 
@@ -216,10 +263,7 @@ def console_pcx(w: int = 1024, h: int = 257) -> bytes:
     box(244, 58, 3, 130, 30)
     for x in (300, 360, 660, 720):
         box(x, 22, 40, 8, 26)
-    # thin panel outlines (olive)
-    outline(4, 56, 238, 196, 28)
-    outline(262, 64, 498, 108, 28)
-    outline(764, 56, 256, 196, 28)
+    # (no panel outlines: the page draws the panels under the bar)
     # MENU / COMMS plates
     box(10, 8, 118, 30, 56)
     box(14, 12, 110, 22, 58)
@@ -253,11 +297,28 @@ def interface_pcx(kind: str = "root") -> bytes:
         pal = pal_rgb({20: (60, 0, 90), 40: (140, 20, 180), 60: (200, 20, 20)})
         return pcx(w, h, pix, pal)
     pix = fill(w, h, 255)
-    rect(pix, w, 10, 10, 80, 22, 40)
+    rect(pix, w, 10, 10, 80, 22, 40)      # a wide button
     rect(pix, w, 10, 40, 96, 22, 40)
-    rect(pix, w, 10, 80, 120, 80, 24)
-    pal = pal_rgb({24: (40, 50, 40), 40: (90, 70, 30)})
-    return pcx(w, h, pix, pal)
+    rect(pix, w, 10, 80, 120, 80, 24)     # a flat plate (not metal: no texture)
+    # a 96x96 metal tile: invented grey-green noise
+    seed = 777
+    for y in range(96):
+        for x in range(96):
+            seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+            pix[(10 + y) * w + 200 + x] = 60 + (seed >> 16) % 6
+    # a panel frame: 5 px ring (light edge, dark, green), see-through inside
+    for y in range(60):
+        for x in range(80):
+            d = min(x, y, 79 - x, 59 - y)
+            if d < 5:
+                pix[(150 + y) * w + 200 + x] = (70, 71, 72, 71, 73)[d]
+    rect(pix, w, 10, 200, 18, 18, 80)     # two small squares (M / I)
+    rect(pix, w, 40, 200, 18, 18, 81)
+    cols = {24: (40, 50, 40), 40: (90, 70, 30), 70: (126, 103, 78), 71: (12, 12, 16), 72: (49, 78, 44), 73: (35, 59, 34),
+            80: (103, 91, 181), 81: (122, 160, 216)}
+    for k in range(6):
+        cols[60 + k] = (52 + 9 * k, 60 + 9 * k, 58 + 8 * k)
+    return pcx(w, h, pix, pal_rgb(cols))
 
 
 def console_pcx_colorblind(w: int = 1024, h: int = 257) -> bytes:
@@ -363,6 +424,9 @@ def add_to_zip(z: zipfile.ZipFile, top: str = "Game Data Folder/") -> None:
     z.writestr(top + "fx/air loop2.wav", wav_tone(90, 24000, 3000))
     z.writestr(top + "fx/wind pad a.wav", wav_tone(140, 20000, 2500))
     z.writestr(top + "fx/low drone.wav", wav_tone(70, 22000, 2500))
+    z.writestr(top + "bases.pcx", bases_pcx())
+    # an end-of-turn voice found by its name (an invented two-tone chime)
+    z.writestr(top + "fx/computer turn complete.wav", wav_tone(330, 9000, 5000) + b"")
 
 
 def write_dir(dest: Path) -> None:

@@ -928,7 +928,10 @@ for (const name of names) {
       // v0.22.2: the two-colour footprint template is found and removed; the pod and scout are our own drawings.
       if (!us.template || !us.template.colours.some((c) => c.rgb === "#000000") || !us.template.colours.some((c) => c.rgb === "#9818e4"))
         throw new Error("units sheet template " + JSON.stringify(us.template));
-      if (!art2.sprites[0] || art2.sprites[0].sheet !== "own drawing" || !art2.sprites[1] || art2.sprites[1].sheet !== "own drawing") throw new Error("pod/scout picks " + JSON.stringify(art2.sprites.slice(0, 2)));
+      // v0.23.0: zip art first. The first chassis row's leading fitting cells: scout r0 c0, pod r0 c1.
+      const sc = art2.sprites[0], pd = art2.sprites[1];
+      if (!sc || sc.role !== "unit scout" || sc.sheet !== "units.pcx" || sc.cell.row !== 0 || sc.cell.col !== 0 || !pd || pd.role !== "unit settler pod" || pd.sheet !== "units.pcx" || pd.cell.col !== 1)
+        throw new Error("pod/scout picks " + JSON.stringify(art2.sprites.slice(0, 2)));
       const r0 = art.row0;
       if (!r0 || r0.cell.row !== 0 || r0.cell.col !== 0 || !r0.template || r0.rect.w >= 64 || r0.rect.h >= 40 || !art.rep.unit_sheet_rows[1] || art.rep.unit_sheet_rows[1].cell.row !== 1)
         throw new Error("unit sheet rows " + JSON.stringify(art.rep.unit_sheet_rows));
@@ -947,7 +950,35 @@ for (const name of names) {
       if (!(L.m.t < L.stats.t + 20) || !(L.i.b > L.stats.b - 20) || !(L.m.l > L.stats.r)) throw new Error("M/I placement " + JSON.stringify(L));
       if (!(L.stack.t > L.stats.b) || !(L.stack.l < L.tile.r) || !(L.unit.r < L.tile.l)) throw new Error("box layout " + JSON.stringify(L));
       if (!art.blend || !art.blend.on) throw new Error("edge blending off " + JSON.stringify(art.blend));
-      console.log(`${name} zip root-art / native console (1280, 1920, 2400), sheet grid + key + guide + template, texture check, console edges and panels: ok`);
+      // v0.23.0: texture cells without a full grid, rivers from the sheet, interface pieces, media_source.
+      const v23 = await page.evaluate(() => {
+        const rep = acReport("", "v0.23.0").custom, tx = rep.art.texture, ms = rep.media_source;
+        const el = (n) => ms.elements.find((e) => e.element === n) || null;
+        return { blocks: tx.sheet.blocks, grid: tx.sheet.grid, rivers: tx.rivers, mapRivers: rep.art.map.rivers, counts: ms.counts, n: ms.elements.length,
+          body: el("console body"), turn: el("button endTurnBtn"), m: el("button conM"), frame: el("panel status frame"), inside: el("panel status inside"),
+          base: el("bases"), scout: el("unit scout"), voice: el("end turn voice"), pcx: ms.art_files.pcx.length, prev: !!(ms.previews && ms.previews.interface && ms.previews.console_bar),
+          own: ms.elements.filter((e) => e.source === "own").every((e) => e.detail), shelf: Object.values(tx.picks).map((v) => Object.values(v)[0].why).find((w) => /block/.test(w)) };
+      });
+      if (!v23.blocks || v23.grid || v23.blocks.cells < 100 || v23.blocks.blocks.length < 6) throw new Error("texture blocks " + JSON.stringify({ b: v23.blocks && { cells: v23.blocks.cells, n: v23.blocks.blocks.length }, g: v23.grid }));
+      if (!v23.rivers || v23.rivers.matched !== 16 || v23.mapRivers.source !== "zip") throw new Error("rivers from the sheet " + JSON.stringify([v23.rivers, v23.mapRivers]));
+      if (!/block \d+ r\d c\d/.test(v23.shelf || "")) throw new Error("texture pick does not name its block cell " + v23.shelf);
+      for (const k of ["body", "turn", "m", "frame", "base", "scout", "voice"]) if (!v23[k] || v23[k].source !== "zip") throw new Error("media_source " + k + " not from the zip " + JSON.stringify(v23[k]));
+      if (!v23.inside || v23.inside.source !== "own" || !v23.own || !(v23.counts.zip > v23.counts.own) || v23.pcx < 5 || !v23.prev) throw new Error("media_source counts/why " + JSON.stringify({ c: v23.counts, inside: v23.inside, own: v23.own, pcx: v23.pcx, prev: v23.prev }));
+      // Hold: H puts the selected unit on hold (Zzz, "Hold" in the unit box); a move order wakes it.
+      await page.evaluate(() => { document.body.focus(); });
+      await page.keyboard.press("h");
+      const hold = await page.evaluate(() => ({ on: unitHold.has(selUnit), stat: (document.querySelector("#unitText .uStat") || {}).textContent || "" }));
+      if (!hold.on || !/Hold/.test(hold.stat)) throw new Error("hold " + JSON.stringify(hold));
+      await page.keyboard.press("h");
+      if (await page.evaluate(() => unitHold.has(selUnit))) throw new Error("hold did not toggle off");
+      // End Turn plays the zip's turn voice at the loudness target (Chromium plays sound here).
+      if (name === "chromium") {
+        await page.click("#endTurnBtn");
+        await page.waitForFunction(() => audioLog.plays.some((p) => p.kind === "turn voice"), null, { timeout: 5000 });
+        const tv = await page.evaluate(() => ({ play: audioLog.plays.filter((p) => p.kind === "turn voice").pop(), info: acReport("", "tv").custom.audio.turn_voice }));
+        if (!tv.play.ok || !/turn complete/.test(tv.info.file) || !tv.info.level || Math.abs(tv.info.level.out_lufs + 20) > 1) throw new Error("turn voice " + JSON.stringify(tv));
+      }
+      console.log(`${name} zip root-art / native console (1280, 1920, 2400), sheet grid + key + guide + template, texture check, console edges and panels, v0.23.0 zip media first (texture blocks, rivers, interface pieces, units, bases, hold, turn voice, media_source): ok`);
     } catch (e) { failed++; console.error(`${name} zip root-art / native console: FAIL ${e.message}`); }
     await ctx.close();
   }
