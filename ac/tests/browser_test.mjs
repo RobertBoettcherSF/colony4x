@@ -82,7 +82,7 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
 src = zipfile.ZipFile(${JSON.stringify(zipPath)})
 with zipfile.ZipFile(${JSON.stringify(path.join(ac, "obj", "synthetic-realshape.zip"))}, "w", zipfile.ZIP_DEFLATED) as z2:
     for i in src.infolist():
-        if i.filename not in (top + "interface.pcx", top + "firstone.pcx"): z2.writestr(i.filename, src.read(i.filename))
+        if i.filename not in (top + "interface.pcx", top + "firstone.pcx", top + "Units.pcx"): z2.writestr(i.filename, src.read(i.filename))
     make_synth_art.add_realshape(z2, top)
 `]);
 const realShapePath = path.join(ac, "obj", "synthetic-realshape.zip");
@@ -1051,9 +1051,25 @@ for (const name of names) {
       await page.mouse.click(box.x, box.y); await page.waitForTimeout(150);
       const got = await page.evaluate(() => acMap().sel);
       if (got !== want || got < 0) bad.push("click picked " + got + ", expected " + want);
+      // v0.23.2 units: the pod is the zip still named for it (drawn from that picture), the scout stays
+      // ours with the reason; the structure cell and the popup picture are not used; the .cvr file is listed and read
+      const un = await page.evaluate(() => {
+        const zc = zipUnitCell(0), ms = acReport("", "v0.23.2").custom.media_source, el = (n) => ms.elements.find((e) => e.element === n) || {};
+        const sv = artReport().unit_survey || {}, im = zc && zc.image; let drew = 0;
+        const orig = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function (i) { if (im && i === im) drew++; return orig.apply(this, arguments); };
+        try { paint(); } finally { CanvasRenderingContext2D.prototype.drawImage = orig; }
+        return { pod: el("unit settler pod"), scout: el("unit scout"), zc: zc ? [zc.image.width, zc.image.height] : null, scoutZip: !!zipUnitCell(1), drew,
+          stills: (sv.stills || []).map((x) => x.file.split("/").pop() + ":" + x.verdict), models: sv.models && { n: sv.models.in_index, tag: sv.models.heads[0] && sv.models.heads[0].chunks_tag_size[0][0] }, kinds: sv.kinds && sv.kinds.cvr };
+      });
+      if (!un.zc || un.pod.source !== "zip" || !/colony_pod\.pcx$/i.test(un.pod.file || "")) bad.push("pod not from the zip still " + JSON.stringify(un));
+      if (!un.drew) bad.push("the pod still was not drawn on the map " + JSON.stringify(un.drew));
+      if (un.scoutZip || un.scout.source !== "own" || !/no still is named scout/.test(un.scout.detail || "") || !/units\.pcx/.test(un.scout.detail || "")) bad.push("scout must stay ours with a reason " + JSON.stringify(un.scout));
+      if (!un.stills.includes("unit_sm.pcx:full picture (a popup illustration, not a map sprite)") || !un.stills.includes("colony_pod.pcx:sprite-like")) bad.push("still verdicts " + JSON.stringify(un.stills));
+      if (!un.models || un.models.n !== 1 || un.models.tag !== "PAL " || !un.kinds || un.kinds[0] !== 1) bad.push("model survey " + JSON.stringify([un.models, un.kinds]));
       if (errs.length) bad.push("page errors " + errs.join("; "));
       if (bad.length) throw new Error(bad.join(" | "));
-      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base): ok`);
+      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.2 units: pod from its named still, scout own with reason, popup picture and structure cell rejected, .cvr listed and read): ok`);
     } catch (e) { failed++; console.error(`${name} v0.23.1 real-shaped zip: FAIL ${(bad.length && !e.message.startsWith(bad[0]) ? bad.join(" | ") + " | " : "") + e.message}`); }
     await ctx.close();
   }

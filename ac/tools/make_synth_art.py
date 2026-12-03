@@ -141,7 +141,7 @@ GUIDE = 3       # black footprint diamond drawn in every cell
 RIM = 4         # light purple rim round the footprint (second template colour)
 
 
-def units_pcx() -> bytes:
+def units_pcx(building: bool = False) -> bytes:
     # A 4 x 3 grid of 64x48 cells framed by 1px cyan lines, a purple key
     # colour inside the cells and a two-colour footprint template in every
     # cell (a black diamond with a light purple rim, also in the empty
@@ -166,14 +166,17 @@ def units_pcx() -> bytes:
                         pix[(oy + y) * w + ox + x] = RIM
     # r0 c0: three figures standing on the footprint
     ox, oy = 1, 1
-    for fx in (18, 30, 42):
+    if building:   # real-shaped: r0 c0 is one big structure filling the cell, no figure and no capsule
+        rect(pix, w, ox + 2, oy + 2, cw - 4, ch - 4, 40)
+        for fx in (): pass
+    for fx in (() if building else (18, 30, 42)):
         rect(pix, w, ox + fx, oy + 10, 6, 6, 90)
         rect(pix, w, ox + fx - 1, oy + 16, 8, 12, 70)
         rect(pix, w, ox + fx, oy + 28, 3, 9, 50)
         rect(pix, w, ox + fx + 4, oy + 28, 3, 9, 50)
     # r0 c1: a small grey capsule on treads (stands for a pod picture)
     ox, oy = 1 + (cw + 1), 1
-    for y in range(ch):
+    for y in range(0 if building else ch):
         for x in range(cw):
             cx, cy = x - 32, y - 28
             if cx * cx / 140 + cy * cy / 40 < 1:
@@ -406,7 +409,35 @@ def tall_map_mp(W: int = 64, H: int = 96) -> bytes:
     return bytes(out)
 
 
+def still_pcx(w: int, h: int, popup: bool) -> bytes:
+    # v0.23.2: a unit still. popup: a picture filling the whole frame (an
+    # illustration); else a small capsule on a purple key background (a sprite).
+    pix = [PURPLE] * (w * h)
+    for y in range(h):
+        for x in range(w):
+            if popup:
+                pix[y * w + x] = 20 + (x // 8 + y // 8) % 3
+            else:
+                cx, cy = x - w / 2, y - h * 0.6
+                if cx * cx / ((w * 0.3) ** 2) + cy * cy / ((h * 0.22) ** 2) < 1: pix[y * w + x] = 20
+                if h * 0.45 <= y <= h * 0.55 and w * 0.3 <= x <= w * 0.7: pix[y * w + x] = 50
+    pal = pal_rgb({PURPLE: (120, 48, 160), 20: (200, 200, 160), 21: (180, 180, 140), 22: (160, 160, 120), 50: (60, 50, 40)})
+    return pcx(w, h, pix, pal)
+
+
+def cvr_like() -> bytes:
+    # Invented chunked file (tag, size, data) standing in for a voxel model.
+    import struct
+    return b"PAL " + struct.pack("<I", 4) + b"\x01\x02\x03\x04" + b"GEOM" + struct.pack("<I", 2) + b"\x05\x06"
+
+
 def add_realshape(z: zipfile.ZipFile, top: str = "Game Data Folder/") -> None:
+    # v0.23.2: units.pcx whose first cell is a structure (no fitting unit), a popup
+    # unit picture, a sprite named for the pod and a voxel-model stand-in.
+    z.writestr(top + "Units.pcx", units_pcx(True))
+    z.writestr(top + "unit_sm.pcx", still_pcx(120, 90, True))
+    z.writestr(top + "colony_pod.pcx", still_pcx(60, 44, False))
+    z.writestr(top + "models/infantry.cvr", cvr_like())
     z.writestr(top + "interface.pcx", interface_pcx_realshape())
     z.writestr(top + "firstone.pcx", faction_pcx_realshape())
     z.writestr(top + "maps/xplanetx.mp", tall_map_mp())

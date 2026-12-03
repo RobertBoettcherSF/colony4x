@@ -100,6 +100,17 @@ look, and M / I keep our letters. Leader portraits skip the faction logo and
 the base view in the portrait band and cut a joined cell at the two portrait
 windows. F9 lists rejected regions and the portrait picks.
 
+v0.23.2: units only. Soldiers and vehicles in the original are voxel models
+(.cvr files, one per chassis, weapon, armour and reactor, put together at run
+time); units.pcx holds only 2D units, so it has no picture of our pod or scout
+and the page keeps drawing them itself. A still is used for a unit only when
+its file is named for that unit and it looks like a map sprite (a picture that
+fills its frame is a popup illustration and is refused). The saved copy now
+also keeps .cvr files (cache version 4; version 3 copies still work), and F9
+"unit_survey" lists every unit-like still with size, verdict and a small
+preview, the .cvr files with the start of a few, and the file kinds of the whole
+zip. F9 "media_source" gives each unit's source, file and reason.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check
