@@ -93,27 +93,45 @@ small { color: #9fb8a8; }
 }
 #console.ac-art #conLeft { display: contents; }
 #console.ac-art #menuGameBtn, #console.ac-art #commsBtn { background: transparent; border: 0; box-shadow: none; color: #e8a030; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .14em; min-width: 0; padding: 0; text-shadow: 0 1px 0 #000; }
-#console.ac-art #conUnit, #console.ac-art #conTile { max-width: none; background: transparent; border: 0; padding: 4px 6px; align-items: flex-start; }
-#console.ac-art #conUnit { flex-direction: column; align-items: center; text-align: center; gap: 2px; }
-#console.ac-art #conTile { flex-direction: column; align-items: center; text-align: center; gap: 2px; }
-#console.ac-art #conStats { display: grid; grid-template-columns: auto 1fr; column-gap: .35rem; row-gap: 1px; align-content: start; color: #6ec0e0; font: 11px/1.35 "Courier New", ui-monospace, monospace; }
-#console.ac-art #conStats span { color: #6ec0e0; }
-#console.ac-art #conStats strong { color: #6ec0e0; font-weight: 500; }
+/* v0.22.2: the panel contents laid out as in the reference console (our own words) */
+#console.ac-art { --c-green: #749c38; --c-val: #c4c868; --c-teal: #3c947c; font: 11px/1.3 Arial, Helvetica, sans-serif; color: var(--c-green); }
+#console.ac-art .conBox { max-width: none; min-width: 0; background: transparent; border: 0; padding: 0; display: block; overflow: hidden; }
+#console.ac-art #conUnit { padding: 6px 4px 0 6px; }
+#console.ac-art #unitPics { display: flex; align-items: flex-end; gap: 8px; height: 40px; padding-left: 4px; }
+#console.ac-art #unitFlag { display: block; width: 14px; height: 19px; margin-bottom: 14px; background: transparent; border: 0; }
+#console.ac-art #unitEmblem { display: block; width: 40px; height: 40px; background: transparent; border: 0; }
+#console.ac-art #unitText { white-space: normal; margin-top: 22px; }
+#console.ac-art #unitText .uName, #console.ac-art #unitText .uAdm { text-align: center; color: var(--c-green); }
+#console.ac-art #unitText .uName { font-weight: 400; }
+#console.ac-art #unitText .uStat { white-space: pre-line; margin-top: 2px; padding-left: 1px; }
+#console.ac-art #conTile { position: relative; padding: 4px 4px 0 4px; }
+#console.ac-art #tilePic { display: block; width: 84px; height: 42px; margin: 2px auto 6px; background: transparent; border: 0; }
+#console.ac-art #tileBox { white-space: pre; font: inherit; color: var(--c-green); padding-left: 2px; }
+#console.ac-art #tileXY { position: absolute; right: 6px; bottom: 4px; color: var(--c-green); white-space: pre; }
+#console.ac-art #conStats { display: grid; grid-template-columns: max-content 1fr; column-gap: .3rem; row-gap: 0; align-content: start; padding: 6px 8px; font: inherit; color: var(--c-green); }
+#console.ac-art #conStats span { color: var(--c-green); }
+#console.ac-art #conStats strong { color: var(--c-val); font-weight: 400; }
 #console.ac-art #conStats span::after { content: ":"; }
+#console.ac-art #conStats span[data-i18n="con_year"], #console.ac-art #conStats #conYear { margin-bottom: 1.25em; }
 #console.ac-art #conStats span[data-i18n="con_energy"], #console.ac-art #conStats #conEnergy { display: none; }
-#console.ac-art #conTile { align-items: flex-start; text-align: left; }
-#console.ac-art #tileBox { white-space: pre; }
-#console.ac-art #conStack { display: flex; gap: 4px; align-items: center; min-height: 0; padding: 4px; }
-#console.ac-art #conTurnWrap { margin: 0; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 6px; padding: 8px 8px 10px; }
-#console.ac-art #conRightMeta { display: grid; grid-template-columns: auto auto; gap: 1px 8px; font: 11px "Courier New", ui-monospace, monospace; color: #6ec0e0; }
-#console.ac-art #unitFlag, #console.ac-art #tilePic { display: block; background: transparent; border: 0; }
-#console.ac-art #unitFlag { width: 16px; height: 20px; }
-#console.ac-art #unitEmblem { width: 36px; height: 36px; background: transparent; border: 0; }
-#console.ac-art #tilePic { width: 72px; height: 36px; }
-#console.ac-art #conMI { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
-#console.ac-art #conMI button { width: 1.4rem; height: 1.4rem; font: 700 10px system-ui; background: #1a2010; color: #d0e090; border: 1px solid #8a9a40; padding: 0; }
-#console.ac-art #endTurnBtn { background: transparent; border: 1px solid #c97820; color: #e8a030; font: 700 12px/1 system-ui, sans-serif; letter-spacing: .12em; width: 100%; padding: .45rem .4rem; }
-#console.ac-art #unitText, #console.ac-art #tileBox { font: 11px/1.25 "Courier New", ui-monospace, monospace; color: #8fce5a; }
+#console.ac-art #conMI { display: flex; flex-direction: column; justify-content: space-between; align-items: center; padding: 3px 0; }
+#console.ac-art #conMI button { width: 18px; height: 18px; font: 700 11px/1 Arial, Helvetica, sans-serif; color: #10101c; padding: 0; border: 1px solid #c8d0f0; border-radius: 0; box-shadow: inset 0 0 0 1px #20244a; }
+#console.ac-art #conMI #conM { background: #675bb5; }
+#console.ac-art #conMI #conI { background: #7aa0d8; }
+#console.ac-art #conStack { display: flex; gap: 6px; align-items: center; min-height: 0; padding: 3px 6px; overflow: hidden; }
+#console.ac-art #conStack .stkCount { flex: 0 0 auto; align-self: flex-start; margin-top: 3px; min-width: 13px; height: 14px; padding: 0 2px; background: #ffff00; color: #000; font: 700 11px/14px Arial, Helvetica, sans-serif; text-align: center; }
+#console.ac-art #conStack .stk { flex: 0 0 auto; display: flex; flex-direction: column; align-items: center; padding: 1px 4px; border: 1px solid transparent; color: #ebebeb; font: 11px/1.1 Arial, Helvetica, sans-serif; }
+#console.ac-art #conStack .stk.sel { border-color: #1c5063; }
+#console.ac-art #conStack .stk canvas { display: block; width: 40px; height: 30px; }
+#console.ac-art #conTurnWrap { margin: 0; display: flex; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 6px; padding: 2px 0 0; }
+#console.ac-art #endTurnBtn { width: 100%; padding: 4px 4px 3px; border: 1px solid #e46818; border-radius: 0; color: #e46818; font: 700 12px/1.1 Arial, Helvetica, sans-serif; letter-spacing: .04em; text-transform: uppercase; background: repeating-linear-gradient(180deg, #200806 0 1px, #271f0c 1px 2px); box-shadow: none; }
+#console.ac-art #endTurnBtn:hover:not(:disabled) { color: #ffa040; border-color: #ffa040; }
+#console.ac-art #conRightBottom { display: flex; align-items: stretch; height: 31px; gap: 0; }
+#console.ac-art #conRightMeta { flex: 0 0 113px; display: grid; grid-template-columns: max-content 1fr; column-gap: 6px; align-content: center; padding: 0 4px 0 15px; font: inherit; color: var(--c-teal); }
+#console.ac-art #conRightMeta strong { color: var(--c-teal); font-weight: 400; }
+#console.ac-art #facEmblem, #console.ac-art #globeIcon { display: block; width: 48px; height: 30px; margin-left: 4px; }
+#console.ac-art #globeIcon { margin-left: 5px; }
+#facEmblem, #globeIcon, #tileXY { display: none; }
 #menuPop { position: absolute; left: 94px; bottom: 130px; z-index: 20; background: #101810; border: 2px solid #6f9a58; min-width: 14rem; padding: .4rem; display: flex; flex-direction: column; gap: 4px; }
 #menuPop[hidden] { display: none !important; }
 body.shot #side, body.shot #play.playview #game, body.shot #play.playview #mapCard > .row, body.shot #play.playview #mapCard > p, body.shot #play.playview #mapHint { display: none !important; }
@@ -363,8 +381,8 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <button id="menuGameBtn" class="conBtn" data-i18n="con_menu"></button>
       <button id="commsBtn" class="conBtn" data-i18n="con_comms" disabled></button>
     </div>
-    <div id="conUnit" class="conBox"><canvas id="unitFlag" width="24" height="32"></canvas><canvas id="unitEmblem" width="56" height="56"></canvas><div id="unitText"></div></div>
-    <div id="conTile" class="conBox"><canvas id="tilePic" width="72" height="36"></canvas><div id="tileBox"></div></div>
+    <div id="conUnit" class="conBox"><div id="unitPics"><canvas id="unitFlag" width="24" height="32"></canvas><canvas id="unitEmblem" width="56" height="56"></canvas></div><div id="unitText"></div></div>
+    <div id="conTile" class="conBox"><canvas id="tilePic" width="84" height="42"></canvas><div id="tileBox"></div><div id="tileXY"></div></div>
     <div id="conStats">
       <span data-i18n="con_year"></span><strong id="conYear"></strong>
       <span data-i18n="con_energy"></span><strong id="conEnergy"></strong>
@@ -375,7 +393,8 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     <div id="conMI"><button type="button" id="conM">M</button><button type="button" id="conI">I</button></div>
     <div id="conStack"></div>
     <div id="conTurnWrap"><button id="endTurnBtn" class="main" data-i18n="con_turn"></button>
-      <div id="conRightMeta"><span data-i18n="con_year"></span><strong id="conYear2"></strong><span data-i18n="con_energy"></span><strong id="conEnergy2"></strong></div>
+      <div id="conRightBottom"><div id="conRightMeta"><span data-i18n="con_year"></span><strong id="conYear2"></strong><span data-i18n="con_energy"></span><strong id="conEnergy2"></strong></div>
+      <canvas id="facEmblem" width="48" height="30" aria-hidden="true"></canvas><canvas id="globeIcon" width="48" height="30" aria-hidden="true"></canvas></div>
     </div>
     </div>
   </div>
@@ -792,19 +811,19 @@ const L10 = {
 
 const L11 = {
   en: { con_menu: "Menu", con_comms: "Comms", con_year: "Colony Year", con_energy: "Energy", con_econ: "Coin", con_psych: "Mood", con_labs: "Study", con_turn: "End Turn",
-    unit_pod: "Settler Pod", unit_scout: "Scout Team", unit_none: "No unit selected", tile_none: "No tile", moves_left: "Moves: {a}", elev_m: "Elev {a}m", rock_rain: "{a} & {b}", morale_green: "Raw", no_orders: "Idle", map_tools: "Map tools", attack: "(1-1-1)", found_hint: "Press B to found a base",
+    unit_pod: "Settler Pod", unit_scout: "Scout Team", unit_none: "No unit selected", tile_none: "No tile", moves_left: "Moves: {a}", elev_m: "Elev {a}m", rock_rain: "{a} & {b}", morale_green: "Raw", unit_indep: "Independent", no_orders: "Idle", map_tools: "Map tools", found_hint: "Press B to found a base",
     base_named: "Base {a}", comm_none: "No incoming transmissions.",
     moved: "Unit {a} moved", founded: "Base {a} founded", ai_turn: "AI faction {a} acted ({b})", item1_note: "Item 11: after Landing the map opens in a close view on your units, with fog of war, raised terrain, unit labels, and in zip mode the original console art and faction ambience." },
   de: { con_menu: "Menü", con_comms: "Funk", con_year: "Koloniejahr", con_energy: "Energie", con_econ: "Geld", con_psych: "Stimmung", con_labs: "Studium", con_turn: "Zug beenden",
-    unit_pod: "Siedlerkapsel", unit_scout: "Spähtrupp", unit_none: "Keine Einheit gewählt", tile_none: "Kein Feld", moves_left: "Bewegung {a}", elev_m: "Höhe {a}m", rock_rain: "{a} & {b}", morale_green: "Neu", no_orders: "Untätig", map_tools: "Kartenwerkzeuge", attack: "(1-1-1)", found_hint: "B gründet eine Basis",
+    unit_pod: "Siedlerkapsel", unit_scout: "Spähtrupp", unit_none: "Keine Einheit gewählt", tile_none: "Kein Feld", moves_left: "Bewegung {a}", elev_m: "Höhe {a}m", rock_rain: "{a} & {b}", morale_green: "Neu", unit_indep: "Unabhängig", no_orders: "Untätig", map_tools: "Kartenwerkzeuge", found_hint: "B gründet eine Basis",
     base_named: "Basis {a}", comm_none: "Keine eingehenden Funksprüche.",
     item1_note: "Punkt 11: nach der Landung öffnet sich die Karte nah bei deinen Einheiten, mit Nebel, Relief, Beschriftungen und im ZIP-Modus der Original-Konsole und Atmosphäre." },
   es: { con_menu: "Menú", con_comms: "Radio", con_year: "Año colonial", con_energy: "Energía", con_econ: "Oro", con_psych: "Ánimo", con_labs: "Estudio", con_turn: "Fin de turno",
-    unit_pod: "Cápsula colona", unit_scout: "Equipo explorador", unit_none: "Ninguna unidad", tile_none: "Ninguna casilla", moves_left: "Movimientos {a}", elev_m: "Elev. {a}m", rock_rain: "{a} y {b}", morale_green: "Novato", no_orders: "Inactivo", map_tools: "Herramientas del mapa", attack: "(1-1-1)", found_hint: "Pulsa B para fundar una base",
+    unit_pod: "Cápsula colona", unit_scout: "Equipo explorador", unit_none: "Ninguna unidad", tile_none: "Ninguna casilla", moves_left: "Movimientos {a}", elev_m: "Elev. {a}m", rock_rain: "{a} y {b}", morale_green: "Novato", unit_indep: "Independiente", no_orders: "Inactivo", map_tools: "Herramientas del mapa", found_hint: "Pulsa B para fundar una base",
     base_named: "Base {a}", comm_none: "No hay transmisiones.",
     item1_note: "Punto 11: tras el aterrizaje el mapa se abre cerca de tus unidades, con niebla, relieve, etiquetas y, en modo zip, la consola y el ambiente originales." },
   fr: { con_menu: "Menu", con_comms: "Radio", con_year: "Année coloniale", con_energy: "Énergie", con_econ: "Pièces", con_psych: "Moral", con_labs: "Étude", con_turn: "Fin du tour",
-    unit_pod: "Capsule de colons", unit_scout: "Équipe d'éclaireurs", unit_none: "Aucune unité", tile_none: "Aucune case", moves_left: "Mouvements {a}", elev_m: "Élév. {a}m", rock_rain: "{a} et {b}", morale_green: "Novice", no_orders: "Inactif", map_tools: "Outils de carte", attack: "(1-1-1)", found_hint: "Appuyez sur B pour fonder une base",
+    unit_pod: "Capsule de colons", unit_scout: "Équipe d'éclaireurs", unit_none: "Aucune unité", tile_none: "Aucune case", moves_left: "Mouvements {a}", elev_m: "Élév. {a}m", rock_rain: "{a} et {b}", morale_green: "Novice", unit_indep: "Indépendant", no_orders: "Inactif", map_tools: "Outils de carte", found_hint: "Appuyez sur B pour fonder une base",
     base_named: "Base {a}", comm_none: "Aucune transmission entrante.",
     item1_note: "Étape 11 : après l'atterrissage, la carte s'ouvre près de vos unités, avec brouillard, relief, libellés, et en mode zip la console et l'ambiance d'origine." },
 };
@@ -2350,11 +2369,17 @@ function beginIntro(withAudio) {
   hlog("intro", "running (" + introSt.info.audio + ")");
   cancelAnimationFrame(introSt.raf); introSt.raf = requestAnimationFrame(introFrame);
 }
+// A click, Esc, Space or other key: when the browser held back sound, the
+// first one starts the intro (with sound) and the next one skips; while it
+// plays (or loads) it skips straight to the title and stops the intro audio.
 function introGesture(why) {
   if (introSt.phase !== "off" && introSt.phase !== "done") hlog("intro", "gesture " + (why || "") + " in phase " + introSt.phase);
-  if (introSt.phase === "wait") { unlockAudio(); introLoad(); introSt.info.click_at_ms = Math.round(performance.now() - T0); return; }
-  if (introSt.phase === "loading") { finishIntro("skipped while loading"); return; }
-  if (introSt.phase === "run") finishIntro("skipped");
+  if (introSt.phase === "wait" || (introSt.phase === "ready" && audio && audio.state !== "running")) {
+    unlockAudio(); introSt.info.click_needed = true; introLoad(); introSt.info.click_at_ms = Math.round(performance.now() - T0); introSt.info.start_gesture = why || ""; return;
+  }
+  if (introSt.phase === "ready") { introSt.skipHow = why || ""; introSt.phase = "loading"; finishIntro("skipped before start"); return; }
+  if (introSt.phase === "loading") { introSt.skipHow = why || ""; finishIntro("skipped while loading"); return; }
+  if (introSt.phase === "run") { introSt.skipHow = why || ""; finishIntro("skipped"); }
 }
 function introSoundChanged() {   // the Sound switch during the splash: sound off silences it, the picture goes on
   if (introSt.phase === "wait" && !soundOn) { introSt.info.audio = "off: Sound is off"; beginIntro(false); return; }
@@ -2370,16 +2395,22 @@ function finishIntro(why) {
   document.getElementById("wrap").inert = false;
   setTimeout(freeIntro, 1500);
   introSt.info.ended = why; introSt.info.ended_at_ms = at; introSt.info.skipped = !natural;
+  const hadAudio = !!(introSt.src && audio);
+  if (!natural) {
+    introSt.info.skip = { how: introSt.skipHow || "", at_ms: at, phase: introSt.phase, page_ms: Math.round(performance.now() - T0), audio_stopped: hadAudio };
+    hlog("intro", "skip by " + (introSt.skipHow || "?") + " at " + at + " ms in phase " + introSt.phase + (hadAudio ? "; intro audio stopped" : ""));
+  }
+  introSt.skipHow = "";
   introSt.phase = "ending"; introSt.endPerf = performance.now(); introMsg("");
-  if (introSt.src && audio) {   // a skip fades the intro over 0.8 s; a natural end has faded already
-    if (!natural) { const now = audio.currentTime; try { introSt.fade.gain.cancelScheduledValues(now); introSt.fade.gain.setValueAtTime(introSt.fade.gain.value, now); introSt.fade.gain.linearRampToValueAtTime(0, now + 0.8); introSt.src.stop(now + 0.9); } catch (e) { /* ended */ } }
+  if (introSt.src && audio) {   // a skip stops the intro music at once (a 0.12 s fade, no click); a natural end has faded already
+    if (!natural) { const now = audio.currentTime; try { introSt.fade.gain.cancelScheduledValues(now); introSt.fade.gain.setValueAtTime(introSt.fade.gain.value, now); introSt.fade.gain.linearRampToValueAtTime(0, now + 0.12); introSt.src.stop(now + 0.15); } catch (e) { /* ended */ } }
     introSt.src.onended = null;
   }
   if (!natural && musicSt.menu && musicSt.menu.at > audio.currentTime) stopMenu(0.05);   // a crossfade queued for later starts again now
   introSt.src = null; introSt.withAudio = false;
   const el = introEl();
   if (natural) { el.hidden = true; introSt.phase = "done"; }
-  else { el.style.transition = "opacity .7s ease"; el.style.opacity = 0; setTimeout(() => { el.hidden = true; el.style.transition = ""; introSt.phase = "done"; musicSync(); }, 750); }
+  else { el.style.transition = "opacity .2s ease"; el.style.opacity = 0; setTimeout(() => { el.hidden = true; el.style.transition = ""; introSt.phase = "done"; musicSync(); }, 220); }
   hlog("intro", "finished: " + why + " at " + at + " ms");
   musicSync();
 }
@@ -3522,7 +3553,7 @@ function decodePcx(d) { const raw = decodePcxRaw(d); return rawToCanvas(raw, def
 // key colour (what fills the inside edge of the cells), then an optional
 // guide colour (a footprint shape that sits in nearly every cell, also in
 // the empty ones). Key, guide, separator and magenta entries are see-through.
-function analyzeSheet(raw) {
+function analyzeSheet(raw, opts) {
   const { w, h, idx } = raw, total = w * h;
   const count = new Uint32Array(256);
   for (let i = 0; i < total; i++) count[idx[i]]++;
@@ -3605,10 +3636,46 @@ function analyzeSheet(raw) {
     }
     if (guide >= 0) clear.add(guide);
   }
-  // Each cell's drawn box (non-clear pixels) and fill.
+  // Template (sprite sheets): the picture every cell starts from (e.g. a
+  // footprint diamond in two colours). Where at least 60% of the cells of
+  // the common cell size hold the same index at the same spot, that pixel
+  // is template; a cell's pixel equal to the template there is see-through.
+  // Kept only when some cell is (nearly) all template, i.e. an empty cell.
+  let tmpl = null;
+  if (opts && opts.template && cells.length >= 4) {
+    const sizes = new Map();
+    for (const b of cells) { const k = b.w + "x" + b.h; sizes.set(k, (sizes.get(k) || 0) + 1); }
+    const [tk] = [...sizes.entries()].sort((a, b) => b[1] - a[1])[0];
+    const [tw, th] = tk.split("x").map(Number), same = cells.filter((b) => b.w === tw && b.h === th);
+    if (same.length >= 4) {
+      const ti = new Uint8Array(tw * th), tm = new Uint8Array(tw * th), hc = new Uint16Array(256);
+      let tn = 0;
+      for (let o = 0; o < tw * th; o++) {
+        hc.fill(0);
+        const ox = o % tw, oy = (o - ox) / tw;
+        let best = -1;
+        for (const b of same) { const c = idx[(b.y + oy) * w + b.x + ox]; hc[c]++; if (best < 0 || hc[c] > hc[best]) best = c; }
+        if (!clear.has(best) && hc[best] >= same.length * 0.6) { ti[o] = best; tm[o] = 1; tn++; }
+      }
+      const cand = { w: tw, h: th, idx: ti, mask: tm, pixels: tn };
+      const emptyOne = tn >= tw * th * 0.02 && same.some((b) => {
+        let other = 0;
+        for (let o = 0; o < tw * th; o++) { const ox = o % tw, oy = (o - ox) / tw, c = idx[(b.y + oy) * w + b.x + ox]; if (!clear.has(c) && !(tm[o] && ti[o] === c)) other++; }
+        return other < tw * th * 0.02;
+      });
+      if (emptyOne) {
+        tmpl = cand;
+        const cols = new Map();
+        for (let o = 0; o < tw * th; o++) if (tm[o]) cols.set(ti[o], (cols.get(ti[o]) || 0) + 1);
+        tmpl.colours = [...cols.entries()].sort((a, b) => b[1] - a[1]).map(([c, n]) => ({ index: c, rgb: hexOf(raw, c), share: Math.round((n / (tw * th)) * 100) / 100 }));
+      }
+    }
+  }
+  const seeThrough = (b, x, y, c) => clear.has(c) || (tmpl && b.w === tmpl.w && b.h === tmpl.h && (() => { const o = (y - b.y) * tmpl.w + (x - b.x); return tmpl.mask[o] === 1 && tmpl.idx[o] === c; })());
+  // Each cell's drawn box (pixels that are neither clear nor template) and fill.
   for (const b of cells) {
     let n = 0, x0 = b.x + b.w, y0 = b.y + b.h, x1 = -1, y1 = -1;
-    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (!clear.has(idx[y * w + x])) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (!seeThrough(b, x, y, idx[y * w + x])) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
     b.fill = n / (b.w * b.h);
     b.box = n ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : null;
   }
@@ -3619,9 +3686,10 @@ function analyzeSheet(raw) {
     guide: guide >= 0 ? { index: guide, rgb: hexOf(raw, guide) } : null,
     magenta: magenta.map((c) => ({ index: c, rgb: hexOf(raw, c) })),
     transparent: [...clear].sort((a, b) => a - b),
+    template: tmpl ? { cell: tmpl.w + "x" + tmpl.h, pixels: tmpl.pixels, colours: tmpl.colours.slice(0, 6) } : null,
     grid: cells.length ? { rows: hl.length - 1, cols: vl.length - 1, cells: cells.length, filled: cells.filter((b) => b.fill >= 0.03).length } : null
   };
-  return { raw, cells, clear, sep, key, guide, info };
+  return { raw, cells, clear, sep, key, guide, info, tmpl, seeThrough };
 }
 // Fallback when a sheet has no grid: blocks of non-clear pixels.
 function componentCells(sheet, minW, minH) {
@@ -3648,10 +3716,18 @@ function componentCells(sheet, minW, minH) {
 // One sprite from one cell: cropped to its drawn box, with the record F9 shows.
 function cellSprite(sheet, file, cell, role) {
   const box = cell.box || cell;
-  const image = rawToCanvas(sheet.raw, sheet.clear, box);
+  let image;
+  if (sheet.tmpl && sheet.seeThrough && cell.r >= 0) {
+    const { raw } = sheet, img = new ImageData(Math.max(1, box.w), Math.max(1, box.h)), px = img.data;
+    for (let y = 0; y < box.h; y++) for (let x = 0; x < box.w; x++) {
+      const sx = box.x + x, sy = box.y + y, c = raw.idx[sy * raw.w + sx], o = (y * box.w + x) * 4;
+      px[o] = raw.pal[c * 3]; px[o + 1] = raw.pal[c * 3 + 1]; px[o + 2] = raw.pal[c * 3 + 2]; px[o + 3] = sheet.seeThrough(cell, sx, sy, c) ? 0 : 255;
+    }
+    image = document.createElement("canvas"); image.width = img.width; image.height = img.height; image.getContext("2d").putImageData(img, 0, 0);
+  } else image = rawToCanvas(sheet.raw, sheet.clear, box);
   const rec = { role, sheet: file, cell: { row: cell.r, col: cell.c, x: cell.x, y: cell.y, w: cell.w, h: cell.h }, rect: { x: box.x, y: box.y, w: box.w, h: box.h },
     fill: Math.round((cell.fill || 0) * 1000) / 1000, palette: sheet.info.palette, transparent: sheet.info.transparent,
-    key: sheet.info.key.rgb, guide: sheet.info.guide ? sheet.info.guide.rgb : null };
+    key: sheet.info.key.rgb, guide: sheet.info.guide ? sheet.info.guide.rgb : null, template: !!(sheet.tmpl && cell.r >= 0) };
   return { image, rec };
 }
 async function loadAtlas() {
@@ -3775,19 +3851,80 @@ function drawnCell(g, kind, v) {
   if (kind.endsWith("_r")) { g.strokeStyle = "rgba(0,0,0,0.25)"; for (let i = 0; i < 3; i++) { g.beginPath(); g.arc(10 + i * 17, 40, 8, Math.PI, 0); g.stroke(); } }
   if (kind.startsWith("fungus")) { g.strokeStyle = "rgba(255,200,240,0.35)"; for (let i = 0; i < 6; i++) { g.beginPath(); g.moveTo(rnd() * CELL, rnd() * CELL); g.quadraticCurveTo(rnd() * CELL, rnd() * CELL, rnd() * CELL, rnd() * CELL); g.stroke(); } }
 }
+// The sheet's sea cells are nearly flat colour: our own ripples and darker
+// patches (fixed per variant) so open water reads as water, not as paint.
+function waterDetail(g, v, base) {
+  let s = (v * 2654435761 + base.length * 977) | 0;
+  const rnd = () => { s = (Math.imul(s, 1103515245) + 12345) | 0; return ((s >>> 16) & 0x7fff) / 32768; };
+  for (let i = 0; i < 9; i++) {
+    const x = rnd() * CELL, y = rnd() * CELL, r = 5 + rnd() * 9;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    const dark = rnd() < 0.55;
+    gr.addColorStop(0, dark ? "rgba(0,18,34,0.22)" : "rgba(150,210,225,0.12)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    g.fillStyle = gr; g.fillRect(x - r, y - r, 2 * r, 2 * r);
+  }
+  for (let i = 0; i < 34; i++) {
+    const x = rnd() * CELL, y = rnd() * CELL, l = 2 + Math.floor(rnd() * 4);
+    g.fillStyle = rnd() < 0.6 ? "rgba(200,240,250,0.20)" : "rgba(0,10,24,0.25)";
+    g.fillRect(Math.floor(x), Math.floor(y), l, 1);
+  }
+}
 // A diamond image (2:1) per terrain kind and variant, from one square cell.
 const diamondCache = new Map();
+function diamondLook(i) {
+  const d = mapData;
+  return { base: d.level[i] < 0 ? ["trench", "ocean", "shelf"][d.level[i] + 3] : ["arid", "moist", "rainy"][d.rain[i]], rock: d.level[i] < 0 ? 0 : d.rock[i], fungus: (d.feat[i] & F_FUNGUS) !== 0, v: d.vari[i], dunes: d.level[i] >= 0 && (d.lm[i] & 64) !== 0 };
+}
+function diamondKey(i) {
+  const d = mapData, lt = diamondLook(i);
+  return artMode === "zip" && atlas ? "s:" + lt.base + ":" + lt.rock + ":" + lt.fungus + ":" + lt.dunes + ":" + lt.v : "d:" + d.kind[i] + ":" + (d.vari[i] % 4);
+}
+// Terrain family for edge blending: neighbours of another family get a
+// soft fringe of this tile's texture across the shared edge.
+function blendFamily(i) {
+  const d = mapData;
+  if (d.feat[i] & F_FUNGUS) return d.level[i] < 0 ? "fs" : "fl";
+  if (d.level[i] < 0) return "w" + d.level[i];
+  return "l" + d.rain[i] + (d.rock[i] === 2 ? "r" : "") + ((d.lm[i] & 64) ? "d" : "");
+}
+// The fringe: tile i's texture laid on a neighbour's diamond, fading from
+// the shared edge (half strength) to nothing about 40% of the way in.
+const fringeCache = new Map();
+const FRINGE_DIRS = [[1, -1], [1, 1], [-1, 1], [-1, -1]];   // NE, SE, SW, NW of the neighbour
+function fringe(i, dir, w, h) {
+  const key = diamondKey(i) + "|" + dir + "|" + w;
+  let cv = fringeCache.get(key);
+  if (cv) return cv;
+  if (fringeCache.size > 4000) fringeCache.clear();
+  const [ex, ey] = FRINGE_DIRS[dir];
+  cv = document.createElement("canvas"); cv.width = Math.ceil(w); cv.height = Math.ceil(h);
+  const g = cv.getContext("2d");
+  g.drawImage(diamond(i), 0, 0, w, h);
+  const L = Math.hypot(w, h), nx = (ex * h) / L, ny = (ey * w) / L;
+  const mx = w / 2 + (ex * w) / 4, my = h / 2 + (ey * h) / 4, depth = 0.42 * (w * h) / (2 * L);
+  const gr = g.createLinearGradient(mx, my, mx - nx * depth, my - ny * depth);
+  gr.addColorStop(0, "rgba(0,0,0,0.55)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+  g.globalCompositeOperation = "destination-in"; g.fillStyle = gr; g.fillRect(0, 0, cv.width, cv.height);
+  g.globalCompositeOperation = "source-over";
+  fringeCache.set(key, cv);
+  return cv;
+}
+let blendInfo = { on: false, edges: 0 };
 function diamond(i) {
   const d = mapData, kind = d.kind[i], v = d.vari[i];
   const lt = { base: d.level[i] < 0 ? ["trench", "ocean", "shelf"][d.level[i] + 3] : ["arid", "moist", "rainy"][d.rain[i]], rock: d.level[i] < 0 ? 0 : d.rock[i], fungus: (d.feat[i] & F_FUNGUS) !== 0, v, dunes: d.level[i] >= 0 && (d.lm[i] & 64) !== 0 };
-  const key = artMode === "zip" && atlas ? "s:" + lt.base + ":" + lt.rock + ":" + lt.fungus + ":" + lt.dunes + ":" + v : "d:" + kind + ":" + (v % 4);
+  const key = diamondKey(i);
   let cv = diamondCache.get(key);
   if (cv) return cv;
   cv = document.createElement("canvas"); cv.width = 2 * CELL; cv.height = CELL;
   const g = cv.getContext("2d");
   g.beginPath(); g.moveTo(CELL, 0); g.lineTo(2 * CELL, CELL / 2); g.lineTo(CELL, CELL); g.lineTo(0, CELL / 2); g.closePath(); g.clip();
   g.setTransform(1, 0.5, -1, 0.5, CELL, 0);   // square (0..56)^2 onto the diamond
-  if (artMode === "zip" && atlas) { for (const [sx, sy, sw, sh] of zipLayers(lt)) g.drawImage(atlas, sx, sy, sw, sh, 0, 0, CELL, CELL); }
+  if (artMode === "zip" && atlas) {
+    g.imageSmoothingEnabled = false;   // crisp texels, as the sheet draws them
+    for (const [sx, sy, sw, sh] of zipLayers(lt)) g.drawImage(atlas, sx, sy, sw, sh, 0, 0, CELL, CELL);
+    if (lt.base === "shelf" || lt.base === "ocean" || lt.base === "trench") waterDetail(g, v, lt.base);
+  }
   else drawnCell(g, kind, v % 4);
   if (lt.base === "trench") { g.fillStyle = "rgba(0,0,30,0.35)"; g.fillRect(0, 0, CELL, CELL); }
   diamondCache.set(key, cv);
@@ -3952,31 +4089,46 @@ function findZipNamed(name, pack) {
 function findZipPcx(name) { return findZipNamed(name, artPack); }
 function listZipNamed(name) { return (!zipIndex || !name) ? [] : zipIndex.filter((e) => zipNameMatches(e, name)); }
 // Units and flags from the zip's own sheets. Cells come from the sheet grid
-// (separator colour); empty template cells (only key or guide colour) are
-// skipped. Unit kind 0 (settler pod) takes the first drawn cell, kind 1
-// (scout) the next; flags go in reading order. Each pick is logged in F9
-// with its sheet, cell rectangle, palette and see-through indices.
-async function loadSheet(e) {
+// (separator colour); empty template cells (only key, guide or template
+// pixels) are skipped. The unit sheet is laid out by chassis rows with one
+// picture per row (a group of figures, vehicles, ships ...), not one per
+// unit type, so the settler pod and the scout use our own drawings in both
+// modes; the sheet's rows are logged in F9 with previews. Flags go in
+// reading order and are tinted to the faction colour.
+async function loadSheet(e, opts) {
   const raw = decodePcxRaw(await readEntry(await sourceFor(e), e));
-  return analyzeSheet(raw);
+  return analyzeSheet(raw, opts);
+}
+// Small previews of drawn cells for F9 (your own sheet, only in your report):
+// the first drawn cell of each row, template and key removed.
+function cellPreview(image, maxW) {
+  const k = Math.min(1, maxW / Math.max(1, image.width)), c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(image.width * k)); c.height = Math.max(1, Math.round(image.height * k));
+  c.getContext("2d").drawImage(image, 0, 0, c.width, c.height);
+  try { return c.toDataURL("image/png"); } catch (e) { return null; }
 }
 async function loadSpriteArt() {
-  spriteArt = { units: null, flags: null, bases: {}, note: "not loaded", picks: [], sheets: {} };
+  spriteArt = { units: null, flags: null, bases: {}, note: "not loaded", picks: [], sheets: {}, rows: [] };
+  ownSpriteCache.clear(); flagTintCache.clear();
   if (curMode() !== "ac" || !zipIndex) { spriteArt.note = "clean mode (drawn sprites)"; return; }
   const notes = [];
   const u = findZipPcx("units.pcx");
   if (u) {
     try {
-      const sheet = await loadSheet(u);
+      const sheet = await loadSheet(u, { template: true });
       spriteArt.sheets[u.key] = sheet.info;
       let cells = sheet.cells.filter((b) => b.fill >= 0.03 && b.box && b.box.w >= 8 && b.box.h >= 8);
       let how = "grid";
       if (!sheet.cells.length) { cells = componentCells(sheet, 16, 16); how = "blocks (no grid)"; }
-      const picks = cells.slice(0, 2).map((b, k) => cellSprite(sheet, u.key, b, k === 0 ? "unit settler pod" : "unit scout"));
-      spriteArt.units = { file: u.key, w: sheet.raw.w, h: sheet.raw.h, how, images: picks.map((p) => p.image), recs: picks.map((p) => p.rec) };
-      spriteArt.picks.push(...picks.map((p) => p.rec));
-      notes.push(u.key + " " + sheet.info.size + ", " + how + (sheet.info.grid ? " " + sheet.info.grid.rows + "x" + sheet.info.grid.cols + ", " + sheet.info.grid.filled + " drawn cells" : ", " + cells.length + " blocks") + ", key " + sheet.info.key.rgb + (sheet.info.guide ? ", guide " + sheet.info.guide.rgb : ""));
-      if (!picks.length) notes.push("units: no drawn cell found, drawn fallback used");
+      // One record (and preview) per row: the row's first drawn cell.
+      const rows = [], seenRow = new Set();
+      for (const b of cells) { if (b.r < 0 || seenRow.has(b.r)) continue; seenRow.add(b.r); rows.push(b); }
+      const rowPicks = rows.slice(0, 12).map((b) => cellSprite(sheet, u.key, b, "row " + b.r + " first drawn cell"));
+      spriteArt.units = { file: u.key, w: sheet.raw.w, h: sheet.raw.h, how, images: [], recs: rowPicks.map((p) => p.rec), used_for: "none: settler pod and scout use our own drawings" };
+      spriteArt.rows = rowPicks.map((p) => Object.assign({}, p.rec, { drawn_in_row: cells.filter((b) => b.r === p.rec.cell.row).length, preview: cellPreview(p.image, 50) }));
+      spriteArt.picks.push({ role: "unit settler pod", sheet: "own drawing", why: "the unit sheet has one picture per chassis row, none for the settler pod" },
+                          { role: "unit scout", sheet: "own drawing", why: "the unit sheet has one picture per chassis row, none for the scout" });
+      notes.push(u.key + " " + sheet.info.size + ", " + how + (sheet.info.grid ? " " + sheet.info.grid.rows + "x" + sheet.info.grid.cols + ", " + sheet.info.grid.filled + " drawn cells" : ", " + cells.length + " blocks") + ", key " + sheet.info.key.rgb + (sheet.info.guide ? ", guide " + sheet.info.guide.rgb : "") + (sheet.info.template ? ", template " + sheet.info.template.colours.map((c) => c.rgb).join("/") : "") + "; pod and scout: own drawings");
     } catch (err) { notes.push("units.pcx unreadable: " + err); }
   } else notes.push("units.pcx not in zip (drawn fallback used)");
   const f = findZipPcx("flags.pcx");
@@ -3995,7 +4147,8 @@ async function loadSpriteArt() {
   } else notes.push("flags.pcx not in zip");
   spriteArt.note = notes.join("; ");
   hlog("art", "sprites " + spriteArt.note);
-  for (const r of spriteArt.picks) hlog("art", "pick " + r.role + ": " + r.sheet + " cell r" + r.cell.row + " c" + r.cell.col + " " + r.cell.x + "," + r.cell.y + " " + r.cell.w + "x" + r.cell.h + " -> rect " + r.rect.x + "," + r.rect.y + " " + r.rect.w + "x" + r.rect.h + ", transparent " + r.transparent.join("/"));
+  for (const r of spriteArt.picks) hlog("art", "pick " + r.role + ": " + (r.cell ? r.sheet + " cell r" + r.cell.row + " c" + r.cell.col + " " + r.cell.x + "," + r.cell.y + " " + r.cell.w + "x" + r.cell.h + " -> rect " + r.rect.x + "," + r.rect.y + " " + r.rect.w + "x" + r.rect.h + ", transparent " + r.transparent.join("/") : r.sheet + " (" + r.why + ")"));
+  for (const r of spriteArt.rows || []) hlog("art", "unit sheet " + r.role + ": r" + r.cell.row + " c" + r.cell.col + " rect " + r.rect.x + "," + r.rect.y + " " + r.rect.w + "x" + r.rect.h + ", " + r.drawn_in_row + " drawn in the row");
 }
 function baseBoxes(img) {
   const cells = [];
@@ -4047,15 +4200,66 @@ async function loadBaseArt(kindId) {
   } catch (err) { hlog("art", "base " + e.key + ": " + err); }
   return spriteArt.bases[kindId];
 }
-function flagImage(kindId) {
+// The zip's flag, tinted to the faction colour: reddish cloth pixels take
+// the colour at their own brightness; pole and outline stay.
+const flagTintCache = new Map();
+function flagImage(kindId, col) {
   const f = spriteArt.flags;
   if (!f || !f.images.length) return null;
-  return f.images[Math.max(0, kindId) % f.images.length];
+  const src = f.images[0], key = (col || "") + "|" + src.width;
+  if (!col) return src;
+  let cv = flagTintCache.get(key);
+  if (cv) return cv;
+  cv = document.createElement("canvas"); cv.width = src.width; cv.height = src.height;
+  const g = cv.getContext("2d"); g.drawImage(src, 0, 0);
+  const im = g.getImageData(0, 0, cv.width, cv.height), d = im.data;
+  const [cr, cg, cb] = [1, 3, 5].map((k) => parseInt(col.slice(k, k + 2), 16));
+  for (let o = 0; o < d.length; o += 4) {
+    if (!d[o + 3]) continue;
+    const r = d[o], gg = d[o + 1], b = d[o + 2];
+    if (r > gg + 40 && r > b + 40) { const l = Math.min(1.25, (r + gg + b) / 3 / 70 + 0.25); d[o] = Math.min(255, cr * l); d[o + 1] = Math.min(255, cg * l); d[o + 2] = Math.min(255, cb * l); }
+  }
+  g.putImageData(im, 0, 0);
+  flagTintCache.set(key, cv);
+  return cv;
 }
-function unitImage(kind) {
-  const u = spriteArt.units;
-  if (!u || !u.images.length) return null;
-  return u.images[Math.min(kind, u.images.length - 1)];
+// Our own unit drawings (both modes): a settler pod (a capsule on treads
+// with a glass dome) and a scout (a figure with a rifle), in the faction
+// colour, drawn once at 64x64 and scaled.
+const ownSpriteCache = new Map();
+function unitImage(kind, col) {
+  const key = kind + "|" + (col || "#8aa");
+  let cv = ownSpriteCache.get(key);
+  if (cv) return cv;
+  cv = document.createElement("canvas"); cv.width = 64; cv.height = 64;
+  const g = cv.getContext("2d"), c = col || "#8aa";
+  g.fillStyle = "rgba(0,0,0,0.35)"; g.beginPath(); g.ellipse(32, 56, 22, 6, 0, 0, 7); g.fill();
+  if (kind === 0) {
+    g.fillStyle = "#23272a"; g.beginPath(); g.ellipse(32, 50, 23, 8, 0, 0, 7); g.fill();          // treads
+    g.fillStyle = "#3b4246"; for (let x = 12; x <= 52; x += 6) g.fillRect(x, 48, 3, 5);
+    const body = g.createLinearGradient(0, 24, 0, 50); body.addColorStop(0, "#c3cbcf"); body.addColorStop(0.55, "#808a8f"); body.addColorStop(1, "#4b5357");
+    g.fillStyle = body; g.strokeStyle = "#1c2022"; g.lineWidth = 1.5;
+    g.beginPath(); g.moveTo(10, 44); g.quadraticCurveTo(10, 28, 32, 26); g.quadraticCurveTo(54, 28, 54, 44); g.quadraticCurveTo(32, 52, 10, 44); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = c; g.beginPath(); g.moveTo(12, 41); g.quadraticCurveTo(32, 47, 52, 41); g.lineTo(52, 44); g.quadraticCurveTo(32, 50, 12, 44); g.closePath(); g.fill();   // faction band
+    const dome = g.createRadialGradient(28, 20, 1, 32, 24, 11); dome.addColorStop(0, "#e8fbff"); dome.addColorStop(0.5, "#6fb6c8"); dome.addColorStop(1, "#1e4c5a");
+    g.fillStyle = dome; g.beginPath(); g.ellipse(32, 26, 11, 9, 0, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
+    g.strokeStyle = "#1c2022"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(46, 32); g.lineTo(50, 14); g.stroke();
+    g.fillStyle = "#e06a40"; g.beginPath(); g.arc(50, 14, 1.8, 0, 7); g.fill();
+  } else {
+    g.strokeStyle = "#151816"; g.lineWidth = 1.3;
+    g.fillStyle = "#2c302c"; g.fillRect(26, 38, 5, 16); g.fillRect(33, 38, 5, 16); g.strokeRect(26, 38, 5, 16); g.strokeRect(33, 38, 5, 16);   // legs
+    g.fillStyle = "#1a1c1a"; g.fillRect(25, 52, 6, 3); g.fillRect(33, 52, 7, 3);
+    const torso = g.createLinearGradient(22, 0, 42, 0); torso.addColorStop(0, c); torso.addColorStop(1, "#1d1f1d");
+    g.fillStyle = torso; g.beginPath(); g.moveTo(23, 22); g.lineTo(41, 22); g.lineTo(40, 40); g.lineTo(24, 40); g.closePath(); g.fill(); g.stroke();
+    g.fillStyle = "#3a3f3a"; g.fillRect(22, 30, 20, 3);   // belt
+    g.fillStyle = "#c9b79a"; g.beginPath(); g.arc(32, 16, 5.5, 0, 7); g.fill(); g.stroke();   // face
+    g.fillStyle = "#5d6660"; g.beginPath(); g.arc(32, 14.5, 6.2, Math.PI, 0); g.closePath(); g.fill(); g.stroke();   // helmet
+    g.fillStyle = "#9fe8ff"; g.fillRect(29, 15, 7, 2);   // visor
+    g.strokeStyle = "#202320"; g.lineWidth = 2.4; g.beginPath(); g.moveTo(18, 38); g.lineTo(46, 22); g.stroke();   // rifle
+    g.strokeStyle = c; g.lineWidth = 3; g.beginPath(); g.moveTo(39, 25); g.lineTo(44, 28); g.stroke();   // arm
+  }
+  ownSpriteCache.set(key, cv);
+  return cv;
 }
 
 function paint() {
@@ -4082,6 +4286,25 @@ function paint() {
       if (d.feat[i] & (F_MONOLITH | F_BN | F_BM | F_BE)) marks.push([i, cx, cy, fog]);
     }
   }
+  // Blended edges: where two terrain families meet, each side gets a soft
+  // fringe of the other's texture (fully seen tiles only).
+  let edges = 0;
+  for (let y = y0; y <= y1; y++) {
+    for (let x = x0 + ((x0 + y) & 1); x <= x1; x += 2) {
+      const j = ada_index(x, y);
+      if (j < 0) continue;
+      const fj = fogAt(j);
+      if (fj !== 2) continue;   // dimmed (seen before) tiles keep hard edges
+      const fam = blendFamily(j), cx = (x * w) / 2 - camX, cy = (y * h) / 2 - camY - tileLift(j, h);
+      for (let k = 0; k < 4; k++) {
+        const [ex, ey] = FRINGE_DIRS[k], i = ada_index(x + ex, y + ey);
+        if (i < 0 || fogAt(i) !== fj || blendFamily(i) === fam) continue;
+        g.drawImage(fringe(i, k, w + 1, h + 1), cx - w / 2 - 0.5, cy - h / 2 - 0.5);
+        edges++;
+      }
+    }
+  }
+  blendInfo = { on: true, edges };
   // Rivers: our own line from each river tile to the neighbour it flows
   // into, chosen as the generator does (lowest neighbour, first in N, S,
   // E, W, NE, NW, SE, SW order); half a line into the sea.
@@ -4141,11 +4364,14 @@ function paint() {
 const TRI = [[0, 1, -1 / 3], [1, 2, -1], [2, 3, 1 / 3], [3, 0, 1]];   // corners, facing the sun
 function relief(g, d, i, cx, cy, w, h) {
   const e = d.elev[i], P = [[cx, cy - h / 2], [cx + w / 2, cy], [cx, cy + h / 2], [cx - w / 2, cy]];
-  if (e < 0) { g.fillStyle = "rgba(0,8,28," + Math.min(0.6, (-e / 3000) * 0.6).toFixed(3) + ")"; diamondPath(g, cx, cy, w, h); g.fill(); }
-  else if (e > 900) { g.fillStyle = "rgba(255,250,235," + Math.min(0.2, (e / 3500) * 0.2).toFixed(3) + ")"; diamondPath(g, cx, cy, w, h); g.fill(); }
+  // Zip textures carry their own detail: a lighter touch keeps their colour
+  // (no pale wash on high ground, half-strength facets).
+  const soft = artMode === "zip" && atlas ? 0.5 : 1;
+  if (e < 0) { g.fillStyle = "rgba(0,8,28," + Math.min(0.6, (-e / 3000) * 0.6 * (soft < 1 ? 0.7 : 1)).toFixed(3) + ")"; diamondPath(g, cx, cy, w, h); g.fill(); }
+  else if (e > 900 && soft === 1) { g.fillStyle = "rgba(255,250,235," + Math.min(0.2, (e / 3500) * 0.2).toFixed(3) + ")"; diamondPath(g, cx, cy, w, h); g.fill(); }
   // The slope of the whole tile (from its corners) sets the light; the
   // four triangles add a little of their own for texture.
-  const k = e < 0 ? 0.25 : 1, C = d.corner;
+  const k = (e < 0 ? 0.25 : 1) * soft, C = d.corner;
   const tilt = (((C[1][i] - C[3][i]) * 0.5 + (C[2][i] - C[0][i])) * k) / 900;
   const tv = Math.max(-0.5, Math.min(0.5, tilt));
   if (Math.abs(tv) >= 0.02) { g.fillStyle = tv > 0 ? "rgba(255,246,215," + (tv * 0.55).toFixed(3) + ")" : "rgba(0,0,0," + (-tv * 0.7).toFixed(3) + ")"; diamondPath(g, cx, cy, w, h); g.fill(); }
@@ -4262,7 +4488,7 @@ async function loadMapFile(key) {
 }
 async function enterMap(st, playSeed) {
   await loadAtlas();
-  artMode = atlas ? "zip" : "drawn"; diamondCache.clear();
+  artMode = atlas ? "zip" : "drawn"; diamondCache.clear(); fringeCache.clear();
   document.getElementById("mapCard").hidden = false;
   mapReady = true;
   mapSettings = { ocean: st.ocean, erosion: st.erosion, life: st.life, clouds: st.clouds };
@@ -4417,9 +4643,18 @@ async function loadConsoleArt() {
     const raw = decodePcxRaw(await readEntry(await sourceFor(barEntry), barEntry));
     const ck = consoleKey(raw), img = rawToCanvas(raw, ck.clear);
     const pick = { key: barEntry.key, w: img.width, h: img.height, cv: img, pack: artPackOf(barEntry.key) };
+    // How much of each console file below the top rail is opaque (does it
+    // carry a body, or only frames?), for F9.
+    const look = (r, clear) => { let n = 0, op = 0; for (let y = Math.min(r.h - 1, 60); y < r.h; y++) for (let x = 0; x < r.w; x++) { n++; if (!clear.has(r.idx[y * r.w + x])) op++; } return Math.round((op / Math.max(1, n)) * 1000) / 1000; };
+    const fileLooks = [{ key: barEntry.key, w: raw.w, h: raw.h, opaque_below_rail: look(raw, ck.clear), used: "bar" }];
+    for (const e of [c1, c2]) {
+      if (!e || e === barEntry) continue;
+      try { const r2 = decodePcxRaw(await readEntry(await sourceFor(e), e)); fileLooks.push({ key: e.key, w: r2.w, h: r2.h, opaque_below_rail: look(r2, consoleKey(r2).clear), used: "no" }); } catch (err) { fileLooks.push({ key: e.key, error: String(err) }); }
+    }
     // Never draw interface.pcx (or any sprite sheet) as the console background.
     const ifaceInfo = iface ? { key: iface.key, w: 0, h: 0, note: "not drawn whole; no pieces cut" } : null;
-    consoleArt = { files: all.map((e) => ({ key: e.key, pack: artPackOf(e.key) })), bar: pick, interface: ifaceInfo, rects: [], art_pack: artPack || "root", keyInfo: ck.info, pieces: [] };
+    consoleArt = { files: all.map((e) => ({ key: e.key, pack: artPackOf(e.key) })), bar: pick, interface: ifaceInfo, rects: [], art_pack: artPack || "root", keyInfo: ck.info, pieces: [], fileLooks };
+    hlog("ui", "console files " + fileLooks.map((f) => f.key + " " + f.w + "x" + f.h + " opaque below the rail " + f.opaque_below_rail + " (" + f.used + ")").join("; "));
     hlog("ui", "console key " + ck.info.why + ", transparent " + ck.info.transparent.join("/"));
     hlog("ui", "console bar " + pick.key + " " + pick.w + "x" + pick.h + " (pack " + pick.pack + "); interface not drawn whole");
     if (skipped.length) hlog("ui", "art pack " + artPack + " skipped " + skipped.map((e) => e.key).join(", ").slice(0, 280));
@@ -4428,20 +4663,30 @@ async function loadConsoleArt() {
     paintConsoleArt();
   } catch (err) { hlog("ui", "console art failed: " + err); }
 }
-// Frame rectangles on a 1024x257 console2 bar, from the reference layout.
-const CON_FRAMES = {
-  menuGameBtn: [10, 8, 118, 28], commsBtn: [886, 8, 128, 28],
-  conUnit: [8, 62, 128, 188], conTile: [140, 62, 118, 118],
-  conStats: [262, 70, 460, 100], conMI: [728, 74, 26, 96],
-  conStack: [140, 188, 616, 62], conTurnWrap: [780, 62, 236, 188]
+// Console layout on the 1024x257 bar (native pixels). The bar is cut into
+// three pieces: left (MENU, unit and tile boxes) at the window's left edge,
+// right (COMMS, end turn) at the right edge, centre (status) in the middle.
+// Each box is [x0, piece0, x1, piece1, y0, y1]: an edge follows the piece
+// it names, so on a wide window the status box, the unit strip and the
+// M/I column stretch across the gaps and nothing floats in empty metal.
+// Panel rectangles are the insides of the panels; we paint them (dark
+// scanlines in a double green frame) and the metal body around them, then
+// the zip's bar on top.
+const CON_CUT_L = 260, CON_CUT_R = 778;
+const CON_BOXES = {
+  menuGameBtn: [10, "left", 128, "left", 8, 36], commsBtn: [886, "right", 1014, "right", 8, 36],
+  conUnit: [13, "left", 133, "left", 63, 244], conTile: [145, "left", 238, "left", 63, 186],
+  conStats: [271, "left", 494, "centre", 73, 164], conMI: [726, "right", 752, "right", 73, 164],
+  conStack: [144, "left", 761, "right", 195, 244], conTurnWrap: [772, "right", 1005, "right", 64, 246]
 };
-const CON_LAYOUT_IDS = Object.keys(CON_FRAMES);
-// The bar is cut into three pieces at these x positions (native 1024 px):
-// left (MENU, unit and tile boxes), centre (status, stack) and right
-// (COMMS, end turn). Left goes to the window's left edge, right to the
-// right edge, the centre in the middle; the gaps repeat a thin slice of
-// the frame next to each cut.
-const CON_CUT_L = 260, CON_CUT_R = 778, CON_FILL = 4;
+const CON_PANELS = [
+  ["unit", 13, "left", 133, "left", 63, 244, "scan"], ["tile", 145, "left", 238, "left", 63, 186, "scan"],
+  ["status", 271, "left", 494, "centre", 73, 164, "scan"], ["status 2", 500, "centre", 723, "right", 73, 164, "scan"],
+  ["M/I", 727, "right", 752, "right", 73, 164, "scan"], ["unit strip", 144, "left", 761, "right", 195, 244, "scan"],
+  ["turn", 772, "right", 1005, "right", 64, 205, "black"], ["turn info", 787, "right", 900, "right", 215, 246, "scan"],
+  ["emblem", 903, "right", 952, "right", 215, 246, "dark"], ["globe", 956, "right", 1005, "right", 215, 246, "dark"]
+];
+const CON_LAYOUT_IDS = Object.keys(CON_BOXES);
 function clearZipLayout() {
   for (const id of CON_LAYOUT_IDS) {
     const el = document.getElementById(id);
@@ -4449,20 +4694,16 @@ function clearZipLayout() {
     el.style.position = el.style.left = el.style.top = el.style.width = el.style.height = el.style.margin = el.style.maxWidth = "";
   }
 }
-// Which pieces an element belongs to: x from the bar's left edge.
-function conPiece(x) { return x < CON_CUT_L ? "left" : x >= CON_CUT_R ? "right" : "centre"; }
+const conX = (x, piece, s, offs) => offs[piece] + x * s;
 function layoutZipConsole(s, offs) {
-  for (const [id, box] of Object.entries(CON_FRAMES)) {
+  for (const [id, [x0, p0, x1, p1, y0, y1]] of Object.entries(CON_BOXES)) {
     const el = document.getElementById(id);
     if (!el) continue;
-    const [x, y, w, h] = box, off = offs[conPiece(x)];
+    const L = conX(x0, p0, s, offs), R = conX(x1, p1, s, offs);
     el.style.position = "absolute";
-    el.style.left = Math.round(off + x * s) + "px";
-    el.style.top = Math.round(y * s) + "px";
-    el.style.width = Math.round(w * s) + "px";
-    el.style.height = Math.round(h * s) + "px";
-    el.style.margin = "0";
-    el.style.maxWidth = "none";
+    el.style.left = Math.round(L) + "px"; el.style.top = Math.round(y0 * s) + "px";
+    el.style.width = Math.max(1, Math.round(R - L)) + "px"; el.style.height = Math.max(1, Math.round((y1 - y0) * s)) + "px";
+    el.style.margin = "0"; el.style.maxWidth = "none";
   }
 }
 // See-through colour of the bar: the top-left pixel's index when it is
@@ -4478,23 +4719,62 @@ function consoleKey(raw) {
   } else if (clear.has(c)) why = "top-corner colour " + hexOf(raw, c) + " is index 255 / magenta";
   return { clear, info: { transparent: [...clear].sort((a, b) => a - b), corner: hexOf(raw, c), why, palette: "own palette, hash " + palHash(raw) } };
 }
-// A thin slice that repeats without visible seams: near the cut, the
-// window of CON_FILL columns whose columns differ least from each other
-// (and from the next column, the seam when tiled).
-function seamSlice(bar, cut) {
+// Gap fill: one column of the bar's top rail, stretched across the gap (no
+// repeat, so no ribs or seams). The column is picked near the cut: it must
+// hold a single opaque run (the rail only, nothing below it) and differ
+// least from its neighbours. Only that run is copied.
+function seamSlice(bar, cut, side) {
   bar._slices = bar._slices || {};
   if (bar._slices[cut] !== undefined) return bar._slices[cut];
   const src = bar.cv, w = src.width, h = src.height, d = src.getContext("2d").getImageData(0, 0, w, h).data;
+  const runs = (x) => { const out = []; let y = 0; while (y < h) { while (y < h && !d[(y * w + x) * 4 + 3]) y++; if (y >= h) break; const y0 = y; while (y < h && d[(y * w + x) * 4 + 3]) y++; out.push([y0, y]); } return out; };
   const colDiff = (a, b) => { let s = 0; for (let y = 0; y < h; y++) { const o = (y * w + a) * 4, q = (y * w + b) * 4; s += Math.abs(d[o] - d[q]) + Math.abs(d[o + 1] - d[q + 1]) + Math.abs(d[o + 2] - d[q + 2]) + Math.abs(d[o + 3] - d[q + 3]); } return s; };
-  let best = Math.max(0, Math.min(w - CON_FILL - 1, cut)), bestCost = Infinity;
-  for (let x = Math.max(0, cut - 48); x <= Math.min(w - CON_FILL - 1, cut + 48); x++) {
-    let c = 0;
-    for (let k = 0; k < CON_FILL; k++) c += colDiff(x + k, x + k + 1);
-    c += colDiff(x, x + CON_FILL - 1);
+  let best = Math.max(1, Math.min(w - 2, cut)), bestCost = Infinity;
+  // the left gap continues the left piece's rail, the right gap the right
+  // piece's: the step to the raised centre stays where the bar has it
+  const lo = side < 0 ? cut - 48 : cut, hi = side < 0 ? cut - 1 : cut + 48;
+  for (let x = Math.max(1, lo); x <= Math.min(w - 2, hi); x++) {
+    const r = runs(x);
+    if (!r.length) continue;
+    const c = (r.length === 1 && r[0][0] < h * 0.4 ? 0 : 1e9) + colDiff(x - 1, x) + colDiff(x, x + 1) + Math.abs(x - cut) * 4;
     if (c < bestCost) { bestCost = c; best = x; }
   }
-  bar._slices[cut] = best;
-  return best;
+  const r = runs(best)[0] || [0, h];
+  bar._slices[cut] = { x: best, y0: r[0], y1: r[1] };
+  return bar._slices[cut];
+}
+// Our metal for the console body: a fixed mottled pattern in the bar's
+// own grey-green and rust tones (sampled from the bar, else defaults).
+let conMetal = null;
+function metalPattern(g, bar) {
+  if (!conMetal) {
+    const c = document.createElement("canvas"); c.width = 96; c.height = 96;
+    const x = c.getContext("2d"), im = x.createImageData(96, 96), d = im.data;
+    let st = 20261203 >>> 0;
+    const rnd = () => { st = (Math.imul(st, 1664525) + 1013904223) >>> 0; return st / 4294967296; };
+    const tones = [[42, 49, 48], [56, 64, 64], [72, 88, 88], [80, 104, 104], [100, 124, 124], [120, 98, 74], [67, 54, 44], [73, 108, 61]];
+    const blot = new Float32Array(96 * 96);
+    for (let k = 0; k < 70; k++) { const cx = rnd() * 96, cy = rnd() * 96, r = 3 + rnd() * 10, v = rnd() - 0.5; for (let y = -12; y <= 12; y++) for (let xx = -12; xx <= 12; xx++) { const dd = Math.hypot(xx, y); if (dd > r) continue; const px = ((Math.floor(cx + xx) % 96) + 96) % 96, py = ((Math.floor(cy + y) % 96) + 96) % 96; blot[py * 96 + px] += v * (1 - dd / r); } }
+    for (let i = 0; i < 96 * 96; i++) {
+      const n = blot[i] + (rnd() - 0.5) * 0.9, t = Math.max(0, Math.min(tones.length - 1, Math.round(2.6 + n * 3.2 + (rnd() < 0.06 ? 3 : 0))));
+      const [r, gg, b] = tones[t]; d[i * 4] = r; d[i * 4 + 1] = gg; d[i * 4 + 2] = b; d[i * 4 + 3] = 255;
+    }
+    x.putImageData(im, 0, 0);
+    conMetal = c;
+  }
+  return g.createPattern(conMetal, "repeat");
+}
+function paintPanel(g, x0, y0, x1, y1, kind) {
+  const W = x1 - x0, H = y1 - y0;
+  if (W <= 0 || H <= 0) return;
+  // frame, outside in: light bevel, dark, green, dark, dark green
+  const ring = [["#7e674e", 1], ["#0c0c10", 2], ["#314e2c", 1], ["#0c0c10", 2], ["#233b22", 1]];
+  let o = 7;
+  for (const [c, t] of ring) { g.fillStyle = c; g.fillRect(x0 - o, y0 - o, W + 2 * o, H + 2 * o); o -= t; }
+  if (kind === "scan") {
+    g.fillStyle = "#000"; g.fillRect(x0, y0, W, H);
+    g.fillStyle = "#0d1724"; for (let y = y0; y < y1; y += 2) g.fillRect(x0, y, W, 1);
+  } else { g.fillStyle = kind === "dark" ? "#05080c" : "#000"; g.fillRect(x0, y0, W, H); }
 }
 function paintConsoleArt() {
   const cv = document.getElementById("conArt"), bar = consoleArt && consoleArt.bar;
@@ -4504,41 +4784,77 @@ function paintConsoleArt() {
   const W = Math.max(1, (con.parentElement && con.parentElement.clientWidth) || con.clientWidth || sw);
   const s = W < sw ? W / sw : 1;   // never upscale; shrink only in a narrow window
   const cssH = Math.max(1, Math.round(sh * s));
-  const fx = sw / 1024, cutL = Math.round(CON_CUT_L * fx), cutR = Math.round(CON_CUT_R * fx), fill = CON_FILL;
+  const sig = W + "x" + cssH + "@" + (window.devicePixelRatio || 1);
+  if (consoleArt._sig === sig && cv.width === Math.round(W * (window.devicePixelRatio || 1))) return;   // unchanged size: keep the painted bar
+  consoleArt._sig = sig;
+  const fx = sw / 1024, cutL = Math.round(CON_CUT_L * fx), cutR = Math.round(CON_CUT_R * fx);
   con.style.setProperty("--con-w", W + "px");
   con.style.setProperty("--con-h", cssH + "px");
-  const dpr = window.devicePixelRatio || 1;
-  cv.width = Math.round(W * dpr); cv.height = Math.round(cssH * dpr);
-  cv.style.width = W + "px"; cv.style.height = cssH + "px";
-  const g = cv.getContext("2d");
-  g.setTransform(dpr, 0, 0, dpr, 0, 0);
-  g.imageSmoothingEnabled = false;
-  g.clearRect(0, 0, W, cssH);
   const spare = Math.max(0, W - sw * s);
   const offs = { left: 0, centre: spare / 2, right: spare };
+  // 1. the zip's bar: three pieces and the stretched rail in the gaps
+  const bars = document.createElement("canvas"); bars.width = W; bars.height = cssH;
+  const b = bars.getContext("2d"); b.imageSmoothingEnabled = false;
   const pieces = [
     { piece: "left", sx: 0, sw: cutL, dx: 0 },
     { piece: "centre", sx: cutL, sw: cutR - cutL, dx: offs.centre + cutL * s },
     { piece: "right", sx: cutR, sw: sw - cutR, dx: offs.right + cutR * s }
   ];
-  for (const p of pieces) g.drawImage(src, p.sx, 0, p.sw, sh, p.dx, 0, p.sw * s, cssH);
+  for (const p of pieces) b.drawImage(src, p.sx, 0, p.sw, sh, p.dx, 0, p.sw * s, cssH);
   const fills = [];
   if (spare > 0) {
-    // left gap: from the end of the left piece to the start of the centre
-    const gaps = [{ from: cutL * s, to: offs.centre + cutL * s, sx: seamSlice(bar, cutL), name: "left gap" },
-                  { from: offs.centre + cutR * s, to: offs.right + cutR * s, sx: seamSlice(bar, cutR), name: "right gap" }];
+    const gaps = [{ from: cutL * s, to: offs.centre + cutL * s, sl: seamSlice(bar, cutL, -1), name: "left gap" },
+                  { from: offs.centre + cutR * s, to: offs.right + cutR * s, sl: seamSlice(bar, cutR, 1), name: "right gap" }];
     for (const gp of gaps) {
-      for (let x = gp.from; x < gp.to; x += fill * s) g.drawImage(src, gp.sx, 0, fill, sh, x, 0, Math.min(fill * s, gp.to - x), cssH);
-      fills.push({ piece: gp.name, slice_x: gp.sx, slice_w: fill, dest_x: Math.round(gp.from), dest_w: Math.round(gp.to - gp.from) });
+      const { x, y0, y1 } = gp.sl;
+      b.drawImage(src, x, y0, 1, y1 - y0, gp.from, y0 * s, gp.to - gp.from, (y1 - y0) * s);
+      fills.push({ piece: gp.name, slice_x: x, slice_w: 1, rows: [y0, y1], stretched: true, dest_x: Math.round(gp.from), dest_w: Math.round(gp.to - gp.from) });
     }
   }
+  // 2. our metal body below the bar's top edge, 3. our panels, 4. the bar
+  const top = new Int16Array(W).fill(cssH);
+  const ad = b.getImageData(0, 0, W, cssH).data;
+  for (let x = 0; x < W; x++) for (let y = 0; y < cssH; y++) if (ad[(y * W + x) * 4 + 3]) { top[x] = y; break; }
+  const comp = document.createElement("canvas"); comp.width = W; comp.height = cssH;
+  const g2 = comp.getContext("2d");
+  // A bar that is a frame overlay (mostly see-through below its rail) gets
+  // our metal body under it. Our panels go on top of the bar in both cases,
+  // so their frames replace the bar's thin outlines and line up across the
+  // stretched gaps without stray lines.
+  const own = consoleArt.fileLooks && consoleArt.fileLooks[0] ? consoleArt.fileLooks[0].opaque_below_rail : 0;
+  const overlay = own < 0.5;
+  let bodyCols = 0;
+  if (overlay) {
+    g2.fillStyle = metalPattern(g2, bar);
+    for (let x = 0; x < W; x++) if (top[x] < cssH) { g2.fillRect(x, top[x] + 1, 1, cssH - top[x] - 1); bodyCols++; }
+  }
+  g2.drawImage(bars, 0, 0);
+  const panels = [];
+  for (const [name, x0, p0, x1, p1, y0, y1, kind] of CON_PANELS) {
+    const L = Math.round(conX(x0, p0, s, offs)), R = Math.round(conX(x1, p1, s, offs)), T = Math.round(y0 * s), B = Math.round(y1 * s);
+    paintPanel(g2, L, T, R, B, kind);
+    panels.push({ panel: name, x: L, y: T, w: R - L, h: B - T, inside: kind });
+  }
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(W * dpr); cv.height = Math.round(cssH * dpr);
+  cv.style.width = W + "px"; cv.style.height = cssH + "px";
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, W, cssH); g.drawImage(comp, 0, 0);
   consoleArt.sides = spare > 0 ? "three pieces" : "one piece";
   consoleArt.pieces = pieces.map((p) => ({ piece: p.piece, file: bar.key, src_x: p.sx, src_w: p.sw, dest_x: Math.round(p.dx), dest_w: Math.round(p.sw * s) })).concat(fills);
+  consoleArt.panels = panels;
+  consoleArt.body = overlay ? { painted: "own metal pattern below the bar's top edge; panels on top", columns: bodyCols, bar_opaque_below_rail: own }
+    : { painted: "the bar's own body", columns: 0, bar_opaque_below_rail: own };
   const dest = "console " + W + "x" + cssH + " scale " + Math.round(s * 1000) / 1000 + " " + consoleArt.sides;
   consoleArt.rects = [{ file: bar.key, x: 0, y: 0, w: sw, h: sh, dest }];
   if (consoleArt.interface) consoleArt.rects.push({ file: consoleArt.interface.key, x: 0, y: 0, w: 0, h: 0, dest: "not drawn" });
   layoutZipConsole(s, offs);
-  if (consoleArt._paint !== dest) { consoleArt._paint = dest; hlog("ui", "console paint " + bar.key + " native " + sw + "x" + sh + " -> " + dest + "; pieces " + consoleArt.pieces.map((p) => p.piece + "@" + p.dest_x + "+" + p.dest_w).join(", ")); }
+  if (consoleArt._paint !== dest) {
+    consoleArt._paint = dest;
+    hlog("ui", "console paint " + bar.key + " native " + sw + "x" + sh + " -> " + dest + "; pieces " + consoleArt.pieces.map((p) => p.piece + "@" + p.dest_x + "+" + p.dest_w + (p.stretched ? " (column " + p.slice_x + ", rows " + p.rows.join("-") + ", stretched)" : "")).join(", "));
+    hlog("ui", "console panels " + panels.map((p) => p.panel + " " + p.x + "," + p.y + " " + p.w + "x" + p.h).join("; ") + "; body metal on " + bodyCols + " columns");
+  }
 }
 // How much of the map the console covers at the bottom (zip mode: the
 // console lies over the map so its see-through top shows the map).
@@ -4616,20 +4932,24 @@ function refreshConsole() {
   const flagCv = document.getElementById("unitFlag");
   if (!u) ut.textContent = t("unit_none");
   else {
-    const kind = factionKind(u.faction);
+    const kind = factionKind(u.faction), col = playColor(u.faction, kind);
     if (zipUI) {
-      ut.textContent = kindName(u.kind) + "\n" + t("attack") + "\n" + t("morale_green") + "\nIndependent\n" + t("moves_left", { a: u.moves }) + "\n" + t("no_orders");
+      // name and (attack-defence-moves) centred, then the status lines
+      const mk = (cls, txt) => { const d = document.createElement("div"); d.className = cls; d.textContent = txt; return d; };
+      ut.replaceChildren(mk("uName", kindName(u.kind)), mk("uAdm", "(" + unitAdm(u) + ")"),
+        mk("uStat", t("morale_green") + "\n" + t("unit_indep") + "\n" + t("moves_left", { a: u.moves }) + "\n" + t("no_orders")));
     } else {
       ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind === 0 ? "\n" + t("found_hint") : "");
     }
-    const spr = unitImage(u.kind);
+    const spr = unitImage(u.kind, col);
     const em = document.getElementById("unitEmblem");
-    if (spr) { em.width = spr.width; em.height = spr.height; em.getContext("2d").clearRect(0, 0, em.width, em.height); em.getContext("2d").drawImage(spr, 0, 0); }
-    else drawEmblem(em, u.faction, kind);
+    em.width = 56; em.height = 56;
+    const eg = em.getContext("2d"); eg.clearRect(0, 0, 56, 56); eg.drawImage(spr, 0, 0, 56, 56);
     if (flagCv) {
-      const fl = flagImage(kind);
+      const fl = flagImage(kind, col);
       const fg = flagCv.getContext("2d"); fg.clearRect(0, 0, flagCv.width, flagCv.height);
       if (fl) fg.drawImage(fl, 0, 0, flagCv.width, flagCv.height);
+      else { fg.fillStyle = "#2a2a2a"; fg.fillRect(2, 2, 3, 28); fg.fillStyle = col; fg.fillRect(5, 3, 16, 14); }
     }
   }
   if (!u && ada.ac_landed()) {
@@ -4642,34 +4962,77 @@ function refreshConsole() {
     if (ix >= 0) ti = ix;
   }
   const seen = fogAt(ti) !== 0;
-  document.getElementById("tileBox").textContent = !seen ? t("tile_none") : (zipUI ? tileLabelZip(ti) : tileLabel(ti));
+  const xy = document.getElementById("tileXY");
+  if (zipUI && seen && ti >= 0 && mapData) {
+    document.getElementById("tileBox").textContent = tileLabelZip(ti, false);
+    if (xy) xy.textContent = "(" + mapData.x[ti] + " , " + mapData.y[ti] + ")";
+  } else {
+    document.getElementById("tileBox").textContent = !seen ? t("tile_none") : (zipUI ? tileLabelZip(ti) : tileLabel(ti));
+    if (xy) xy.textContent = "";
+  }
   const pic = document.getElementById("tilePic");
   if (pic && zipUI && seen && ti >= 0 && mapData) {
     const g = pic.getContext("2d"); g.clearRect(0, 0, pic.width, pic.height);
     g.drawImage(diamond(ti), 0, 0, pic.width, pic.height);
   } else if (pic) pic.getContext("2d").clearRect(0, 0, pic.width, pic.height);
+  // Units on the tile: a count badge, then each unit with its flag, picture
+  // and (attack-defence-moves); the selected one framed.
   const stack = document.getElementById("conStack");
   if (stack) {
     stack.innerHTML = "";
     if (zipUI && ti >= 0 && mapData && fogAt(ti) === 2) {
-      for (const uu of unitsAt(mapData.x[ti], mapData.y[ti])) {
-        const c = document.createElement("canvas"); c.width = 28; c.height = 28;
-        const spr = unitImage(uu.kind);
-        if (spr) c.getContext("2d").drawImage(spr, 0, 0, 28, 28);
-        else { const g = c.getContext("2d"); g.fillStyle = playColor(uu.faction, factionKind(uu.faction)); g.fillRect(4, 4, 20, 20); }
-        stack.appendChild(c);
+      const here = unitsAt(mapData.x[ti], mapData.y[ti]);
+      if (here.length) { const n = document.createElement("div"); n.className = "stkCount"; n.textContent = String(here.length); stack.appendChild(n); }
+      for (const uu of here) {
+        const kd = factionKind(uu.faction), col = playColor(uu.faction, kd);
+        const box = document.createElement("div"); box.className = "stk" + (uu.id === selUnit ? " sel" : ""); box.dataset.unit = String(uu.id);
+        const c = document.createElement("canvas"); c.width = 80; c.height = 60;
+        const g = c.getContext("2d"), fl = flagImage(kd, col);
+        if (fl) g.drawImage(fl, 2, 6, 20, 27); else { g.fillStyle = col; g.fillRect(4, 8, 16, 14); }
+        g.drawImage(unitImage(uu.kind, col), 22, 2, 56, 56);
+        const lab = document.createElement("div"); lab.textContent = unitAdm(uu);
+        box.append(c, lab); stack.appendChild(box);
       }
     }
   }
+  if (zipUI) { drawConEmblem(document.getElementById("facEmblem"), slot); drawGlobeIcon(document.getElementById("globeIcon")); }
   if (zipUI && consoleArt && consoleArt.bar) paintConsoleArt();
 }
-function tileLabelZip(i) {
+document.getElementById("conStack").addEventListener("click", (e) => {
+  const b = e.target.closest && e.target.closest(".stk");
+  if (!b) return;
+  const id = +b.dataset.unit, u = unitById(id);
+  if (u && u.faction === ada.ac_player_slot()) { selUnit = id; hlog("ui", "select unit " + id + " (unit strip)"); refreshConsole(); drawMap(); }
+});
+// Attack-defence-moves: the settler pod carries no weapon.
+function unitAdm(u) { return (u.kind === 0 ? 0 : 1) + "-1-" + Math.max(1, u.max || 1); }
+// Right panel emblems (our own drawings): the faction mark on light blue,
+// and a wire globe.
+function drawConEmblem(c, slot) {
+  if (!c || !ada || !ada.ac_landed()) return;
+  const g = c.getContext("2d"), w = c.width, h = c.height, kind = factionKind(slot), col = playColor(slot, kind);
+  const bg = g.createLinearGradient(0, 0, 0, h); bg.addColorStop(0, "#9fb4e8"); bg.addColorStop(1, "#4f68b8");
+  g.fillStyle = bg; g.fillRect(0, 0, w, h);
+  g.fillStyle = "#0d1430"; g.beginPath(); g.arc(w / 2, h / 2, h * 0.42, 0, 7); g.fill();
+  g.fillStyle = col; g.beginPath(); g.moveTo(w / 2, h * 0.16); g.lineTo(w / 2 + h * 0.3, h / 2); g.lineTo(w / 2, h * 0.84); g.lineTo(w / 2 - h * 0.3, h / 2); g.closePath(); g.fill();
+  g.strokeStyle = "#e8f0ff"; g.lineWidth = 1; g.stroke();
+}
+function drawGlobeIcon(c) {
+  if (!c) return;
+  const g = c.getContext("2d"), w = c.width, h = c.height, r = h * 0.42, cx = w / 2, cy = h / 2;
+  g.fillStyle = "#1b2a78"; g.fillRect(0, 0, w, h);
+  g.strokeStyle = "#7f9cf0"; g.lineWidth = 1;
+  g.beginPath(); g.arc(cx, cy, r, 0, 7); g.stroke();
+  for (const k of [-0.6, 0, 0.6]) { g.beginPath(); g.ellipse(cx, cy, Math.abs(k) * r + 0.5, r, 0, 0, 7); g.stroke(); }
+  for (const k of [-0.5, 0, 0.5]) { const yy = cy + k * r, rx = Math.sqrt(1 - k * k) * r; g.beginPath(); g.moveTo(cx - rx, yy); g.lineTo(cx + rx, yy); g.stroke(); }
+}
+function tileLabelZip(i, withXY) {
   if (i < 0 || !mapData) return t("tile_none");
   const d = mapData, rock = t(["flat", "rolling", "rocky"][d.rock[i] ] || "flat"), rain = t(["arid", "moist", "rainy"][d.rain[i]] || "moist");
   const bits = [t("elev_m", { a: d.elev[i] })];
   if (d.level[i] >= 0) bits.push(t("rock_rain", { a: rock, b: rain }));
   else bits.push(t("lv" + d.level[i]));
-  bits.push("(" + d.x[i] + ", " + d.y[i] + ")");
+  if (withXY !== false) bits.push("(" + d.x[i] + ", " + d.y[i] + ")");
   return bits.join("\n");
 }
 
@@ -4698,34 +5061,31 @@ function drawPieces(g, w, h, vw, vh) {
     const ui = ada_index(u.x, u.y), fog = fogAt(ui);
     if (u.faction !== player && fog < 2) continue;
     const kindId = factionKind(u.faction), col = playColor(u.faction, kindId);
-    const spr = unitImage(u.kind), fl = flagImage(kindId);
+    const spr = unitImage(u.kind, col), fl = flagImage(kindId, col);
     for (const k of [-1, 0, 1]) {
       const sx = (u.x * w) / 2 - camX + k * worldW(), sy = (u.y * h) / 2 - camY - (ui >= 0 ? tileLift(ui, h) : 0);
       if (sx < -60 || sx > vw + 60 || sy < -60 || sy > vh + 60) continue;
-      const uw = Math.max(28, w * 0.62), uh = Math.max(32, h * 1.15);
-      if (spr) { const sc = Math.min(uw / spr.width, uh / spr.height), dw = spr.width * sc, dh = spr.height * sc; g.drawImage(spr, sx - dw / 2, sy + h * 0.25 - dh, dw, dh); }
+      // Sizes as in the original view: the unit about a third of the tile
+      // wide, standing on the tile centre; a small flag on its left with
+      // the unit's number badge in the faction colour.
+      const uh = Math.max(20, h * 0.95), uw = uh, foot = sy + h * 0.18;
+      g.imageSmoothingEnabled = true;
+      g.drawImage(spr, sx - uw / 2 + w * 0.04, foot - uh, uw, uh);
+      const fw = Math.max(7, w * 0.11), fh = Math.max(10, h * 0.34), fx = sx - uw * 0.42 - fw * 0.2, fy = foot - uh * 0.95;
+      if (fl) g.drawImage(fl, fx, fy, fw, fh);
       else {
-        g.fillStyle = col; g.strokeStyle = "#111"; g.lineWidth = 1.4;
-        if (u.kind === 0) {
-          g.beginPath(); g.ellipse(sx, sy, Math.max(8, w * 0.22), Math.max(12, h * 0.5), 0, 0, 7); g.fill(); g.stroke();
-          g.fillStyle = "#f4f0e4"; g.beginPath(); g.ellipse(sx, sy - h * 0.1, Math.max(3, w * 0.1), Math.max(5, h * 0.18), 0, 0, 7); g.fill();
-        } else {
-          g.beginPath(); g.arc(sx, sy + h * 0.1, Math.max(7, w * 0.18), 0, 7); g.fill(); g.stroke();
-          g.beginPath(); g.arc(sx, sy - h * 0.16, Math.max(5, w * 0.13), 0, 7); g.fill(); g.stroke();
-        }
+        g.fillStyle = "#2a2a2a"; g.fillRect(fx, fy, 2, fh);
+        g.fillStyle = col; g.fillRect(fx + 2, fy, fw - 2, fh * 0.55);
       }
-      if (fl) g.drawImage(fl, sx + uw * 0.28, sy - uh * 0.7, Math.max(10, w * 0.22), Math.max(14, h * 0.45));
-      else {
-        g.fillStyle = col; g.fillRect(sx + uw * 0.28, sy - uh * 0.55, 3, Math.max(12, h * 0.4));
-        g.fillRect(sx + uw * 0.28 + 3, sy - uh * 0.55, Math.max(8, w * 0.16), Math.max(6, h * 0.18));
-      }
-      g.fillStyle = "#fff"; g.font = "700 " + Math.max(10, fs - 1) + "px system-ui"; g.textAlign = "center"; g.textBaseline = "top";
-      g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.85)";
-      g.strokeText(String(u.id), sx - uw * 0.4, sy - uh * 0.7); g.fillText(String(u.id), sx - uw * 0.4, sy - uh * 0.7);
+      const bs = Math.max(9, Math.round(w * 0.1)), bx = fx - bs - 1, by = fy;
+      g.fillStyle = col; g.fillRect(bx, by, bs, bs); g.strokeStyle = "#000"; g.lineWidth = 1; g.strokeRect(bx + 0.5, by + 0.5, bs - 1, bs - 1);
+      g.fillStyle = "#000"; g.font = "700 " + Math.max(8, bs - 2) + "px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+      g.fillText(String(u.id), bx + bs / 2, by + bs / 2 + 0.5);
       if (u.id === selUnit) {
         const line1 = playName(u.faction, kindId), line2 = "(" + kindName(u.kind) + ")";
-        g.font = "700 " + fs + "px system-ui, sans-serif"; g.fillStyle = "#ffe56a";
-        const ly = sy + Math.max(10, uh * 0.28);
+        g.font = "700 " + fs + "px system-ui, sans-serif"; g.fillStyle = "#ffe56a"; g.textBaseline = "top";
+        g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.85)";
+        const ly = foot + 2;
         g.strokeText(line1, sx, ly); g.fillText(line1, sx, ly);
         g.strokeText(line2, sx, ly + fs); g.fillText(line2, sx, ly + fs);
       }
@@ -4847,8 +5207,10 @@ function artReport() {
   return {
     mode: curMode(), art_pack: artPack || "root",
     texture: atlasSheet ? { file: atlasSheet.file, sheet: atlasSheet.sheet.info, picks: texPicks } : { note: atlasNote },
-    sheets: spriteArt.sheets || {}, sprites: spriteArt.picks || [], bases,
-    console: consoleArt ? { bar: consoleArt.bar ? consoleArt.bar.key : null, key: consoleArt.keyInfo || null, pieces: consoleArt.pieces || [], rects: consoleArt.rects || [] } : null
+    sheets: spriteArt.sheets || {}, sprites: spriteArt.picks || [], unit_sheet_rows: spriteArt.rows || [], bases,
+    map: { blend: blendInfo, zoom: ZOOMS[zoomIx], tile_px: tileW(), crisp_texels: artMode === "zip", water_detail: artMode === "zip" ? "own ripples on the sea cells" : "drawn tiles" },
+    console: consoleArt ? { bar: consoleArt.bar ? consoleArt.bar.key : null, key: consoleArt.keyInfo || null, pieces: consoleArt.pieces || [], rects: consoleArt.rects || [],
+      panels: consoleArt.panels || [], body: consoleArt.body || null, files: consoleArt.fileLooks || [] } : null
   };
 }
 function downloadReport(exp, reason) {

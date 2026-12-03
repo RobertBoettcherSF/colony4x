@@ -64,6 +64,19 @@ zip's ambience scripts where possible, at the -20 LUFS target. F9 lists
 every sheet, cell rectangle, palette and see-through index, and every
 ambience step.
 
+v0.22.2: a footprint template in two colours (seen in every cell, also the
+empty ones) is found by position and made see-through. The unit sheet holds
+one picture per chassis row and no cell for the settler pod or the scout, so
+those two use our own drawings; the flag sheet is tinted to the faction
+colour. The console inside is laid out as the reference: unit box, tile box,
+a units-on-tile strip, the Colony Year / Coin / Mood / Study block with M and
+I buttons, End Turn on the right with year, energy and the faction emblem
+under it. Where the bar file is only a frame, our own metal body and dark
+panels are painted under the text. Terrain edges are blended between
+neighbours and zip textures are drawn crisp. A click, Esc or Space during the
+intro skips to the title and stops the intro sound (the first click starts
+it when the browser needs a click for sound); F9 logs the skip.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check

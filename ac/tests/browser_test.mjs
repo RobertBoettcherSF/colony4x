@@ -614,7 +614,23 @@ for (const name of names) {
       await page.waitForTimeout(700);
       if (await page.evaluate(() => ada.ac_intro_done()) < 50) throw new Error("silent splash does not run");
       await page.keyboard.press("Space");
-      await page.waitForFunction(() => introSt.phase === "done", null, { timeout: 5000 });
+      await page.waitForFunction(() => introSt.phase === "done", null, { timeout: 1000 });   // v0.22.2: straight to the title
+      const sk = await page.evaluate(() => acReport("", "skip").custom.audio.intro.skip);
+      if (!sk || !/keydown/.test(sk.how) || !/ /.test(sk.how) || sk.phase !== "run") throw new Error("Space skip not logged in F9 " + JSON.stringify(sk));
+      if (!(await page.isVisible("#menuItems button"))) throw new Error("title not shown after skip");
+      await ctx.close();
+      // 2b. v0.22.2: Esc skips too, at once, and the intro audio stops (Chromium plays it).
+      [ctx, page] = await mk("?mapseed=7919", () => { localStorage.setItem("ac.intro", "on"); localStorage.setItem("ac.sound", "on"); });
+      await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "loading", "run"].includes(introSt.phase), null, { timeout: 15000 });
+      if (await page.evaluate(() => introSt.phase) === "wait") { await page.click("#intro"); }   // the first click starts it (sound), the next one skips
+      await page.waitForFunction(() => introSt.phase === "run", null, { timeout: 20000 });
+      const t0 = Date.now();
+      await page.keyboard.press("Escape");
+      await page.waitForFunction(() => introSt.phase === "done", null, { timeout: 1000 });
+      const esc = await page.evaluate(() => ({ skip: introSt.info.skip, src: !!introSt.src, ended: introSt.info.ended, hidden: document.getElementById("intro").hidden }));
+      if (!esc.skip || !/Escape/.test(esc.skip.how) || esc.src || !esc.hidden || !/^skipped/.test(esc.ended)) throw new Error("Esc skip " + JSON.stringify(esc));
+      if (chromium && !esc.skip.audio_stopped) throw new Error("Esc skip did not stop the intro audio " + JSON.stringify(esc));
+      if (Date.now() - t0 > 1500) throw new Error("Esc skip slow");
       await ctx.close();
       const assertIntroLayout = async (page, label) => {
         // Catch the attractor up on this turn (a slow rAF loop can stall behind the clock in Firefox).
@@ -882,28 +898,56 @@ for (const name of names) {
         if (info.interface_drawn) throw new Error("interface.pcx drawn whole");
       }
       // v0.22.1: sheet grid, key, guide and texture checks on the synthetic sheets.
-      const art = await page.evaluate(() => {
-        const rep = artReport(), u = spriteArt.units, img = u && u.images[0];
-        let keyPx = 0, opaque = 0;
-        if (img) { const d = img.getContext("2d").getImageData(0, 0, img.width, img.height).data; for (let i = 0; i < d.length; i += 4) { if (d[i + 3]) opaque++; if (d[i + 3] && d[i] === 120 && d[i + 1] === 48 && d[i + 2] === 160) keyPx++; } }
+      const art = await page.evaluate(async () => {
+        const rep = artReport(), row0 = rep.unit_sheet_rows && rep.unit_sheet_rows[0];
+        let keyPx = 0, opaque = 0, tmplPx = 0;
+        if (row0 && row0.preview) {
+          const im = new Image(); im.src = row0.preview; await im.decode();
+          const c = document.createElement("canvas"); c.width = im.width; c.height = im.height; const g = c.getContext("2d"); g.drawImage(im, 0, 0);
+          const d = g.getImageData(0, 0, c.width, c.height).data;
+          for (let i = 0; i < d.length; i += 4) { if (d[i + 3] > 200) { opaque++; if (d[i] === 120 && d[i + 1] === 48 && d[i + 2] === 160) keyPx++; if ((d[i] < 8 && d[i + 1] < 8 && d[i + 2] < 8) || (d[i] === 152 && d[i + 1] === 24 && d[i + 2] === 228)) tmplPx++; } }
+        }
+        const panels = (rep.console && rep.console.panels) || [], con2 = document.getElementById("console").getBoundingClientRect();
+        const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { l: Math.round(r.left - con2.left), t: Math.round(r.top - con2.top), r: Math.round(r.right - con2.left), b: Math.round(r.bottom - con2.top) }; };
+        const look = { uName: !!document.querySelector("#unitText .uName"), uAdm: (document.querySelector("#unitText .uAdm") || {}).textContent, xy: document.getElementById("tileXY").textContent,
+          stkCount: (document.querySelector("#conStack .stkCount") || {}).textContent, stk: document.querySelectorAll("#conStack .stk").length, sel: document.querySelectorAll("#conStack .stk.sel").length,
+          turn: box("endTurnBtn"), turnWrap: box("conTurnWrap"), meta: box("conRightMeta"), emblem: box("facEmblem"), m: box("conM"), i: box("conI"), stats: box("conStats"), stack: box("conStack"), unit: box("conUnit"), tile: box("conTile"), W: Math.round(con2.width) };
+        return { rep, row0, keyPx, opaque, tmplPx, panels, look, body: rep.console && rep.console.body, blend: rep.map && rep.map.blend };
+      });
+      const art2 = await page.evaluate(() => {
+        const rep = artReport();
         const ocean = texCell(280, 136, "ocean", 0), oc = atlasSheet.sheet.cells.find((b) => b.x === ocean[0] && b.y === ocean[1]);
         const why = texPicks.ocean && texPicks.ocean.v0 ? texPicks.ocean.v0.why : "";
         const m = document.getElementById("menuGameBtn").getBoundingClientRect(), c = document.getElementById("commsBtn").getBoundingClientRect(), con = document.getElementById("console").getBoundingClientRect();
-        return { units: rep.sheets["units.pcx"], flags: rep.sheets["flags.pcx"], sprites: rep.sprites.slice(0, 2), keyPx, opaque, oceanWater: oc && oc.stats.water, oceanWhy: why,
+        return { units: rep.sheets["units.pcx"], flags: rep.sheets["flags.pcx"], sprites: rep.sprites.slice(0, 2), oceanWater: oc && oc.stats.water, oceanWhy: why,
           menuLeft: Math.round(m.left - con.left), commsRight: Math.round(con.right - c.right), menuTop: Math.round(m.top - con.top), conKey: rep.console && rep.console.key };
       });
-      const us = art.units;
-      if (!us || !us.grid || us.grid.rows !== 3 || us.grid.cols !== 4 || us.key.index !== 7 || !us.guide || us.guide.index !== 3 || us.separator.index !== 5)
+      const us = art2.units;
+      if (!us || !us.grid || us.grid.rows !== 3 || us.grid.cols !== 4 || us.key.index !== 7 || (us.guide ? us.guide.index !== 3 : !us.template) || us.separator.index !== 5)
         throw new Error("units sheet grid/key/guide " + JSON.stringify(us));
-      const pod = art.sprites[0];
-      if (!pod || pod.cell.row !== 0 || pod.cell.col !== 0 || pod.rect.w >= 64 || pod.rect.h >= 48 || !pod.transparent.includes(7) || !pod.transparent.includes(3))
-        throw new Error("pod sprite cell " + JSON.stringify(pod));
-      if (art.keyPx || !art.opaque) throw new Error("pod sprite shows key colour pixels: " + art.keyPx + " (opaque " + art.opaque + ")");
-      if (!art.flags || !art.flags.grid || art.flags.grid.cells !== 14) throw new Error("flags grid " + JSON.stringify(art.flags));
-      if (!art.oceanWater || !/failed/.test(art.oceanWhy)) throw new Error("texture check did not reject the flat mask cell: " + art.oceanWhy);
-      if (art.menuLeft > 30 || art.commsRight > 30 || art.menuTop > 20) throw new Error("MENU/COMMS not at the console edges " + JSON.stringify(art));
-      if (!art.conKey || !art.conKey.transparent) throw new Error("console key not logged");
-      console.log(`${name} zip root-art / native console (1280, 1920, 2400), sheet grid + key + guide, texture check, console edges: ok`);
+      // v0.22.2: the two-colour footprint template is found and removed; the pod and scout are our own drawings.
+      if (!us.template || !us.template.colours.some((c) => c.rgb === "#000000") || !us.template.colours.some((c) => c.rgb === "#9818e4"))
+        throw new Error("units sheet template " + JSON.stringify(us.template));
+      if (!art2.sprites[0] || art2.sprites[0].sheet !== "own drawing" || !art2.sprites[1] || art2.sprites[1].sheet !== "own drawing") throw new Error("pod/scout picks " + JSON.stringify(art2.sprites.slice(0, 2)));
+      const r0 = art.row0;
+      if (!r0 || r0.cell.row !== 0 || r0.cell.col !== 0 || !r0.template || r0.rect.w >= 64 || r0.rect.h >= 40 || !art.rep.unit_sheet_rows[1] || art.rep.unit_sheet_rows[1].cell.row !== 1)
+        throw new Error("unit sheet rows " + JSON.stringify(art.rep.unit_sheet_rows));
+      if (art.keyPx || art.tmplPx || !art.opaque) throw new Error("row preview shows key/template pixels: key " + art.keyPx + ", template " + art.tmplPx + " (opaque " + art.opaque + ")");
+      if (!art2.flags || !art2.flags.grid || art2.flags.grid.cells !== 14) throw new Error("flags grid " + JSON.stringify(art2.flags));
+      if (!art2.oceanWater || !/failed/.test(art2.oceanWhy)) throw new Error("texture check did not reject the flat mask cell: " + art2.oceanWhy);
+      if (art2.menuLeft > 30 || art2.commsRight > 30 || art2.menuTop > 20) throw new Error("MENU/COMMS not at the console edges " + JSON.stringify(art2));
+      if (!art2.conKey || !art2.conKey.transparent) throw new Error("console key not logged");
+      // v0.22.2: console inside — panels painted, boxes filled and placed as in the reference layout.
+      const L = art.look, names = art.panels.map((x) => x.panel);
+      for (const n of ["unit", "tile", "status", "M/I", "unit strip", "turn", "turn info", "emblem", "globe"]) if (!names.includes(n)) throw new Error("console panel missing " + n + " " + JSON.stringify(names));
+      if (!art.body || !(art.body.columns > art.look.W * 0.9)) throw new Error("console body not painted " + JSON.stringify(art.body));
+      if (!L.uName || !/^\(\d-\d-\d\)$/.test(L.uAdm || "") || !/^\(\d+ , \d+\)$/.test(L.xy) || L.stkCount !== String(L.stk) || L.stk < 1 || L.sel !== 1)
+        throw new Error("unit box / tile / strip contents " + JSON.stringify(L));
+      if (!(L.turn.t - L.turnWrap.t < 12) || !(L.turnWrap.b - L.meta.b < 12) || !(L.emblem.l > L.meta.l)) throw new Error("right panel order " + JSON.stringify(L));
+      if (!(L.m.t < L.stats.t + 20) || !(L.i.b > L.stats.b - 20) || !(L.m.l > L.stats.r)) throw new Error("M/I placement " + JSON.stringify(L));
+      if (!(L.stack.t > L.stats.b) || !(L.stack.l < L.tile.r) || !(L.unit.r < L.tile.l)) throw new Error("box layout " + JSON.stringify(L));
+      if (!art.blend || !art.blend.on) throw new Error("edge blending off " + JSON.stringify(art.blend));
+      console.log(`${name} zip root-art / native console (1280, 1920, 2400), sheet grid + key + guide + template, texture check, console edges and panels: ok`);
     } catch (e) { failed++; console.error(`${name} zip root-art / native console: FAIL ${e.message}`); }
     await ctx.close();
   }

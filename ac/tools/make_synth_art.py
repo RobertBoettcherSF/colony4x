@@ -118,13 +118,15 @@ def texture_pcx() -> bytes:
 PURPLE = 7      # key colour of the unit sheet (not index 255, not pure magenta)
 CYAN_LINE = 5   # separator lines between cells
 GUIDE = 3       # black footprint diamond drawn in every cell
+RIM = 4         # light purple rim round the footprint (second template colour)
 
 
 def units_pcx() -> bytes:
     # A 4 x 3 grid of 64x48 cells framed by 1px cyan lines, a purple key
-    # colour inside the cells and a black footprint diamond in every cell
-    # (like a sheet whose empty cells still show the guide). Cell r0 c0 is
-    # the pod, r0 c1 the scout; the rest are empty templates.
+    # colour inside the cells and a two-colour footprint template in every
+    # cell (a black diamond with a light purple rim, also in the empty
+    # cells). Rows stand for chassis kinds with one picture each: r0 c0 a
+    # small group of figures, r1 c0 a vehicle; the rest are empty templates.
     cw, ch, cols, rows = 64, 48, 4, 3
     w, h = cols * (cw + 1) + 1, rows * (ch + 1) + 1
     pix = [PURPLE] * (w * h)
@@ -137,26 +139,29 @@ def units_pcx() -> bytes:
             ox, oy = 1 + c * (cw + 1), 1 + r * (ch + 1)
             for y in range(ch):
                 for x in range(cw):
-                    if abs(x - 32) / 30 + abs(y - 34) / 12 <= 1:
+                    d = abs(x - 32) / 30 + abs(y - 34) / 12
+                    if d <= 1:
                         pix[(oy + y) * w + ox + x] = GUIDE
-    # pod: ochre capsule in r0 c0
+                    elif d <= 1.12:
+                        pix[(oy + y) * w + ox + x] = RIM
+    # r0 c0: three figures standing on the footprint
     ox, oy = 1, 1
+    for fx in (18, 30, 42):
+        rect(pix, w, ox + fx, oy + 10, 6, 6, 90)
+        rect(pix, w, ox + fx - 1, oy + 16, 8, 12, 70)
+        rect(pix, w, ox + fx, oy + 28, 3, 9, 50)
+        rect(pix, w, ox + fx + 4, oy + 28, 3, 9, 50)
+    # r1 c0: an ochre vehicle
+    ox, oy = 1, 1 + (ch + 1)
     for y in range(ch):
         for x in range(cw):
-            cx, cy = x - 32, y - 24
-            if cx * cx / 140 + cy * cy / 280 < 1:
+            cx, cy = x - 32, y - 26
+            if cx * cx / 300 + cy * cy / 90 < 1:
                 pix[(oy + y) * w + ox + x] = 40
-            if cx * cx / 40 + (cy + 6) * (cy + 6) / 70 < 1:
+            if cx * cx / 60 + (cy + 6) * (cy + 6) / 40 < 1:
                 pix[(oy + y) * w + ox + x] = 80
-    # scout: standing figure in r0 c1
-    ox, oy = 1 + (cw + 1), 1
-    rect(pix, w, ox + 28, oy + 6, 8, 8, 90)
-    rect(pix, w, ox + 24, oy + 14, 16, 18, 70)
-    rect(pix, w, ox + 24, oy + 32, 6, 12, 50)
-    rect(pix, w, ox + 34, oy + 32, 6, 12, 50)
-    rect(pix, w, ox + 40, oy + 16, 10, 3, 20)
     pal = pal_rgb({
-        PURPLE: (120, 48, 160), CYAN_LINE: (0, 200, 220), GUIDE: (0, 0, 0),
+        PURPLE: (120, 48, 160), CYAN_LINE: (0, 200, 220), GUIDE: (0, 0, 0), RIM: (152, 24, 228),
         20: (200, 200, 160), 40: (180, 120, 40), 50: (60, 50, 40),
         70: (210, 200, 170), 80: (240, 230, 200), 90: (230, 200, 160),
     })
@@ -189,40 +194,44 @@ def flags_pcx() -> bytes:
 
 
 def console_pcx(w: int = 1024, h: int = 257) -> bytes:
-    # Invented metal HUD, native 1024x257 (or 800x257) layout. Transparent
-    # upper corners so the map shows through, like the original silhouette.
-    # Colours and rivets are made up.
+    # Invented metal HUD, native 1024x257 (or 800x257) layout, drawn as a
+    # frame overlay: a top rail with MENU / COMMS plates and a raised centre,
+    # a divider pipe and thin panel outlines; the body below the rail is
+    # see-through (index 255), so the page paints its own body and panels.
+    # Colours, rivets and shapes are made up.
     pix = fill(w, h, 255)
     sx = w / 1024.0
     def X(x): return int(round(x * sx))
     def box(x, y, rw, rh, c):
         rect(pix, w, X(x), y, max(1, X(x + rw) - X(x)), rh, c, h)
-    # main body from y=60, with a raised centre beam
-    box(0, 60, 1024, h - 60, 24)
-    box(250, 50, 530, 16, 24)
-    # panel frames (olive)
-    box(8, 62, 128, 188, 28)
-    box(12, 66, 120, 180, 18)
-    box(140, 62, 118, 118, 28)
-    box(144, 66, 110, 110, 18)
-    box(262, 62, 500, 118, 28)
-    box(266, 66, 492, 110, 18)
-    box(140, 188, 622, 62, 28)
-    box(144, 192, 614, 54, 18)
-    box(780, 62, 236, 118, 32)
-    box(784, 66, 228, 110, 18)
-    box(780, 188, 236, 62, 32)
-    box(784, 192, 228, 54, 18)
+    def outline(x, y, rw, rh, c):
+        box(x, y, rw, 1, c); box(x, y + rh - 1, rw, 1, c); box(x, y, 1, rh, c); box(x + rw - 1, y, 1, rh, c)
+    # top rail with a lighter top edge and a raised centre beam
+    box(0, 40, 1024, 18, 24)
+    box(0, 40, 1024, 2, 30)
+    box(250, 30, 530, 12, 24)
+    box(250, 30, 530, 2, 30)
+    # divider pipe on the left piece, rail ridges near the centre
+    box(240, 58, 14, 130, 26)
+    box(244, 58, 3, 130, 30)
+    for x in (300, 360, 660, 720):
+        box(x, 22, 40, 8, 26)
+    # thin panel outlines (olive)
+    outline(4, 56, 238, 196, 28)
+    outline(262, 64, 498, 108, 28)
+    outline(764, 56, 256, 196, 28)
     # MENU / COMMS plates
-    box(10, 8, 118, 28, 56)
-    box(14, 12, 110, 20, 58)
-    box(886, 8, 128, 28, 56)
-    box(890, 12, 120, 20, 58)
+    box(10, 8, 118, 30, 56)
+    box(14, 12, 110, 22, 58)
+    box(886, 8, 128, 30, 56)
+    box(890, 12, 120, 22, 58)
     pal = pal_rgb({
         16: (20, 24, 18),
         18: (16, 22, 18),
-        24: (48, 62, 50),
+        24: (62, 70, 64),
+        26: (88, 96, 86),
         28: (70, 88, 62),
+        30: (128, 134, 120),
         32: (62, 58, 42),
         56: (140, 90, 30),
         58: (180, 120, 40),
