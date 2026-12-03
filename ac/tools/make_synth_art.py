@@ -141,43 +141,107 @@ def flags_pcx() -> bytes:
 
 
 def console_pcx(w: int = 1024, h: int = 257) -> bytes:
-    # Invented metal bar: left cap, tiled-looking mid, right cap. Not SMAC art.
-    pix = fill(w, h, 16)
-    # top unused band (dark)
-    rect(pix, w, 0, 0, w, 40, 10)
-    # main bar
-    rect(pix, w, 0, 40, w, h - 40, 24)
-    left, right = 160, 200
-    rect(pix, w, 0, 40, left, h - 40, 32)  # left cap
-    rect(pix, w, w - right, 40, right, h - 40, 40)  # right cap
-    # rivets along the mid
-    for x in range(left + 8, w - right - 8, 16):
-        rect(pix, w, x, 48, 3, 3, 48)
-        rect(pix, w, x, h - 12, 3, 3, 48)
-    # MENU and COMMLINK plates
-    rect(pix, w, 12, 48, 80, 22, 56)
-    rect(pix, w, w - 108, 48, 96, 22, 56)
+    # Invented metal HUD, native 1024x257 (or 800x257) layout. Transparent
+    # upper corners so the map shows through, like the original silhouette.
+    # Not SMAC art; colours and rivets are made up.
+    pix = fill(w, h, 255)
+    sx = w / 1024.0
+    def X(x): return int(round(x * sx))
+    def box(x, y, rw, rh, c):
+        rect(pix, w, X(x), y, max(1, X(x + rw) - X(x)), rh, c, h)
+    # main body from y=60, with a raised centre beam
+    box(0, 60, 1024, h - 60, 24)
+    box(250, 50, 530, 16, 24)
+    # panel frames (olive)
+    box(8, 62, 128, 188, 28)
+    box(12, 66, 120, 180, 18)
+    box(140, 62, 118, 118, 28)
+    box(144, 66, 110, 110, 18)
+    box(262, 62, 500, 118, 28)
+    box(266, 66, 492, 110, 18)
+    box(140, 188, 622, 62, 28)
+    box(144, 192, 614, 54, 18)
+    box(780, 62, 236, 118, 32)
+    box(784, 66, 228, 110, 18)
+    box(780, 188, 236, 62, 32)
+    box(784, 192, 228, 54, 18)
+    # MENU / COMMLINK plates
+    box(10, 8, 118, 28, 56)
+    box(14, 12, 110, 20, 58)
+    box(886, 8, 128, 28, 56)
+    box(890, 12, 120, 20, 58)
     pal = pal_rgb({
-        10: (12, 16, 14),
-        16: (28, 36, 30),
-        24: (48, 58, 46),
-        32: (62, 78, 52),
-        40: (70, 62, 40),
-        48: (110, 120, 90),
-        56: (90, 70, 30),
+        16: (20, 24, 18),
+        18: (16, 22, 18),
+        24: (48, 62, 50),
+        28: (70, 88, 62),
+        32: (62, 58, 42),
+        56: (140, 90, 30),
+        58: (180, 120, 40),
     })
     return pcx(w, h, pix, pal)
 
 
-def interface_pcx() -> bytes:
+def interface_pcx(kind: str = "root") -> bytes:
+    # 750x900 invented widget sheet. The alternative copy is a loud purple
+    # grid so a bug that paints the whole sheet as the console is obvious.
     w, h = 750, 900
+    if kind == "alt":
+        pix = fill(w, h, 20)
+        for y in range(0, h, 60):
+            for x in range(0, w, 60):
+                rect(pix, w, x + 4, y + 4, 52, 52, 40)
+        # a horizontal red band unlike any HUD bar
+        rect(pix, w, 0, 400, w, 80, 60)
+        pal = pal_rgb({20: (60, 0, 90), 40: (140, 20, 180), 60: (200, 20, 20)})
+        return pcx(w, h, pix, pal)
     pix = fill(w, h, 255)
-    # a few invented widgets so the file is a real 750x900 atlas
     rect(pix, w, 10, 10, 80, 22, 40)
     rect(pix, w, 10, 40, 96, 22, 40)
     rect(pix, w, 10, 80, 120, 80, 24)
     pal = pal_rgb({24: (40, 50, 40), 40: (90, 70, 30)})
     return pcx(w, h, pix, pal)
+
+
+def console_pcx_colorblind(w: int = 1024, h: int = 257) -> bytes:
+    # Unmistakable yellow bar so a wrong pack pick shows up in shots and tests.
+    pix = fill(w, h, 2)
+    rect(pix, w, 0, 0, w, h, 2)
+    rect(pix, w, 0, h // 3, w, h // 3, 4)
+    pal = pal_rgb({2: (255, 230, 0), 4: (0, 255, 255)})
+    return pcx(w, h, pix, pal)
+
+
+def units_pcx_colorblind() -> bytes:
+    cell, gap, cols, rows = 48, 1, 8, 2
+    w = cols * (cell + gap) + gap
+    h = rows * (cell + gap) + gap
+    pix = fill(w, h, 255)
+    for r in range(rows):
+        for c in range(cols):
+            ox = gap + c * (cell + gap)
+            oy = gap + r * (cell + gap)
+            rect(pix, w, ox + 4, oy + 4, cell - 8, cell - 8, 2)
+    pal = pal_rgb({2: (255, 0, 160)})
+    return pcx(w, h, pix, pal)
+
+
+def flags_pcx_colorblind() -> bytes:
+    fw, fh, gap, n = 24, 32, 2, 14
+    w = n * (fw + gap) + gap
+    h = fh + 2 * gap
+    pix = fill(w, h, 255)
+    for i in range(n):
+        x = gap + i * (fw + gap)
+        rect(pix, w, x + 2, gap + 2, fw - 4, fh - 4, 2)
+    pal = pal_rgb({2: (255, 255, 0)})
+    return pcx(w, h, pix, pal)
+
+
+def texture_pcx_colorblind() -> bytes:
+    w, h = 1024, 768
+    pix = [2 if (x % 57 and y % 57) else 255 for y in range(h) for x in range(w)]
+    return pcx(w, h, pix, pal_rgb({2: (255, 0, 255)}))
 
 
 def faction_pcx() -> bytes:
@@ -218,12 +282,22 @@ def amb_script() -> bytes:
 
 
 def add_to_zip(z: zipfile.ZipFile, top: str = "Sid Meier's Alpha Centauri/") -> None:
+    # Write the misleading copies FIRST so a first-match lookup would pick
+    # them. Tests assert that the host still uses the root files.
+    z.writestr(top + "Alternative Art/interface.pcx", interface_pcx("alt"))
+    z.writestr(top + "Color Blind Palette/units.pcx", units_pcx_colorblind())
+    z.writestr(top + "Color Blind Palette/flags.pcx", flags_pcx_colorblind())
+    z.writestr(top + "Color Blind Palette/texture.pcx", texture_pcx_colorblind())
+    z.writestr(top + "Color Blind Palette/console.pcx", console_pcx_colorblind(800, 257))
+    z.writestr(top + "Color Blind Palette/console2.pcx", console_pcx_colorblind(1024, 257))
+    z.writestr(top + "Color Blind Palette/interface.pcx", interface_pcx("alt"))
+    z.writestr(top + "Color Blind Palette/firstone.pcx", faction_pcx())
     z.writestr(top + "texture.pcx", texture_pcx())
     z.writestr(top + "Units.pcx", units_pcx())
     z.writestr(top + "flags.pcx", flags_pcx())
     z.writestr(top + "console.pcx", console_pcx(800, 257))
     z.writestr(top + "console2.pcx", console_pcx(1024, 257))
-    z.writestr(top + "interface.pcx", interface_pcx())
+    z.writestr(top + "interface.pcx", interface_pcx("root"))
     z.writestr(top + "firstone.pcx", faction_pcx())
     # mset1 is wav-like (decode and loop). gset1 / aset1 are script headers.
     z.writestr(top + "fx/mset1.amb", wav_tone(110, 24000, 4000))

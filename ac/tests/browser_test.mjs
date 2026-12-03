@@ -834,7 +834,7 @@ for (const name of names) {
           throw new Error("fog not hiding the map " + JSON.stringify(look.fog));
         if (!(look.zoom >= 1.4)) throw new Error("zoom too far out " + look.zoom);
         if (look.toolsDisplay !== "none") throw new Error("map tools still visible at desktop: " + look.toolsDisplay);
-        if (!/Moves /.test(look.unitText || "")) throw new Error("unit box grammar " + look.unitText);
+        if (!/Moves:?\s*\d/.test(look.unitText || "")) throw new Error("unit box grammar " + look.unitText);
         if (withZip && !look.console_art) throw new Error("zip console art not applied " + JSON.stringify(look));
         void h1;
         console.log(`${name} fresh Quick Start (${label}): ok (map, found, turn 2, fog ${look.fog.player}/${look.fog.tiles}, zoom ${look.zoom})`);
@@ -843,6 +843,39 @@ for (const name of names) {
     };
     await runQuick("clean", false);
     await runQuick("zip", true);
+  }
+  { // v0.21.1: root PCX preferred over Color Blind / Alternative Art; console at native height.
+    const ctx = await newCtx(browser, { viewport: { width: 1280, height: 800 } });
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });
+    try {
+      await page.goto(base + "?mapseed=7919");
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7);
+      await page.evaluate(() => { localStorage.removeItem("ac.setup"); localStorage.removeItem("ac.player"); localStorage.removeItem("ac.facnames"); localStorage.removeItem("ac.artpack"); ada.ac_flow_reset(0); ada.ac_flow_reset(1); renderFlow(); });
+      await page.setInputFiles("#zipInput", zipPath);
+      await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 15000 });
+      await pick(page, 1, SCR.PLANETFALL);
+      await page.click("#pfOk"); await inGame(page);
+      if (errs.length) throw new Error("page errors " + errs.join("; "));
+      for (const [w, h] of [[1280, 800], [1920, 1080], [2400, 1191]]) {
+        await page.setViewportSize({ width: w, height: h });
+        const info = await page.evaluate(() => { if (typeof paintConsoleArt === "function") paintConsoleArt(); return acPlay(); });
+        if (info.art_pack !== "root") throw new Error("art pack " + info.art_pack + " at " + w + "x" + h);
+        if (info.console_bar !== "console2.pcx") throw new Error("console bar " + info.console_bar + " at " + w + "x" + h + " " + JSON.stringify(info));
+        if (!info.console_native || info.console_native.h !== 257 || info.console_native.w !== 1024)
+          throw new Error("console native " + JSON.stringify(info.console_native));
+        if (Math.abs((info.console_box && info.console_box.h) - 257) > 1)
+          throw new Error("console css height " + JSON.stringify(info.console_box) + " at " + w + "x" + h);
+        if (!(info.map_box && info.map_box.h > 257 * 1.5))
+          throw new Error("map not filling the window " + JSON.stringify(info.map_box) + " console " + JSON.stringify(info.console_box) + " at " + w + "x" + h);
+        if (/color blind|alternative/i.test(info.sprites || "") || /color blind|alternative/i.test(info.texture || ""))
+          throw new Error("subfolder art used " + info.sprites + " / " + info.texture);
+        if (info.interface_drawn) throw new Error("interface.pcx drawn whole");
+      }
+      console.log(`${name} zip root-art / native console (1280, 1920, 2400): ok`);
+    } catch (e) { failed++; console.error(`${name} zip root-art / native console: FAIL ${e.message}`); }
+    await ctx.close();
   }
   { // file:// open, first Quick Start (defaults), End turn
     const ctx = await newCtx(browser); const page = await ctx.newPage();

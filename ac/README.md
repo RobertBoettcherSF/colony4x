@@ -114,6 +114,17 @@ music and the list of everything the game still needs are in
 
 **v0.19.6:** on Choose Your Factions, changing faction plays a short click (under half a second; in zip mode a short `fx` sound by measured length, otherwise the usual one faded at 0.4 s). When a leader's voice starts, that click fades out, and a new pick stops the previous voice at once. F9 logs the file, its length, and any cut.
 
+**v0.21.1:** zip-mode art lookup prefers the top folder's main PCX files
+(`console2.pcx` / `console.pcx`, `Units.pcx`, `flags.pcx`, `texture.pcx`,
+`interface.pcx`, faction portraits) over `Color Blind Palette` and
+`Alternative Art`. Those folders stay behind an `ac.artpack` setting hook
+for a later option. The console is the native 257-pixel-high bar, centred
+at the bottom of the window; sides stay black unless the end pieces tile
+cleanly. `interface.pcx` is never painted as a whole sheet (only cut
+pieces, none in this build). The map keeps the rest of the height.
+Regression-tested with a synthetic zip that includes visibly different
+subfolder copies and a 750×900 interface sheet.
+
 **v0.21.0:** the original look in zip mode, on the desktop first. After
 Planetfall the map opens in a close view on your units. Unexplored tiles are
 black (a faint diamond grid is fine); fog is part of the hashed game state

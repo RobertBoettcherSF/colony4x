@@ -80,24 +80,35 @@ small { color: #9fb8a8; }
 #conTurnWrap { margin-left: auto; display: flex; align-items: center; }
 #conTurnWrap .main { font: 700 13px system-ui, sans-serif; letter-spacing: .1em; text-transform: uppercase; padding: .7rem 1rem; background: #3a6b2c; border: 2px solid #9fd67a; }
 #conArt { display: none; }
+#conStage { display: contents; }
 #unitFlag, #tilePic { display: none; }
 #conStack, #conRightMeta, #conMI { display: none; }
-#console.ac-art { position: relative; display: grid; grid-template-columns: 7.2rem minmax(14rem, 18rem) minmax(11rem, 16rem) minmax(14rem, 1fr) auto 16rem; grid-template-rows: auto 1fr auto; gap: 4px 8px; align-items: stretch; width: 100%; min-height: 148px; padding: 10px 14px 8px; background: #05070a; border-top: 0; color: #c6d6a0; font: 12px/1.25 "Courier New", ui-monospace, monospace; flex-wrap: unset; }
+#console.ac-art { position: relative; display: block; flex: 0 0 var(--con-h, 257px); width: 100%; height: var(--con-h, 257px); min-height: var(--con-h, 257px); max-height: var(--con-h, 257px); padding: 0; margin: 0; background: #000; border-top: 0; color: #8fce5a; font: 11px/1.25 "Courier New", ui-monospace, monospace; overflow: hidden; }
 #console.ac-art #conArt { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
-#console.ac-art > *:not(#conArt) { position: relative; z-index: 1; }
+#console.ac-art #conStage { display: block; position: absolute; left: 50%; bottom: 0; width: var(--con-w, 1024px); height: var(--con-h, 257px); transform: translateX(-50%); z-index: 1; }
 #console.ac-art #conLeft { display: contents; }
-#console.ac-art #menuGameBtn { grid-column: 1; grid-row: 1; align-self: start; justify-self: start; z-index: 3; background: rgba(28, 24, 10, .92); color: #e8d080; border: 1px solid #c9a040; min-width: 6.2rem; }
-#console.ac-art #commlinkBtn { grid-column: 6; grid-row: 1; justify-self: end; align-self: start; z-index: 3; background: rgba(28, 24, 10, .92); color: #e8d080; border: 1px solid #c9a040; }
-#console.ac-art #conUnit { grid-column: 2; grid-row: 1 / span 3; max-width: none; background: rgba(0,0,0,.35); }
-#console.ac-art #conTile { grid-column: 3; grid-row: 1 / span 2; max-width: none; background: rgba(0,0,0,.35); }
-#console.ac-art #conStats { grid-column: 4; grid-row: 1 / span 2; }
-#console.ac-art #conStack { display: flex; gap: 4px; align-items: center; grid-column: 3 / span 2; grid-row: 3; min-height: 28px; }
-#console.ac-art #conTurnWrap { grid-column: 6; grid-row: 2 / span 2; margin: 0; flex-direction: column; align-items: stretch; justify-content: flex-start; gap: 6px; }
-#console.ac-art #conRightMeta { display: grid; grid-template-columns: auto auto; gap: 2px 1rem; font: 12px ui-monospace, monospace; }
-#console.ac-art #unitFlag, #console.ac-art #tilePic { display: block; }
-#console.ac-art #conMI { display: flex; flex-direction: column; gap: 4px; grid-column: 5; grid-row: 1 / span 2; justify-content: center; }
-#console.ac-art #conMI button { width: 1.6rem; height: 1.6rem; font: 700 11px system-ui; background: #1a2010; color: #d0e090; border: 1px solid #8a9a40; }
-#console.ac-art .conBtn, #console.ac-art #endTurnBtn { background: rgba(20,24,12,.55); }
+#console.ac-art #menuGameBtn, #console.ac-art #commlinkBtn { background: transparent; border: 0; box-shadow: none; color: #e8a030; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .14em; min-width: 0; padding: 0; text-shadow: 0 1px 0 #000; }
+#console.ac-art #conUnit, #console.ac-art #conTile { max-width: none; background: transparent; border: 0; padding: 4px 6px; align-items: flex-start; }
+#console.ac-art #conUnit { flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+#console.ac-art #conTile { flex-direction: column; align-items: center; text-align: center; gap: 2px; }
+#console.ac-art #conStats { display: grid; grid-template-columns: auto 1fr; column-gap: .35rem; row-gap: 1px; align-content: start; color: #6ec0e0; font: 11px/1.35 "Courier New", ui-monospace, monospace; }
+#console.ac-art #conStats span { color: #6ec0e0; }
+#console.ac-art #conStats strong { color: #6ec0e0; font-weight: 500; }
+#console.ac-art #conStats span::after { content: ":"; }
+#console.ac-art #conStats span[data-i18n="con_energy"], #console.ac-art #conStats #conEnergy { display: none; }
+#console.ac-art #conTile { align-items: flex-start; text-align: left; }
+#console.ac-art #tileBox { white-space: pre; }
+#console.ac-art #conStack { display: flex; gap: 4px; align-items: center; min-height: 0; padding: 4px; }
+#console.ac-art #conTurnWrap { margin: 0; flex-direction: column; align-items: stretch; justify-content: space-between; gap: 6px; padding: 8px 8px 10px; }
+#console.ac-art #conRightMeta { display: grid; grid-template-columns: auto auto; gap: 1px 8px; font: 11px "Courier New", ui-monospace, monospace; color: #6ec0e0; }
+#console.ac-art #unitFlag, #console.ac-art #tilePic { display: block; background: transparent; border: 0; }
+#console.ac-art #unitFlag { width: 16px; height: 20px; }
+#console.ac-art #unitEmblem { width: 36px; height: 36px; background: transparent; border: 0; }
+#console.ac-art #tilePic { width: 72px; height: 36px; }
+#console.ac-art #conMI { display: flex; flex-direction: column; gap: 8px; justify-content: center; }
+#console.ac-art #conMI button { width: 1.4rem; height: 1.4rem; font: 700 10px system-ui; background: #1a2010; color: #d0e090; border: 1px solid #8a9a40; padding: 0; }
+#console.ac-art #endTurnBtn { background: transparent; border: 1px solid #c97820; color: #e8a030; font: 700 12px/1 system-ui, sans-serif; letter-spacing: .12em; width: 100%; padding: .45rem .4rem; }
+#console.ac-art #unitText, #console.ac-art #tileBox { font: 11px/1.25 "Courier New", ui-monospace, monospace; color: #8fce5a; }
 #menuPop { position: absolute; left: 94px; bottom: 130px; z-index: 20; background: #101810; border: 2px solid #6f9a58; min-width: 14rem; padding: .4rem; display: flex; flex-direction: column; gap: 4px; }
 #menuPop[hidden] { display: none !important; }
 body.shot #side, body.shot #play.playview #game, body.shot #play.playview #mapCard > .row, body.shot #play.playview #mapCard > p, body.shot #play.playview #mapHint { display: none !important; }
@@ -339,7 +350,8 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
   </section>
 
   <div id="console" hidden>
-    <canvas id="conArt" width="1024" height="160" aria-hidden="true"></canvas>
+    <canvas id="conArt" width="1024" height="257" aria-hidden="true"></canvas>
+    <div id="conStage">
     <div id="conLeft">
       <button id="menuGameBtn" class="conBtn" data-i18n="con_menu"></button>
       <button id="commlinkBtn" class="conBtn" data-i18n="con_commlink" disabled></button>
@@ -357,6 +369,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     <div id="conStack"></div>
     <div id="conTurnWrap"><button id="endTurnBtn" class="main" data-i18n="con_turn"></button>
       <div id="conRightMeta"><span data-i18n="con_year"></span><strong id="conYear2"></strong><span data-i18n="con_energy"></span><strong id="conEnergy2"></strong></div>
+    </div>
     </div>
   </div>
   <div id="menuPop" hidden>
@@ -518,7 +531,7 @@ const L3 = {
     life_0: "rare", life_1: "average", life_2: "abundant", clouds_0: "sparse", clouds_1: "average", clouds_2: "dense",
     art_smac: "Art: your SMAC files", art_drawn: "Art: drawn", tile_hint: "Click a tile to see its terrain and yields.", tile_at: "Tile {a}, {b}",
     "lv-3": "Ocean trench", "lv-2": "Ocean", "lv-1": "Ocean shelf", lv0: "Lowland", lv1: "Hills", lv2: "Highland", lv3: "Mountain",
-    arid: "arid", moist: "moist", rainy: "rainy", flat: "flat", rolling: "rolling", rocky: "rocky", river: "river", fungus: "native growth",
+    arid: "Arid", moist: "Moist", rainy: "Rainy", flat: "Flat", rolling: "Rolling", rocky: "Rocky", river: "river", fungus: "native growth",
     bonus_n: "rich in nutrients", bonus_m: "rich in minerals", bonus_e: "rich in energy", yields: "nutrients / minerals / energy: {a}" },
   de: { item1_note: "Punkt 3: der Planet. Die Karte kommt aus dem Ada-Generator und folgt den Weltgenerator-Zahlen der Regeln. Einheiten und Basen folgen.",
     map_title: "Planet", map_size: "Größe", map_seed: "Karten-Startwert", new_map: "Neue Karte", random_map: "Zufallskarte", map_help: "Ziehen zum Verschieben, Mausrad oder +/− zum Zoomen, Feld anklicken.",
@@ -772,7 +785,7 @@ const L10 = {
 
 const L11 = {
   en: { con_menu: "Menu", con_commlink: "Commlink", con_year: "Mission Year", con_energy: "Energy", con_econ: "Econ", con_psych: "Psych", con_labs: "Labs", con_turn: "Turn Complete",
-    unit_pod: "Colony Pod", unit_scout: "Scout Patrol", unit_none: "No unit selected", tile_none: "No tile", moves_left: "Moves {a}", elev_m: "Elev {a}m", rock_rain: "{a} & {b}", morale_green: "Green", no_orders: "No Orders", map_tools: "Map tools", attack: "(1-1-1)", found_hint: "Press B to found a base",
+    unit_pod: "Colony Pod", unit_scout: "Scout Patrol", unit_none: "No unit selected", tile_none: "No tile", moves_left: "Moves: {a}", elev_m: "Elev {a}m", rock_rain: "{a} & {b}", morale_green: "Green", no_orders: "No Orders", map_tools: "Map tools", attack: "(1-1-1)", found_hint: "Press B to found a base",
     base_named: "Base {a}", comm_none: "No incoming transmissions.",
     moved: "Unit {a} moved", founded: "Base {a} founded", ai_turn: "AI faction {a} acted ({b})", item1_note: "Item 11: after Planetfall the map opens in a close view on your units, with fog of war, raised terrain, unit labels, and in zip mode the original console art and faction ambience." },
   de: { con_menu: "Menü", con_commlink: "Commlink", con_year: "Missionsjahr", con_energy: "Energie", con_econ: "Wirt.", con_psych: "Psych", con_labs: "Labore", con_turn: "Zug beenden",
@@ -858,6 +871,10 @@ async function startEngine() {
 // ---------- game loop ----------
 const params = new URLSearchParams(location.search);
 let mode = "clean", seed = 0, autoTimer = null, speedIx = 0, eventLines = [], turnSummaries = [], refusedCount = 0, autoTurns = 0;
+// Zip PCX pack: "root" (default) is the top folder's main files. "color-blind"
+// and "alternative" are a setting hook for a later option (ac.artpack).
+let artPack = "root";
+try { const v = localStorage.getItem("ac.artpack"); if (v === "root" || v === "color-blind" || v === "alternative") artPack = v; } catch (e) { /* no storage */ }
 const SPEEDS = [600, 150, 30];
 const MAX_AUTO_TURN = 300;
 const hex = (v) => (v >>> 0).toString(16);
@@ -1229,7 +1246,7 @@ function portraitBoxes(img) {
 async function loadPortraits(i) {
   if (portraits[i] !== undefined) return portraits[i];
   portraits[i] = null;
-  const key = smacNames && smacNames.keys && smacNames.keys[i], e = key && zipIndex && zipIndex.find((x) => x.key === key.toLowerCase() + ".pcx");
+  const key = smacNames && smacNames.keys && smacNames.keys[i], e = key && findZipPcx(key + ".pcx");
   if (!e) return null;
   try {
     const cv = decodePcx(await readEntry(await sourceFor(e), e));
@@ -2532,7 +2549,17 @@ async function runScan(opts) {
         const toolsShown = document.getElementById("play").classList.contains("debug-map");
         add("play", "map tools hidden", !toolsShown, toolsShown ? "Debug map tools are visible" : "map seed/size/New map/Art hidden; toggle with Debug");
         add("play", "sprites", true, spriteArt.note || "not loaded");
-        add("play", "console art", curMode() !== "ac" || !!(consoleArt && consoleArt.files && consoleArt.files.length), curMode() === "ac" ? (consoleArt && consoleArt.files ? consoleArt.files.map((x) => x.key + " " + x.w + "x" + x.h).join(", ") : "no console*.pcx / interface.pcx; drawn frames") : "drawn frames (clean mode)");
+        add("play", "art pack", true, (artPack || "root") + " (ac.artpack hook; Color Blind Palette / Alternative Art used only when set)");
+        add("play", "texture", true, atlasNote || "none");
+        if (curMode() === "ac") {
+          const bar = consoleArt && consoleArt.bar;
+          const box = document.getElementById("console").getBoundingClientRect();
+          const nativeOk = !bar || Math.abs(box.height - bar.h) <= 1 || box.height <= bar.h;
+          const rootOk = !bar || artPackOf(bar.key) === (artPack || "root");
+          add("play", "console art", !!(bar && rootOk && nativeOk),
+            bar ? ("bar " + bar.key + " native " + bar.w + "x" + bar.h + ", css " + Math.round(box.width) + "x" + Math.round(box.height) + ", sides " + (consoleArt.sides || "?") + "; interface " + (consoleArt.interface ? consoleArt.interface.key + " " + (consoleArt.interface.note || "") : "none") + (consoleArt.rects && consoleArt.rects.length ? "; rects " + consoleArt.rects.map((r) => r.file + " -> " + r.dest).join("; ") : ""))
+                : "no console*.pcx in pack " + artPack + "; drawn frames");
+        } else add("play", "console art", true, "drawn frames (clean mode)");
       } else add("play", "map view", true, "not in the game yet; Quick Start after Planetfall opens the map");
       if (zipIndex) {
         const ambs = zipIndex.filter((e) => /\.amb$/i.test(e.key));
@@ -3395,12 +3422,12 @@ function decodePcx(d) {
 async function loadAtlas() {
   atlas = null; atlasNote = "not used (original-names mode)";
   if (mode !== "ac" || !zipIndex) return;
-  const e = zipIndex.find((x) => x.key === "texture.pcx");
-  if (!e) { atlasNote = "texture.pcx not in zip"; return; }
+  const e = findZipPcx("texture.pcx");
+  if (!e) { atlasNote = "texture.pcx not in zip root (art pack " + artPack + ")"; return; }
   try {
     const cv = decodePcx(await readEntry(await sourceFor(e), e));
     if (cv.width < 736 || cv.height < 640) throw new Error("texture.pcx smaller than expected (" + cv.width + "x" + cv.height + ")");
-    atlas = cv; atlasNote = "texture.pcx " + cv.width + "x" + cv.height;
+    atlas = cv; atlasNote = e.key + " " + cv.width + "x" + cv.height;
   } catch (err) { atlasNote = "texture.pcx unreadable: " + err; errors.push({ kind: "art", file: "texture.pcx", line: 0, detail: String(err) }); }
   hlog("art", atlasNote);
 }
@@ -3611,11 +3638,32 @@ function cropCanvas(src, box) {
   c.getContext("2d").drawImage(src, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
   return c;
 }
-function findZipPcx(name) {
-  if (!zipIndex) return null;
-  const want = name.toLowerCase();
-  return zipIndex.find((e) => e.key === want || e.key.endsWith("/" + want)) || null;
+function artPackOf(key) {
+  const k = String(key || "").replace(/\\/g, "/").toLowerCase();
+  if (/(^|\/)color[ _-]?blind([ _-]?palette)?\//.test(k)) return "color-blind";
+  if (/(^|\/)alternative([ _-]?art)?\//.test(k)) return "alternative";
+  return "root";
 }
+function zipBase(key) { return String(key || "").replace(/\\/g, "/").split("/").pop().toLowerCase(); }
+function zipDepth(key) { return String(key || "").replace(/\\/g, "/").split("/").filter(Boolean).length; }
+function zipNameMatches(entry, name) {
+  const want = String(name || "").replace(/\\/g, "/").toLowerCase();
+  const base = want.split("/").pop();
+  const k = String(entry.key || "").replace(/\\/g, "/").toLowerCase();
+  return k === want || k === base || k.endsWith("/" + base);
+}
+function findZipNamed(name, pack) {
+  if (!zipIndex || !name) return null;
+  const wantPack = pack || artPack || "root";
+  const matches = zipIndex.filter((e) => zipNameMatches(e, name));
+  if (!matches.length) return null;
+  const ofPack = matches.filter((e) => artPackOf(e.key) === wantPack);
+  if (!ofPack.length) return null;   // never silently use another pack
+  ofPack.sort((a, b) => zipDepth(a.key) - zipDepth(b.key) || a.key.length - b.key.length);
+  return ofPack[0];
+}
+function findZipPcx(name) { return findZipNamed(name, artPack); }
+function listZipNamed(name) { return (!zipIndex || !name) ? [] : zipIndex.filter((e) => zipNameMatches(e, name)); }
 async function loadSpriteArt() {
   spriteArt = { units: null, flags: null, bases: {}, note: "not loaded" };
   if (curMode() !== "ac" || !zipIndex) { spriteArt.note = "clean mode (drawn sprites)"; return; }
@@ -3678,7 +3726,7 @@ function ensureBaseArt() {
 async function loadBaseArt(kindId) {
   if (spriteArt.bases[kindId] !== undefined) return spriteArt.bases[kindId];
   spriteArt.bases[kindId] = null;
-  const key = smacNames && smacNames.keys && smacNames.keys[kindId], e = key && zipIndex && zipIndex.find((x) => x.key === key.toLowerCase() + ".pcx");
+  const key = smacNames && smacNames.keys && smacNames.keys[kindId], e = key && findZipPcx(key + ".pcx");
   if (!e) return null;
   try {
     const cv = decodePcx(await readEntry(await sourceFor(e), e));
@@ -4040,41 +4088,120 @@ async function loadConsoleArt() {
   consoleArt = null;
   const con = document.getElementById("console");
   con.classList.remove("ac-art", "zipart");
+  con.style.removeProperty("--con-w"); con.style.removeProperty("--con-h");
+  clearZipLayout();
   if (curMode() !== "ac" || !zipIndex) return;
-  const keys = zipIndex.filter((e) => /(^|\/)(console[^\/]*|interface)\.pcx$/i.test(e.key));
-  if (!keys.length) { hlog("ui", "no console art in the zip; drawn frames used"); return; }
+  const all = zipIndex.filter((e) => /(^|\/)(console[^\/]*|interface)\.pcx$/i.test(e.key));
+  const skipped = all.filter((e) => artPackOf(e.key) !== (artPack || "root"));
+  const c2 = findZipPcx("console2.pcx"), c1 = findZipPcx("console.pcx"), iface = findZipPcx("interface.pcx");
+  const barEntry = c2 || c1;
+  if (!barEntry) {
+    hlog("ui", "no console.pcx / console2.pcx in pack " + artPack + "; drawn frames used" + (skipped.length ? "; other copies not used" : ""));
+    return;
+  }
   try {
-    const loaded = [];
-    for (const e of keys) {
-      const d = await readEntry(await sourceFor(e), e);
-      const img = decodePcx(d);
-      if (img) loaded.push({ key: e.key, w: img.width, h: img.height, cv: img });
-    }
-    // Prefer the wider console bar (console2 1024x257, else console 800x257).
-    const bar = loaded.slice().sort((a, b) => (Math.abs(b.w - 1024) + Math.abs(b.h - 257)) - (Math.abs(a.w - 1024) + Math.abs(a.h - 257))).pop()
-      || loaded.find((x) => /console2?\.pcx$/i.test(x.key)) || loaded[0];
-    const pick = loaded.find((x) => /console2\.pcx$/i.test(x.key)) || loaded.find((x) => /(^|\/)console\.pcx$/i.test(x.key)) || bar;
-    consoleArt = { files: loaded.map((x) => ({ key: x.key, w: x.w, h: x.h })), bar: pick };
-    hlog("ui", "console art " + loaded.map((x) => x.key + " " + x.w + "x" + x.h).join(", ") + (pick ? "; bar " + pick.key : ""));
-    if (pick) { con.classList.add("ac-art", "zipart"); paintConsoleArt(); }
+    const img = decodePcx(await readEntry(await sourceFor(barEntry), barEntry));
+    const pick = { key: barEntry.key, w: img.width, h: img.height, cv: img, pack: artPackOf(barEntry.key) };
+    // Never draw interface.pcx (or any sprite sheet) as the console background.
+    const ifaceInfo = iface ? { key: iface.key, w: 0, h: 0, note: "not drawn whole; no pieces cut" } : null;
+    consoleArt = { files: all.map((e) => ({ key: e.key, pack: artPackOf(e.key) })), bar: pick, interface: ifaceInfo, rects: [], art_pack: artPack || "root" };
+    hlog("ui", "console bar " + pick.key + " " + pick.w + "x" + pick.h + " (pack " + pick.pack + "); interface not drawn whole");
+    if (skipped.length) hlog("ui", "art pack " + artPack + " skipped " + skipped.map((e) => e.key).join(", ").slice(0, 280));
+    con.classList.add("ac-art", "zipart");
+    paintConsoleArt();
   } catch (err) { hlog("ui", "console art failed: " + err); }
+}
+// Frame rectangles on a 1024x257 console2 bar, from the original layout.
+const CON_FRAMES = {
+  menuGameBtn: [10, 8, 118, 28], commlinkBtn: [886, 8, 128, 28],
+  conUnit: [8, 62, 128, 188], conTile: [140, 62, 118, 118],
+  conStats: [262, 70, 460, 100], conMI: [728, 74, 26, 96],
+  conStack: [140, 188, 616, 62], conTurnWrap: [780, 62, 236, 188]
+};
+const CON_LAYOUT_IDS = Object.keys(CON_FRAMES);
+function clearZipLayout() {
+  for (const id of CON_LAYOUT_IDS) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    el.style.position = el.style.left = el.style.top = el.style.width = el.style.height = el.style.margin = el.style.maxWidth = "";
+  }
+}
+function layoutZipConsole(cssW, cssH) {
+  const fx = cssW / 1024, fy = cssH / 257;
+  for (const [id, box] of Object.entries(CON_FRAMES)) {
+    const el = document.getElementById(id);
+    if (!el) continue;
+    const [x, y, w, h] = box;
+    el.style.position = "absolute";
+    el.style.left = Math.round(x * fx) + "px";
+    el.style.top = Math.round(y * fy) + "px";
+    el.style.width = Math.round(w * fx) + "px";
+    el.style.height = Math.round(h * fy) + "px";
+    el.style.margin = "0";
+    el.style.maxWidth = "none";
+  }
+}
+function edgeStripWidth(src, side) {
+  // A side tiles cleanly if a short run of outer columns is fully opaque and almost uniform.
+  const w = src.width, h = src.height, g = src.getContext("2d");
+  const max = 12;
+  const colOk = (x) => {
+    const d = g.getImageData(x, 0, 1, h).data;
+    let n = 0, sr = 0, sg = 0, sb = 0;
+    for (let y = 0; y < h; y++) {
+      const o = y * 4; if (d[o + 3] < 200) return false;
+      n++; sr += d[o]; sg += d[o + 1]; sb += d[o + 2];
+    }
+    if (!n) return false;
+    const mr = sr / n, mg = sg / n, mb = sb / n;
+    let varc = 0;
+    for (let y = 0; y < h; y++) {
+      const o = y * 4; varc += Math.abs(d[o] - mr) + Math.abs(d[o + 1] - mg) + Math.abs(d[o + 2] - mb);
+    }
+    return varc / n < 24;
+  };
+  let n = 0;
+  if (side === "left") { for (let x = 0; x < Math.min(max, w); x++) { if (!colOk(x)) break; n++; } }
+  else { for (let x = w - 1; x >= Math.max(0, w - max); x--) { if (!colOk(x)) break; n++; } }
+  return n >= 2 ? n : 0;
 }
 function paintConsoleArt() {
   const cv = document.getElementById("conArt"), bar = consoleArt && consoleArt.bar;
-  if (!cv || !bar || !bar.cv) return;
-  const con = document.getElementById("console"), w = Math.max(800, con.clientWidth || 1024), h = Math.max(130, con.clientHeight || 160);
-  const dpr = window.devicePixelRatio || 1;
-  cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
-  cv.style.width = w + "px"; cv.style.height = h + "px";
-  const g = cv.getContext("2d"); g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  const con = document.getElementById("console");
+  if (!cv || !bar || !bar.cv || !con) return;
   const src = bar.cv, sw = src.width, sh = src.height;
-  // Use the lower band of the sheet if the file is taller than a HUD bar.
-  const sy = sh > 180 ? 40 : 0, shh = sh - sy;
-  const left = Math.min(160, Math.round(sw * 0.16)), right = Math.min(200, Math.round(sw * 0.2));
-  const mid = Math.max(1, sw - left - right);
-  g.drawImage(src, 0, sy, left, shh, 0, 0, left, h);
-  g.drawImage(src, left, sy, mid, shh, left, 0, Math.max(1, w - left - right), h);
-  g.drawImage(src, sw - right, sy, right, shh, w - right, 0, right, h);
+  const avail = con.parentElement ? con.parentElement.clientWidth : (con.clientWidth || sw);
+  const scale = avail < sw ? avail / sw : 1;   // never upscale; shrink only if the window is narrower
+  const cssW = Math.max(1, Math.round(sw * scale)), cssH = Math.max(1, Math.round(sh * scale));
+  con.style.setProperty("--con-w", cssW + "px");
+  con.style.setProperty("--con-h", cssH + "px");
+  const boxW = Math.max(cssW, con.clientWidth || cssW);
+  const dpr = window.devicePixelRatio || 1;
+  cv.width = Math.round(boxW * dpr); cv.height = Math.round(cssH * dpr);
+  cv.style.width = boxW + "px"; cv.style.height = cssH + "px";
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, boxW, cssH);
+  g.fillStyle = "#000";
+  g.fillRect(0, 0, boxW, cssH);
+  const x0 = Math.round((boxW - cssW) / 2);
+  const leftN = edgeStripWidth(src, "left"), rightN = edgeStripWidth(src, "right");
+  if (boxW > cssW && leftN && rightN) {
+    // Tile the outer opaque columns into the side gutters.
+    const lw = Math.max(1, Math.round(leftN * scale)), rw = Math.max(1, Math.round(rightN * scale));
+    for (let x = 0; x < x0; x += lw) g.drawImage(src, 0, 0, leftN, sh, x, 0, Math.min(lw, x0 - x), cssH);
+    for (let x = x0 + cssW; x < boxW; x += rw) g.drawImage(src, sw - rightN, 0, rightN, sh, x, 0, Math.min(rw, boxW - x), cssH);
+    consoleArt.sides = "tiled";
+  } else {
+    consoleArt.sides = "black";
+  }
+  g.drawImage(src, 0, 0, sw, sh, x0, 0, cssW, cssH);
+  const dest = "console-bar " + cssW + "x" + cssH + " at " + x0 + ",0 sides=" + consoleArt.sides;
+  consoleArt.rects = [{ file: bar.key, x: 0, y: 0, w: sw, h: sh, dest }];
+  if (consoleArt.interface) consoleArt.rects.push({ file: consoleArt.interface.key, x: 0, y: 0, w: 0, h: 0, dest: "not drawn" });
+  layoutZipConsole(cssW, cssH);
+  if (consoleArt._paint !== dest) { consoleArt._paint = dest; hlog("ui", "console paint " + bar.key + " native " + sw + "x" + sh + " css " + cssW + "x" + cssH + " sides " + consoleArt.sides); }
 }
 
 function handleMapClick(i) {
@@ -4165,7 +4292,11 @@ function refreshConsole() {
     const kind = factionKind(slot);
     drawEmblem(document.getElementById("unitEmblem"), slot, kind);
   }
-  const ti = hoverTile >= 0 ? hoverTile : mapSel;
+  let ti = hoverTile >= 0 ? hoverTile : mapSel;
+  if ((ti < 0 || hoverTile < 0) && u && mapData) {
+    const ix = ada.ac_map_index(u.x, u.y);
+    if (ix >= 0) ti = ix;
+  }
   const seen = fogAt(ti) !== 0;
   document.getElementById("tileBox").textContent = !seen ? t("tile_none") : (zipUI ? tileLabelZip(ti) : tileLabel(ti));
   const pic = document.getElementById("tilePic");
@@ -4293,6 +4424,15 @@ window.acPlay = () => ({
   fog: ada && ada.ac_fog_count && ada.ac_landed && ada.ac_landed() ? { player: ada.ac_fog_count(ada.ac_player_slot()), tiles: mapData ? mapData.n : 0 } : null,
   zoom: ZOOMS[zoomIx], console_art: !!(consoleArt && consoleArt.bar), sprites: spriteArt.note, ambience: ambienceInfo,
   tools: document.getElementById("play").classList.contains("debug-map"),
+  art_pack: artPack || "root",
+  texture: atlasNote,
+  console_bar: consoleArt && consoleArt.bar ? consoleArt.bar.key : null,
+  console_native: consoleArt && consoleArt.bar ? { w: consoleArt.bar.w, h: consoleArt.bar.h } : null,
+  console_box: (function () { const r = document.getElementById("console").getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), x: Math.round(r.left), y: Math.round(r.top) }; })(),
+  map_box: (function () { const el = document.getElementById("mapWrap") || document.getElementById("mapCanvas"); const r = el.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; })(),
+  console_rects: consoleArt && consoleArt.rects ? consoleArt.rects : [],
+  console_sides: consoleArt && consoleArt.sides || null,
+  interface_drawn: !!(consoleArt && consoleArt.interface && consoleArt.interface.note && consoleArt.interface.note.indexOf("not drawn") < 0),
 });
 
 // ---------- F9 / Debug report: poncelet-report v1 (D-007, D-017) ----------
