@@ -85,7 +85,12 @@ small { color: #9fb8a8; }
 #conStack, #conRightMeta, #conMI { display: none; }
 #console.ac-art { position: relative; display: block; flex: 0 0 var(--con-h, 257px); width: 100%; height: var(--con-h, 257px); min-height: var(--con-h, 257px); max-height: var(--con-h, 257px); padding: 0; margin: 0; background: #000; border-top: 0; color: #8fce5a; font: 11px/1.25 "Courier New", ui-monospace, monospace; overflow: hidden; }
 #console.ac-art #conArt { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
-#console.ac-art #conStage { display: block; position: absolute; left: 50%; bottom: 0; width: var(--con-w, 1024px); height: var(--con-h, 257px); transform: translateX(-50%); z-index: 1; }
+#console.ac-art #conStage { display: block; position: absolute; left: 0; bottom: 0; width: 100%; height: var(--con-h, 257px); z-index: 1; }
+@media (min-width: 1100px) {
+#play.playview { position: relative; }
+#play.playview #console.ac-art { position: absolute; left: 0; right: 0; bottom: 0; z-index: 5; background: transparent; }
+#play.playview.zipcon #mapCard { padding: 0; border: 0; }
+}
 #console.ac-art #conLeft { display: contents; }
 #console.ac-art #menuGameBtn, #console.ac-art #commsBtn { background: transparent; border: 0; box-shadow: none; color: #e8a030; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .14em; min-width: 0; padding: 0; text-shadow: 0 1px 0 #000; }
 #console.ac-art #conUnit, #console.ac-art #conTile { max-width: none; background: transparent; border: 0; padding: 4px 6px; align-items: flex-start; }
@@ -129,6 +134,8 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #planet { position: absolute; right: 0; top: 50%; height: max(88vw, 104vh); width: auto; transform: translateY(-50%); pointer-events: none; user-select: none; }
 #titleBlock { position: absolute; left: 5%; bottom: 40%; text-align: center; font-family: Georgia, "DejaVu Serif", serif; white-space: nowrap; transform-origin: left bottom; }
 #titleBlock .by { font-size: 1.55em; letter-spacing: .06em; color: #e4e7ea; font-weight: 700; }
+#titleBlock .by, #introTitle .by { display: flex; align-items: center; justify-content: center; gap: .45em; }
+#titleBlock .by .logo, #introTitle .by .logo { width: 1.5em; height: 1.5em; flex: 0 0 auto; }
 #titleBlock .name { font-size: 5.4em; line-height: 1; color: #74bd66; font-weight: 700; letter-spacing: .02em; }
 #titleBlock .design { font-size: 1em; letter-spacing: .3em; color: #c9ced3; margin-top: .3em; }
 #footer { position: absolute; left: 1.2rem; bottom: .7rem; font-size: 12px; color: #9aa4ad; }
@@ -227,14 +234,14 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.22.0 b20261203-1322 3c01b18</span>
+  <span id="stamp">v0.22.1 b20261203-1407 c767eb5</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
   <div id="introBand">
     <div id="introCue">
       <div id="introPresents"></div>
-      <div id="introTitle"><div class="by"></div><div class="name">COLONY4X</div></div>
+      <div id="introTitle"><div class="by"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4c9.5 0 18.5 6.5 19 16.5S37.5 42 26.5 43.5 5.5 39 5 28 13.5 4 24 4z" fill="none" stroke="#74bd66" stroke-width="3"/><rect x="16" y="16" width="16" height="16" rx="2" fill="none" stroke="#74bd66" stroke-width="2.5"/><path d="M20 16v-4M24 16v-4M28 16v-4M20 32v4M24 32v4M28 32v4M16 20h-4M16 24h-4M16 28h-4M32 20h4M32 24h4M32 28h4" stroke="#74bd66" stroke-width="2" stroke-linecap="round"/><rect x="21" y="21" width="6" height="6" fill="#74bd66"/></svg><span class="studio"></span></div><div class="name">COLONY4X</div></div>
     </div>
     <div id="introMsg"></div>
   </div>
@@ -263,7 +270,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     </div>
     <small data-i18n="privacy"></small>
   </div>
-  <div id="titleBlock"><div class="by" data-i18n="t_by"></div><div class="name">COLONY4X</div><div class="design" data-i18n="t_design"></div></div>
+  <div id="titleBlock"><div class="by"><svg class="logo" viewBox="0 0 48 48" aria-hidden="true"><path d="M24 4c9.5 0 18.5 6.5 19 16.5S37.5 42 26.5 43.5 5.5 39 5 28 13.5 4 24 4z" fill="none" stroke="#74bd66" stroke-width="3"/><rect x="16" y="16" width="16" height="16" rx="2" fill="none" stroke="#74bd66" stroke-width="2.5"/><path d="M20 16v-4M24 16v-4M28 16v-4M20 32v4M24 32v4M28 32v4M16 20h-4M16 24h-4M16 28h-4M32 20h4M32 24h4M32 28h4" stroke="#74bd66" stroke-width="2" stroke-linecap="round"/><rect x="21" y="21" width="6" height="6" fill="#74bd66"/></svg><span class="studio" data-i18n="t_by"></span></div><div class="name">COLONY4X</div><div class="design" data-i18n="t_design"></div></div>
   <div id="menu">
     <div id="menuHead" hidden></div>
     <div id="ruleList" role="group" hidden></div>
@@ -414,7 +421,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "3c01b18d68f27d9b492c5013c49b8c6fb01e8069";
+const COMMIT = "c767eb5950a29d6fdad3edb2f285a3c416fc2312";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -590,7 +597,7 @@ const L4 = {
 };
 // Item 4 words (our own UI text): side panel, title screen, start flow.
 const L5 = {
-  en: { auto_on: "Auto: on", auto_off: "Auto: off", t_by: "ROBERT BOETTCHER'S", t_design: "A STERNENFISCH DESIGN",
+  en: { auto_on: "Auto: on", auto_off: "Auto: off", t_by: "CARBON & CODE", t_design: "A STERNENFISCH DESIGN",
     zip_box: "Your data zip:", zip_none: "none picked", zip_ready: "ready", zip_stale: "saved copy is from an older version – please pick your zip again",
     zip_saving: "saving {a} / {b} files…", zip_details: "details", names_zip: "Names: zip", names_orig: "Names: original",
     m_start: "New Game", m_quick: "Quick Launch", m_scenario: "Scenarios", m_load: "Resume Game", m_multi: "Multiplayer", m_credits: "Credits", m_exit: "Leave",
@@ -605,7 +612,7 @@ const L5 = {
     year: "Colony year", setup: "Setup", my: "Year {a}", rules_std: "standard", rules_cur: "your rules file",
     map_random_n: "random map, {a}", map_custom_n: "customized map, {a}", map_planet_n: "the standard planet", map_huge_n: "the huge planet",
     item1_note: "Item 4: the start flow (main menu, map menu, customize, difficulty, rules, Landing). Factions and units arrive in the next item." },
-  de: { auto_on: "Auto: an", auto_off: "Auto: aus", t_by: "ROBERT BOETTCHERS", t_design: "EIN STERNENFISCH-DESIGN",
+  de: { auto_on: "Auto: an", auto_off: "Auto: aus", t_by: "CARBON & CODE", t_design: "EIN STERNENFISCH-DESIGN",
     zip_box: "Deine Daten-ZIP:", zip_none: "keine gewählt", zip_ready: "bereit", zip_stale: "gespeicherte Kopie stammt von einer älteren Version – bitte wähle deine ZIP noch einmal",
     zip_saving: "speichere {a} / {b} Dateien…", zip_details: "Details", names_zip: "Namen: ZIP", names_orig: "Namen: eigene",
     m_start: "Neues Spiel", m_quick: "Schnellstart", m_scenario: "Szenarien", m_load: "Spiel fortsetzen", m_multi: "Mehrspieler", m_credits: "Mitwirkende", m_exit: "Verlassen",
@@ -620,7 +627,7 @@ const L5 = {
     year: "Koloniejahr", setup: "Einstellungen", my: "Jahr {a}", rules_std: "Standard", rules_cur: "deine Regeldatei",
     map_random_n: "Zufallskarte, {a}", map_custom_n: "angepasste Karte, {a}", map_planet_n: "der Standardplanet", map_huge_n: "der Riesenplanet",
     item1_note: "Punkt 4: der Spielstart (Hauptmenü, Kartenmenü, Anpassen, Schwierigkeit, Regeln, Landing). Fraktionen und Einheiten folgen im nächsten Punkt." },
-  es: { auto_on: "Auto: sí", auto_off: "Auto: no", t_by: "DE ROBERT BOETTCHER", t_design: "UN DISEÑO STERNENFISCH",
+  es: { auto_on: "Auto: sí", auto_off: "Auto: no", t_by: "CARBON & CODE", t_design: "UN DISEÑO STERNENFISCH",
     zip_box: "Tu zip de datos:", zip_none: "ninguno", zip_ready: "listos", zip_stale: "la copia guardada es de una versión anterior: elige otra vez tu zip",
     zip_saving: "guardando {a} / {b} archivos…", zip_details: "detalles", names_zip: "Nombres: zip", names_orig: "Nombres: propios",
     m_start: "Nueva partida", m_quick: "Inicio rápido", m_scenario: "Escenarios", m_load: "Reanudar partida", m_multi: "Multijugador", m_credits: "Créditos", m_exit: "Salir",
@@ -635,7 +642,7 @@ const L5 = {
     year: "Año de la colonia", setup: "Ajustes", my: "Año {a}", rules_std: "estándar", rules_cur: "tu archivo de reglas",
     map_random_n: "mapa aleatorio, {a}", map_custom_n: "mapa personalizado, {a}", map_planet_n: "el planeta estándar", map_huge_n: "el planeta enorme",
     item1_note: "Punto 4: el inicio (menú, mapas, personalizar, dificultad, reglas, Landing). Facciones y unidades llegan en el siguiente punto." },
-  fr: { auto_on: "Auto : oui", auto_off: "Auto : non", t_by: "DE ROBERT BOETTCHER", t_design: "UNE CRÉATION STERNENFISCH",
+  fr: { auto_on: "Auto : oui", auto_off: "Auto : non", t_by: "CARBON & CODE", t_design: "UNE CRÉATION STERNENFISCH",
     zip_box: "Votre zip de données :", zip_none: "aucun", zip_ready: "prêts", zip_stale: "la copie enregistrée vient d'une ancienne version : choisissez de nouveau votre zip",
     zip_saving: "enregistrement {a} / {b} fichiers…", zip_details: "détails", names_zip: "Noms : zip", names_orig: "Noms : originaux",
     m_start: "Nouvelle partie", m_quick: "Lancement rapide", m_scenario: "Scénarios", m_load: "Reprendre la partie", m_multi: "Multijoueur", m_credits: "Crédits", m_exit: "Quitter",
@@ -773,13 +780,13 @@ const L9 = {
 };
 // Item 9 words: the intro splash.
 const L10 = {
-  en: { intro_presents: "Robert Boettcher presents", intro_click: "Click or press a key to begin (your browser holds back sound until then)", intro_loading: "Loading the music…", intro_skip: "Click or press a key to skip", intro_continue: "Click or press a key to continue", intro_tap: "Tap to continue", intro_on: "Intro: on", intro_off: "Intro: off",
+  en: { intro_presents: "Carbon & Code presents", intro_click: "Click or press a key to begin (your browser holds back sound until then)", intro_loading: "Loading the music…", intro_skip: "Click or press a key to skip", intro_continue: "Click or press a key to continue", intro_tap: "Tap to continue", intro_on: "Intro: on", intro_off: "Intro: off",
     item1_note: "Item 9: an intro splash with a Lorenz attractor and the intro music (click or key to skip; Intro button in the side panel), menu music behind the start screens, and all sounds, voices and music brought to the same loudness. Landing with your first units comes next." },
-  de: { intro_presents: "Robert Boettcher präsentiert", intro_click: "Klicke oder drücke eine Taste zum Start (dein Browser hält den Ton bis dahin zurück)", intro_loading: "Die Musik wird geladen…", intro_skip: "Klicken oder Taste drücken zum Überspringen", intro_continue: "Klicke oder drücke eine Taste, um fortzufahren", intro_tap: "Tippe, um fortzufahren", intro_on: "Intro: an", intro_off: "Intro: aus",
+  de: { intro_presents: "Carbon & Code präsentiert", intro_click: "Klicke oder drücke eine Taste zum Start (dein Browser hält den Ton bis dahin zurück)", intro_loading: "Die Musik wird geladen…", intro_skip: "Klicken oder Taste drücken zum Überspringen", intro_continue: "Klicke oder drücke eine Taste, um fortzufahren", intro_tap: "Tippe, um fortzufahren", intro_on: "Intro: an", intro_off: "Intro: aus",
     item1_note: "Punkt 9: ein Intro mit Lorenz-Attraktor und Intro-Musik (Klick oder Taste überspringt; Intro-Knopf in der Seitenleiste), Menümusik hinter den Startbildschirmen und alle Töne, Stimmen und Musik auf gleicher Lautstärke. Die Landung mit den ersten Einheiten folgt." },
-  es: { intro_presents: "Robert Boettcher presenta", intro_click: "Haz clic o pulsa una tecla para empezar (tu navegador retiene el sonido hasta entonces)", intro_loading: "Cargando la música…", intro_skip: "Clic o tecla para saltar", intro_continue: "Haz clic o pulsa una tecla para continuar", intro_tap: "Toca para continuar", intro_on: "Intro: sí", intro_off: "Intro: no",
+  es: { intro_presents: "Carbon & Code presenta", intro_click: "Haz clic o pulsa una tecla para empezar (tu navegador retiene el sonido hasta entonces)", intro_loading: "Cargando la música…", intro_skip: "Clic o tecla para saltar", intro_continue: "Haz clic o pulsa una tecla para continuar", intro_tap: "Toca para continuar", intro_on: "Intro: sí", intro_off: "Intro: no",
     item1_note: "Punto 9: una intro con un atractor de Lorenz y su música (clic o tecla para saltar; botón Intro en el panel), música de menú tras las pantallas de inicio y todos los sonidos, voces y música al mismo volumen. El aterrizaje llega después." },
-  fr: { intro_presents: "Robert Boettcher présente", intro_click: "Cliquez ou appuyez sur une touche pour commencer (le navigateur retient le son jusque-là)", intro_loading: "Chargement de la musique…", intro_skip: "Cliquez ou appuyez sur une touche pour passer", intro_continue: "Cliquez ou appuyez sur une touche pour continuer", intro_tap: "Touchez pour continuer", intro_on: "Intro : oui", intro_off: "Intro : non",
+  fr: { intro_presents: "Carbon & Code présente", intro_click: "Cliquez ou appuyez sur une touche pour commencer (le navigateur retient le son jusque-là)", intro_loading: "Chargement de la musique…", intro_skip: "Cliquez ou appuyez sur une touche pour passer", intro_continue: "Cliquez ou appuyez sur une touche pour continuer", intro_tap: "Touchez pour continuer", intro_on: "Intro : oui", intro_off: "Intro : non",
     item1_note: "Étape 9 : une intro avec un attracteur de Lorenz et sa musique (clic ou touche pour passer ; bouton Intro dans le panneau), musique de menu derrière les écrans de départ, et tous les sons, voix et musiques au même volume. L'atterrissage suit." },
 };
 
@@ -808,7 +815,7 @@ if (!L[lang]) lang = "en";
 const t = (k, v) => (L[lang][k] || L.en[k] || k).replace("{a}", v && v.a).replace("{b}", v && v.b);
 function applyLang() {
   document.documentElement.lang = lang === "en" ? "en-GB" : lang;
-  { const ip = document.getElementById("introPresents"); if (ip) { ip.textContent = t("intro_presents"); const by = document.querySelector("#introTitle .by"); if (by) by.textContent = t("t_by"); introFitText(); } const im = document.getElementById("introMsg"); if (im && im.dataset.key) im.textContent = t(im.dataset.key); }
+  { const ip = document.getElementById("introPresents"); if (ip) { ip.textContent = t("intro_presents"); const by = document.querySelector("#introTitle .by .studio"); if (by) by.textContent = t("t_by"); introFitText(); } const im = document.getElementById("introMsg"); if (im && im.dataset.key) im.textContent = t(im.dataset.key); }
   document.querySelectorAll("[data-i18n]").forEach((el) => { el.textContent = t(el.dataset.i18n); });
   document.querySelectorAll("#flags button").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.lang === lang)));
   refreshButtons(); if (zipInfo) showZip(zipInfo); if (ada) refresh(); if (typeof rulesInfo !== "undefined" && rulesInfo) renderRules();
@@ -1556,8 +1563,21 @@ async function pickShortClick() {
   return shortClick;
 }
 function playOpts(maxSecOrOpts) { return (maxSecOrOpts && typeof maxSecOrOpts === "object") ? maxSecOrOpts : { maxSec: maxSecOrOpts }; }
+// UI sounds play once: the same file again within 0.25 s is skipped (no
+// retrigger), and a UI sound longer than 1.5 s is cut with a short fade.
+const UI_MAX_SEC = 1.5, UI_RETRIGGER_SEC = 0.25, uiLastStart = {};
 async function playEntry(e, kind, maxSecOrOpts) {
-  const opts = playOpts(maxSecOrOpts), maxSec = opts.maxSec, why = opts.why, gen = opts.gen;
+  const opts = playOpts(maxSecOrOpts), why = opts.why, gen = opts.gen;
+  const uiKind = kind !== "voice" && kind !== "opening" && kind !== "scan";
+  const maxSec = uiKind && !(opts.maxSec > 0) ? UI_MAX_SEC : opts.maxSec;
+  if (uiKind) {
+    const nowMs = performance.now(), last = uiLastStart[e.key];
+    if (last !== undefined && nowMs - last < UI_RETRIGGER_SEC * 1000) {
+      logPlay({ kind, file: e.key, ok: false, error: "retrigger skipped (same sound " + Math.round(nowMs - last) + " ms ago)", why });
+      return false;
+    }
+    uiLastStart[e.key] = nowMs;
+  }
   unlockAudio();
   if (!audio) { logPlay({ kind, file: e.key, ok: false, error: "no Web Audio in this browser", why }); return false; }
   if (!soundOn) { logPlay({ kind, file: e.key, ok: false, error: "sound off", why }); return false; }
@@ -1708,6 +1728,9 @@ function audioReport() {
     matched_voices: audioLog.matched_voices, opening: audioLog.opening, sound_map: curMode() === "ac" && zipIndex ? soundMap() : null,
     faction_click: audioLog.faction_click, requests: audioLog.requests.slice(-20), plays: audioLog.plays.slice(-20), tts: audioLog.tts,
     loudness: loudnessReport(), music: musicReport(), intro: introReport(),
+    ambience: ambienceInfo, ambience_cached_scripts: zipIndex ? zipIndex.filter((e) => /\.amb$/i.test(e.key)).map((e) => e.key) : [],
+    ui_sound_rules: { max_seconds: UI_MAX_SEC, retrigger_skip_seconds: UI_RETRIGGER_SEC, loops: "UI sounds never loop; only the ambience bed sequences single plays" },
+    skipped_retriggers: audioLog.plays.filter((p) => /retrigger/.test(p.error || "")).length,
     speech_voices: window.speechSynthesis ? speechSynthesis.getVoices().filter((v) => /^en/i.test(v.lang)).map((v) => v.name).slice(0, 30) : null };
 }
 // ---------- loudness, menu music and the intro splash (item 9) ----------
@@ -2030,6 +2053,7 @@ function startNamedLoop(role, fadeSec) {
   return true;
 }
 function stopPlayMusic(fadeSec) {
+  stopAmbSeq("music stop");
   const s = playMusic.handle; playMusic.handle = null; const role = playMusic.role; playMusic.role = null;
   if (!s || !audio) return;
   const now = audio.currentTime, v = s.fade.gain.value;
@@ -2087,6 +2111,80 @@ async function playLoopBuffer(buf, label, file) {
   hlog("music", "play loop " + label + " 0.." + round1(buf.duration) + " s");
   return true;
 }
+// Map ambience in zip mode: a sequenced bed, not one loop. A basic reader
+// pulls the sound names out of the zip's ambience script (.amb: printable
+// names that match files in fx/); without one, our own sequencer picks
+// longer, soft-sounding fx files by generic words. Each sound plays once,
+// measured to the -20 LUFS target (0 to -4 dB lower at random), with a
+// random 2-7 s gap and at most two at a time. Every step goes to F9.
+const AMB_SOFT = /(pad|drone|wind|bgrnd|waterphone|meditation|choir|strings|bass|in the air|chiff|voice|angels|bell)/i;
+const AMB_NOT = /(cpu |wpn |battle|boom|missile|laser|gun|shot|menu|ok\.wav|switch|data\.wav|click|button|fac\d|crash|engine|jet|hover|ship|infantry)/i;
+let ambSeq = null;
+function ambNames(bytes, fxEntries) {
+  const out = [], seen = new Set();
+  let s = "";
+  const flush = () => {
+    const w = s.trim().toLowerCase(); s = "";
+    if (w.length < 3) return;
+    const base = w.replace(/\\/g, "/").split("/").pop();
+    const hit = fxEntries.find((e) => { const b = e.key.split("/").pop().toLowerCase(); return b === base || b === base + ".wav" || b.replace(/\.wav$/, "") === base.replace(/\.wav$/, ""); });
+    if (hit && !seen.has(hit.key)) { seen.add(hit.key); out.push(hit); }
+  };
+  for (const b of bytes) { if (b >= 32 && b < 127 && b !== 61 && b !== 44 && b !== 59 && b !== 124) s += String.fromCharCode(b); else flush(); }   // split on = , ; |
+  flush();
+  return out;
+}
+function stopAmbSeq(why) {
+  if (!ambSeq) return;
+  clearTimeout(ambSeq.timer);
+  const now = audio ? audio.currentTime : 0;
+  for (const v of ambSeq.live) { try { v.g.gain.cancelScheduledValues(now); v.g.gain.setValueAtTime(v.g.gain.value, now); v.g.gain.linearRampToValueAtTime(0, now + 0.6); v.src.stop(now + 0.7); } catch (e) { /* already stopped */ } }
+  if (ambienceInfo) ambienceInfo.stopped = why || "stopped";
+  hlog("audio", "ambience bed stops (" + (why || "stop") + ")");
+  ambSeq = null;
+}
+let ambGen = 0;
+async function startAmbSeq(entries, source) {
+  stopAmbSeq("restart");
+  const gen = ++ambGen;
+  const bufs = [];
+  for (const e of entries.slice(0, 12)) {
+    try { const b = await decodeEntry(e); if (b && b.duration >= 1.2) bufs.push({ e, b }); } catch (err) { hlog("audio", "ambience skip " + e.key + ": " + err); }
+    if (bufs.length >= 6) break;
+  }
+  if (gen !== ambGen) return false;
+  if (!bufs.length) { hlog("audio", "ambience: no usable sounds (" + source + ")"); if (ambienceInfo) ambienceInfo.bed = "none"; return false; }
+  const seq = { live: [], timer: 0, n: 0, last: null, source };
+  ambSeq = seq;
+  ambienceInfo = Object.assign(ambienceInfo || {}, { kind: "bed", source, sounds: bufs.map((x) => ({ file: x.e.key, seconds: round1(x.b.duration) })), target_lufs: LOUD.target, gap_s: [2, 7], max_voices: 2, schedule: [] });
+  hlog("audio", "ambience bed from " + source + ": " + bufs.map((x) => x.e.key + " " + round1(x.b.duration) + "s").join(", "));
+  const step = () => {
+    if (ambSeq !== seq || !soundOn || !audio || audio.state !== "running") return;
+    seq.live = seq.live.filter((v) => !v.done);
+    let gap;
+    if (seq.live.length < 2) {
+      let pick = bufs[Math.floor(Math.random() * bufs.length)];
+      if (bufs.length > 1 && seq.last === pick.e.key) pick = bufs[(bufs.indexOf(pick) + 1) % bufs.length];
+      const src = audio.createBufferSource(), g = audio.createGain();
+      const base = levelOf(pick.e.key, "sfx", "zip", pick.b), extra = -Math.round(Math.random() * 40) / 10;
+      const lvl = base * Math.pow(10, extra / 20), now = audio.currentTime, fade = Math.min(1.5, pick.b.duration / 3);
+      src.buffer = pick.b; src.loop = false; src.connect(g); g.connect(musicBus);
+      g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(lvl, now + fade);
+      g.gain.setValueAtTime(lvl, now + Math.max(fade, pick.b.duration - fade)); g.gain.linearRampToValueAtTime(0, now + pick.b.duration);
+      const v = { src, g, done: false }; src.onended = () => { v.done = true; };
+      src.start(now); seq.live.push(v); seq.last = pick.e.key; seq.n++;
+      gap = 2 + Math.random() * 5;
+      const rec = { n: seq.n, at_s: round1(now), file: pick.e.key, seconds: round1(pick.b.duration), out_lufs: levels[pick.e.key] ? round1(levels[pick.e.key].out_lufs + extra) : null, extra_db: extra, next_in_s: round1(pick.b.duration * 0.5 + gap) };
+      ambienceInfo.schedule.push(rec); if (ambienceInfo.schedule.length > 40) ambienceInfo.schedule.shift();
+      hlog("audio", "ambience #" + rec.n + " " + rec.file + " " + rec.seconds + "s at " + rec.out_lufs + " LUFS, next in " + rec.next_in_s + "s");
+      gap = pick.b.duration * 0.5 + gap;
+    } else gap = 1.5;
+    seq.timer = setTimeout(step, gap * 1000);
+  };
+  playMusic.role = "ambience bed"; playMusic.handle = null;
+  step();
+  return true;
+}
 async function startZipMapAudio() {
   if (!soundOn || !audio) return;
   const run = async () => {
@@ -2104,31 +2202,24 @@ async function startZipMapAudio() {
     const kindId = setupInfo ? setupInfo.faction : 0;
     const name = ambNameFor(kindId);
     const entry = findZipFx(name) || findZipFx("aset1.amb");
-    const loops = zipIndex ? zipIndex.filter((e) => /(^|\/)fx\/[^/]*loop[^/]*\.(wav|mp3)$/i.test(e.key) || /(^|\/)fx\/[^/]*bgrnd[^/]*\.(wav|mp3)$/i.test(e.key)) : [];
+    const fx = zipIndex ? zipIndex.filter((e) => /(^|\/)fx\/[^/]+\.wav$/i.test(e.key)) : [];
+    let picks = [], source = "own sequencer";
     if (entry) {
-      const raw = await readEntry(await sourceFor(entry), entry);
-      const head = ambHeader(new Uint8Array(raw));
-      ambienceInfo = { kind: head.wav_like ? "amb-wav" : "amb-script", file: entry.key, header: head, faction: kindId, mapped: name };
-      hlog("audio", "ambience " + entry.key + " " + (head.wav_like ? "wav-like, looping" : "not wav-like; header " + head.ascii + " / " + head.hex));
-      if (head.wav_like) {
-        try {
-          const buf = await decodeEntry(entry);
-          await playLoopBuffer(buf, "ambience:" + entry.key, entry.key);
-          return;
-        } catch (err) { hlog("audio", "ambience decode failed: " + err); ambienceInfo.error = String(err); }
-      }
-    } else {
-      ambienceInfo = { kind: "none", file: null, mapped: name };
-      hlog("audio", "no " + name + " in the zip");
-    }
-    if (loops.length) {
       try {
-        const buf = await decodeEntry(loops[0]);
-        ambienceInfo = Object.assign({}, ambienceInfo || {}, { fallback: loops[0].key });
-        hlog("audio", "ambience fallback loop " + loops[0].key);
-        await playLoopBuffer(buf, "ambience:" + loops[0].key, loops[0].key);
-      } catch (err) { hlog("audio", "ambience fallback failed: " + err); }
+        const raw = new Uint8Array(await readEntry(await sourceFor(entry), entry));
+        const head = ambHeader(raw);
+        picks = head.wav_like ? [entry] : ambNames(raw, fx);
+        ambienceInfo = { kind: "amb", file: entry.key, header: head, faction: kindId, mapped: name, names_found: picks.map((e) => e.key) };
+        hlog("audio", "ambience script " + entry.key + ": " + (head.wav_like ? "wav-like" : picks.length + " sound names found") + "; header " + head.ascii);
+        if (picks.length) source = "ambience script " + entry.key;
+      } catch (err) { ambienceInfo = { kind: "amb", file: entry.key, mapped: name, error: String(err) }; hlog("audio", "ambience script " + entry.key + " not readable (not in the cache?): " + err); }
+    } else { ambienceInfo = { kind: "none", file: null, mapped: name }; hlog("audio", "no " + name + " in the zip; own sequencer"); }
+    if (picks.length < 2) {
+      const soft = fx.filter((e) => AMB_SOFT.test(e.key.split("/").pop()) && !AMB_NOT.test(e.key.split("/").pop()));
+      for (const e of soft) if (!picks.includes(e)) picks.push(e);
+      if (picks.length) source = picks.length && source !== "own sequencer" ? source + " + own sequencer" : "own sequencer";
     }
+    if (!await startAmbSeq(picks, source)) hlog("audio", "ambience: silent (no soft fx sounds)");
   };
   run();
   if (audio.state === "suspended") audio.resume().then(run).catch(() => {});
@@ -2222,7 +2313,7 @@ window.addEventListener("resize", () => { if (introSt.phase !== "off" && introSt
 function startIntro() {
   introSt.phase = "ready"; introSt.info = { shown_at_ms: Math.round(performance.now() - T0), sound: soundOn, reduced_motion: matchMedia("(prefers-reduced-motion: reduce)").matches };
   const el = introEl(); el.hidden = false; el.style.opacity = 1; el.style.transition = "";
-  document.getElementById("introPresents").textContent = t("intro_presents"); document.querySelector("#introTitle .by").textContent = t("t_by"); introFitText();
+  document.getElementById("introPresents").textContent = t("intro_presents"); document.querySelector("#introTitle .by .studio").textContent = t("t_by"); introFitText();
   introResize(); ada.ac_intro_reset(); introPts.n = 0; introPts.head = 0;
   document.getElementById("wrap").inert = true;   // nothing under the splash takes a key press or a tab stop
   hlog("intro", "shown");
@@ -2387,6 +2478,10 @@ function introDraw(t) {
   const pr = document.getElementById("introPresents"), ti = document.getElementById("introTitle");
   pr.style.opacity = (ada.ac_intro_alpha(1, Math.round(t)) / 1000).toFixed(3);
   const ta = ada.ac_intro_alpha(2, Math.round(t)) / 1000; ti.style.opacity = ta.toFixed(3);
+  // Logo and studio name come in with the title cue; COLONY4X follows 3 s later (2.5 s fade).
+  if (introSt.titleAt === undefined) { let s = 0; while (s < 600000 && ada.ac_intro_alpha(2, s) === 0) s += 100; introSt.titleAt = s; }
+  const nameEl = ti.querySelector(".name"), na = Math.max(0, Math.min(1, (t - introSt.titleAt - STUDIO_LEAD_MS) / 2500));
+  if (nameEl) nameEl.style.opacity = na.toFixed(3);
   ti.style.textShadow = `0 0 ${Math.round(8 + 50 * pulse)}px rgba(116,189,102,${(0.25 + 0.6 * pulse).toFixed(2)})`;
   introHintAt(t);
   // From the menu crossfade on, the whole splash fades out and shows the title screen underneath.
@@ -2399,6 +2494,7 @@ function musicReport() {
     asset_tries: musicSt.asset_tries || null, pin_commit: pinCommit(),
     zip_music: { intro: zipMusic("intro") ? zipMusic("intro").key : null, menu: zipMusic("menu") ? zipMusic("menu").key : null } };
 }
+const STUDIO_LEAD_MS = 3000;   // the studio line and logo lead COLONY4X by about 3 s
 function introReport() { return Object.assign({ enabled_setting: localStorage.getItem("ac.intro") !== "off", enabled_now: introEnabled(), phase: introSt.phase, steps: ada ? ada.ac_intro_done() : 0, ducking: ducks.size }, introSt.info); }
 
 // ---------- Scan (item 8) ----------
@@ -2857,7 +2953,7 @@ function setAuto(on) {
 // MP3 files in a voices folder whose names hold no digits (one per
 // faction; the numbered tech and facility quotes are left out for size).
 const VOICE_KEEP = /(^|\/)voices\/[^\/0-9]+\.mp3$/i;
-const KEEP_FULL = { test: (k) => /\.(txt|pcx|wav|ttf|mp)$/i.test(k) || VOICE_KEEP.test(k) }, KEEP_MIN = /\.(txt|pcx|ttf|mp)$/i;
+const KEEP_FULL = { test: (k) => /\.(txt|pcx|wav|ttf|mp|amb)$/i.test(k) || VOICE_KEEP.test(k) }, KEEP_MIN = /\.(txt|pcx|ttf|mp)$/i;
 const AUDIO_EXT = /\.(wav|mp3|ogg|amb|mid|midi|aif|aiff|voc)$/i;
 let zipInfo = null, zipBlob = null, zipIndex = null;
 const u16 = (d, o) => d.getUint16(o, true), u32 = (d, o) => d.getUint32(o, true);
@@ -3010,7 +3106,7 @@ async function cacheZip(file, idx, info, progress) {
   const byOff = idx.list.slice().sort((a, b) => a.off - b.off);
   let lastErr = "";
   for (const keep of [KEEP_FULL, KEEP_MIN]) {
-    const set = keep === KEEP_FULL ? "txt,pcx,wav,ttf,mp,voices" : "txt,pcx,ttf,mp";
+    const set = keep === KEEP_FULL ? "txt,pcx,wav,ttf,mp,amb,voices" : "txt,pcx,ttf,mp";
     let db = null;
     try {
       await idbDo("files", (st) => st.clear()); await idbDo("zipdata", (st) => st.delete("zip"));
@@ -3377,16 +3473,17 @@ let mapReady = false, mapData = null, mapInfo = null, mapSel = -1, zoomIx = 3, c
 let mapSettings = { ocean: 1, erosion: 1, life: 1, clouds: 1 };
 const mapCanvas = document.getElementById("mapCanvas"), mapCtx = mapCanvas.getContext("2d");
 
-// PCX (8-bit, RLE, 256-colour palette at the end) -> canvas. Index 255 is
-// the transparent colour of the zip art.
-function decodePcx(d) {
+// PCX (8-bit, RLE, 256-colour palette at the end) -> palette indices plus
+// the sheet's own palette. Every sheet keeps its own palette; which indices
+// are see-through is decided per sheet (sheetKey / analyzeSheet below).
+function decodePcxRaw(d) {
   if (d.length < 128 + 769 || d[0] !== 10 || d[3] !== 8 || d[65] !== 1) throw new Error("not an 8-bit PCX");
   const w16 = (o) => d[o] | (d[o + 1] << 8);
   const w = w16(8) - w16(4) + 1, h = w16(10) - w16(6) + 1, bpl = w16(66);
   if (w <= 0 || h <= 0 || w > 4096 || h > 4096 || bpl < w) throw new Error("bad PCX size");
   const pal = d.length - 768;
   if (d[pal - 1] !== 12) throw new Error("PCX has no palette");
-  const img = new ImageData(w, h), px = img.data;
+  const idx = new Uint8Array(w * h);
   let p = 128;
   const line = new Uint8Array(bpl);
   for (let y = 0; y < h; y++) {
@@ -3396,42 +3493,270 @@ function decodePcx(d) {
       if ((b & 0xc0) === 0xc0) { n = b & 0x3f; b = d[p++]; }
       while (n-- > 0 && x < bpl) line[x++] = b;
     }
-    for (let i = 0; i < w; i++) {
-      const c = line[i], o = (y * w + i) * 4;
-      px[o] = d[pal + c * 3]; px[o + 1] = d[pal + c * 3 + 1]; px[o + 2] = d[pal + c * 3 + 2]; px[o + 3] = c === 255 ? 0 : 255;
-    }
+    idx.set(line.subarray(0, w), y * w);
   }
-  const cv = document.createElement("canvas"); cv.width = w; cv.height = h; cv.getContext("2d").putImageData(img, 0, 0);
+  return { w, h, idx, pal: new Uint8Array(d.subarray(pal, pal + 768)) };
+}
+const rgbOf = (raw, c) => [raw.pal[c * 3], raw.pal[c * 3 + 1], raw.pal[c * 3 + 2]];
+const hexOf = (raw, c) => "#" + rgbOf(raw, c).map((v) => v.toString(16).padStart(2, "0")).join("");
+function palHash(raw) { let hsh = 0x811c9dc5; for (const b of raw.pal) hsh = Math.imul(hsh ^ b, 16777619) >>> 0; return hex(hsh); }
+// A key colour by look: a strong magenta (the usual "see-through" paint).
+const isMagenta = (raw, c) => { const [r, g, b] = rgbOf(raw, c); return r >= 200 && g <= 60 && b >= 200; };
+function rawToCanvas(raw, clear, rect) {
+  const R = rect || { x: 0, y: 0, w: raw.w, h: raw.h };
+  const img = new ImageData(Math.max(1, R.w), Math.max(1, R.h)), px = img.data;
+  for (let y = 0; y < R.h; y++) for (let x = 0; x < R.w; x++) {
+    const c = raw.idx[(R.y + y) * raw.w + R.x + x], o = (y * R.w + x) * 4;
+    px[o] = raw.pal[c * 3]; px[o + 1] = raw.pal[c * 3 + 1]; px[o + 2] = raw.pal[c * 3 + 2]; px[o + 3] = clear.has(c) ? 0 : 255;
+  }
+  const cv = document.createElement("canvas"); cv.width = img.width; cv.height = img.height; cv.getContext("2d").putImageData(img, 0, 0);
   return cv;
 }
+// Whole-image decode for portraits and base pictures: index 255 and any
+// magenta entry are see-through.
+function defaultClear(raw) { const s = new Set([255]); for (let c = 0; c < 256; c++) if (isMagenta(raw, c)) s.add(c); return s; }
+function decodePcx(d) { const raw = decodePcxRaw(d); return rawToCanvas(raw, defaultClear(raw)); }
+
+// Sprite sheets: find the cell grid from the separator colour (thin lines
+// of one palette index that run across a good part of the sheet), then the
+// key colour (what fills the inside edge of the cells), then an optional
+// guide colour (a footprint shape that sits in nearly every cell, also in
+// the empty ones). Key, guide, separator and magenta entries are see-through.
+function analyzeSheet(raw) {
+  const { w, h, idx } = raw, total = w * h;
+  const count = new Uint32Array(256);
+  for (let i = 0; i < total; i++) count[idx[i]]++;
+  const minH = Math.max(16, Math.floor(w * 0.3)), minV = Math.max(16, Math.floor(h * 0.3));
+  const hPos = Array.from({ length: 256 }, () => []), vPos = Array.from({ length: 256 }, () => []);
+  for (let y = 0; y < h; y++) {
+    const seen = new Set();
+    let x = 0;
+    while (x < w) { const c = idx[y * w + x]; let e = x + 1; while (e < w && idx[y * w + e] === c) e++; if (e - x >= minH && !seen.has(c)) { seen.add(c); hPos[c].push(y); } x = e; }
+  }
+  for (let x = 0; x < w; x++) {
+    const seen = new Set();
+    let y = 0;
+    while (y < h) { const c = idx[y * w + x]; let e = y + 1; while (e < h && idx[e * w + x] === c) e++; if (e - y >= minV && !seen.has(c)) { seen.add(c); vPos[c].push(x); } y = e; }
+  }
+  const lines = (arr) => {
+    const out = [];
+    for (let i = 0; i < arr.length;) { let j = i; while (j + 1 < arr.length && arr[j + 1] === arr[j] + 1) j++; if (j - i + 1 <= 3) out.push({ at: arr[i], t: j - i + 1 }); i = j + 1; }
+    return out;
+  };
+  let sep = -1, best = 0, hl = [], vl = [];
+  for (let c = 0; c < 256; c++) {
+    if (!count[c] || count[c] > total * 0.5) continue;
+    const a = lines(hPos[c]), b = lines(vPos[c]);
+    if (a.length < 2 || b.length < 2) continue;
+    const score = a.length + b.length;
+    if (score > best) { best = score; sep = c; hl = a; vl = b; }
+  }
+  const cells = [];
+  if (sep >= 0) {
+    const frac = (x0, y0, dx, dy, n) => { let k = 0; for (let i = 0; i < n; i++) if (idx[(y0 + dy * i) * w + x0 + dx * i] === sep) k++; return n ? k / n : 0; };
+    for (let r = 0; r + 1 < hl.length; r++) for (let c = 0; c + 1 < vl.length; c++) {
+      const x = vl[c].at + vl[c].t, y = hl[r].at + hl[r].t, cw = vl[c + 1].at - x, ch = hl[r + 1].at - y;
+      if (cw < 8 || ch < 8) continue;
+      const edge = (frac(x, hl[r].at, 1, 0, cw) + frac(x, hl[r + 1].at, 1, 0, cw) + frac(vl[c].at, y, 0, 1, ch) + frac(vl[c + 1].at, y, 0, 1, ch)) / 4;
+      if (edge >= 0.8) cells.push({ x, y, w: cw, h: ch, r, c });
+    }
+  }
+  // Key colour: the mode of the 1-pixel ring just inside every cell.
+  const ring = new Uint32Array(256); let ringN = 0;
+  const addRing = (x, y) => { ring[idx[y * w + x]]++; ringN++; };
+  if (cells.length) {
+    for (const b of cells) {
+      for (let x = b.x; x < b.x + b.w; x++) { addRing(x, b.y); addRing(x, b.y + b.h - 1); }
+      for (let y = b.y + 1; y < b.y + b.h - 1; y++) { addRing(b.x, y); addRing(b.x + b.w - 1, y); }
+    }
+  } else {
+    for (let x = 0; x < w; x++) { addRing(x, 0); addRing(x, h - 1); }
+    for (let y = 1; y < h - 1; y++) { addRing(0, y); addRing(w - 1, y); }
+  }
+  let key = -1, keyShare = 0;
+  for (let c = 0; c < 256; c++) if (c !== sep && ring[c] > (key < 0 ? 0 : ring[key])) key = c;
+  keyShare = key >= 0 && ringN ? ring[key] / ringN : 0;
+  let keyFrom = "cell edges";
+  if (keyShare < 0.3) { key = sep >= 0 ? sep : 255; keyFrom = sep >= 0 ? "separator (cell edges vary)" : "index 255 (no grid)"; }
+  const clear = new Set([key]);
+  if (sep >= 0) clear.add(sep);
+  const magenta = [];
+  for (let c = 0; c < 256; c++) if (count[c] && isMagenta(raw, c) && !clear.has(c)) { clear.add(c); magenta.push(c); }
+  // Guide colour: in >= 60% of cells with a median share >= 8%, and at
+  // least one cell holds nothing else.
+  let guide = -1;
+  if (cells.length >= 3) {
+    const shares = Array.from({ length: 256 }, () => []);
+    const hists = cells.map((b) => {
+      const hc = new Uint32Array(256);
+      for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) hc[idx[y * w + x]]++;
+      for (let c = 0; c < 256; c++) shares[c].push(hc[c] / (b.w * b.h));
+      return hc;
+    });
+    let bestMed = 0;
+    for (let c = 0; c < 256; c++) {
+      if (clear.has(c)) continue;
+      const s = shares[c], present = s.filter((v) => v > 0.05).length;
+      if (present < cells.length * 0.6) continue;
+      const med = s.slice().sort((a, b) => a - b)[Math.floor(s.length / 2)];
+      if (med < 0.08 || med <= bestMed) continue;
+      const emptyOne = hists.some((hc, k) => { let other = 0; for (let q = 0; q < 256; q++) if (q !== c && !clear.has(q)) other += hc[q]; return other / (cells[k].w * cells[k].h) < 0.02; });
+      if (emptyOne) { bestMed = med; guide = c; }
+    }
+    if (guide >= 0) clear.add(guide);
+  }
+  // Each cell's drawn box (non-clear pixels) and fill.
+  for (const b of cells) {
+    let n = 0, x0 = b.x + b.w, y0 = b.y + b.h, x1 = -1, y1 = -1;
+    for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) if (!clear.has(idx[y * w + x])) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    b.fill = n / (b.w * b.h);
+    b.box = n ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : null;
+  }
+  const info = {
+    size: w + "x" + h, palette: "own 256-colour palette at the end of the file, hash " + palHash(raw),
+    separator: sep >= 0 ? { index: sep, rgb: hexOf(raw, sep), h_lines: hl.length, v_lines: vl.length } : null,
+    key: { index: key, rgb: key >= 0 ? hexOf(raw, key) : null, from: keyFrom, share: Math.round(keyShare * 100) / 100 },
+    guide: guide >= 0 ? { index: guide, rgb: hexOf(raw, guide) } : null,
+    magenta: magenta.map((c) => ({ index: c, rgb: hexOf(raw, c) })),
+    transparent: [...clear].sort((a, b) => a - b),
+    grid: cells.length ? { rows: hl.length - 1, cols: vl.length - 1, cells: cells.length, filled: cells.filter((b) => b.fill >= 0.03).length } : null
+  };
+  return { raw, cells, clear, sep, key, guide, info };
+}
+// Fallback when a sheet has no grid: blocks of non-clear pixels.
+function componentCells(sheet, minW, minH) {
+  const { w, h, idx } = sheet.raw, clear = sheet.clear, visited = new Uint8Array(w * h), out = [];
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const i = y * w + x; if (visited[i] || clear.has(idx[i])) continue;
+    let minx = x, miny = y, maxx = x, maxy = y;
+    const q = [i]; visited[i] = 1;
+    while (q.length) {
+      const p = q.pop(), px = p % w, py = (p - px) / w;
+      if (px < minx) minx = px; if (px > maxx) maxx = px; if (py < miny) miny = py; if (py > maxy) maxy = py;
+      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+        const nx = px + dx, ny = py + dy;
+        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+        const ni = ny * w + nx; if (visited[ni] || clear.has(idx[ni])) continue;
+        visited[ni] = 1; q.push(ni);
+      }
+    }
+    const bw = maxx - minx + 1, bh = maxy - miny + 1;
+    if (bw >= minW && bh >= minH) out.push({ x: minx, y: miny, w: bw, h: bh, r: -1, c: -1, fill: 1, box: { x: minx, y: miny, w: bw, h: bh } });
+  }
+  return out.sort((a, b) => a.y - b.y || a.x - b.x);
+}
+// One sprite from one cell: cropped to its drawn box, with the record F9 shows.
+function cellSprite(sheet, file, cell, role) {
+  const box = cell.box || cell;
+  const image = rawToCanvas(sheet.raw, sheet.clear, box);
+  const rec = { role, sheet: file, cell: { row: cell.r, col: cell.c, x: cell.x, y: cell.y, w: cell.w, h: cell.h }, rect: { x: box.x, y: box.y, w: box.w, h: box.h },
+    fill: Math.round((cell.fill || 0) * 1000) / 1000, palette: sheet.info.palette, transparent: sheet.info.transparent,
+    key: sheet.info.key.rgb, guide: sheet.info.guide ? sheet.info.guide.rgb : null };
+  return { image, rec };
+}
 async function loadAtlas() {
-  atlas = null; atlasNote = "not used (original-names mode)";
+  atlas = null; atlasSheet = null; texPicks = {}; texCache.clear(); atlasNote = "not used (original-names mode)";
   if (mode !== "ac" || !zipIndex) return;
   const e = findZipPcx("texture.pcx");
   if (!e) { atlasNote = "texture.pcx not in zip root (art pack " + artPack + ")"; return; }
   try {
-    const cv = decodePcx(await readEntry(await sourceFor(e), e));
-    if (cv.width < 736 || cv.height < 640) throw new Error("texture.pcx smaller than expected (" + cv.width + "x" + cv.height + ")");
-    atlas = cv; atlasNote = e.key + " " + cv.width + "x" + cv.height;
-  } catch (err) { atlasNote = "texture.pcx unreadable: " + err; errors.push({ kind: "art", file: "texture.pcx", line: 0, detail: String(err) }); }
-  hlog("art", atlasNote);
+    const raw = decodePcxRaw(await readEntry(await sourceFor(e), e));
+    if (raw.w < 736 || raw.h < 640) throw new Error("texture.pcx smaller than expected (" + raw.w + "x" + raw.h + ")");
+    const sheet = analyzeSheet(raw);
+    for (const b of sheet.cells) b.stats = cellStats(sheet, b);
+    atlasSheet = { file: e.key, sheet };
+    atlas = rawToCanvas(raw, sheet.clear);
+    atlasNote = e.key + " " + raw.w + "x" + raw.h + (sheet.info.grid ? ", grid " + sheet.info.grid.rows + "x" + sheet.info.grid.cols : ", no grid found");
+    hlog("art", "texture " + atlasNote + ", key " + sheet.info.key.rgb + " (" + sheet.info.key.from + "), transparent " + sheet.info.transparent.join("/") + ", " + sheet.info.palette);
+  } catch (err) { atlasNote = "texture.pcx unreadable: " + err; errors.push({ kind: "art", file: "texture.pcx", line: 0, detail: String(err) }); hlog("art", atlasNote); }
 }
 
-// Cells of texture.pcx: 56x56 squares on a 57-pixel pitch. Land and
-// water are full squares; rocks and fungus are drawn over them (their
-// index-255 pixels are transparent).
+// Texture cells. The expected spots (56x56 squares on a 57-pixel pitch) are
+// a first guess; each pick is checked against the grid found in the sheet
+// and its content (a ground tile must be opaque and textured, water must
+// look like water, an overlay must be partly see-through). A failed check
+// takes the best matching cell of the grid instead. Every pick is in F9.
 const CELL = 56, PITCH = 57;
+let atlasSheet = null, texPicks = {};
+const texCache = new Map();
 const cellAt = (x0, y0, c, r) => [x0 + c * PITCH, y0 + r * PITCH];
+function cellStats(sheet, b) {
+  const { w, idx } = sheet.raw;
+  let n = 0, op = 0, sr = 0, sg = 0, sb = 0, sl = 0, sl2 = 0;
+  for (let y = b.y; y < b.y + b.h; y++) for (let x = b.x; x < b.x + b.w; x++) {
+    const c = idx[y * w + x]; n++;
+    if (sheet.clear.has(c)) continue;
+    op++;
+    const r = sheet.raw.pal[c * 3], g = sheet.raw.pal[c * 3 + 1], bl = sheet.raw.pal[c * 3 + 2], l = 0.3 * r + 0.59 * g + 0.11 * bl;
+    sr += r; sg += g; sb += bl; sl += l; sl2 += l * l;
+  }
+  const m = op || 1, mr = sr / m, mg = sg / m, mb = sb / m, ml = sl / m;
+  const std = Math.sqrt(Math.max(0, sl2 / m - ml * ml));
+  return { opaque: op / n, r: mr, g: mg, b: mb, luma: ml, std, water: mb > mr + 10 && mb >= mg - 10, sat: Math.max(mr, mg, mb) - Math.min(mr, mg, mb) };
+}
+function texRole(role) {
+  if (role === "shelf" || role === "ocean") return "water";
+  if (role === "rock1" || role === "rock2" || role === "fungus_land" || role === "fungus_sea") return "overlay";
+  return "land";
+}
+function texValid(st, kind) {
+  if (!st) return false;
+  if (kind === "overlay") return st.opaque >= 0.05 && st.opaque <= 0.95;
+  if (st.opaque < 0.95 || st.std < 3 || st.sat > 200) return false;
+  return kind === "water" ? st.water : !st.water;
+}
+function texFallback(role, kind, v) {
+  const cells = atlasSheet.sheet.cells.filter((b) => texValid(b.stats, kind));
+  if (!cells.length) return null;
+  let pool = cells;
+  if (kind === "land") {
+    pool = cells.slice().sort((a, b) => (a.stats.g - a.stats.r) - (b.stats.g - b.stats.r));
+    const third = Math.max(1, Math.floor(pool.length / 3));
+    pool = role === "arid" || role === "dunes" ? pool.slice(0, third) : role === "rainy" ? pool.slice(-third) : pool.slice(third, Math.max(third + 1, pool.length - third));
+  } else if (kind === "water") {
+    pool = cells.slice().sort((a, b) => b.stats.luma - a.stats.luma);
+    const half = Math.max(1, Math.floor(pool.length / 2));
+    pool = role === "shelf" ? pool.slice(0, half) : pool.slice(-half);
+  } else {
+    const fungus = role.startsWith("fungus");
+    pool = cells.slice().sort((a, b) => fungus ? (b.stats.r + b.stats.b - 2 * b.stats.g) - (a.stats.r + a.stats.b - 2 * a.stats.g) : a.stats.sat - b.stats.sat);
+    pool = pool.slice(0, Math.max(1, Math.min(3, pool.length)));
+  }
+  return pool[v % pool.length];
+}
+// [x, y, w, h] in the atlas for one layer.
+function texCell(sx, sy, role, v) {
+  const k = role + ":" + sx + ":" + sy + ":" + v;
+  if (texCache.has(k)) return texCache.get(k);
+  let out = [sx, sy, CELL, CELL], why = "expected spot (no grid found)";
+  if (atlasSheet && atlasSheet.sheet.cells.length) {
+    const kind = texRole(role);
+    const hit = atlasSheet.sheet.cells.find((b) => sx + 1 >= b.x && sx + 1 < b.x + b.w && sy + 1 >= b.y && sy + 1 < b.y + b.h);
+    if (hit && texValid(hit.stats, kind)) { out = [hit.x, hit.y, hit.w, hit.h]; why = "expected cell r" + hit.r + " c" + hit.c + " checked (" + kind + ")"; }
+    else {
+      const alt = texFallback(role, kind, v);
+      if (alt) { out = [alt.x, alt.y, alt.w, alt.h]; why = (hit ? "expected cell r" + hit.r + " c" + hit.c + " failed the " + kind + " check" : "expected spot is not a cell") + "; took r" + alt.r + " c" + alt.c; }
+      else why = "no " + kind + " cell passed the check; expected spot kept";
+    }
+  }
+  texCache.set(k, out);
+  if (!texPicks[role] || Object.keys(texPicks[role]).length < 4) {
+    texPicks[role] = texPicks[role] || {};
+    texPicks[role]["v" + v] = { sheet: atlasSheet ? atlasSheet.file : "texture.pcx", rect: out, why };
+  }
+  return out;
+}
 function zipLayers(t) {   // t = { base, rock, fungus, v } with v in 0..15
   const L = [];
-  if (t.base === "shelf") L.push([280, 79]);
-  else if (t.base === "ocean" || t.base === "trench") L.push([280, 136]);
-  else if (t.dunes) L.push([229, 1]);
-  else if (t.base === "arid") L.push([1, 58]);
-  else L.push(cellAt(1, t.base === "rainy" ? 343 : 115, t.v % 4, (t.v >> 2) % 4));
-  if (t.rock === 1) L.push(cellAt(1, 1, (t.v % 2) * 2, 0));
-  if (t.rock === 2) L.push(cellAt(1, 1, (t.v % 2) * 2 + 1, 0));
-  if (t.fungus) L.push(cellAt(t.base === "shelf" || t.base === "ocean" || t.base === "trench" ? 508 : 280, 516, t.v % 3, 3));
+  const water = t.base === "shelf" || t.base === "ocean" || t.base === "trench";
+  if (t.base === "shelf") L.push(texCell(280, 79, "shelf", 0));
+  else if (water) L.push(texCell(280, 136, "ocean", 0));
+  else if (t.dunes) L.push(texCell(229, 1, "dunes", 0));
+  else if (t.base === "arid") L.push(texCell(1, 58, "arid", 0));
+  else { const [x, y] = cellAt(1, t.base === "rainy" ? 343 : 115, t.v % 4, (t.v >> 2) % 4); L.push(texCell(x, y, t.base, t.v)); }
+  if (t.rock === 1) { const [x, y] = cellAt(1, 1, (t.v % 2) * 2, 0); L.push(texCell(x, y, "rock1", t.v % 2)); }
+  if (t.rock === 2) { const [x, y] = cellAt(1, 1, (t.v % 2) * 2 + 1, 0); L.push(texCell(x, y, "rock2", t.v % 2)); }
+  if (t.fungus) { const [x, y] = cellAt(water ? 508 : 280, 516, t.v % 3, 3); L.push(texCell(x, y, water ? "fungus_sea" : "fungus_land", t.v % 3)); }
   return L;
 }
 // Our own tiles for clean mode (and as the zip fallback).
@@ -3462,7 +3787,7 @@ function diamond(i) {
   const g = cv.getContext("2d");
   g.beginPath(); g.moveTo(CELL, 0); g.lineTo(2 * CELL, CELL / 2); g.lineTo(CELL, CELL); g.lineTo(0, CELL / 2); g.closePath(); g.clip();
   g.setTransform(1, 0.5, -1, 0.5, CELL, 0);   // square (0..56)^2 onto the diamond
-  if (artMode === "zip" && atlas) { for (const [sx, sy] of zipLayers(lt)) g.drawImage(atlas, sx, sy, CELL, CELL, 0, 0, CELL, CELL); }
+  if (artMode === "zip" && atlas) { for (const [sx, sy, sw, sh] of zipLayers(lt)) g.drawImage(atlas, sx, sy, sw, sh, 0, 0, CELL, CELL); }
   else drawnCell(g, kind, v % 4);
   if (lt.base === "trench") { g.fillStyle = "rgba(0,0,30,0.35)"; g.fillRect(0, 0, CELL, CELL); }
   diamondCache.set(key, cv);
@@ -3551,7 +3876,7 @@ function mapFacts() {
 const tileW = () => Math.round(CELL * ZOOMS[zoomIx]), tileH = () => tileW() / 2;
 const worldW = () => (mapData.w * tileW()) / 2;
 function viewSize() { return [mapCanvas.clientWidth || 800, mapCanvas.clientHeight || 480]; }
-function centreOn(x, y) { const [vw, vh] = viewSize(); camX = (x * tileW()) / 2 - vw / 2; camY = (y * tileH()) / 2 - vh / 2; clampCam(); }
+function centreOn(x, y) { const [vw, vh] = viewSize(), vis = Math.max(120, vh - viewInsetBottom()); camX = (x * tileW()) / 2 - vw / 2; camY = (y * tileH()) / 2 - vis / 2; clampCam(); }
 function clampCam() {
   if (!mapData) return;
   const [, vh] = viewSize(), H = (mapData.rows * tileH()) / 2;
@@ -3568,7 +3893,7 @@ function pick(px, py) {
 const RIVER_DIRS = [[0, -2], [0, 2], [2, 0], [-2, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]];
 let drawQueued = false;
 function drawMap() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; paint(); }); } }
-let fogBuf = null, spriteArt = { units: null, flags: null, bases: {}, note: "not loaded" };
+let fogBuf = null, spriteArt = { units: null, flags: null, bases: {}, note: "not loaded", picks: [], sheets: {} };
 function tileLift(i, h) {
   if (!mapData || i < 0 || i >= mapData.n) return 0;
   return (mapData.elev[i] / 1000) * h * 0.55;
@@ -3594,29 +3919,6 @@ function drawFogGrid(g, w, h, vw, vh) {
       g.beginPath(); g.moveTo(cx, cy - h / 2); g.lineTo(cx + w / 2, cy); g.lineTo(cx, cy + h / 2); g.lineTo(cx - w / 2, cy); g.closePath(); g.stroke();
     }
   }
-}
-function sliceSheet(cv, minW, minH) {
-  const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height), d = img.data, w = cv.width, h = cv.height;
-  const cells = [];
-  const clear = (x, y) => { const o = (y * w + x) * 4; return d[o + 3] === 0 || (d[o] === 255 && d[o + 1] === 0 && d[o + 2] === 255); };
-  const visited = new Uint8Array(w * h);
-  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x; if (visited[i] || clear(x, y)) continue;
-    let minx = x, miny = y, maxx = x, maxy = y;
-    const q = [i]; visited[i] = 1;
-    while (q.length) {
-      const p = q.pop(), px = p % w, py = (p - px) / w;
-      if (px < minx) minx = px; if (px > maxx) maxx = px; if (py < miny) miny = py; if (py > maxy) maxy = py;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = px + dx, ny = py + dy;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-        const ni = ny * w + nx; if (visited[ni] || clear(nx, ny)) continue;
-        visited[ni] = 1; q.push(ni);
-      }
-    }
-    if (maxx - minx + 1 >= minW && maxy - miny + 1 >= minH) cells.push({ x: minx, y: miny, w: maxx - minx + 1, h: maxy - miny + 1 });
-  }
-  return cells.sort((a, b) => a.y - b.y || a.x - b.x);
 }
 function cropCanvas(src, box) {
   const c = document.createElement("canvas"); c.width = box.w; c.height = box.h;
@@ -3649,30 +3951,51 @@ function findZipNamed(name, pack) {
 }
 function findZipPcx(name) { return findZipNamed(name, artPack); }
 function listZipNamed(name) { return (!zipIndex || !name) ? [] : zipIndex.filter((e) => zipNameMatches(e, name)); }
+// Units and flags from the zip's own sheets. Cells come from the sheet grid
+// (separator colour); empty template cells (only key or guide colour) are
+// skipped. Unit kind 0 (settler pod) takes the first drawn cell, kind 1
+// (scout) the next; flags go in reading order. Each pick is logged in F9
+// with its sheet, cell rectangle, palette and see-through indices.
+async function loadSheet(e) {
+  const raw = decodePcxRaw(await readEntry(await sourceFor(e), e));
+  return analyzeSheet(raw);
+}
 async function loadSpriteArt() {
-  spriteArt = { units: null, flags: null, bases: {}, note: "not loaded" };
+  spriteArt = { units: null, flags: null, bases: {}, note: "not loaded", picks: [], sheets: {} };
   if (curMode() !== "ac" || !zipIndex) { spriteArt.note = "clean mode (drawn sprites)"; return; }
   const notes = [];
   const u = findZipPcx("units.pcx");
   if (u) {
     try {
-      const cv = decodePcx(await readEntry(await sourceFor(u), u));
-      const cells = sliceSheet(cv, 16, 16);
-      spriteArt.units = { file: u.key, w: cv.width, h: cv.height, cells, images: cells.map((b) => cropCanvas(cv, b)) };
-      notes.push(u.key + " " + cv.width + "x" + cv.height + ", " + cells.length + " cells");
+      const sheet = await loadSheet(u);
+      spriteArt.sheets[u.key] = sheet.info;
+      let cells = sheet.cells.filter((b) => b.fill >= 0.03 && b.box && b.box.w >= 8 && b.box.h >= 8);
+      let how = "grid";
+      if (!sheet.cells.length) { cells = componentCells(sheet, 16, 16); how = "blocks (no grid)"; }
+      const picks = cells.slice(0, 2).map((b, k) => cellSprite(sheet, u.key, b, k === 0 ? "unit settler pod" : "unit scout"));
+      spriteArt.units = { file: u.key, w: sheet.raw.w, h: sheet.raw.h, how, images: picks.map((p) => p.image), recs: picks.map((p) => p.rec) };
+      spriteArt.picks.push(...picks.map((p) => p.rec));
+      notes.push(u.key + " " + sheet.info.size + ", " + how + (sheet.info.grid ? " " + sheet.info.grid.rows + "x" + sheet.info.grid.cols + ", " + sheet.info.grid.filled + " drawn cells" : ", " + cells.length + " blocks") + ", key " + sheet.info.key.rgb + (sheet.info.guide ? ", guide " + sheet.info.guide.rgb : ""));
+      if (!picks.length) notes.push("units: no drawn cell found, drawn fallback used");
     } catch (err) { notes.push("units.pcx unreadable: " + err); }
-  } else notes.push("units.pcx not in zip (regular Scout/Pod art is 3D .cvr in the original; drawn fallback used)");
+  } else notes.push("units.pcx not in zip (drawn fallback used)");
   const f = findZipPcx("flags.pcx");
   if (f) {
     try {
-      const cv = decodePcx(await readEntry(await sourceFor(f), f));
-      const cells = sliceSheet(cv, 8, 10);
-      spriteArt.flags = { file: f.key, w: cv.width, h: cv.height, cells, images: cells.map((b) => cropCanvas(cv, b)) };
-      notes.push(f.key + " " + cells.length + " flags");
+      const sheet = await loadSheet(f);
+      spriteArt.sheets[f.key] = sheet.info;
+      let cells = sheet.cells.filter((b) => b.fill >= 0.03 && b.box);
+      let how = "grid";
+      if (!sheet.cells.length) { cells = componentCells(sheet, 8, 10); how = "blocks (no grid)"; }
+      const picks = cells.map((b, k) => cellSprite(sheet, f.key, b, "flag " + k));
+      spriteArt.flags = { file: f.key, w: sheet.raw.w, h: sheet.raw.h, how, images: picks.map((p) => p.image), recs: picks.map((p) => p.rec) };
+      spriteArt.picks.push(...picks.slice(0, 8).map((p) => p.rec));
+      notes.push(f.key + " " + picks.length + " flags (" + how + ", key " + sheet.info.key.rgb + ")");
     } catch (err) { notes.push("flags.pcx unreadable: " + err); }
   } else notes.push("flags.pcx not in zip");
   spriteArt.note = notes.join("; ");
   hlog("art", "sprites " + spriteArt.note);
+  for (const r of spriteArt.picks) hlog("art", "pick " + r.role + ": " + r.sheet + " cell r" + r.cell.row + " c" + r.cell.col + " " + r.cell.x + "," + r.cell.y + " " + r.cell.w + "x" + r.cell.h + " -> rect " + r.rect.x + "," + r.rect.y + " " + r.rect.w + "x" + r.rect.h + ", transparent " + r.transparent.join("/"));
 }
 function baseBoxes(img) {
   const cells = [];
@@ -4078,6 +4401,7 @@ async function loadConsoleArt() {
   consoleArt = null;
   const con = document.getElementById("console");
   con.classList.remove("ac-art", "zipart");
+  document.getElementById("play").classList.remove("zipcon");
   con.style.removeProperty("--con-w"); con.style.removeProperty("--con-h");
   clearZipLayout();
   if (curMode() !== "ac" || !zipIndex) return;
@@ -4090,18 +4414,21 @@ async function loadConsoleArt() {
     return;
   }
   try {
-    const img = decodePcx(await readEntry(await sourceFor(barEntry), barEntry));
+    const raw = decodePcxRaw(await readEntry(await sourceFor(barEntry), barEntry));
+    const ck = consoleKey(raw), img = rawToCanvas(raw, ck.clear);
     const pick = { key: barEntry.key, w: img.width, h: img.height, cv: img, pack: artPackOf(barEntry.key) };
     // Never draw interface.pcx (or any sprite sheet) as the console background.
     const ifaceInfo = iface ? { key: iface.key, w: 0, h: 0, note: "not drawn whole; no pieces cut" } : null;
-    consoleArt = { files: all.map((e) => ({ key: e.key, pack: artPackOf(e.key) })), bar: pick, interface: ifaceInfo, rects: [], art_pack: artPack || "root" };
+    consoleArt = { files: all.map((e) => ({ key: e.key, pack: artPackOf(e.key) })), bar: pick, interface: ifaceInfo, rects: [], art_pack: artPack || "root", keyInfo: ck.info, pieces: [] };
+    hlog("ui", "console key " + ck.info.why + ", transparent " + ck.info.transparent.join("/"));
     hlog("ui", "console bar " + pick.key + " " + pick.w + "x" + pick.h + " (pack " + pick.pack + "); interface not drawn whole");
     if (skipped.length) hlog("ui", "art pack " + artPack + " skipped " + skipped.map((e) => e.key).join(", ").slice(0, 280));
     con.classList.add("ac-art", "zipart");
+    document.getElementById("play").classList.add("zipcon");
     paintConsoleArt();
   } catch (err) { hlog("ui", "console art failed: " + err); }
 }
-// Frame rectangles on a 1024x257 console2 bar, from the original layout.
+// Frame rectangles on a 1024x257 console2 bar, from the reference layout.
 const CON_FRAMES = {
   menuGameBtn: [10, 8, 118, 28], commsBtn: [886, 8, 128, 28],
   conUnit: [8, 62, 128, 188], conTile: [140, 62, 118, 118],
@@ -4109,6 +4436,12 @@ const CON_FRAMES = {
   conStack: [140, 188, 616, 62], conTurnWrap: [780, 62, 236, 188]
 };
 const CON_LAYOUT_IDS = Object.keys(CON_FRAMES);
+// The bar is cut into three pieces at these x positions (native 1024 px):
+// left (MENU, unit and tile boxes), centre (status, stack) and right
+// (COMMS, end turn). Left goes to the window's left edge, right to the
+// right edge, the centre in the middle; the gaps repeat a thin slice of
+// the frame next to each cut.
+const CON_CUT_L = 260, CON_CUT_R = 778, CON_FILL = 4;
 function clearZipLayout() {
   for (const id of CON_LAYOUT_IDS) {
     const el = document.getElementById(id);
@@ -4116,82 +4449,103 @@ function clearZipLayout() {
     el.style.position = el.style.left = el.style.top = el.style.width = el.style.height = el.style.margin = el.style.maxWidth = "";
   }
 }
-function layoutZipConsole(cssW, cssH) {
-  const fx = cssW / 1024, fy = cssH / 257;
+// Which pieces an element belongs to: x from the bar's left edge.
+function conPiece(x) { return x < CON_CUT_L ? "left" : x >= CON_CUT_R ? "right" : "centre"; }
+function layoutZipConsole(s, offs) {
   for (const [id, box] of Object.entries(CON_FRAMES)) {
     const el = document.getElementById(id);
     if (!el) continue;
-    const [x, y, w, h] = box;
+    const [x, y, w, h] = box, off = offs[conPiece(x)];
     el.style.position = "absolute";
-    el.style.left = Math.round(x * fx) + "px";
-    el.style.top = Math.round(y * fy) + "px";
-    el.style.width = Math.round(w * fx) + "px";
-    el.style.height = Math.round(h * fy) + "px";
+    el.style.left = Math.round(off + x * s) + "px";
+    el.style.top = Math.round(y * s) + "px";
+    el.style.width = Math.round(w * s) + "px";
+    el.style.height = Math.round(h * s) + "px";
     el.style.margin = "0";
     el.style.maxWidth = "none";
   }
 }
-function edgeStripWidth(src, side) {
-  // A side tiles cleanly if a short run of outer columns is fully opaque and almost uniform.
-  const w = src.width, h = src.height, g = src.getContext("2d");
-  const max = 12;
-  const colOk = (x) => {
-    const d = g.getImageData(x, 0, 1, h).data;
-    let n = 0, sr = 0, sg = 0, sb = 0;
-    for (let y = 0; y < h; y++) {
-      const o = y * 4; if (d[o + 3] < 200) return false;
-      n++; sr += d[o]; sg += d[o + 1]; sb += d[o + 2];
-    }
-    if (!n) return false;
-    const mr = sr / n, mg = sg / n, mb = sb / n;
-    let varc = 0;
-    for (let y = 0; y < h; y++) {
-      const o = y * 4; varc += Math.abs(d[o] - mr) + Math.abs(d[o + 1] - mg) + Math.abs(d[o + 2] - mb);
-    }
-    return varc / n < 24;
-  };
-  let n = 0;
-  if (side === "left") { for (let x = 0; x < Math.min(max, w); x++) { if (!colOk(x)) break; n++; } }
-  else { for (let x = w - 1; x >= Math.max(0, w - max); x--) { if (!colOk(x)) break; n++; } }
-  return n >= 2 ? n : 0;
+// See-through colour of the bar: the top-left pixel's index when it is
+// index 255, a magenta, or a colour that fills the top rows and is (almost)
+// absent from the bottom rows.
+function consoleKey(raw) {
+  const clear = defaultClear(raw), { w, h, idx } = raw, c = idx[0];
+  let why = "index 255 / magenta only";
+  if (!clear.has(c) && idx[w - 1] === c) {
+    let top = 0, bot = 0; const rows = Math.min(20, Math.floor(h / 4));
+    for (let y = 0; y < rows; y++) for (let x = 0; x < w; x++) { if (idx[y * w + x] === c) top++; if (idx[(h - 1 - y) * w + x] === c) bot++; }
+    if (top >= rows * w * 0.4 && bot <= rows * w * 0.05) { clear.add(c); why = "top-corner colour " + hexOf(raw, c) + " (fills the top rows, not the bottom)"; }
+  } else if (clear.has(c)) why = "top-corner colour " + hexOf(raw, c) + " is index 255 / magenta";
+  return { clear, info: { transparent: [...clear].sort((a, b) => a - b), corner: hexOf(raw, c), why, palette: "own palette, hash " + palHash(raw) } };
+}
+// A thin slice that repeats without visible seams: near the cut, the
+// window of CON_FILL columns whose columns differ least from each other
+// (and from the next column, the seam when tiled).
+function seamSlice(bar, cut) {
+  bar._slices = bar._slices || {};
+  if (bar._slices[cut] !== undefined) return bar._slices[cut];
+  const src = bar.cv, w = src.width, h = src.height, d = src.getContext("2d").getImageData(0, 0, w, h).data;
+  const colDiff = (a, b) => { let s = 0; for (let y = 0; y < h; y++) { const o = (y * w + a) * 4, q = (y * w + b) * 4; s += Math.abs(d[o] - d[q]) + Math.abs(d[o + 1] - d[q + 1]) + Math.abs(d[o + 2] - d[q + 2]) + Math.abs(d[o + 3] - d[q + 3]); } return s; };
+  let best = Math.max(0, Math.min(w - CON_FILL - 1, cut)), bestCost = Infinity;
+  for (let x = Math.max(0, cut - 48); x <= Math.min(w - CON_FILL - 1, cut + 48); x++) {
+    let c = 0;
+    for (let k = 0; k < CON_FILL; k++) c += colDiff(x + k, x + k + 1);
+    c += colDiff(x, x + CON_FILL - 1);
+    if (c < bestCost) { bestCost = c; best = x; }
+  }
+  bar._slices[cut] = best;
+  return best;
 }
 function paintConsoleArt() {
   const cv = document.getElementById("conArt"), bar = consoleArt && consoleArt.bar;
   const con = document.getElementById("console");
   if (!cv || !bar || !bar.cv || !con) return;
   const src = bar.cv, sw = src.width, sh = src.height;
-  const avail = con.parentElement ? con.parentElement.clientWidth : (con.clientWidth || sw);
-  const scale = avail < sw ? avail / sw : 1;   // never upscale; shrink only if the window is narrower
-  const cssW = Math.max(1, Math.round(sw * scale)), cssH = Math.max(1, Math.round(sh * scale));
-  con.style.setProperty("--con-w", cssW + "px");
+  const W = Math.max(1, (con.parentElement && con.parentElement.clientWidth) || con.clientWidth || sw);
+  const s = W < sw ? W / sw : 1;   // never upscale; shrink only in a narrow window
+  const cssH = Math.max(1, Math.round(sh * s));
+  const fx = sw / 1024, cutL = Math.round(CON_CUT_L * fx), cutR = Math.round(CON_CUT_R * fx), fill = CON_FILL;
+  con.style.setProperty("--con-w", W + "px");
   con.style.setProperty("--con-h", cssH + "px");
-  const boxW = Math.max(cssW, con.clientWidth || cssW);
   const dpr = window.devicePixelRatio || 1;
-  cv.width = Math.round(boxW * dpr); cv.height = Math.round(cssH * dpr);
-  cv.style.width = boxW + "px"; cv.style.height = cssH + "px";
+  cv.width = Math.round(W * dpr); cv.height = Math.round(cssH * dpr);
+  cv.style.width = W + "px"; cv.style.height = cssH + "px";
   const g = cv.getContext("2d");
   g.setTransform(dpr, 0, 0, dpr, 0, 0);
   g.imageSmoothingEnabled = false;
-  g.clearRect(0, 0, boxW, cssH);
-  g.fillStyle = "#000";
-  g.fillRect(0, 0, boxW, cssH);
-  const x0 = Math.round((boxW - cssW) / 2);
-  const leftN = edgeStripWidth(src, "left"), rightN = edgeStripWidth(src, "right");
-  if (boxW > cssW && leftN && rightN) {
-    // Tile the outer opaque columns into the side gutters.
-    const lw = Math.max(1, Math.round(leftN * scale)), rw = Math.max(1, Math.round(rightN * scale));
-    for (let x = 0; x < x0; x += lw) g.drawImage(src, 0, 0, leftN, sh, x, 0, Math.min(lw, x0 - x), cssH);
-    for (let x = x0 + cssW; x < boxW; x += rw) g.drawImage(src, sw - rightN, 0, rightN, sh, x, 0, Math.min(rw, boxW - x), cssH);
-    consoleArt.sides = "tiled";
-  } else {
-    consoleArt.sides = "black";
+  g.clearRect(0, 0, W, cssH);
+  const spare = Math.max(0, W - sw * s);
+  const offs = { left: 0, centre: spare / 2, right: spare };
+  const pieces = [
+    { piece: "left", sx: 0, sw: cutL, dx: 0 },
+    { piece: "centre", sx: cutL, sw: cutR - cutL, dx: offs.centre + cutL * s },
+    { piece: "right", sx: cutR, sw: sw - cutR, dx: offs.right + cutR * s }
+  ];
+  for (const p of pieces) g.drawImage(src, p.sx, 0, p.sw, sh, p.dx, 0, p.sw * s, cssH);
+  const fills = [];
+  if (spare > 0) {
+    // left gap: from the end of the left piece to the start of the centre
+    const gaps = [{ from: cutL * s, to: offs.centre + cutL * s, sx: seamSlice(bar, cutL), name: "left gap" },
+                  { from: offs.centre + cutR * s, to: offs.right + cutR * s, sx: seamSlice(bar, cutR), name: "right gap" }];
+    for (const gp of gaps) {
+      for (let x = gp.from; x < gp.to; x += fill * s) g.drawImage(src, gp.sx, 0, fill, sh, x, 0, Math.min(fill * s, gp.to - x), cssH);
+      fills.push({ piece: gp.name, slice_x: gp.sx, slice_w: fill, dest_x: Math.round(gp.from), dest_w: Math.round(gp.to - gp.from) });
+    }
   }
-  g.drawImage(src, 0, 0, sw, sh, x0, 0, cssW, cssH);
-  const dest = "console-bar " + cssW + "x" + cssH + " at " + x0 + ",0 sides=" + consoleArt.sides;
+  consoleArt.sides = spare > 0 ? "three pieces" : "one piece";
+  consoleArt.pieces = pieces.map((p) => ({ piece: p.piece, file: bar.key, src_x: p.sx, src_w: p.sw, dest_x: Math.round(p.dx), dest_w: Math.round(p.sw * s) })).concat(fills);
+  const dest = "console " + W + "x" + cssH + " scale " + Math.round(s * 1000) / 1000 + " " + consoleArt.sides;
   consoleArt.rects = [{ file: bar.key, x: 0, y: 0, w: sw, h: sh, dest }];
   if (consoleArt.interface) consoleArt.rects.push({ file: consoleArt.interface.key, x: 0, y: 0, w: 0, h: 0, dest: "not drawn" });
-  layoutZipConsole(cssW, cssH);
-  if (consoleArt._paint !== dest) { consoleArt._paint = dest; hlog("ui", "console paint " + bar.key + " native " + sw + "x" + sh + " css " + cssW + "x" + cssH + " sides " + consoleArt.sides); }
+  layoutZipConsole(s, offs);
+  if (consoleArt._paint !== dest) { consoleArt._paint = dest; hlog("ui", "console paint " + bar.key + " native " + sw + "x" + sh + " -> " + dest + "; pieces " + consoleArt.pieces.map((p) => p.piece + "@" + p.dest_x + "+" + p.dest_w).join(", ")); }
+}
+// How much of the map the console covers at the bottom (zip mode: the
+// console lies over the map so its see-through top shows the map).
+function viewInsetBottom() {
+  const con = document.getElementById("console");
+  if (!con || con.hidden || !con.classList.contains("ac-art")) return 0;
+  return con.getBoundingClientRect().height || 0;
 }
 
 function handleMapClick(i) {
@@ -4349,7 +4703,7 @@ function drawPieces(g, w, h, vw, vh) {
       const sx = (u.x * w) / 2 - camX + k * worldW(), sy = (u.y * h) / 2 - camY - (ui >= 0 ? tileLift(ui, h) : 0);
       if (sx < -60 || sx > vw + 60 || sy < -60 || sy > vh + 60) continue;
       const uw = Math.max(28, w * 0.62), uh = Math.max(32, h * 1.15);
-      if (spr) g.drawImage(spr, sx - uw / 2, sy - uh * 0.75, uw, uh);
+      if (spr) { const sc = Math.min(uw / spr.width, uh / spr.height), dw = spr.width * sc, dh = spr.height * sc; g.drawImage(spr, sx - dw / 2, sy + h * 0.25 - dh, dw, dh); }
       else {
         g.fillStyle = col; g.strokeStyle = "#111"; g.lineWidth = 1.4;
         if (u.kind === 0) {
@@ -4480,10 +4834,21 @@ function buildReport(exp, reason) {
       audio: audioReport(),
       quick_start: lastQuick,
       play: typeof acPlay === 'function' ? acPlay() : null,
+      art: artReport(),   // every sheet, cell, palette and see-through index used in zip mode
       map: mapInfo,       // seed, size, hash, settings and tile counts per terrain class
       rules: rulesInfo,   // row counts, warnings and every parsed number, integers only
       host_log: hostLog.slice(-400),
     },
+  };
+}
+function artReport() {
+  const bases = {};
+  for (const [k, b] of Object.entries(spriteArt.bases || {})) bases[k] = b ? { file: b.file, box: b.box } : null;
+  return {
+    mode: curMode(), art_pack: artPack || "root",
+    texture: atlasSheet ? { file: atlasSheet.file, sheet: atlasSheet.sheet.info, picks: texPicks } : { note: atlasNote },
+    sheets: spriteArt.sheets || {}, sprites: spriteArt.picks || [], bases,
+    console: consoleArt ? { bar: consoleArt.bar ? consoleArt.bar.key : null, key: consoleArt.keyInfo || null, pieces: consoleArt.pieces || [], rects: consoleArt.rects || [] } : null
   };
 }
 function downloadReport(exp, reason) {
