@@ -909,7 +909,7 @@ for (const name of names) {
         }
         const panels = (rep.console && rep.console.panels) || [], con2 = document.getElementById("console").getBoundingClientRect();
         const box = (id) => { const r = document.getElementById(id).getBoundingClientRect(); return { l: Math.round(r.left - con2.left), t: Math.round(r.top - con2.top), r: Math.round(r.right - con2.left), b: Math.round(r.bottom - con2.top) }; };
-        const look = { uName: !!document.querySelector("#unitText .uName"), uAdm: (document.querySelector("#unitText .uAdm") || {}).textContent, xy: document.getElementById("tileXY").textContent,
+        const look = { uName: !!document.querySelector("#unitText .uName"), uAdm: (document.querySelector("#unitText .uAdm") || {}).textContent, xy: document.getElementById("tileXY").textContent, xyShown: document.getElementById("tileXY").getBoundingClientRect().width > 0,
           stkCount: (document.querySelector("#conStack .stkCount") || {}).textContent, stk: document.querySelectorAll("#conStack .stk").length, sel: document.querySelectorAll("#conStack .stk.sel").length,
           turn: box("endTurnBtn"), turnWrap: box("conTurnWrap"), meta: box("conRightMeta"), emblem: box("facEmblem"), m: box("conM"), i: box("conI"), stats: box("conStats"), stack: box("conStack"), unit: box("conUnit"), tile: box("conTile"), W: Math.round(con2.width) };
         return { rep, row0, keyPx, opaque, tmplPx, panels, look, body: rep.console && rep.console.body, blend: rep.map && rep.map.blend };
@@ -941,7 +941,7 @@ for (const name of names) {
       const L = art.look, names = art.panels.map((x) => x.panel);
       for (const n of ["unit", "tile", "status", "M/I", "unit strip", "turn", "turn info", "emblem", "globe"]) if (!names.includes(n)) throw new Error("console panel missing " + n + " " + JSON.stringify(names));
       if (!art.body || !(art.body.columns > art.look.W * 0.9)) throw new Error("console body not painted " + JSON.stringify(art.body));
-      if (!L.uName || !/^\(\d-\d-\d\)$/.test(L.uAdm || "") || !/^\(\d+ , \d+\)$/.test(L.xy) || L.stkCount !== String(L.stk) || L.stk < 1 || L.sel !== 1)
+      if (!L.uName || !/^\(\d-\d-\d\)$/.test(L.uAdm || "") || !/^\(\d+ , \d+\)$/.test(L.xy) || !L.xyShown || L.stkCount !== String(L.stk) || L.stk < 1 || L.sel !== 1)
         throw new Error("unit box / tile / strip contents " + JSON.stringify(L));
       if (!(L.turn.t - L.turnWrap.t < 12) || !(L.turnWrap.b - L.meta.b < 12) || !(L.emblem.l > L.meta.l)) throw new Error("right panel order " + JSON.stringify(L));
       if (!(L.m.t < L.stats.t + 20) || !(L.i.b > L.stats.b - 20) || !(L.m.l > L.stats.r)) throw new Error("M/I placement " + JSON.stringify(L));
