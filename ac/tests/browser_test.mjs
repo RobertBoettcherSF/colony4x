@@ -1060,16 +1060,24 @@ for (const name of names) {
         CanvasRenderingContext2D.prototype.drawImage = function (i) { if (im && i === im) drew++; return orig.apply(this, arguments); };
         try { paint(); } finally { CanvasRenderingContext2D.prototype.drawImage = orig; }
         return { pod: el("unit settler pod"), scout: el("unit scout"), zc: zc ? [zc.image.width, zc.image.height] : null, scoutZip: !!zipUnitCell(1), drew,
-          stills: (sv.stills || []).map((x) => x.file.split("/").pop() + ":" + x.verdict), models: sv.models && { n: sv.models.in_index, tag: sv.models.heads[0] && sv.models.heads[0].chunks_tag_size[0][0] }, kinds: sv.kinds && sv.kinds.cvr };
+          stills: (sv.stills || []).map((x) => x.file.split("/").pop() + ":" + x.verdict), kinds: sv.kinds && sv.kinds.cvr,
+          models: sv.models && { n: sv.models.in_index, files: (sv.models.files || []).map((f) => [f.file.split("/").pop(), f.db_name || f.error, f.voxels || 0, !!(f.palette && f.palette.data)]),
+            proof: sv.models.proof && [sv.models.proof.file.split("/").pop(), sv.models.proof.ok, sv.models.proof.voxels, sv.models.proof.expected, !!sv.models.proof.preview], pods: sv.models.candidates.pod.map((c) => c.file) },
+          other: ms.art_files.other.length, mod: el("unit models (.cvr)") };
       });
-      if (!un.zc || un.pod.source !== "zip" || !/colony_pod\.pcx$/i.test(un.pod.file || "")) bad.push("pod not from the zip still " + JSON.stringify(un));
-      if (!un.drew) bad.push("the pod still was not drawn on the map " + JSON.stringify(un.drew));
-      if (un.scoutZip || un.scout.source !== "own" || !/no still is named scout/.test(un.scout.detail || "") || !/units\.pcx/.test(un.scout.detail || "")) bad.push("scout must stay ours with a reason " + JSON.stringify(un.scout));
+      // v0.23.3: the pod is rendered once from the .cvr model named for it (ahead of the named still), the
+      // alien-named model is only the F9 proof render, the broken infantry model leaves the scout ours with the reason
+      if (!un.zc || un.pod.source !== "zip" || !/colcaps\.cvr$/i.test(un.pod.file || "") || !/rendered once from \.cvr/.test(un.pod.detail || "")) bad.push("pod not from the model render " + JSON.stringify(un.pod));
+      if (!un.drew) bad.push("the pod render was not drawn on the map " + JSON.stringify(un.drew));
+      if (un.scoutZip || un.scout.source !== "own" || !/did not decode: infantry\.cvr/.test(un.scout.detail || "") || !/units\.pcx/.test(un.scout.detail || "")) bad.push("scout must stay ours with a reason " + JSON.stringify(un.scout));
       if (!un.stills.includes("unit_sm.pcx:full picture (a popup illustration, not a map sprite)") || !un.stills.includes("colony_pod.pcx:sprite-like")) bad.push("still verdicts " + JSON.stringify(un.stills));
-      if (!un.models || un.models.n !== 1 || un.models.tag !== "PAL " || !un.kinds || un.kinds[0] !== 1) bad.push("model survey " + JSON.stringify([un.models, un.kinds]));
+      const mf = un.models && Object.fromEntries(un.models.files.map((f) => [f[0], f]));
+      if (!un.models || un.models.n !== 3 || !mf["colcaps.cvr"] || mf["colcaps.cvr"][1] !== "COLONY_CAPSULE.MAX" || !(mf["colcaps.cvr"][2] > 1000) || !mf["colcaps.cvr"][3] || !/not a CVR/.test(mf["infantry.cvr"][1])
+        || un.models.pods.length !== 1 || !un.kinds || un.kinds[0] !== 3) bad.push("model survey " + JSON.stringify([un.models, un.kinds]));
+      if (!un.models || !un.models.proof || un.models.proof[0] !== "acolpod.cvr" || !un.models.proof[1] || un.models.proof[2] !== un.models.proof[3] || !un.models.proof[4] || un.mod.source !== "zip") bad.push("proof render " + JSON.stringify([un.models && un.models.proof, un.mod]));
       if (errs.length) bad.push("page errors " + errs.join("; "));
       if (bad.length) throw new Error(bad.join(" | "));
-      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.2 units: pod from its named still, scout own with reason, popup picture and structure cell rejected, .cvr listed and read): ok`);
+      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.3 units: pod rendered from its named .cvr, alien proof render in F9, broken model leaves the scout ours with the reason, popup picture and structure cell rejected): ok`);
     } catch (e) { failed++; console.error(`${name} v0.23.1 real-shaped zip: FAIL ${(bad.length && !e.message.startsWith(bad[0]) ? bad.join(" | ") + " | " : "") + e.message}`); }
     await ctx.close();
   }

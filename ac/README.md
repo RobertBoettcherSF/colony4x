@@ -111,6 +111,16 @@ also keeps .cvr files (cache version 4; version 3 copies still work), and F9
 preview, the .cvr files with the start of a few, and the file kinds of the whole
 zip. F9 "media_source" gives each unit's source, file and reason.
 
+v0.23.3: units only. The page reads the zip's .cvr voxel models with its own
+reader, written from the public notes on the format (nested chunks, a palette
+with 24 shade rows, voxel runs that step to a neighbour). F9 "unit_survey"
+lists every .cvr file with its version, source and object names, palette and
+voxel counts, and one proof render (the pod model the notes describe), made
+once at load: an isometric plot of the largest object, one light, scaled down.
+A unit is drawn from a render only when a model's own names say what it is
+(colony or settler for the pod, infantry or scout for the scout) and none of
+them says alien; otherwise it keeps our drawing and media_source says why.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check

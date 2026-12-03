@@ -431,13 +431,72 @@ def cvr_like() -> bytes:
     return b"PAL " + struct.pack("<I", 4) + b"\x01\x02\x03\x04" + b"GEOM" + struct.pack("<I", 2) + b"\x05\x06"
 
 
+def cvr_model(db: str, obj: str, rx: int, rz: int, ry: int, dome: bool) -> bytes:
+    # v0.23.3: a minimal valid voxel model in the chunk layout of the public
+    # format notes, with invented content: a palette of three colour ramps (24
+    # shade rows, row 23 brightest), one object whose voxels are an ellipsoid
+    # body (and an optional dome), one jump header per row, every voxel
+    # stepping +x. All numbers here are made up for the tests.
+    import struct
+    def ch(tag: int, data: bytes) -> bytes:
+        return struct.pack("<II", tag, len(data) + 8) + data
+    ramps = {16: (150, 150, 140), 32: (60, 90, 170), 48: (90, 200, 220)}
+    rgb = bytearray(768)
+    for base, (r, g, b) in ramps.items():
+        for k in range(16):
+            f = 0.25 + 0.75 * k / 15
+            rgb[(base + k) * 3:(base + k) * 3 + 3] = bytes((int(r * f), int(g * f), int(b * f)))
+    shade = bytearray(24 * 256)
+    for lv in range(24):
+        for c in range(256):
+            shade[lv * 256 + c] = (c & 0xF0) + (lv * 15) // 23
+    pal = ch(0x03000000, ch(0x01010000, b"testcols") + ch(0x01020000, bytes((16, 63)) + bytes(rgb) + bytes(shade)))
+    rows = []
+    for y in range(0, ry + (ry // 2 if dome else 0) + 1):
+        for z in range(-rz, rz + 1):
+            xs = []
+            for x in range(-rx, rx + 1):
+                body = (x * x) / (rx * rx) + (z * z) / (rz * rz) + (y * y) / (ry * ry) <= 1 and y <= ry * 0.8
+                top = dome and (x * x + z * z) / (rz * rz * 0.5) + ((y - ry * 0.7) ** 2) / ((ry * 0.6) ** 2) <= 1 and y > ry * 0.5
+                if body or top:
+                    xs.append((x, 48 if top and not body else (32 if abs(y - ry * 0.4) < 1 else 16)))
+            if xs:
+                rows.append((y, z, xs))
+    stream = bytearray()
+    count = 0
+    for (y, z, xs) in rows:
+        x0 = xs[0][0]
+        # a run must be contiguous along +x: split at gaps
+        runs, cur = [], [xs[0]]
+        for a, b in zip(xs, xs[1:]):
+            if b[0] == a[0] + 1:
+                cur.append(b)
+            else:
+                runs.append(cur)
+                cur = [b]
+        runs.append(cur)
+        for r in runs:
+            stream += struct.pack("<hhh", z, r[0][0], y) + bytes(18) + struct.pack("<II", len(r), 0)
+            for (_, col) in r:
+                stream += bytes((0x0F << 3, 0, col))   # step +x, normal straight up
+            count += len(r)
+    head = struct.pack("<IIfII", 2, 42 + len(stream), 1.0, 42 + len(stream), 42 + len(stream) - 1)
+    head += struct.pack("<hhh", 2 * rz + 1, 2 * rx + 1, ry * 2) + struct.pack("<hhh", -rz, -rx, 0) + struct.pack("<hhh", 0, 0, 0) + struct.pack("<I", count)
+    vox = ch(0x04040201, head + bytes(stream))
+    o = ch(0x04040000, ch(0x04040100, obj.encode()) + ch(0x04040200, vox) + ch(0x04040300, ch(0x04040301, b"\x01")))
+    scene = ch(0x04000000, ch(0x04010000, db.encode()) + ch(0x04020000, struct.pack("<I", 1)) + ch(0x04030000, struct.pack("<I", 1)) + o)
+    return ch(0x00525643, ch(0x01000000, struct.pack("<f", 10.1)) + ch(0x02000000, db.encode()) + pal + scene)
+
+
 def add_realshape(z: zipfile.ZipFile, top: str = "Game Data Folder/") -> None:
     # v0.23.2: units.pcx whose first cell is a structure (no fitting unit), a popup
     # unit picture, a sprite named for the pod and a voxel-model stand-in.
     z.writestr(top + "Units.pcx", units_pcx(True))
     z.writestr(top + "unit_sm.pcx", still_pcx(120, 90, True))
     z.writestr(top + "colony_pod.pcx", still_pcx(60, 44, False))
-    z.writestr(top + "models/infantry.cvr", cvr_like())
+    z.writestr(top + "models/infantry.cvr", cvr_like())   # broken on purpose: the scout stays ours
+    z.writestr(top + "colcaps.cvr", cvr_model("COLONY_CAPSULE.MAX", "CAPSULE", 20, 10, 8, True))
+    z.writestr(top + "acolpod.cvr", cvr_model("MB_ALIEN_TEST.MAX", "ALIENTEST", 12, 8, 6, False))
     z.writestr(top + "interface.pcx", interface_pcx_realshape())
     z.writestr(top + "firstone.pcx", faction_pcx_realshape())
     z.writestr(top + "maps/xplanetx.mp", tall_map_mp())
