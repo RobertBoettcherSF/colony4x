@@ -660,7 +660,7 @@ for (const name of names) {
         if (r.which === "introTitle" && (r.inkL < 16 || r.inkR < 16)) throw new Error(label + " title too close to the column edge " + JSON.stringify(r));
         if (r.hintOn && r.gap < 8) throw new Error(label + " skip hint overlaps or crowds the title " + JSON.stringify(r));
       };
-      // 2b. v0.19.2: after presents fades out there is a short gap, then "Robert Boettcher's Colony4X"
+      // 2b. v0.19.2: after presents fades out there is a short gap, then the studio line (v0.22.1: logo + Carbon & Code) and COLONY4X
       // fades in in the main-menu title font and stays.
       [ctx, page] = await mk("?introseek=20&mapseed=7919");
       await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 15000 });
@@ -671,6 +671,7 @@ for (const name of names) {
         pr: +document.getElementById("introPresents").style.opacity,
         ti: +document.getElementById("introTitle").style.opacity,
         by: document.querySelector("#introTitle .by").textContent,
+        logo: !!document.querySelector("#introTitle .by svg.logo"),
         name: document.querySelector("#introTitle .name").textContent,
         font: getComputedStyle(document.querySelector("#introTitle .name")).fontFamily,
         bySize: getComputedStyle(document.querySelector("#introTitle .by")).fontSize,
@@ -679,7 +680,7 @@ for (const name of names) {
         aTi: ada.ac_intro_alpha(2, Math.round(introClock())),
       }));
       if (at20.pr !== 0 || at20.ti !== 0 || at20.aPr !== 0 || at20.aTi !== 0) throw new Error("gap at ~20s " + JSON.stringify(at20));
-      if (at20.name !== "COLONY4X" || !/BOETTCHER/i.test(at20.by) || !/Georgia/i.test(at20.font)) throw new Error("title typography " + JSON.stringify(at20));
+      if (at20.name !== "COLONY4X" || at20.by.trim() !== "CARBON & CODE" || !at20.logo || !/Georgia/i.test(at20.font)) throw new Error("title typography " + JSON.stringify(at20));
       await ctx.close();
       [ctx, page] = await mk("?introseek=30&mapseed=7919");
       await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 15000 });
@@ -691,7 +692,9 @@ for (const name of names) {
         ti: +document.getElementById("introTitle").style.opacity,
         aTi: ada.ac_intro_alpha(2, Math.round(introClock())),
         aEnd: ada.ac_intro_alpha(2, 199600),
+        nm: +document.querySelector("#introTitle .name").style.opacity,
       }));
+      if (!(at30.nm > 0.3 && at30.nm < 1)) throw new Error("COLONY4X should follow the studio line by ~3 s (opacity at 30 s) " + JSON.stringify(at30));
       if (at30.pr !== 0 || at30.ti !== 1 || at30.aTi !== 1000 || at30.aEnd !== 1000) throw new Error("title should stay from 0:27.5 to the end " + JSON.stringify(at30));
       await assertIntroLayout(page, "desktop t=30s");
       await ctx.close();
@@ -836,6 +839,11 @@ for (const name of names) {
         if (look.toolsDisplay !== "none") throw new Error("map tools still visible at desktop: " + look.toolsDisplay);
         if (!/Moves:?\s*\d/.test(look.unitText || "")) throw new Error("unit box grammar " + look.unitText);
         if (withZip && !look.console_art) throw new Error("zip console art not applied " + JSON.stringify(look));
+        if (withZip && name === "chromium") {   // v0.22.1: sequenced ambience bed from the script's names, not one loop
+          await page.waitForFunction(() => ambienceInfo && ambienceInfo.kind === "bed" && ambienceInfo.schedule && ambienceInfo.schedule.length >= 1, null, { timeout: 10000 });
+          const amb = await page.evaluate(() => ({ kind: ambienceInfo.kind, source: ambienceInfo.source, sounds: ambienceInfo.sounds.map((s) => s.file), loops: audioLog.plays.filter((p) => p.loop).length }));
+          if (!/ambience script/.test(amb.source) || amb.sounds.length < 2) throw new Error("ambience bed " + JSON.stringify(amb));
+        }
         void h1;
         console.log(`${name} fresh Quick Start (${label}): ok (map, found, turn 2, fog ${look.fog.player}/${look.fog.tiles}, zoom ${look.zoom})`);
       } catch (e) { failed++; console.error(`${name} fresh Quick Start (${label}): FAIL ${e.message}`); }
@@ -873,7 +881,29 @@ for (const name of names) {
           throw new Error("subfolder art used " + info.sprites + " / " + info.texture);
         if (info.interface_drawn) throw new Error("interface.pcx drawn whole");
       }
-      console.log(`${name} zip root-art / native console (1280, 1920, 2400): ok`);
+      // v0.22.1: sheet grid, key, guide and texture checks on the synthetic sheets.
+      const art = await page.evaluate(() => {
+        const rep = artReport(), u = spriteArt.units, img = u && u.images[0];
+        let keyPx = 0, opaque = 0;
+        if (img) { const d = img.getContext("2d").getImageData(0, 0, img.width, img.height).data; for (let i = 0; i < d.length; i += 4) { if (d[i + 3]) opaque++; if (d[i + 3] && d[i] === 120 && d[i + 1] === 48 && d[i + 2] === 160) keyPx++; } }
+        const ocean = texCell(280, 136, "ocean", 0), oc = atlasSheet.sheet.cells.find((b) => b.x === ocean[0] && b.y === ocean[1]);
+        const why = texPicks.ocean && texPicks.ocean.v0 ? texPicks.ocean.v0.why : "";
+        const m = document.getElementById("menuGameBtn").getBoundingClientRect(), c = document.getElementById("commsBtn").getBoundingClientRect(), con = document.getElementById("console").getBoundingClientRect();
+        return { units: rep.sheets["units.pcx"], flags: rep.sheets["flags.pcx"], sprites: rep.sprites.slice(0, 2), keyPx, opaque, oceanWater: oc && oc.stats.water, oceanWhy: why,
+          menuLeft: Math.round(m.left - con.left), commsRight: Math.round(con.right - c.right), menuTop: Math.round(m.top - con.top), conKey: rep.console && rep.console.key };
+      });
+      const us = art.units;
+      if (!us || !us.grid || us.grid.rows !== 3 || us.grid.cols !== 4 || us.key.index !== 7 || !us.guide || us.guide.index !== 3 || us.separator.index !== 5)
+        throw new Error("units sheet grid/key/guide " + JSON.stringify(us));
+      const pod = art.sprites[0];
+      if (!pod || pod.cell.row !== 0 || pod.cell.col !== 0 || pod.rect.w >= 64 || pod.rect.h >= 48 || !pod.transparent.includes(7) || !pod.transparent.includes(3))
+        throw new Error("pod sprite cell " + JSON.stringify(pod));
+      if (art.keyPx || !art.opaque) throw new Error("pod sprite shows key colour pixels: " + art.keyPx + " (opaque " + art.opaque + ")");
+      if (!art.flags || !art.flags.grid || art.flags.grid.cells !== 14) throw new Error("flags grid " + JSON.stringify(art.flags));
+      if (!art.oceanWater || !/failed/.test(art.oceanWhy)) throw new Error("texture check did not reject the flat mask cell: " + art.oceanWhy);
+      if (art.menuLeft > 30 || art.commsRight > 30 || art.menuTop > 20) throw new Error("MENU/COMMS not at the console edges " + JSON.stringify(art));
+      if (!art.conKey || !art.conKey.transparent) throw new Error("console key not logged");
+      console.log(`${name} zip root-art / native console (1280, 1920, 2400), sheet grid + key + guide, texture check, console edges: ok`);
     } catch (e) { failed++; console.error(`${name} zip root-art / native console: FAIL ${e.message}`); }
     await ctx.close();
   }

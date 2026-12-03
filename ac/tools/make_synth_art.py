@@ -70,68 +70,116 @@ def rect(pix, w, x, y, rw, rh, c, h=None):
 
 
 def texture_pcx() -> bytes:
-    # 1024x768, 56px cells on a 57 pitch, invented stripes (matches the
-    # existing test decoder size).
+    # 1024x768, 56px cells on a 57 pitch with index-255 separator lines.
+    # Invented noise: land cells get greener further down, cells 4-8 of
+    # rows 1-3 are water, row 0 holds partly see-through rock overlays and
+    # row 9 fungus overlays. Two flat "mask" cells sit on the expected
+    # ocean and shelf spots so the content check has to reject them.
     w, h = 1024, 768
-    pix = []
-    for y in range(h):
-        for x in range(w):
-            if x % 57 == 0 or y % 57 == 0:
-                pix.append(255)
-            else:
-                pix.append(((x // 57) * 7 + (y // 57) * 3) % 250)
-    return pcx(w, h, pix)
+    pix = [255] * (w * h)
+    seed = 12345
+
+    def rnd() -> int:
+        nonlocal seed
+        seed = (seed * 1103515245 + 12345) & 0x7FFFFFFF
+        return seed >> 16
+
+    for r in range(13):
+        for c in range(17):
+            x0, y0 = 1 + c * 57, 1 + r * 57
+            if x0 + 56 > w or y0 + 56 > h:
+                continue
+            flat = (c == 4 and r in (1, 2))
+            for y in range(56):
+                for x in range(56):
+                    n = rnd() % 6
+                    if flat:
+                        v = 250            # flat cyan mask
+                    elif r == 0 and c < 4:
+                        v = 255 if (x - 28) ** 2 + (y - 28) ** 2 > 380 else 200 + n   # rock
+                    elif r == 9 and c >= 9:
+                        v = 255 if (x + y) % 9 < 4 else 210 + n                         # fungus
+                    elif 1 <= r <= 3 and 5 <= c <= 8:
+                        v = 100 + n                                                      # water
+                    else:
+                        v = 10 + min(r, 9) * 8 + n                                       # land, greener lower down
+                    pix[(y0 + y) * w + x0 + x] = v
+    cols: dict[int, tuple[int, int, int]] = {250: (0, 255, 255)}
+    for k in range(6):
+        cols[100 + k] = (20 + 4 * k, 60 + 6 * k, 150 + 8 * k)
+        cols[200 + k] = (120 + 6 * k, 118 + 6 * k, 112 + 6 * k)
+        cols[210 + k] = (190 + 6 * k, 70 + 4 * k, 170 + 6 * k)
+    for g in range(10):
+        for k in range(6):
+            cols[10 + g * 8 + k] = (150 - g * 8 + 5 * k, 110 + g * 6 + 5 * k, 60 + 4 * k)
+    return pcx(w, h, pix, pal_rgb(cols))
+
+
+PURPLE = 7      # key colour of the unit sheet (not index 255, not pure magenta)
+CYAN_LINE = 5   # separator lines between cells
+GUIDE = 3       # black footprint diamond drawn in every cell
 
 
 def units_pcx() -> bytes:
-    # 8 x 2 cells of 48x48 with a 1px magenta gutter. Cell 0 = pod, 1 = scout.
-    cell, gap, cols, rows = 48, 1, 8, 2
-    w = cols * (cell + gap) + gap
-    h = rows * (cell + gap) + gap
-    pix = fill(w, h, 255)
-    # pod: ochre capsule
-    ox, oy = gap, gap
-    for y in range(cell):
-        for x in range(cell):
-            cx, cy = x - 24, y - 24
+    # A 4 x 3 grid of 64x48 cells framed by 1px cyan lines, a purple key
+    # colour inside the cells and a black footprint diamond in every cell
+    # (like a sheet whose empty cells still show the guide). Cell r0 c0 is
+    # the pod, r0 c1 the scout; the rest are empty templates.
+    cw, ch, cols, rows = 64, 48, 4, 3
+    w, h = cols * (cw + 1) + 1, rows * (ch + 1) + 1
+    pix = [PURPLE] * (w * h)
+    for y in range(h):
+        for x in range(w):
+            if x % (cw + 1) == 0 or y % (ch + 1) == 0:
+                pix[y * w + x] = CYAN_LINE
+    for r in range(rows):
+        for c in range(cols):
+            ox, oy = 1 + c * (cw + 1), 1 + r * (ch + 1)
+            for y in range(ch):
+                for x in range(cw):
+                    if abs(x - 32) / 30 + abs(y - 34) / 12 <= 1:
+                        pix[(oy + y) * w + ox + x] = GUIDE
+    # pod: ochre capsule in r0 c0
+    ox, oy = 1, 1
+    for y in range(ch):
+        for x in range(cw):
+            cx, cy = x - 32, y - 24
             if cx * cx / 140 + cy * cy / 280 < 1:
-                pix[(oy + y) * w + (ox + x)] = 40
+                pix[(oy + y) * w + ox + x] = 40
             if cx * cx / 40 + (cy + 6) * (cy + 6) / 70 < 1:
-                pix[(oy + y) * w + (ox + x)] = 80
-    # scout: standing figure
-    ox = gap + (cell + gap)
-    oy = gap
-    rect(pix, w, ox + 20, oy + 8, 8, 8, 90)  # head
-    rect(pix, w, ox + 16, oy + 16, 16, 18, 70)  # torso
-    rect(pix, w, ox + 16, oy + 34, 6, 12, 50)  # legs
-    rect(pix, w, ox + 26, oy + 34, 6, 12, 50)
-    rect(pix, w, ox + 32, oy + 18, 10, 3, 20)  # rifle
+                pix[(oy + y) * w + ox + x] = 80
+    # scout: standing figure in r0 c1
+    ox, oy = 1 + (cw + 1), 1
+    rect(pix, w, ox + 28, oy + 6, 8, 8, 90)
+    rect(pix, w, ox + 24, oy + 14, 16, 18, 70)
+    rect(pix, w, ox + 24, oy + 32, 6, 12, 50)
+    rect(pix, w, ox + 34, oy + 32, 6, 12, 50)
+    rect(pix, w, ox + 40, oy + 16, 10, 3, 20)
     pal = pal_rgb({
-        20: (200, 200, 160),
-        40: (180, 120, 40),
-        50: (60, 50, 40),
-        70: (210, 200, 170),
-        80: (240, 230, 200),
-        90: (230, 200, 160),
+        PURPLE: (120, 48, 160), CYAN_LINE: (0, 200, 220), GUIDE: (0, 0, 0),
+        20: (200, 200, 160), 40: (180, 120, 40), 50: (60, 50, 40),
+        70: (210, 200, 170), 80: (240, 230, 200), 90: (230, 200, 160),
     })
     return pcx(w, h, pix, pal)
 
 
 def flags_pcx() -> bytes:
-    # 14 flags, 24x32, 2px magenta gutter, one row.
-    fw, fh, gap, n = 24, 32, 2, 14
-    w = n * (fw + gap) + gap
-    h = fh + 2 * gap
+    # 14 flags, 24x32 cells on one row framed by 1px dark grey lines; the
+    # inside of each cell is index 255 (magenta key).
+    fw, fh, n = 24, 32, 14
+    w, h = n * (fw + 1) + 1, fh + 2
     pix = fill(w, h, 255)
-    # invented colours
+    for y in range(h):
+        for x in range(w):
+            if x % (fw + 1) == 0 or y % (fh + 1) == 0:
+                pix[y * w + x] = 9
     cols = [12, 28, 44, 60, 76, 92, 108, 124, 140, 156, 172, 188, 204, 220]
     for i, c in enumerate(cols):
-        x = gap + i * (fw + gap)
-        y = gap
-        rect(pix, w, x + 2, y + 2, 3, fh - 4, 8)  # pole
-        rect(pix, w, x + 5, y + 3, fw - 8, 14, c)  # banner
+        x = 1 + i * (fw + 1)
+        rect(pix, w, x + 2, 3, 3, fh - 4, 8)
+        rect(pix, w, x + 5, 4, fw - 8, 14, c)
     pal = pal_rgb({
-        8: (80, 80, 80),
+        8: (80, 80, 80), 9: (40, 40, 40),
         12: (200, 50, 40), 28: (40, 80, 200), 44: (40, 160, 70), 60: (200, 180, 40),
         76: (160, 40, 160), 92: (40, 160, 180), 108: (200, 100, 40), 124: (180, 180, 200),
         140: (90, 40, 40), 156: (40, 40, 90), 172: (40, 90, 40), 188: (90, 90, 40),
@@ -278,7 +326,7 @@ def wav_tone(freq: int, n: int = 16000, vol: int = 6000) -> bytes:
 def amb_script() -> bytes:
     # Not a WAV: a short invented sequencer header so the host logs it.
     # "AMB1" + version + a couple of invented command words. Invented bytes only.
-    return b"AMB1" + struct.pack("<HH", 1, 8) + b"loop=air loop2\nend\n"
+    return b"AMB1" + struct.pack("<HH", 1, 8) + b"loop=air loop2\nsound=wind pad a\nsound=low drone\nend\n"
 
 
 def add_to_zip(z: zipfile.ZipFile, top: str = "Game Data Folder/") -> None:
@@ -304,6 +352,8 @@ def add_to_zip(z: zipfile.ZipFile, top: str = "Game Data Folder/") -> None:
     z.writestr(top + "fx/gset1.amb", amb_script())
     z.writestr(top + "fx/aset1.amb", amb_script())
     z.writestr(top + "fx/air loop2.wav", wav_tone(90, 24000, 3000))
+    z.writestr(top + "fx/wind pad a.wav", wav_tone(140, 20000, 2500))
+    z.writestr(top + "fx/low drone.wav", wav_tone(70, 22000, 2500))
 
 
 def write_dir(dest: Path) -> None:

@@ -52,6 +52,18 @@ Names of factions, units and other rows shown in this mode come only from
 the files in your zip at run time. Without a zip the game runs on its own
 built-in data.
 
+How zip art is read (v0.22.1): each sprite sheet keeps its own palette.
+The cell grid comes from the sheet's separator lines (one colour in thin
+lines), the see-through colour from what fills the inside edge of the
+cells, and a footprint shape that sits in every cell (also the empty ones)
+is see-through too. Terrain cells are checked by content before use. The
+console bar is cut into three pieces: MENU at the left edge, COMMS at the
+right edge, the status panel in the middle, over the full-window map. The
+map ambience is a sequence of single sounds with random gaps, read from the
+zip's ambience scripts where possible, at the -20 LUFS target. F9 lists
+every sheet, cell rectangle, palette and see-through index, and every
+ambience step.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check
