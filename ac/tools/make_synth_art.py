@@ -297,8 +297,11 @@ def interface_pcx(kind: str = "root") -> bytes:
         pal = pal_rgb({20: (60, 0, 90), 40: (140, 20, 180), 60: (200, 20, 20)})
         return pcx(w, h, pix, pal)
     pix = fill(w, h, 255)
-    rect(pix, w, 10, 10, 80, 22, 40)      # a wide button
-    rect(pix, w, 10, 40, 96, 22, 40)
+    # two wide grey buttons with a raised bevel (light top, dark bottom)
+    for by, bw in ((10, 80), (40, 96)):
+        rect(pix, w, 10, by, bw, 22, 75)
+        rect(pix, w, 10, by, bw, 3, 74)
+        rect(pix, w, 10, by + 19, bw, 3, 76)
     rect(pix, w, 10, 80, 120, 80, 24)     # a flat plate (not metal: no texture)
     # a 96x96 metal tile: invented grey-green noise
     seed = 777
@@ -315,10 +318,98 @@ def interface_pcx(kind: str = "root") -> bytes:
     rect(pix, w, 10, 200, 18, 18, 80)     # two small squares (M / I)
     rect(pix, w, 40, 200, 18, 18, 81)
     cols = {24: (40, 50, 40), 40: (90, 70, 30), 70: (126, 103, 78), 71: (12, 12, 16), 72: (49, 78, 44), 73: (35, 59, 34),
-            80: (103, 91, 181), 81: (122, 160, 216)}
+            80: (103, 91, 181), 81: (122, 160, 216), 74: (160, 160, 152), 75: (96, 98, 94), 76: (40, 40, 44)}
     for k in range(6):
         cols[60 + k] = (52 + 9 * k, 60 + 9 * k, 58 + 8 * k)
     return pcx(w, h, pix, pal_rgb(cols))
+
+
+def interface_pcx_realshape() -> bytes:
+    # v0.23.1: 750x900 like a player's real sheet, but invented: a catalogue
+    # of colour swatches, a grid of small bright icons, coloured state bars
+    # and small status squares. None of it is a console piece, so the page
+    # must keep its own console look (each size match is rejected by look).
+    w, h = 750, 900
+    pix = fill(w, h, 255)
+    # swatch column (left), purple / green / orange blocks
+    for k in range(12):
+        rect(pix, w, 2, 230 + k * 55, 36, 36, 90 + k % 3)
+        rect(pix, w, 42, 230 + k * 55, 36, 36, 91 + (k + 1) % 3)
+    # 111x100 icon grid: blue cells, dark grid lines every 12 px, yellow marks
+    x0, y0 = 531, 142
+    rect(pix, w, x0, y0, 111, 100, 94)
+    for y in range(y0, y0 + 100):
+        for x in range(x0, x0 + 111):
+            if (x - x0) % 12 == 0 or (y - y0) % 12 == 0:
+                pix[y * w + x] = 95
+            elif 4 <= (x - x0) % 12 <= 7 and 4 <= (y - y0) % 12 <= 7:
+                pix[y * w + x] = 96
+    # a 64x22 red-orange state bar (button-sized)
+    rect(pix, w, 396, 104, 64, 22, 97)
+    rect(pix, w, 400, 108, 56, 14, 98)
+    # small teal status squares
+    for sx, sy in ((227, 1), (291, 2), (312, 2), (227, 20)):
+        rect(pix, w, sx, sy, 18, 18, 99)
+        rect(pix, w, sx + 5, sy + 5, 8, 8, 96)
+    cols = {90: (150, 30, 190), 91: (40, 180, 60), 92: (230, 120, 20), 94: (64, 84, 120), 95: (22, 24, 34),
+            96: (230, 200, 60), 97: (210, 70, 30), 98: (240, 110, 40), 99: (40, 170, 170)}
+    return pcx(w, h, pix, pal_rgb(cols))
+
+
+def faction_pcx_realshape() -> bytes:
+    # v0.23.1: a faction atlas laid out like a player's real one (invented
+    # content): base pictures on top; in the bottom band a tall narrow logo
+    # cell at the far left, the small and the big leader picture joined by
+    # a caption strip (one cell), a small mark, and a wide base view right.
+    w, h = 768, 640
+    pix = fill(w, h, 255)
+    for k in range(4):
+        rect(pix, w, 20 + k * 120, 24, 99, 75, 60)
+    rect(pix, w, 12, 456, 64, 159, 61)                 # logo / banner
+    for y in range(456, 615):                          # small leader 87-189
+        for x in range(87, 190):
+            pix[y * w + x] = 100 + (x + y) % 20
+    rect(pix, w, 190, 560, 105, 40, 62)                # caption strip joining them
+    for y in range(456, 600):                          # big leader 295-431
+        for x in range(295, 432):
+            pix[y * w + x] = 130 + (x * 2 + y) % 20
+    rect(pix, w, 452, 456, 32, 77, 63)                 # small mark
+    rect(pix, w, 501, 456, 235, 154, 64)               # base view
+    cols = {60: (140, 90, 50), 61: (200, 200, 40), 62: (80, 80, 90), 63: (90, 140, 200), 64: (120, 110, 70)}
+    for k in range(20):
+        cols[100 + k] = (180 + k, 140 + k, 120 + k)
+        cols[130 + k] = (90 + k * 3, 70 + k, 60 + k)
+    return pcx(w, h, pix, pal_rgb(cols))
+
+
+def tall_map_mp(W: int = 64, H: int = 96) -> bytes:
+    # v0.23.1: an invented map file taller than a desktop window (planet map
+    # file layout, docs/MP-FORMAT.md) with land up to the first and last
+    # rows, so a landing can sit on an edge row as on a real 128-row map.
+    N = W * H // 2
+    ABS_W, ABS_H = 7, 4
+    ABS = ABS_W * ABS_H // 2
+    out = bytearray(b"TERRANMAP\0\x1a")
+    out += struct.pack("<10i", 5, W, H, 4242, 0, 0, N, 22, 0, 6)
+    for _ in range(64):
+        out += struct.pack("<ii", -1, -1) + bytes(32)
+    out += struct.pack("<3i", ABS_W, ABS_H, ABS) + bytes(116)
+    for i in range(N):
+        y = i // (W // 2); x = 2 * (i % (W // 2)) + (y & 1)
+        land = (x % 16) < 9
+        alt = 4 if land else 1
+        rain = (x + y) % 3
+        clim = alt * 32 + rain * 8 + 1
+        out += bytes([clim, alt * 20 + (x + y) % 20, 0x0F, 1, 0, 0, 0, 0xFF])
+        out += struct.pack("<II", 0, 0) + bytes(28)
+    out += bytes(ABS)
+    return bytes(out)
+
+
+def add_realshape(z: zipfile.ZipFile, top: str = "Game Data Folder/") -> None:
+    z.writestr(top + "interface.pcx", interface_pcx_realshape())
+    z.writestr(top + "firstone.pcx", faction_pcx_realshape())
+    z.writestr(top + "maps/xplanetx.mp", tall_map_mp())
 
 
 def console_pcx_colorblind(w: int = 1024, h: int = 257) -> bytes:

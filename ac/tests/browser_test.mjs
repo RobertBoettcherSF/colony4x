@@ -77,7 +77,15 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
     sys.path.insert(0, ${JSON.stringify(path.join(ac, "tools"))})
     import make_synth_art
     make_synth_art.add_to_zip(z, top)
+# v0.23.1: the same zip with a real-shaped interface.pcx (750x900 icon and
+# swatch catalogue) and a real-shaped faction atlas; invented content only.
+src = zipfile.ZipFile(${JSON.stringify(zipPath)})
+with zipfile.ZipFile(${JSON.stringify(path.join(ac, "obj", "synthetic-realshape.zip"))}, "w", zipfile.ZIP_DEFLATED) as z2:
+    for i in src.infolist():
+        if i.filename not in (top + "interface.pcx", top + "firstone.pcx"): z2.writestr(i.filename, src.read(i.filename))
+    make_synth_art.add_realshape(z2, top)
 `]);
+const realShapePath = path.join(ac, "obj", "synthetic-realshape.zip");
 const MIME = process.env.MIME || "text/html";
 const server = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
@@ -962,7 +970,8 @@ for (const name of names) {
       if (!v23.blocks || v23.grid || v23.blocks.cells < 100 || v23.blocks.blocks.length < 6) throw new Error("texture blocks " + JSON.stringify({ b: v23.blocks && { cells: v23.blocks.cells, n: v23.blocks.blocks.length }, g: v23.grid }));
       if (!v23.rivers || v23.rivers.matched !== 16 || v23.mapRivers.source !== "zip") throw new Error("rivers from the sheet " + JSON.stringify([v23.rivers, v23.mapRivers]));
       if (!/block \d+ r\d c\d/.test(v23.shelf || "")) throw new Error("texture pick does not name its block cell " + v23.shelf);
-      for (const k of ["body", "turn", "m", "frame", "base", "scout", "voice"]) if (!v23[k] || v23[k].source !== "zip") throw new Error("media_source " + k + " not from the zip " + JSON.stringify(v23[k]));
+      for (const k of ["body", "turn", "frame", "base", "scout", "voice"]) if (!v23[k] || v23[k].source !== "zip") throw new Error("media_source " + k + " not from the zip " + JSON.stringify(v23[k]));
+      if (!v23.m || v23.m.source !== "own") throw new Error("M must keep our letter (v0.23.1) " + JSON.stringify(v23.m));
       if (!v23.inside || v23.inside.source !== "own" || !v23.own || !(v23.counts.zip > v23.counts.own) || v23.pcx < 5 || !v23.prev) throw new Error("media_source counts/why " + JSON.stringify({ c: v23.counts, inside: v23.inside, own: v23.own, pcx: v23.pcx, prev: v23.prev }));
       // Hold: H puts the selected unit on hold (Zzz, "Hold" in the unit box); a move order wakes it.
       await page.evaluate(() => { document.body.focus(); });
@@ -980,6 +989,72 @@ for (const name of names) {
       }
       console.log(`${name} zip root-art / native console (1280, 1920, 2400), sheet grid + key + guide + template, texture check, console edges and panels, v0.23.0 zip media first (texture blocks, rivers, interface pieces, units, bases, hold, turn voice, media_source): ok`);
     } catch (e) { failed++; console.error(`${name} zip root-art / native console: FAIL ${e.message}`); }
+    await ctx.close();
+  }
+  { // v0.23.1 regressions from a real zip: a map-file Quick Start shows the landing above the console;
+    // map controls move, zoom and pick; a drag selects no console text; unverified interface.pcx
+    // regions are not used; leader portraits are not the logo or the base view.
+    const ctx = await newCtx(browser, { viewport: { width: 2400, height: 1191 } });
+    // Robert's saved setup: map from a file (map 3), as his Quick Start used it
+    const setup = { map: 3, size: 2, ocean: 1, erosion: 1, life: 1, clouds: 1, difficulty: 5, rules: 2, faction: 3, game_rules: 514, slot_0: 0, slot_1: 1, slot_2: 3, slot_3: 9, slot_4: 4, slot_5: 5, slot_6: 6, renamed: 0, gender: 1, own_name: 0 };
+    await ctx.addInitScript((st) => { try { localStorage.setItem("ac.setup", st); localStorage.removeItem("ac.player"); localStorage.removeItem("ac.facnames"); localStorage.removeItem("ac.artpack"); } catch (e) { /* no storage */ } }, JSON.stringify(setup));
+    const page = await ctx.newPage();
+    const errs = [];
+    page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });
+    const bad = [];
+    try {
+      await page.goto(base + "?mapseed=7919");
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7);
+      await page.setInputFiles("#zipInput", realShapePath);
+      await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 15000 });
+      // portraits from the real-shaped atlas: the two leader pictures, not the logo or the base view
+      const por = await page.evaluate(async () => { portraits = {}; await loadPortraits(0); const p = portraits[0]; return p && { small: p.boxes.small, big: p.boxes.big, skipped: (p.boxes.skipped || []).map((k) => k.box.x) }; });
+      if (!por || !por.small || por.small.x < 80 || por.small.x + por.small.w > 190 || !por.big || por.big.x < 295 || por.big.x + por.big.w > 432 || !por.skipped.includes(12) || !por.skipped.includes(501))
+        bad.push("portraits " + JSON.stringify(por));
+      await pick(page, 1, SCR.LANDING);
+      await page.click("#pfOk"); await inGame(page);
+      await page.waitForTimeout(300);
+      const v = await page.evaluate(() => {
+        const u = unitById(selUnit), r = mapCanvas.getBoundingClientRect(), vis = r.height - viewInsetBottom();
+        const sy = (y, i) => (y * tileH()) / 2 - acMap().cam[1] - (i >= 0 ? tileLift(i, tileH()) : 0);
+        const pod = u ? sy(u.y, ada_index(u.x, u.y)) : null;
+        const cam0 = acMap().cam.slice();
+        centreOn(10, mapData.rows - 1); const bottom = sy(mapData.rows - 1, -1);
+        centreOn(10, 0); const topRow = sy(0, -1);
+        const pts = [[0.5, 0.3], [0.2, 0.5], [0.8, 0.6]].map(([a, b]) => { const el = document.elementFromPoint(r.left + r.width * a, r.top + vis * b); return el && el.id; });
+        camX = cam0[0]; camY = cam0[1]; clampCam(); paint();
+        const ip = consoleArt && consoleArt.interface;
+        const ms = acReport("", "v0.23.1").custom.media_source, el = (n) => (ms.elements.find((e) => e.element === n) || {}).source;
+        return { file: mapInfo && mapInfo.file, pod, vis, h: tileH(), bottom, topRow, pts, inset: viewInsetBottom(),
+          picks: ip ? Object.keys(ip.picks) : [], rejected: ip ? (ip.rejected || []).map((q) => q.role) : [],
+          endArt: document.getElementById("endTurnBtn").dataset.art, mArt: document.getElementById("conM").dataset.art, body: el("console body"), turn: el("button endTurnBtn"), m: el("button conM") };
+      });
+      if (!v.file) bad.push("Quick Start did not use the map file " + JSON.stringify(v));
+      if (!(v.inset > 200)) bad.push("zip console not over the map " + v.inset);
+      if (v.pod === null || !(v.pod > 0 && v.pod < v.vis - v.h / 4)) bad.push("landing hidden (pod at y " + v.pod + ", visible map " + v.vis + ")");
+      if (!(v.bottom < v.vis - v.h / 4)) bad.push("bottom row stays under the console (y " + v.bottom + ", visible " + v.vis + ")");
+      if (!(v.topRow > 0)) bad.push("top row off screen " + v.topRow);
+      if (v.pts.some((id) => id !== "mapCanvas")) bad.push("something covers the map " + JSON.stringify(v.pts));
+      if (v.picks.length || !v.rejected.includes("metal") || !v.rejected.includes("button")) bad.push("unverified interface regions used " + JSON.stringify([v.picks, v.rejected]));
+      if (!/^own/.test(v.endArt || "") || !/^own/.test(v.mArt || "") || v.body !== "own" || v.turn !== "own" || v.m !== "own") bad.push("console must keep our look " + JSON.stringify(v));
+      // controls: drag pans (and selects no text even when it ends over the console), wheel zooms, click picks
+      const box = await page.evaluate(() => { const r = mapCanvas.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + (r.height - viewInsetBottom()) * 0.4, con: document.getElementById("console").getBoundingClientRect().top + 60 }; });
+      const cam1 = await page.evaluate(() => acMap().cam.slice());
+      await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 120, box.y - 90, { steps: 5 }); await page.mouse.move(box.x - 60, box.con, { steps: 5 }); await page.mouse.up();
+      const ctl = await page.evaluate(() => ({ cam: acMap().cam.slice(), sel: String(window.getSelection ? window.getSelection() : "") }));
+      if (ctl.cam[0] === cam1[0] && ctl.cam[1] === cam1[1]) bad.push("drag did not pan " + JSON.stringify([cam1, ctl.cam]));
+      if (ctl.sel.trim()) bad.push("drag selected page text: " + JSON.stringify(ctl.sel.slice(0, 60)));
+      const z0 = await page.evaluate(() => acMap().zoom);
+      await page.mouse.move(box.x, box.y); await page.mouse.wheel(0, 200); await page.waitForTimeout(150);
+      if (await page.evaluate(() => acMap().zoom) === z0) bad.push("wheel did not zoom");
+      const want = await page.evaluate(([x, y]) => { const r = mapCanvas.getBoundingClientRect(); return pick(x - r.left, y - r.top); }, [box.x, box.y]);
+      await page.mouse.click(box.x, box.y); await page.waitForTimeout(150);
+      const got = await page.evaluate(() => acMap().sel);
+      if (got !== want || got < 0) bad.push("click picked " + got + ", expected " + want);
+      if (errs.length) bad.push("page errors " + errs.join("; "));
+      if (bad.length) throw new Error(bad.join(" | "));
+      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base): ok`);
+    } catch (e) { failed++; console.error(`${name} v0.23.1 real-shaped zip: FAIL ${(bad.length && !e.message.startsWith(bad[0]) ? bad.join(" | ") + " | " : "") + e.message}`); }
     await ctx.close();
   }
   { // file:// open, first Quick Start (defaults), End turn

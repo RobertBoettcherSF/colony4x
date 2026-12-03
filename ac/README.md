@@ -90,6 +90,16 @@ Bases use a base sheet when the zip has one, with the name above and the
 population below. End Turn plays the zip's end-of-turn voice (found by name)
 at -20 LUFS. F9 "media_source" lists every drawn element, zip or own, and why.
 
+v0.23.1: fixes from a real zip. The camera keeps the landing site and the
+map's bottom rows in the part of the map above the zip console (a map-file
+Quick Start could land on the last row, hidden under it, with only fog in
+view). A map drag never selects console text. interface.pcx regions are used
+only when their look is verified (grey, no icon grid, tileable for the body;
+grey with a raised bevel for a button); otherwise the console keeps its own
+look, and M / I keep our letters. Leader portraits skip the faction logo and
+the base view in the portrait band and cut a joined cell at the two portrait
+windows. F9 lists rejected regions and the portrait picks.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check
