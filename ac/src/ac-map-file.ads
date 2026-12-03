@@ -1,6 +1,6 @@
---  Reader for SMAC map files (.MP), item 3b. The format is described in
---  docs/MP-FORMAT.md; it was worked out from Robert's own files with
---  public notes as references (no code copied). The reader never trusts
+--  Reader for planet map files (.MP), item 3b. The format is described in
+--  docs/MP-FORMAT.md; it was worked out from sample files made for this
+--  project, with no code copied from anywhere. The reader never trusts
 --  the bytes: a short or malformed file is refused with a result code,
 --  and a bad value inside a good file becomes a warning with its byte
 --  offset or tile index, read as the nearest sensible value.

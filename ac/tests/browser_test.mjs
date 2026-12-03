@@ -1,6 +1,6 @@
 // Browser check (dev only): WebKit (GTK MiniBrowser), Firefox, Chromium.
 // Needs playwright-core on NODE_PATH. Uses a SYNTHETIC zip: made-up files
-// with SMAC-like names and invented content; no SMAC data anywhere.
+// with layout-like names and invented content; no third-party data anywhere.
 // usage: node tests/browser_test.mjs [webkit|firefox|chromium ...]
 import { createServer } from "node:http";
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
@@ -10,11 +10,11 @@ import { fileURLToPath } from "node:url";
 const pw = await import("playwright-core");
 const ac = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 mkdirSync(path.join(ac, "obj"), { recursive: true });
-const zipPath = path.join(ac, "obj", "synthetic-smac.zip");
+const zipPath = path.join(ac, "obj", "synthetic-data.zip");
 execFileSync("python3", ["-c", `
 import zipfile
 # A made-up 1024x768 8-bit PCX (invented stripes and palette) for the
-# decoder and the art switch; no SMAC art.
+# decoder and the art switch; no third-party art.
 w, h = 1024, 768
 hdr = bytearray(128); hdr[0:4] = bytes([10, 5, 1, 8]); hdr[8:10] = (w - 1).to_bytes(2, "little"); hdr[10:12] = (h - 1).to_bytes(2, "little")
 hdr[65] = 1; hdr[66:68] = w.to_bytes(2, "little")
@@ -31,7 +31,7 @@ for y in range(h):
 pal = bytes([12]) + bytes(((k * 37) % 256, (k * 91) % 256, (k * 53) % 256)[j] for k in range(256) for j in range(3))
 pcx = bytes(hdr) + bytes(body) + pal
 # A made-up faction atlas (FIRSTONE.PCX): transparent index 255 everywhere,
-# two invented blocks where the portraits sit; no SMAC art.
+# two invented blocks where the portraits sit; no third-party art.
 fw, fh = 448, 660
 fhdr = bytearray(128); fhdr[0:4] = bytes([10, 5, 1, 8]); fhdr[8:10] = (fw - 1).to_bytes(2, "little"); fhdr[10:12] = (fh - 1).to_bytes(2, "little")
 fhdr[65] = 1; fhdr[66:68] = fw.to_bytes(2, "little")
@@ -52,9 +52,9 @@ import struct, math
 def wav(freq, n=1600):
     pcm = b"".join(struct.pack("<h", int(8000 * math.sin(2 * math.pi * freq * k / 8000))) for k in range(n))
     return b"RIFF" + struct.pack("<I", 36 + len(pcm)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 1, 1, 8000, 16000, 2, 16) + b"data" + struct.pack("<I", len(pcm)) + pcm
-top = "Sid Meier's Alpha Centauri/"
+top = "Game Data Folder/"
 with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z:
-    z.writestr(top + "AlphaX.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-alphax.txt"))}, "rb").read())
+    z.writestr(top + "AlphaX.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-rules.txt"))}, "rb").read())
     z.writestr(top + "TERRANX.EXE", b"MZ synthetic stand-in")
     # texture.pcx, Units.pcx, flags, console and ambience come from make_synth_art (invented files only).
     z.writestr(top + "maps/xplanet.MP", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-map.mp"))}, "rb").read())
@@ -108,7 +108,7 @@ const ruleState = (page) => page.$$eval("#ruleList button", (bs) => bs.map((b) =
 const mapHash = (seed, size) => (mapLines.find((l) => l.startsWith(`M ${seed} ${size} 1111 `)) || "").replace(/.*hash=(\w+).*/, "$1");
 const exe = { webkit: process.env.PW_WEBKIT, firefox: process.env.PW_FIREFOX, chromium: process.env.PW_CHROMIUM };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", "firefox", "chromium"];
-const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11, CUSTOM_RULES: 12, NAME: 13 };
+const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, LANDING: 10, GAME: 11, CUSTOM_RULES: 12, NAME: 13 };
 const screen = (page) => page.evaluate(() => ada.ac_flow_screen());
 const atScreen = (page, s, timeout = 8000) => page.waitForFunction((x) => ada.ac_flow_screen() === x, s, { timeout });
 async function pick(page, item, want) {   // click a menu item, check where it leads
@@ -116,8 +116,8 @@ async function pick(page, item, want) {   // click a menu item, check where it l
   if (at === SCR.FACTIONS) await page.locator(`#facWrap button[data-item="${item}"]`).last().click();
   else if (at === SCR.NAME) await page.click(`#nameWin button[data-item="${item}"]`);
   else await page.click(`#menuItems button[data-item="${item}"]`);
-  // OK on Choose Your Factions leads to Enter Your Name (item 7); OK there to Planetfall.
-  if (at === SCR.FACTIONS && item === 0 && want === SCR.PLANETFALL) { await atScreen(page, SCR.NAME); await page.click("#playerOk"); }
+  // OK on Choose Your Factions leads to Enter Your Name (item 7); OK there to Landing.
+  if (at === SCR.FACTIONS && item === 0 && want === SCR.LANDING) { await atScreen(page, SCR.NAME); await page.click("#playerOk"); }
   if (want !== undefined) await atScreen(page, want);
 }
 const openItems = (page) => page.$$eval("#menuItems button", (bs) => bs.map((b) => (b.disabled ? 0 : 1)).join(""));
@@ -140,7 +140,7 @@ for (const name of names) {
       if (shown !== stamp) throw new Error("stamp " + shown + " != version.txt " + stamp);
       // Title screen: the seven items in order; only Start, Quick Start and Exit open.
       const titles = await page.$$eval("#menuItems button", (bs) => bs.map((b) => b.textContent));
-      if (titles.join("|") !== "Start Game|Quick Start|Scenario|Load Game|Multiplayer|View Credits|Exit Game") throw new Error("title items " + titles.join("|"));
+      if (titles.join("|") !== "New Game|Quick Launch|Scenarios|Resume Game|Multiplayer|Credits|Leave") throw new Error("title items " + titles.join("|"));
       if (await openItems(page) !== "1100001") throw new Error("title open items " + await openItems(page));
       if (!(await page.isVisible("#planet")) || !(await page.isVisible("#zipBox"))) throw new Error("title picture or zip box missing");
       const tb = await page.locator("#titleBlock").boundingBox(), vw = page.viewportSize().width;
@@ -149,7 +149,7 @@ for (const name of names) {
       await page.evaluate(() => { window.__early = null; const iv = setInterval(() => { if (importing) { clearInterval(iv); choose(0, "early-test"); choose(1, "early-test");
         window.__early = { start: document.querySelector('#menuItems button[data-item="0"]').disabled, quick: document.querySelector('#menuItems button[data-item="1"]').disabled, screen: ada.ac_flow_screen(), facts: document.getElementById("zipFacts").textContent }; } }, 0); });
       await page.setInputFiles("#zipInput", zipPath);
-      await page.waitForFunction(() => !importing && /Alien Crossfire found/.test(document.getElementById("verdict").textContent), null, { timeout: 15000 });
+      await page.waitForFunction(() => !importing && /Complete data set found/.test(document.getElementById("verdict").textContent), null, { timeout: 15000 });
       const early = await page.evaluate(() => window.__early);
       if (!early || !early.start || !early.quick || early.screen !== 0 || early.facts !== "") throw new Error("menu not locked during import: " + JSON.stringify(early));
       if (await page.inputValue("#zipInput") !== "") throw new Error("file input not reset after a pick");
@@ -167,16 +167,16 @@ for (const name of names) {
       await page.setInputFiles("#zipInput", zipPath);
       await page.waitForFunction(() => hostLog.filter((e) => e.kind === "zip" && /^picked /.test(e.msg)).length === 3 && !importing && zipIndex, null, { timeout: 15000 });
       // An old saved copy (no cache version, no map files) counts as stale.
-      await page.evaluate(() => idbDo("smac", (st) => st.put({ index: [{ key: "alphax.txt", name: "alphax.txt", method: 0, crc: 0, csize: 1, usize: 1, off: 0 }], info: { verdict: "ac_found", cached: true, cached_bytes: 1, cached_set: "txt,pcx,wav,ttf" } }, "zip")));
+      await page.evaluate(() => idbDo("zipdata", (st) => st.put({ index: [{ key: "alphax.txt", name: "alphax.txt", method: 0, crc: 0, csize: 1, usize: 1, off: 0 }], info: { verdict: "data_full", cached: true, cached_bytes: 1, cached_set: "txt,pcx,wav,ttf" } }, "zip")));
       await page.reload();
       await page.waitForFunction(() => ada && /older version/.test(document.getElementById("zipStatus").textContent), null, { timeout: 15000 });
       if (await page.evaluate(() => zipIndex !== null || flowCaps() !== 0)) throw new Error("stale cache was used");
-      if (await page.evaluate(() => idbDo("smac", (st) => st.get("zip")))) throw new Error("stale cache not removed");
+      if (await page.evaluate(() => idbDo("zipdata", (st) => st.get("zip")))) throw new Error("stale cache not removed");
       await page.setInputFiles("#zipInput", zipPath);
       await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 15000 });
       await page.reload();
-      await page.waitForFunction(() => /re-read ok/.test(document.getElementById("zipFacts").textContent) && smacNames, null, { timeout: 15000 });
-      // SMAC mode, walked by hand: The Map of Planet, Talent, current rules.
+      await page.waitForFunction(() => /re-read ok/.test(document.getElementById("zipFacts").textContent) && zipNames, null, { timeout: 15000 });
+      // zip mode, walked by hand: the standard planet, level 3, current rules.
       await pick(page, 0, SCR.MAP);
       if (await openItems(page) !== "11100") throw new Error("map menu open items (planet only) " + await openItems(page));
       await pick(page, 2, SCR.DIFF);
@@ -184,7 +184,7 @@ for (const name of names) {
       if (diffs !== 6) throw new Error("difficulty items " + diffs);
       await pick(page, 2, SCR.RULES);
       if (await openItems(page) !== "111") throw new Error("rules open items " + await openItems(page));
-      await pick(page, 2, SCR.CUSTOM_RULES);   // SMAC mode: labels from your own script.txt
+      await pick(page, 2, SCR.CUSTOM_RULES);   // zip mode: labels from your own script.txt
       if (!(await page.textContent("#ruleList button[data-item='17']")).includes("Made-up option 18")) throw new Error("script.txt labels " + await page.textContent("#ruleList button[data-item='17']"));
       await page.click("#menuBack"); await atScreen(page, SCR.RULES);
       await pick(page, 1, SCR.FACTIONS);
@@ -316,16 +316,16 @@ for (const name of names) {
       await pick(page, 1, SCR.FACTIONS); await pick(page, 0, SCR.NAME);
       if (await page.textContent("#playerLabel") !== "Name (Female):") throw new Error("gender after cancel");
       await pick(page, 2, SCR.NAME); await page.fill("#playerName", "Robert");
-      await pick(page, 0, SCR.PLANETFALL);
-      const pf = await page.textContent("#planetfall");
-      if (!/PLANETFALL!/.test(pf) || !/2100/.test(pf) || !/Map of Planet/.test(pf) || !/Bench Club/.test(pf) || !/Bench Chief Robert/.test(pf)) throw new Error("planetfall text " + pf);
+      await pick(page, 0, SCR.LANDING);
+      const pf = await page.textContent("#landing");
+      if (!/LANDING!/.test(pf) || !/Colony Year 1/.test(pf) || !/standard planet/.test(pf) || !/Bench Club/.test(pf) || !/Bench Chief Robert/.test(pf)) throw new Error("landing text " + pf);
       await page.waitForFunction(() => audioLog.plays.some((p) => p.kind === "opening" && p.ok && /voices\/openingm\.wav$/.test(p.file)), null, { timeout: 8000 }).catch(async () => { throw new Error("opening " + JSON.stringify(await page.evaluate(() => [audioLog.requests, audioLog.opening]))); });
       await page.keyboard.press("Escape"); await atScreen(page, SCR.NAME);
       if (await page.inputValue("#playerName") !== "Robert") throw new Error("name kept on Back");
-      await pick(page, 0, SCR.PLANETFALL);
+      await pick(page, 0, SCR.LANDING);
       await page.click("#pfOk");
       await inGame(page);
-      if (await page.textContent("#year") !== "M.Y. 2100") throw new Error("year " + await page.textContent("#year"));
+      if (await page.textContent("#year") !== "Year 1") throw new Error("year " + await page.textContent("#year"));
       const rs = await page.textContent("#rulesSummary");
       if (!rs.includes("alphax.txt") || !rs.includes("32 rows") || !rs.includes("3 warnings") || !rs.includes(sampleHash)) throw new Error("rules summary (file): " + rs);
       const fi = await page.evaluate(() => acMap().info);
@@ -343,25 +343,25 @@ for (const name of names) {
       if (!/drawn|gezeichnet/.test(await page.textContent("#artBtn"))) throw new Error("art switch");
       await page.click("#labelsBtn"); await page.click("#labelsBtn");
       await page.click("#endTurnBtn");
-      if (await page.textContent("#turn") !== "2" || await page.textContent("#year") !== "M.Y. 2101") throw new Error("turn/year after End turn");
+      if (await page.textContent("#turn") !== "2" || await page.textContent("#year") !== "Year 1") throw new Error("turn/year after End turn");
       if (!/^ok/.test(await page.textContent("#engineCheck"))) throw new Error("engine check");
       if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed, setupInfo.gender, setupInfo.own_name].join()) !== "10,1,2,0,1") throw new Error("setup factions " + await page.evaluate(() => JSON.stringify(setupInfo)));
       const fr7 = await page.evaluate(() => { const r = acReport("", "test").custom; return [r.factions.player_name, r.factions.player_leader, r.factions.gender, r.audio.inventory.total, r.audio.cached_voices.join(), r.audio.matched_voices[0].file]; });
       if (fr7[0] !== "Robert" || fr7[1] !== "Bench Chief Robert" || fr7[2] !== 0 || fr7[3] < 11 || /tech01/.test(fr7[4]) || !/secondone\.mp3/.test(fr7[4]) || !/FIRSTONE\.wav$/i.test(fr7[5])) throw new Error("report player/audio " + JSON.stringify(fr7));
       // Quick Start keeps the seven, the player's faction and the new names.
       await page.reload();
-      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
-      await pick(page, 1, SCR.PLANETFALL);
-      if (!/Bench Club/.test(await page.textContent("#planetfall")) || !/Bench Chief Robert/.test(await page.textContent("#planetfall"))) throw new Error("quick start names " + await page.textContent("#planetfall"));
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipNames);
+      await pick(page, 1, SCR.LANDING);
+      if (!/Bench Club/.test(await page.textContent("#landing")) || !/Bench Chief Robert/.test(await page.textContent("#landing"))) throw new Error("quick start names " + await page.textContent("#landing"));
       await page.click("#pfOk"); await inGame(page);
       if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed, setupInfo.quick].join()) !== "10,1,2,true") throw new Error("quick start factions");
-      // SMAC-mode random map: landmarks only, named from your planet maps.
+      // zip-mode random map: landmarks only, named from your planet maps.
       await page.click("#backBtn"); await atScreen(page, SCR.TITLE);
-      await pick(page, 0, SCR.MAP); await pick(page, 0, SCR.SIZE); await pick(page, 2, SCR.DIFF); await pick(page, 0, SCR.RULES); await pick(page, 0, SCR.FACTIONS); await pick(page, 0, SCR.PLANETFALL);
+      await pick(page, 0, SCR.MAP); await pick(page, 0, SCR.SIZE); await pick(page, 2, SCR.DIFF); await pick(page, 0, SCR.RULES); await pick(page, 0, SCR.FACTIONS); await pick(page, 0, SCR.LANDING);
       await page.click("#pfOk"); await inGame(page);
       const sp = await page.evaluate(() => acMap().info.places);
       if (sp.length < 12 || sp.some((p) => p.kind === "sea" || p.kind === "land")) throw new Error("random map places " + JSON.stringify(sp.map((p) => p.kind)));
-      if (!sp.some((p) => p.kind === "volcano" && p.name === "Ember Peak")) throw new Error("SMAC landmark name not from the map file");
+      if (!sp.some((p) => p.kind === "volcano" && p.name === "Ember Peak")) throw new Error("zip landmark name not from the map file");
       const rb = await page.textContent("#rulesSummary");
       if (!rb.includes("built-in") || !rb.includes(builtinHash)) throw new Error("standard rules = built-in numbers: " + rb);
       // Original names, Auto walks the menus by their defaults, then plays.
@@ -378,7 +378,7 @@ for (const name of names) {
       if (walked !== "0:0 1:0 2:2 7:0 8:0 9:0 13:0 10:0") throw new Error("auto walk " + walked);
       await page.click("#autoBtn");
       const rc = await page.textContent("#rulesSummary");
-      if (!rc.includes("built-in") || !rc.includes("445 rows") || !rc.includes("0 warnings") || !rc.includes(builtinHash)) throw new Error("rules summary (built-in): " + rc);
+      if (!rc.includes("built-in") || !rc.includes("216 rows") || !rc.includes("0 warnings") || !rc.includes(builtinHash)) throw new Error("rules summary (built-in): " + rc);
       const h0 = await page.getAttribute("#mapCard", "data-hash");
       if (h0 !== mapHash(7919, 2)) throw new Error(`map hash ${h0} != native ${mapHash(7919, 2)}`);
       const gp = await page.evaluate(() => acMap().info.places);
@@ -405,14 +405,14 @@ for (const name of names) {
       if (await page.$$eval("#menuItems button", (bs) => bs.map((b) => (b.disabled ? 0 : 1)).join("")) !== "111110") throw new Error("size items (custom size greyed)");
       await pick(page, 0, SCR.OCEAN); await page.click("#menuBack"); await atScreen(page, SCR.SIZE);
       await pick(page, 0, SCR.OCEAN); await pick(page, 2, SCR.EROSION); await pick(page, 0, SCR.LIFE); await pick(page, 2, SCR.CLOUDS); await pick(page, 0, SCR.DIFF);
-      await pick(page, 5, SCR.RULES); await pick(page, 0, SCR.FACTIONS); await pick(page, 0, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      await pick(page, 5, SCR.RULES); await pick(page, 0, SCR.FACTIONS); await pick(page, 0, SCR.LANDING); await page.click("#pfOk"); await inGame(page);
       const cm = await page.evaluate(() => acMap().info);
       if (JSON.stringify(cm.settings) !== '{"ocean":2,"erosion":0,"life":2,"clouds":0}' || cm.size !== 0) throw new Error("customized map " + JSON.stringify([cm.settings, cm.size]));
-      if (await page.evaluate(() => ada.ac_retire_year()) !== 2400) throw new Error("retire year for level 6");
-      // Quick Start repeats that setup and goes straight to Planetfall.
+      if (await page.evaluate(() => ada.ac_retire_year()) !== 120) throw new Error("retire year for level 6");
+      // Quick Start repeats that setup and goes straight to Landing.
       await page.goto(base + "?mapseed=7919");
       await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
-      await pick(page, 1, SCR.PLANETFALL);
+      await pick(page, 1, SCR.LANDING);
       await page.click("#pfOk"); await inGame(page);
       const q = await page.evaluate(() => [acMap().info.size, acMap().info.settings, setupInfo.difficulty, setupInfo.quick]);
       if (JSON.stringify(q) !== '[0,{"ocean":2,"erosion":0,"life":2,"clouds":0},5,true]') throw new Error("quick start " + JSON.stringify(q));
@@ -442,13 +442,13 @@ for (const name of names) {
       if (await page.locator('#facButtons button[data-item="4"]').textContent() !== "Info") throw new Error("info button");
       await page.click('#facButtons button[data-item="4"]');
       const cp = await page.$$eval("#facProfile div", (ls) => ls.map((l) => l.textContent));
-      if (!cp[0].startsWith("LEADER: ") || !cp.some((l) => l.startsWith("BACKGROUND: ")) || !cp.some((l) => l.startsWith("AGENDA: ")) || !cp.includes("")) throw new Error("clean info " + JSON.stringify(cp));
+      if (!cp[0].startsWith("LEADER: ") || !cp.some((l) => l.startsWith("ORIGIN: ")) || !cp.some((l) => l.startsWith("GOAL: ")) || !cp.includes("")) throw new Error("clean info " + JSON.stringify(cp));
       await page.click('#facButtons button[data-item="4"]');
-      await pick(page, 0, SCR.PLANETFALL);
-      await page.waitForFunction(() => audioLog.requests.some((r) => r.what === "opening" && r.result === "speech") && audioLog.tts && audioLog.tts.what === "planetfall", null, { timeout: 5000 }).catch(async () => { throw new Error("clean opening " + JSON.stringify(await page.evaluate(() => [audioLog.requests, audioLog.tts]))); });
+      await pick(page, 0, SCR.LANDING);
+      await page.waitForFunction(() => audioLog.requests.some((r) => r.what === "opening" && r.result === "speech") && audioLog.tts && audioLog.tts.what === "landing", null, { timeout: 5000 }).catch(async () => { throw new Error("clean opening " + JSON.stringify(await page.evaluate(() => [audioLog.requests, audioLog.tts]))); });
       const cs = await page.evaluate(() => runScan({ download: false, sampleMs: 60 }));
       if (cs.mode !== "clean" || !cs.checks.some((c) => c.category === "sound" && c.check === "speech") || !cs.checks.some((c) => c.check === "menu tones" && c.ok) || cs.sound_map.ok.tone !== 880) throw new Error("clean scan " + JSON.stringify(cs.checks));
-      if (!/custom rules, 6 options on/.test(await page.textContent("#planetfall"))) throw new Error("planetfall options " + await page.textContent("#planetfall"));
+      if (!/custom rules, 6 options on/.test(await page.textContent("#landing"))) throw new Error("landing options " + await page.textContent("#landing"));
       await page.click("#pfOk"); await inGame(page);
       const CUST = 543 ^ 1 ^ 4096;
       const cr = await page.evaluate(() => [ada.ac_game_rules(), ada.ac_map_count(20), document.getElementById("mapCard").dataset.hash]);
@@ -460,19 +460,19 @@ for (const name of names) {
       await page.goto(base + "?mapseed=7919");
       await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
       if (await page.evaluate(() => JSON.parse(localStorage.getItem("ac.setup")).game_rules) !== CUST) throw new Error("rules not in localStorage");
-      await pick(page, 1, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      await pick(page, 1, SCR.LANDING); await page.click("#pfOk"); await inGame(page);
       if (JSON.stringify(await page.evaluate(() => [ada.ac_game_rules(), ada.ac_map_count(20), setupInfo.quick, setupInfo.effective_rules])) !== `[${CUST},0,true,${CUST}]`) throw new Error("quick start rules");
       await page.goto(base + "?menudelay=30&mapseed=7919");
       await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
       await page.click("#autoBtn"); await inGame(page); await page.click("#autoBtn");
       const walked2 = await page.evaluate(() => hostLog.filter((e) => e.kind === "flow" && /^auto /.test(e.msg)).map((e) => e.msg.replace(/^auto screen (\d+) item (\d+).*/, "$1:$2")).join(" "));
       if (!walked2.includes("8:2 12:19 9:0 13:0") || await page.evaluate(() => ada.ac_game_rules()) !== CUST) throw new Error("auto walk (custom) " + walked2);
-      // Robert's picks (SMAC names): game options 1 and 14 only (16386). Saved at
+      // Robert's picks (zip names): game options 1 and 14 only (16386). Saved at
       // once, and the F9 report on the faction screen shows them and the real mode.
-      await page.evaluate(() => localStorage.setItem("ac.names", "smac"));
+      await page.evaluate(() => localStorage.setItem("ac.names", "zip"));
       await page.goto(base + "?mapseed=7919");
-      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
-      // (The Map of Planet: the made-up alphax.txt has no world-builder rows for a random map.)
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipNames);
+      // (The standard planet: the made-up rules file has no world-builder rows for a random map.)
       await pick(page, 0, SCR.MAP); await pick(page, 2, SCR.DIFF); await pick(page, 2, SCR.RULES); await pick(page, 2, SCR.CUSTOM_RULES);
       if (await ruleState(page) !== "011110010100100000".replace(/./g, (c, i) => ((CUST >> i) & 1 ? "1" : "0"))) throw new Error("remembered toggles " + await ruleState(page));
       await pick(page, 18);
@@ -480,14 +480,14 @@ for (const name of names) {
       await pick(page, 19, SCR.FACTIONS);
       const rr6 = await page.evaluate(() => { const r = acReport("", "test"); return [r.custom.summary[2], r.custom.game_rules.bits, r.custom.game_rules.from, r.custom.setup.game_rules, r.custom.assets.mode, r.custom.factions.lineup.length, JSON.parse(localStorage.getItem("ac.setup")).game_rules]; });
       if (!rr6[0].includes("mode=ac ") || !rr6[0].includes(" game_rules=16386") || rr6[1] !== 16386 || rr6[2] !== "setup" || rr6[3] !== 16386 || rr6[4] !== "ac" || rr6[5] !== 7 || rr6[6] !== 16386) throw new Error("report on the faction screen " + JSON.stringify(rr6));
-      await pick(page, 0, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      await pick(page, 0, SCR.LANDING); await page.click("#pfOk"); await inGame(page);
       if (await page.evaluate(() => [ada.ac_game_rules(), acReport("", "test").custom.game_rules.bits, acReport("", "test").custom.summary[2].includes("mode=ac ")].join()) !== "16386,16386,true") throw new Error("game rules 16386");
       await page.goto(base + "?mapseed=7919");
-      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && smacNames);
-      await pick(page, 1, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipNames);
+      await pick(page, 1, SCR.LANDING); await page.click("#pfOk"); await inGame(page);
       if (await page.evaluate(() => ada.ac_game_rules()) !== 16386) throw new Error("quick start 16386");
-      // Autoplay + F9 report, SMAC names again.
-      await page.evaluate(() => { localStorage.setItem("ac.names", "smac"); localStorage.removeItem("ac.setup"); });
+      // Autoplay + F9 report, zip names again.
+      await page.evaluate(() => { localStorage.setItem("ac.names", "zip"); localStorage.removeItem("ac.setup"); });
       await page.goto(base + "?autoplay=1&seed=42&mapseed=7919&menudelay=30");
       await page.waitForFunction(() => ada && !document.getElementById("game").hidden && +document.getElementById("turn").textContent >= 4, null, { timeout: 20000 });
       await page.click("#debugBtn");
@@ -496,17 +496,17 @@ for (const name of names) {
       const rep = JSON.parse(readFileSync(await dl.path(), "utf8"));
       for (const k of ["schema", "schema_version", "stamp", "seeds", "test_key", "expected", "action_log", "state_hash", "events", "events_dropped", "errors", "environment", "custom"])
         if (!(k in rep)) throw new Error("report missing " + k);
-      if (rep.schema !== "poncelet-report" || rep.schema_version !== "v1" || rep.stamp !== stamp || !rep.custom.col_feedback || rep.custom.assets.verdict !== "ac_found") throw new Error("report header/custom wrong");
+      if (rep.schema !== "poncelet-report" || rep.schema_version !== "v1" || rep.stamp !== stamp || !rep.custom.col_feedback || rep.custom.assets.verdict !== "data_full") throw new Error("report header/custom wrong");
       if (rep.custom.host_log[0].kind !== "open") throw new Error("host log does not start at page open");
       const rr = rep.custom.rules;
-      if (!rr || rr.source !== "builtin" || rr.hash !== builtinHash || rr.tables.technology.length !== 89) throw new Error("report rules " + JSON.stringify(rr && [rr.source, rr.hash]));
+      if (!rr || rr.source !== "builtin" || rr.hash !== builtinHash || rr.tables.technology.length !== 40) throw new Error("report rules " + JSON.stringify(rr && [rr.source, rr.hash]));
       const su = rep.custom.setup;
-      if (!su || su.map !== 0 || su.size !== 2 || su.difficulty !== 0 || su.rules !== 0 || su.caps !== 5 || su.year < 2103 || su.year !== 2099 + rep.custom.col_feedback.turn) throw new Error("report setup " + JSON.stringify(su));
+      if (!su || su.map !== 0 || su.size !== 2 || su.difficulty !== 0 || su.rules !== 0 || su.caps !== 5 || su.year < 2 || su.year !== 1 + Math.floor((rep.custom.col_feedback.turn - 1) / 2)) throw new Error("report setup " + JSON.stringify(su));
       const gr = rep.custom.game_rules;
       if (!gr || gr.bits !== 543 || gr.standard !== 543 || gr.on.length !== 6 || gr.live.join() !== "no_scatter" || gr.dormant.length !== 17 || su.game_rules !== 543 || su.effective_rules !== 543 || !rep.custom.summary[2].includes(" game_rules=543")) throw new Error("report game rules " + JSON.stringify([gr, su.game_rules]));
       const mp = rep.custom.map, shownHash = await page.getAttribute("#mapCard", "data-hash");
-      if (!mp || mp.hash !== shownHash || mp.seed !== 7919 || mp.hash !== mapHash(7919, 2) || mp.tiles !== (mp.width / 2) * mp.rows || mp.art !== "smac") throw new Error("report map " + JSON.stringify(mp && [mp.hash, shownHash, mp.art]));
-      if (!mp.places.some((p) => p.name === "Ember Peak")) throw new Error("report: SMAC landmark names");
+      if (!mp || mp.hash !== shownHash || mp.seed !== 7919 || mp.hash !== mapHash(7919, 2) || mp.tiles !== (mp.width / 2) * mp.rows || mp.art !== "zip") throw new Error("report map " + JSON.stringify(mp && [mp.hash, shownHash, mp.art]));
+      if (!mp.places.some((p) => p.name === "Ember Peak")) throw new Error("report: zip landmark names");
       const c = mp.counts;
       if (c.trench + c.ocean + c.shelf + c.low + c.m1000 + c.m2000 + c.m3000 !== mp.tiles || c.arid + c.moist + c.rainy !== c.low + c.m1000 + c.m2000 + c.m3000) throw new Error("report map counts");
       if (!rep.custom.summary[2].includes(" map=" + mp.size + ":7919:" + mp.hash) || !rep.custom.summary[2].includes(" setup=0,2,1,1,1,1,0,0,0,543,0,1,2,3,4,5,6,0,1,0:")) throw new Error("summary " + rep.custom.summary[2]);
@@ -595,8 +595,8 @@ for (const name of names) {
         const dk = await page.evaluate(() => musicBus.gain.value);
         await page.evaluate(() => duck(window.__tok, false)); await page.waitForTimeout(1200);
         if (!(dk < 0.5) || !(await page.evaluate(() => musicBus.gain.value > 0.9))) throw new Error("ducking " + dk);
-        // Planetfall: the loop fades out; Back to title: it returns.
-        await pick(page, 1, SCR.PLANETFALL);
+        // Landing: the loop fades out; Back to title: it returns.
+        await pick(page, 1, SCR.LANDING);
         await page.waitForFunction(() => !musicSt.menu, null, { timeout: 4000 });
         await page.click("#pfOk"); await inGame(page);
         if (await page.evaluate(() => !!musicSt.menu)) throw new Error("menu music in the game");
@@ -750,7 +750,7 @@ for (const name of names) {
       console.log(`${name} intro splash, menu music, loudness: ok${chromium ? "" : " (audio assertions need Chromium)"}`);
     } catch (e) { failed++; console.error(`${name} intro: FAIL ${e.message}`); }
   }
-  { // v0.19.7: portrait crops from each atlas's own layout (synthetic; no SMAC files).
+  { // v0.19.7: portrait crops from each atlas's own layout (synthetic; no third-party files).
     const ctx = await newCtx(browser, { viewport: { width: 1280, height: 800 } });
     const page = await ctx.newPage();
     try {
@@ -798,10 +798,10 @@ for (const name of names) {
           await page.setInputFiles("#zipInput", zipPath);
           await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 15000 });
         }
-        await pick(page, 1, SCR.PLANETFALL);
+        await pick(page, 1, SCR.LANDING);
         const q = await page.evaluate(() => ({ last: lastQuick, report: acReport("", "quick-start").custom.quick_start, errs: errors.slice(), mode: curMode(), screen: ada.ac_flow_screen() }));
         if (errs.length) throw new Error("page errors " + errs.join("; "));
-        if (!q.last || !q.last.ok || q.screen !== SCR.PLANETFALL || !q.report || !q.report.ok)
+        if (!q.last || !q.last.ok || q.screen !== SCR.LANDING || !q.report || !q.report.ok)
           throw new Error("quick start " + JSON.stringify(q));
         if (withZip ? q.last.mode !== "ac" : q.last.mode !== "clean") throw new Error("quick start mode " + JSON.stringify(q.last));
         if (q.errs && q.errs.length) throw new Error("engine errors " + JSON.stringify(q.errs));
@@ -809,7 +809,7 @@ for (const name of names) {
         const play = await page.evaluate(() => acPlay());
         if (!play.landed || play.units.filter((u) => u.alive && u.kind === 0).length < 2)
           throw new Error("not on the map " + JSON.stringify(play));
-        if (await page.isHidden("#console") || !/2100/.test(await page.textContent("#conYear")))
+        if (await page.isHidden("#console") || !/^1$/.test((await page.textContent("#conYear")).trim()))
           throw new Error("console " + await page.textContent("#console"));
         const pods = play.units.filter((u) => u.alive && u.kind === 0 && u.faction === play.player);
         if (!pods.length) throw new Error("no player pod");
@@ -818,11 +818,11 @@ for (const name of names) {
         const h1 = await page.evaluate(() => acPlay().hash);
         await page.click("#endTurnBtn");
         const after = await page.evaluate(() => acPlay());
-        if (after.turn !== 2 || after.year !== 2101 || !after.bases.length) throw new Error("turn not completed " + JSON.stringify(after));
+        if (after.turn !== 2 || after.year !== 1 || !after.bases.length) throw new Error("turn not completed " + JSON.stringify(after));
         const replay = await page.evaluate(() => acReport("", "quick-start").custom.play);
         if (!replay || replay.turn !== 2) throw new Error("F9 play " + JSON.stringify(replay));
         const q2 = await page.evaluate(() => acReport("", "quick-start").custom.quick_start);
-        if (!q2 || !q2.ok || q2.screen !== 11) throw new Error("quick start after planetfall " + JSON.stringify(q2));
+        if (!q2 || !q2.ok || q2.screen !== 11) throw new Error("quick start after landing " + JSON.stringify(q2));
         const look = await page.evaluate(() => {
           const play = acPlay();
           const row = document.querySelector("#play.playview #mapCard > .row");
@@ -855,7 +855,7 @@ for (const name of names) {
       await page.evaluate(() => { localStorage.removeItem("ac.setup"); localStorage.removeItem("ac.player"); localStorage.removeItem("ac.facnames"); localStorage.removeItem("ac.artpack"); ada.ac_flow_reset(0); ada.ac_flow_reset(1); renderFlow(); });
       await page.setInputFiles("#zipInput", zipPath);
       await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 15000 });
-      await pick(page, 1, SCR.PLANETFALL);
+      await pick(page, 1, SCR.LANDING);
       await page.click("#pfOk"); await inGame(page);
       if (errs.length) throw new Error("page errors " + errs.join("; "));
       for (const [w, h] of [[1280, 800], [1920, 1080], [2400, 1191]]) {
@@ -882,7 +882,7 @@ for (const name of names) {
     try {
       await page.goto("file://" + path.join(ac, "index.html") + "?mapseed=7919");
       await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
-      await pick(page, 1, SCR.PLANETFALL); await page.click("#pfOk"); await inGame(page);
+      await pick(page, 1, SCR.LANDING); await page.click("#pfOk"); await inGame(page);
       await page.click("#endTurnBtn");
       if (await page.textContent("#turn") !== "2") throw new Error("turn");
       if (await page.getAttribute("#mapCard", "data-hash") !== mapHash(7919, 2)) throw new Error("file:// map hash");

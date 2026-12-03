@@ -2,14 +2,14 @@
 --  Autoplay all change the game only through Act. Every call is logged
 --  (refusals too), so a seed plus the action log replays to the same hash.
 --
---  Item 10 adds the first units and bases: Land places a Colony Pod and a
+--  Item 10 adds the first units and bases: Land places a Settler Pod and a
 --  Scout on land for each faction; Act_Move and Act_Found are the player's
 --  orders; End_Turn runs a simple AI for the other factions and advances
 --  the year. The map itself stays in AC.Map; Land copies the land/sea mask.
 --
 --  Item 11 / v0.21 adds fog of war: each faction explores tiles within
 --  sight of its units and bases. Sight is 1 (the unit's tile and its
---  neighbours), the SMAC default when a unit has no Deep Radar. Explored
+--  neighbours), the default when a unit has no wide-sight ability. Explored
 --  tiles stay revealed; the bitmaps are part of the state hash.
 
 with AC.Map;
@@ -88,7 +88,7 @@ package AC.Game is
                 and then not Landed (G) and then Units (G) = 0
                 and then Bases (G) = 0;
 
-   --  Place one Colony Pod and one Scout on land for each faction. Player
+   --  Place one Settler Pod and one Scout on land for each faction. Player
    --  is the slot that Act_Move and Act_Found will accept (0 .. Count-1).
    --  Uses the game RNG, so a seed, map, and lineup always land the same way.
    procedure Land

@@ -148,29 +148,29 @@ S caps=0 scr=9 open=8191 item=5 res=0 next=9 quick=0 setup=4c9bd533 snd=6
 X swap slot=0 faction=10 setup=fcef5f77
 S caps=0 scr=9 open=8191 item=3 res=0 next=9 quick=0 setup=fcef5f77 snd=5
 X seed=12345
-S caps=0 scr=9 open=8191 item=0 res=0 next=13 quick=0 setup=90cd9656 snd=2
-S caps=0 scr=13 open=7 item=-2 res=0 next=9 quick=0 setup=90cd9656 snd=3
-S caps=0 scr=9 open=8191 item=1 res=0 next=0 quick=0 setup=90cd9656 snd=3
-E game_rules=16386 effective=543 faction=4 lineup=10,1,2,0,4,5,6 renamed=0 random=0 info=0 valid=1 gender=1 own_name=0
-S caps=0 scr=0 open=67 item=1 res=0 next=10 quick=1 setup=90cd9656 snd=1
-S caps=0 scr=10 open=1 item=0 res=0 next=11 quick=1 setup=90cd9656 snd=2
-E game_rules=16386 effective=543 faction=4 lineup=10,1,2,0,4,5,6 renamed=0 random=0 info=0 valid=1 gender=1 own_name=0
-S caps=0 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=90cd9656 snd=1
-S caps=0 scr=1 open=3 item=0 res=0 next=2 quick=0 setup=90cd9656 snd=1
-S caps=0 scr=2 open=31 item=2 res=0 next=7 quick=0 setup=90cd9656 snd=1
-S caps=0 scr=7 open=63 item=5 res=0 next=8 quick=0 setup=90cd9656 snd=1
-S caps=0 scr=8 open=5 item=0 res=0 next=9 quick=0 setup=90cd9656 snd=1
-S caps=0 scr=9 open=8191 item=12 res=0 next=9 quick=0 setup=74a68844 snd=5
-S caps=0 scr=9 open=8191 item=2 res=0 next=9 quick=0 setup=74a68844 snd=2
-S caps=0 scr=9 open=8191 item=4 res=0 next=9 quick=0 setup=74a68844 snd=4
-S caps=0 scr=9 open=8191 item=-2 res=0 next=8 quick=0 setup=74a68844 snd=3
-E game_rules=16386 effective=543 faction=6 lineup=10,1,2,0,4,5,6 renamed=0 random=0 info=0 valid=1 gender=1 own_name=0
-S caps=0 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=74a68844 snd=1
-S caps=0 scr=1 open=3 item=0 res=0 next=2 quick=0 setup=74a68844 snd=1
-S caps=0 scr=2 open=31 item=2 res=0 next=7 quick=0 setup=74a68844 snd=1
-S caps=0 scr=7 open=63 item=5 res=0 next=8 quick=0 setup=74a68844 snd=1
-S caps=0 scr=8 open=5 item=0 res=0 next=9 quick=0 setup=74a68844 snd=1
-S caps=0 scr=9 open=8191 item=9 res=0 next=9 quick=0 setup=25a89a0a snd=5
+S caps=0 scr=9 open=8191 item=0 res=0 next=13 quick=0 setup=96cfde5f snd=2
+S caps=0 scr=13 open=7 item=-2 res=0 next=9 quick=0 setup=96cfde5f snd=3
+S caps=0 scr=9 open=8191 item=1 res=0 next=0 quick=0 setup=96cfde5f snd=3
+E game_rules=16386 effective=543 faction=4 lineup=10,1,2,0,4,5,6 renamed=0 random=0 info=0 valid=1 gender=0 own_name=0
+S caps=0 scr=0 open=67 item=1 res=0 next=10 quick=1 setup=96cfde5f snd=1
+S caps=0 scr=10 open=1 item=0 res=0 next=11 quick=1 setup=96cfde5f snd=2
+E game_rules=16386 effective=543 faction=4 lineup=10,1,2,0,4,5,6 renamed=0 random=0 info=0 valid=1 gender=0 own_name=0
+S caps=0 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=96cfde5f snd=1
+S caps=0 scr=1 open=3 item=0 res=0 next=2 quick=0 setup=96cfde5f snd=1
+S caps=0 scr=2 open=31 item=2 res=0 next=7 quick=0 setup=96cfde5f snd=1
+S caps=0 scr=7 open=63 item=5 res=0 next=8 quick=0 setup=96cfde5f snd=1
+S caps=0 scr=8 open=5 item=0 res=0 next=9 quick=0 setup=96cfde5f snd=1
+S caps=0 scr=9 open=8191 item=12 res=0 next=9 quick=0 setup=7aa8d04d snd=5
+S caps=0 scr=9 open=8191 item=2 res=0 next=9 quick=0 setup=7aa8d04d snd=2
+S caps=0 scr=9 open=8191 item=4 res=0 next=9 quick=0 setup=7aa8d04d snd=4
+S caps=0 scr=9 open=8191 item=-2 res=0 next=8 quick=0 setup=7aa8d04d snd=3
+E game_rules=16386 effective=543 faction=6 lineup=10,1,2,0,4,5,6 renamed=0 random=0 info=0 valid=1 gender=0 own_name=0
+S caps=0 scr=0 open=67 item=0 res=0 next=1 quick=0 setup=7aa8d04d snd=1
+S caps=0 scr=1 open=3 item=0 res=0 next=2 quick=0 setup=7aa8d04d snd=1
+S caps=0 scr=2 open=31 item=2 res=0 next=7 quick=0 setup=7aa8d04d snd=1
+S caps=0 scr=7 open=63 item=5 res=0 next=8 quick=0 setup=7aa8d04d snd=1
+S caps=0 scr=8 open=5 item=0 res=0 next=9 quick=0 setup=7aa8d04d snd=1
+S caps=0 scr=9 open=8191 item=9 res=0 next=9 quick=0 setup=8bab7933 snd=5
 S caps=0 scr=9 open=8191 item=0 res=0 next=13 quick=0 setup=25a89a0a snd=2
 S caps=0 scr=13 open=7 item=2 res=0 next=13 quick=0 setup=8bab7933 snd=4
 S caps=0 scr=13 open=7 item=1 res=0 next=9 quick=0 setup=8bab7933 snd=3
@@ -188,13 +188,13 @@ E game_rules=16386 effective=543 faction=0 lineup=10,1,2,0,4,5,6 renamed=0 rando
 S caps=0 scr=0 open=67 item=1 res=0 next=10 quick=1 setup=8bab7933 snd=1
 S caps=0 scr=10 open=1 item=0 res=0 next=11 quick=1 setup=8bab7933 snd=2
 E game_rules=16386 effective=543 faction=0 lineup=10,1,2,0,4,5,6 renamed=0 random=0 info=0 valid=1 gender=0 own_name=0
-Y turn=1 year=2100
-Y turn=2 year=2101
-Y turn=100 year=2199
-Y turn=401 year=2500
-Y difficulty=0 retire=2500
-Y difficulty=1 retire=2500
-Y difficulty=2 retire=2500
-Y difficulty=3 retire=2400
-Y difficulty=4 retire=2400
-Y difficulty=5 retire=2400
+Y turn=1 year=1
+Y turn=2 year=1
+Y turn=100 year=50
+Y turn=401 year=201
+Y difficulty=0 retire=150
+Y difficulty=1 retire=150
+Y difficulty=2 retire=150
+Y difficulty=3 retire=120
+Y difficulty=4 retire=120
+Y difficulty=5 retire=120

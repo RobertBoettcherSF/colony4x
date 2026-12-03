@@ -11,7 +11,7 @@ package body AC.Map is
 
    type Int_Field is array (Tile_Index) of Integer;
 
-   --  The eight neighbours in SMAC geometry: N, S, E, W, NE, NW, SE, SW.
+   --  The eight neighbours on the diamond grid: N, S, E, W, NE, NW, SE, SW.
    type Dir is range 0 .. 7;
    DX : constant array (Dir) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
    DY : constant array (Dir) of Integer := [-2, 2, 0, 0, -1, -1, 1, 1];
@@ -83,10 +83,10 @@ package body AC.Map is
 
    type WB_Defaults is array (0 .. 26) of Integer;
    WB_Default : constant WB_Defaults :=
-     [384, 256, 12, 24, 1, 2, 4, 8, 8, 12, 14, 14, 8, 8, 5, 5, 3, 1,
-      15, 10, 15, 10, 10, 25, 1, 12, 36];
+     [420, 230, 10, 26, 2, 2, 5, 6, 10, 10, 12, 16, 9, 7, 6, 4, 4, 2,
+      18, 8, 12, 12, 12, 30, 2, 12, 30];
    Size_Default : constant array (0 .. 4, 1 .. 2) of Integer :=
-     [[24, 48], [32, 64], [40, 80], [44, 90], [64, 128]];
+     [[22, 44], [30, 60], [38, 76], [46, 92], [60, 120]];
 
    --  Value K (1-based) of world-builder row Row (0-based).
    function WB (R : Rule_Set; Row : Natural; K : Positive := 1) return Integer

@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
 """Invented PCX, WAV and AMB fixtures for Colony4X zip-mode tests.
 
-No SMAC / Alien Crossfire art or audio is used or copied. The files only
-imitate names, sizes and layout conventions so the page can be tested
-without Robert's zip.
+No third-party art or audio is used or copied. The files only imitate
+file names, sizes and layout conventions so the page can be tested
+without a player's own data zip.
 """
 from __future__ import annotations
 
@@ -123,7 +123,7 @@ def flags_pcx() -> bytes:
     w = n * (fw + gap) + gap
     h = fh + 2 * gap
     pix = fill(w, h, 255)
-    # invented colours, not SMAC palettes
+    # invented colours
     cols = [12, 28, 44, 60, 76, 92, 108, 124, 140, 156, 172, 188, 204, 220]
     for i, c in enumerate(cols):
         x = gap + i * (fw + gap)
@@ -143,7 +143,7 @@ def flags_pcx() -> bytes:
 def console_pcx(w: int = 1024, h: int = 257) -> bytes:
     # Invented metal HUD, native 1024x257 (or 800x257) layout. Transparent
     # upper corners so the map shows through, like the original silhouette.
-    # Not SMAC art; colours and rivets are made up.
+    # Colours and rivets are made up.
     pix = fill(w, h, 255)
     sx = w / 1024.0
     def X(x): return int(round(x * sx))
@@ -165,7 +165,7 @@ def console_pcx(w: int = 1024, h: int = 257) -> bytes:
     box(784, 66, 228, 110, 18)
     box(780, 188, 236, 62, 32)
     box(784, 192, 228, 54, 18)
-    # MENU / COMMLINK plates
+    # MENU / COMMS plates
     box(10, 8, 118, 28, 56)
     box(14, 12, 110, 20, 58)
     box(886, 8, 128, 28, 56)
@@ -277,11 +277,11 @@ def wav_tone(freq: int, n: int = 16000, vol: int = 6000) -> bytes:
 
 def amb_script() -> bytes:
     # Not a WAV: a short invented sequencer header so the host logs it.
-    # "AMB1" + version + a couple of invented command words. No SMAC bytes.
+    # "AMB1" + version + a couple of invented command words. Invented bytes only.
     return b"AMB1" + struct.pack("<HH", 1, 8) + b"loop=air loop2\nend\n"
 
 
-def add_to_zip(z: zipfile.ZipFile, top: str = "Sid Meier's Alpha Centauri/") -> None:
+def add_to_zip(z: zipfile.ZipFile, top: str = "Game Data Folder/") -> None:
     # Write the misleading copies FIRST so a first-match lookup would pick
     # them. Tests assert that the host still uses the root files.
     z.writestr(top + "Alternative Art/interface.pcx", interface_pcx("alt"))

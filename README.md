@@ -1,6 +1,6 @@
 Colony4X
 
-A clean-room, browser-based turn-based 4X game. All names, text and graphics are original. Mechanics are loosely inspired by the classic genre of alien-planet colonisation games.
+A clean-room, browser-based turn-based 4X game. All names, text, numbers and graphics are original.
 
 ## Play
 
@@ -18,9 +18,13 @@ Press `?` in game for controls. F9 saves `col-feedback.json` for feedback.
 
 - `docs/CONCEPTS.md` — design notes
 
+- `ac/` — the Ada/wasm rebuild (see `ac/README.md`)
+
+- `docs/CLEAN-ROOM-AUDIT.md` — what the built-in data is and where it comes from
+
 ## Licence
 
-MIT. All original content © Robert Boettcher. Built with assistance from Grok Bot.
+MIT, see [LICENSE](LICENSE). Copyright (c) 2026 Carbon & Code (Robert Boettcher). Built with assistance from Grok Bot.
 
 ## AI disclosure
 

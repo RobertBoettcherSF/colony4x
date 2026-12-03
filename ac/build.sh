@@ -38,7 +38,7 @@ node tools/wasm_check.mjs obj/wasm/ac.wasm oracle > obj/wasm-oracle.txt
 cmp -s obj/native-game.txt obj/wasm-game.txt || { echo "native and wasm game hashes differ" >&2; diff obj/native-game.txt obj/wasm-game.txt >&2; exit 1; }
 cmp -s obj/native-oracle.txt obj/wasm-oracle.txt || { echo "native and wasm oracle lines differ" >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm builtin > obj/wasm-builtin.txt
-node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-alphax.txt > obj/wasm-sample.txt
+node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-rules.txt > obj/wasm-sample.txt
 cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm built-in rules differ" >&2; exit 1; }
 cmp -s obj/native-sample.txt obj/wasm-sample.txt || { echo "native and wasm sample parse differ" >&2; diff obj/native-sample.txt obj/wasm-sample.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm intro > obj/wasm-intro.txt
@@ -51,29 +51,30 @@ node tools/wasm_check.mjs obj/wasm/ac.wasm faction tests/fixtures/sample-faction
 cmp -s obj/native-faction.txt obj/wasm-faction.txt || { echo "native and wasm faction file reads differ" >&2; diff obj/native-faction.txt obj/wasm-faction.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm factions > obj/wasm-factions.txt
 cmp -s obj/native-factions.txt obj/wasm-factions.txt || { echo "native and wasm built-in factions differ" >&2; exit 1; }
-if [ -n "${SMAC_FACTIONS:-}" ] && [ -d "$SMAC_FACTIONS" ]; then
-  for F in "$SMAC_FACTIONS"/*.[tT][xX][tT]; do
-    ./obj/native/ac_check faction "$F" > obj/native-smac-faction.txt
-    node tools/wasm_check.mjs obj/wasm/ac.wasm faction "$F" > obj/wasm-smac-faction.txt
-    cmp -s obj/native-smac-faction.txt obj/wasm-smac-faction.txt || { echo "native and wasm differ on $F" >&2; exit 1; }
+if [ -n "${C4X_FACTION_DIR:-}" ] && [ -d "$C4X_FACTION_DIR" ]; then
+  for F in "$C4X_FACTION_DIR"/*.[tT][xX][tT]; do
+    ./obj/native/ac_check faction "$F" > obj/native-userfaction.txt
+    node tools/wasm_check.mjs obj/wasm/ac.wasm faction "$F" > obj/wasm-userfaction.txt
+    cmp -s obj/native-userfaction.txt obj/wasm-userfaction.txt || { echo "native and wasm differ on $F" >&2; exit 1; }
   done
-  FACTIONS_LINE=", real faction files $(ls "$SMAC_FACTIONS"/*.[tT][xX][tT] | wc -l)"
+  FACTIONS_LINE=", user faction files $(ls "$C4X_FACTION_DIR"/*.[tT][xX][tT] | wc -l)"
 fi
 node tools/wasm_check.mjs obj/wasm/ac.wasm mapfile tests/fixtures/sample-map.mp > obj/wasm-mapfile.txt
 cmp -s obj/native-mapfile.txt obj/wasm-mapfile.txt || { echo "native and wasm map-file reads differ" >&2; exit 1; }
-if [ -n "${SMAC_MAPS:-}" ] && [ -d "$SMAC_MAPS" ]; then
-  for F in "$SMAC_MAPS"/*.[mM][pP]; do
+if [ -n "${C4X_MAP_DIR:-}" ] && [ -d "$C4X_MAP_DIR" ]; then
+  for F in "$C4X_MAP_DIR"/*.[mM][pP]; do
     B=$(basename "$F" | tr 'A-Z' 'a-z')
-    node tools/wasm_check.mjs obj/wasm/ac.wasm mapfile "$F" > "obj/wasm-smac-$B.txt"
-    cmp -s "obj/native-smac-$B.txt" "obj/wasm-smac-$B.txt" || { echo "native and wasm differ on $B" >&2; exit 1; }
+    node tools/wasm_check.mjs obj/wasm/ac.wasm mapfile "$F" > "obj/wasm-usermap-$B.txt"
+    cmp -s "obj/native-usermap-$B.txt" "obj/wasm-usermap-$B.txt" || { echo "native and wasm differ on $B" >&2; exit 1; }
   done
-  MAPS_LINE=", real map files $(ls "$SMAC_MAPS"/*.[mM][pP] | wc -l)"
+  MAPS_LINE=", user map files $(ls "$C4X_MAP_DIR"/*.[mM][pP] | wc -l)"
 fi
 RULES_LINES="$(grep -c "result=0" obj/wasm-map.txt) map hashes, $(grep -c "^D " obj/wasm-map.txt) no-scatter maps, $(grep -c '^S ' obj/wasm-flow.txt) flow steps, faction file fixture + 14 built-in factions${FACTIONS_LINE:-}, map file fixture${MAPS_LINE:-}, intro attractor $(grep -c '^P ' obj/wasm-intro.txt) marks, sample + built-in rule dumps ($(tail -1 obj/wasm-builtin.txt | sed 's/.*hash=/hash /'))"
-if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
-  node tools/wasm_check.mjs obj/wasm/ac.wasm rules "$SMAC_ALPHAX" > obj/wasm-smac.txt
-  cmp -s obj/native-smac.txt obj/wasm-smac.txt || { echo "native and wasm parse of the real alphax.txt differ" >&2; exit 1; }
-  RULES_LINES="$RULES_LINES, real alphax.txt"
+if [ -n "${C4X_RULES_FILE:-}" ] && [ -f "$C4X_RULES_FILE" ]; then
+  node tools/wasm_check.mjs obj/wasm/ac.wasm rules "$C4X_RULES_FILE" > obj/wasm-userrules.txt
+  cmp -s obj/native-userrules.txt obj/wasm-userrules.txt || { echo "native and wasm parse of the user rules file differ" >&2; exit 1; }
+  RULES_LINES="$RULES_LINES, user rules file"
 fi
 echo "native = wasm: $(wc -l < obj/wasm-game.txt) game hashes, play $(cat obj/wasm-play.txt | tr -d \"\n\"), $(wc -l < obj/wasm-oracle.txt) oracle lines, $RULES_LINES"
 python3 tools/embed.py obj/wasm/ac.wasm web/template.html index.html version.txt
+node tools/check_clean.mjs

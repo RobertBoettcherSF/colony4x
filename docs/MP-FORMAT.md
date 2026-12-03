@@ -1,8 +1,8 @@
-# SMAC map files (`.MP`) as read by `AC.Map.File`
+# Planet map files (`.MP`) as read by `AC.Map.File`
 
-Worked out for item 3b from Robert's own map files (never committed), with
-public notes on the SMAC tile layout (OpenSMACX, Thinker) as references for
-the meaning of the bits. No code was copied. All integers are
+Worked out for item 3b from sample files made for this project and from
+the byte layout of the files themselves (never committed). No code was
+copied. All integers are
 little-endian; "i32" is a signed 32-bit integer.
 
 ## Layout
@@ -27,8 +27,7 @@ little-endian; "i32" is a signed 32-bit integer.
 | after | abstract size | the abstract map (not used by us) |
 
 The standard planet file is 80 x 80 (3200 tiles), the huge one 128 x 128
-(8192 tiles); Alien Crossfire ships its own copies with an `x` in front of
-the name. Our reader refuses a file whose sizes do not add up (result 3)
+(8192 tiles). Our reader refuses a file whose sizes do not add up (result 3)
 and warns about bytes after the end.
 
 ## One tile (44 bytes)

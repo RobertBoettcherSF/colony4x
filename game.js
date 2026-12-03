@@ -9,7 +9,7 @@ const DIFFICULTY=[
  {name:'Commander',mor:1.2,ai:1.15,hu:1,nat:1.1,desc:'Rivals get +15% minerals and labs. Your citizens are more demanding (+20% unrest pressure).'},
  {name:'Archon',mor:1.4,ai:1.3,hu:0.95,nat:1.25,desc:'Rivals +30%, you -5%, more Spore Beasts. Your citizens are restless (+40% unrest pressure).'},
  {name:'Paragon',mor:1.6,ai:1.5,hu:0.9,nat:1.5,desc:'Brutal: rivals +50%, you -10%, natives swarm. Your citizens are hard to please (+60% unrest pressure).'}];
-const DEFAULT_RULES={conquest:true,ascension:true,economic:true,dominion:true,fullMap:false,accelerated:false,slowResearch:false,blindResearch:false,aggressive:false,events:true,diplomatic:true,cooperative:true};
+const DEFAULT_RULES={conquest:true,ascension:true,economic:true,dominion:true,fullMap:false,accelerated:false,slowResearch:false,autoResearch:false,aggressive:false,events:true,diplomatic:true,cooperative:true};
 const POLICIES={
  econ:{label:'Economy',def:'balanced',opts:{
   balanced:{name:'Balanced Ledger',desc:'No modifiers.'},
@@ -403,7 +403,7 @@ function doAct(S,a){
  case'flood':{if(!u)return{ok:false,msg:'Select a unit'};const r=floodTunnel(S,u,a.at);return r?{ok:false,msg:r}:{ok:true,msg:'Tunnel flooded'};}
  case'fortify':u.fort=true;u.skip=true;u.goto=-1;return{ok:true};
  case'disband':if(isShip(u)){const sea=!S.tiles[u.at].land&&!cityAt(S,u.at);for(const x of cargoOf(S,u)){if(sea)removeUnit(S,x);else x.on=null;}}removeUnit(S,u);return{ok:true};
- case'setResearch':if(rule(S,'blindResearch'))return{ok:false,msg:'Blind research is on – your scientists choose'};if(availTechs(S,fid).indexOf(a.tech)<0)return{ok:false,msg:'Not available'};f.research=a.tech;return{ok:true};
+ case'setResearch':if(rule(S,'autoResearch'))return{ok:false,msg:'Auto research is on – your scientists choose'};if(availTechs(S,fid).indexOf(a.tech)<0)return{ok:false,msg:'Not available'};f.research=a.tech;return{ok:true};
  case'setLabs':f.labs=Math.max(0,Math.min(1,+a.v));return{ok:true};
  case'queue':if(buildable(S,c).indexOf(a.item)<0)return{ok:false,msg:'Cannot build'};if(c.queue.length>=6)return{ok:false,msg:'Queue full'};c.queue.push(a.item);return{ok:true};
  case'unqueue':if(a.i<0||a.i>=c.queue.length)return{ok:false,msg:'Bad index'};if(a.i===0)c.prod=Math.min(c.prod,Math.floor(c.prod/2));c.queue.splice(a.i,1);return{ok:true};
@@ -932,7 +932,7 @@ function processFaction(S,fid){
  labs=Math.round(labs*labsMul*(1+0.5*spires/nc)*mulFor(S,fid)*policyMods(S,fid).labs);
  f.credits+=econ-maint;if(f.credits<0){// sell a facility
   const c=S.cities.find(c=>c.f===fid&&c.fac.length&&c.fac[c.fac.length-1]!=='array');if(c){const k=c.fac.pop();logEv(S,'facilitySold',{f:fid,city:c.name,item:FAC[k].name});}f.credits=0;}
- if(!f.research){const av=availTechs(S,fid);if(av.length)f.research=(f.ai||rule(S,'blindResearch'))?PRIO[f.pers].find(k=>av.indexOf(k)>=0):av[0];}
+ if(!f.research){const av=availTechs(S,fid);if(av.length)f.research=(f.ai||rule(S,'autoResearch'))?PRIO[f.pers].find(k=>av.indexOf(k)>=0):av[0];}
  if(f.research){f.rp+=labs;if(f.rp>=techCost(S,fid)){f.rp-=techCost(S,fid);f.techs.push(f.research);logEv(S,'techDiscovered',{f:fid,tech:TECHS[f.research].name});f.research=null;}}
  f.lastIncome={energy,labs,econ,maint,ineff:+ineff.toFixed(2)};
 }

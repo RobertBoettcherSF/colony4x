@@ -12,7 +12,7 @@ package body AC.Setup is
          when Scr_Difficulty => 6,
          when Scr_Rules      => 3,
          when Scr_Factions   => Fac_Items,
-         when Scr_Planetfall => 1,   --  OK
+         when Scr_Landing => 1,   --  OK
          when Scr_Game       => 0,
          when Scr_Custom_Rules => Rule_Count + 2,   --  toggles, Standard, OK
          when Scr_Name       => Name_Items);
@@ -102,7 +102,7 @@ package body AC.Setup is
                   F.Setup.Rules := Rules_Standard;
                end if;
                F.Quick := True;
-               F.Scr := Scr_Planetfall;
+               F.Scr := Scr_Landing;
             else
                F.Quick := False;
                F.Scr := Scr_Map_Menu;
@@ -179,12 +179,12 @@ package body AC.Setup is
             end case;
          when Scr_Name =>
             case I is
-               when Name_OK     => F.Scr := Scr_Planetfall;
+               when Name_OK     => F.Scr := Scr_Landing;
                when Name_Cancel => F.Scr := Scr_Factions;
                when others      =>
                   F.Setup.Leader_Gender := (if F.Setup.Leader_Gender = Male then Female else Male);
             end case;
-         when Scr_Planetfall =>
+         when Scr_Landing =>
             F.Scr := Scr_Game;
          when Scr_Game =>
             R := R_Bad;   --  unreachable: no items
@@ -209,7 +209,7 @@ package body AC.Setup is
             F.Scr := Scr_Rules;
             F.Info := False;
          when Scr_Name => F.Scr := Scr_Factions;
-         when Scr_Planetfall =>
+         when Scr_Landing =>
             F.Scr := (if F.Quick then Scr_Title else Scr_Name);
             F.Quick := False;
       end case;

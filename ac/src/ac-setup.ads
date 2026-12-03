@@ -1,4 +1,4 @@
---  The start flow (item 4): the menu screens in Alien Crossfire's order
+--  The start flow (item 4): the menu screens in their order
 --  and the game setup they fill in. The host only draws the current
 --  screen and passes the item the player (or Auto) picked; which items
 --  are open, which screen comes next and what the setup becomes is
@@ -18,7 +18,7 @@ package AC.Setup with Pure is
    Scr_Difficulty : constant := 7;
    Scr_Rules      : constant := 8;
    Scr_Factions   : constant := 9;
-   Scr_Planetfall : constant := 10;  --  briefing before the first turn
+   Scr_Landing    : constant := 10;  --  briefing before the first turn
    Scr_Game       : constant := 11;  --  the flow is done; the game runs
    Scr_Custom_Rules : constant := 12;  --  Customize Rules (item 5), after Game Rules
    Scr_Name       : constant := 13;  --  Enter Your Name (item 7), after Choose Your Factions
@@ -45,7 +45,7 @@ package AC.Setup with Pure is
    --  Game rule options (item 5), one bit each, in the order of AC's
    --  Customize Rules list. Live ones change the game today; the others
    --  are stored, reported and hashed until their systems arrive.
-   Rule_Win_Transcend  : constant := 0;   --  victory by transcendence
+   Rule_Win_Ascent     : constant := 0;   --  victory by ascent
    Rule_Win_Conquest   : constant := 1;
    Rule_Win_Diplomatic : constant := 2;
    Rule_Win_Economic   : constant := 3;
@@ -83,7 +83,7 @@ package AC.Setup with Pure is
    Rule_Item_OK       : constant := Rule_Count + 1;
 
    Size_Custom  : constant := 5;      --  Custom Size: not yet
-   Faction_Slots : constant := 14;    --  7 SMAC + 7 Crossfire
+   Faction_Slots : constant := 14;    --  two sets of seven
 
    --  Choose Your Factions (item 6): the seven factions of this game
    --  (each slot can take any of the 14), which one the player leads,
@@ -99,7 +99,7 @@ package AC.Setup with Pure is
    Fac_Items    : constant := Fac_Slot_0 + Lineup_Size;
 
    --  Enter Your Name (item 7): the host shows the name field; OK goes on
-   --  to Planetfall, Cancel back to Choose Your Factions, Change Gender
+   --  to Landing, Cancel back to Choose Your Factions, Change Gender
    --  switches between the male and the female form.
    Name_OK     : constant := 0;
    Name_Cancel : constant := 1;
@@ -114,7 +114,7 @@ package AC.Setup with Pure is
    --  files (or a soft tone); the words stay with the host.
    Snd_None   : constant := 0;   --  nothing happened (greyed or bad item)
    Snd_Click  : constant := 1;   --  an ordinary menu choice
-   Snd_OK     : constant := 2;   --  OK, Play Selected Faction, Planetfall
+   Snd_OK     : constant := 2;   --  OK, Play Selected Faction, Landing
    Snd_Cancel : constant := 3;   --  Cancel and Esc
    Snd_Toggle : constant := 4;   --  an option switched (rules, Info, gender)
    Snd_Select : constant := 5;   --  a faction picked (also Play Random)
@@ -142,7 +142,7 @@ package AC.Setup with Pure is
      (for some I in Slot => L (I) = F);
 
    --  What the host has: bit 0 the standard planet map, bit 1 the huge
-   --  one, bit 2 the player's own rules file (SMAC mode).
+   --  one, bit 2 the player's own rules file (zip mode).
    Cap_Planet : constant := 1;
    Cap_Huge   : constant := 2;
    Cap_Rules  : constant := 4;
@@ -182,7 +182,7 @@ package AC.Setup with Pure is
 
    type Flow is record
       Scr    : Screen := Scr_Title;
-      Quick  : Boolean := False;   --  reached Planetfall through Quick Start
+      Quick  : Boolean := False;   --  reached Landing through Quick Start
       Setup  : Game_Setup;
       Random : Boolean := False;   --  Play Random Faction is chosen
       Info   : Boolean := False;   --  the faction profile is open
@@ -272,7 +272,7 @@ package AC.Setup with Pure is
               (if I = Rule_Item_OK then Snd_OK else Snd_Toggle),
             when Scr_Rules =>
               (if I = Rules_Custom then Snd_Open else Snd_Click),
-            when Scr_Planetfall => Snd_OK,
+            when Scr_Landing => Snd_OK,
             when others => Snd_Click));
 
    --  The slot Play Random Faction takes for a seed.
@@ -290,12 +290,12 @@ package AC.Setup with Pure is
    --  FNV-1a over the fields in Field order.
    function Hash (S : Game_Setup) return U32;
 
-   --  Mission years: turn 1 is M.Y. 2100 (Planetfall). Mandatory
-   --  retirement is M.Y. 2500 on the three easy levels and 2400 on the
-   --  three hard ones.
-   Start_Year : constant := 2100;
-   function Year (T : Turn_Number) return Integer is (Start_Year - 1 + T);
+   --  Colony years: turn 1 is colony year 1 and every two turns make a
+   --  year. The colony's term ends in year 150 on the three easy levels
+   --  and in year 120 on the three hard ones.
+   Start_Year : constant := 1;
+   function Year (T : Turn_Number) return Integer is (Start_Year + (T - 1) / 2);
    function Retire_Year (D : Difficulty_Level) return Integer is
-     (if D <= 2 then 2500 else 2400);
+     (if D <= 2 then 150 else 120);
 
 end AC.Setup;

@@ -1,5 +1,5 @@
 --  Rule tables, numbers only (item 2). Filled either by Parse, from the
---  bytes of a file in the alphax.txt section format, or by
+--  bytes of a rules file in the section format, or by
 --  AC.Rules.Builtin. Text never leaves this package as text: a row's name
 --  is kept as an offset and length into the bytes the host passed in.
 --

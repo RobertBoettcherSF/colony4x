@@ -182,7 +182,7 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_map_warn_dropped";
 
    --  The start flow (item 4): screens, open items, the setup they fill
-   --  in, and the mission year. Caps is AC.Setup.Caps (planet maps and
+   --  in, and the colony year. Caps is AC.Setup.Caps (planet maps and
    --  rules file the host has). Bad arguments return -1 (or R_Bad).
    function Flow_Reset (Keep : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_flow_reset";
@@ -213,7 +213,7 @@ package AC.API is
    function Retire_Year return Integer
    with Export, Convention => C, External_Name => "ac_retire_year";
 
-   --  First turn (item 10): Land places a Colony Pod and a Scout on land
+   --  First turn (item 10): Land places a Settler Pod and a Scout on land
    --  for each faction already written with Land_Set. Player is the slot
    --  that may move and found; Count is the number of factions (2 .. 8).
    function Land_Set (Slot, Kind : Integer) return Integer
@@ -249,7 +249,7 @@ package AC.API is
 
    --  Game rule options (item 5): the options the set-up game starts
    --  with, whether its rule numbers come from the player's file, the
-   --  standard options, the number of options, and No Unity Scattering on
+   --  standard options, the number of options, and Pods Only At Landing Sites on
    --  the current map (returns the pods removed; map files keep theirs).
    function Setup_Effective_Rules return Integer
    with Export, Convention => C, External_Name => "ac_setup_effective_rules";

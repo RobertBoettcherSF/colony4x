@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Colony4X – Alien Crossfire edition</title>
+<title>Colony4X</title>
 <style>
 [hidden] { display: none !important; }
 * { box-sizing: border-box; }
@@ -87,7 +87,7 @@ small { color: #9fb8a8; }
 #console.ac-art #conArt { display: block; position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; z-index: 0; }
 #console.ac-art #conStage { display: block; position: absolute; left: 50%; bottom: 0; width: var(--con-w, 1024px); height: var(--con-h, 257px); transform: translateX(-50%); z-index: 1; }
 #console.ac-art #conLeft { display: contents; }
-#console.ac-art #menuGameBtn, #console.ac-art #commlinkBtn { background: transparent; border: 0; box-shadow: none; color: #e8a030; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .14em; min-width: 0; padding: 0; text-shadow: 0 1px 0 #000; }
+#console.ac-art #menuGameBtn, #console.ac-art #commsBtn { background: transparent; border: 0; box-shadow: none; color: #e8a030; font: 700 11px/1 system-ui, sans-serif; letter-spacing: .14em; min-width: 0; padding: 0; text-shadow: 0 1px 0 #000; }
 #console.ac-art #conUnit, #console.ac-art #conTile { max-width: none; background: transparent; border: 0; padding: 4px 6px; align-items: flex-start; }
 #console.ac-art #conUnit { flex-direction: column; align-items: center; text-align: center; gap: 2px; }
 #console.ac-art #conTile { flex-direction: column; align-items: center; text-align: center; gap: 2px; }
@@ -176,7 +176,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #facProfile div { margin: .08rem 0; min-height: .7em; }
 #facProfile .key { color: #8fd0ff; font-weight: 600; letter-spacing: .02em; }
 #facNote { color: #8fa597; font-size: 11.5px; margin-top: .35rem; }
-/* item 7: Customize Your Faction and Enter Your Name, bottom right as AC */
+/* item 7: Customize Your Faction and Enter Your Name, bottom right */
 #custDlg, #nameWin { position: fixed; inset: auto 2.4% 4% auto; margin: 0; width: min(23rem, 92vw); max-height: 88vh; overflow: auto; background: rgba(6,14,10,.97); color: #d7dde4;
   border: 1px solid #4f8a5f; box-shadow: 0 0 30px rgba(0,0,0,.85); padding: 0 0 .5rem; font: 13px system-ui, sans-serif; z-index: 12; }
 #custDlg::backdrop { background: rgba(0,0,0,.25); }
@@ -195,10 +195,10 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #zipBox #verdict { display: none; }
 #zipBox details { margin-top: .2rem; }
 #zipBox dl { font-size: 12px; }
-#planetfall { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2,4,6,.55); z-index: 10; }
-#planetfall .box { width: min(30rem, 88%); background: #0d1813; border: 1px solid #4f8a5f; padding: 1rem 1.2rem; box-shadow: 0 0 40px rgba(0,0,0,.8); }
-#planetfall h2 { margin: 0 0 .5rem; letter-spacing: .14em; color: #8fe0a0; font-family: Georgia, "DejaVu Serif", serif; }
-#planetfall p { margin: .45rem 0; }
+#landing { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; background: rgba(2,4,6,.55); z-index: 10; }
+#landing .box { width: min(30rem, 88%); background: #0d1813; border: 1px solid #4f8a5f; padding: 1rem 1.2rem; box-shadow: 0 0 40px rgba(0,0,0,.8); }
+#landing h2 { margin: 0 0 .5rem; letter-spacing: .14em; color: #8fe0a0; font-family: Georgia, "DejaVu Serif", serif; }
+#landing p { margin: .45rem 0; }
 @media (max-aspect-ratio: 1/1) {
   #planet { height: 104vh; opacity: .5; }
   #zipBox { bottom: auto; top: 1rem; }
@@ -294,14 +294,14 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <button class="mi" data-item="1" id="playerCancel" data-i18n="fac_cancel"></button>
     </div>
   </div>
-  <div id="planetfall" hidden>
+  <div id="landing" hidden>
     <div class="box" role="dialog" aria-labelledby="pfHead">
       <h2 id="pfHead" data-i18n="pf_head"></h2>
       <div id="pfText"></div>
       <div class="row"><button id="pfOk" class="main" data-i18n="pf_ok"></button></div>
     </div>
   </div>
-  <div id="footer">© 2026 MIT</div>
+  <div id="footer">© 2026 Carbon &amp; Code · MIT</div>
 </section>
 <main id="play" hidden>
   <section id="game" class="card" hidden>
@@ -354,7 +354,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     <div id="conStage">
     <div id="conLeft">
       <button id="menuGameBtn" class="conBtn" data-i18n="con_menu"></button>
-      <button id="commlinkBtn" class="conBtn" data-i18n="con_commlink" disabled></button>
+      <button id="commsBtn" class="conBtn" data-i18n="con_comms" disabled></button>
     </div>
     <div id="conUnit" class="conBox"><canvas id="unitFlag" width="24" height="32"></canvas><canvas id="unitEmblem" width="56" height="56"></canvas><div id="unitText"></div></div>
     <div id="conTile" class="conBox"><canvas id="tilePic" width="72" height="36"></canvas><div id="tileBox"></div></div>
@@ -429,56 +429,56 @@ hlog("open", location.href);
 
 // ---------- i18n (D-025): our own UI text only ----------
 const L = {
-  en: { title: "Colony4X – Alien Crossfire edition", debug: "Debug", sound_on: "Sound: on", sound_off: "Sound: off",
-    start_title: "Start", start_help: "Pick ONE zip of your Sid Meier's Alpha Centauri folder (in the Files app: right-click the folder, Compress…, .zip). It is checked here, kept in this browser only, and never uploaded. Or play without it.",
-    pick_zip: "Pick SMAC zip…", play_clean: "Play without SMAC files (original names)", continue_ac: "Continue with my SMAC files", forget_zip: "Forget SMAC zip",
+  en: { title: "Colony4X", debug: "Debug", sound_on: "Sound: on", sound_off: "Sound: off",
+    start_title: "Start", start_help: "Optional: pick ONE zip of a game data folder you own (in the Files app: right-click the folder, Compress…, .zip). It is checked here, kept in this browser only, and never uploaded. Or play with the built-in data.",
+    pick_zip: "Load game data zip…", play_clean: "Play with built-in data", continue_ac: "Continue with my data zip", forget_zip: "Forget data zip",
     privacy: "Your files stay on this computer. The page reads them in the browser and stores them in this browser's own storage.",
-    ac_found: "Alien Crossfire found", smac_only: "SMAC only (no Alien Crossfire)", not_smac: "Not a SMAC zip", reading: "Reading zip…",
-    mode: "Mode:", mode_ac: "Alien Crossfire (your files)", mode_clean: "Original names (no SMAC files)",
+    data_full: "Complete data set found", data_base: "Base data set only", not_data: "Not a game data zip", reading: "Reading zip…",
+    mode: "Mode:", mode_ac: "Your data zip", mode_clean: "Built-in data (no zip)",
     turn: "Turn", seed: "Seed", hash: "State hash", actions: "Actions logged", engine: "Engine check",
     end_turn: "End turn", auto_on: "Autoplay: on", auto_off: "Autoplay: off", speed: "Speed", new_game: "New game", back: "Back to start",
-    item1_note: "Item 1: the Ada engine, turns, logging and your SMAC zip. Map, units and rules arrive in the next items.",
+    item1_note: "Item 1: the Ada engine, turns, logging and your data zip. Map, units and rules arrive in the next items.",
     report_title: "Feedback report", expected_help: "What did you expect?", download_report: "Download report", cancel: "Cancel",
     newer: "A newer build is on GitHub:", turn_ended: "Turn {a} begins", refused: "Action {a} refused (reason {b})", started: "New game, seed {a}" },
-  de: { title: "Colony4X – Alien-Crossfire-Ausgabe", debug: "Debug", sound_on: "Ton: an", sound_off: "Ton: aus",
-    start_title: "Start", start_help: "Wähle EINE ZIP-Datei deines Sid-Meier's-Alpha-Centauri-Ordners (im Dateimanager: Rechtsklick auf den Ordner, Komprimieren…, .zip). Sie wird hier geprüft, nur in diesem Browser gespeichert und nie hochgeladen. Oder spiele ohne.",
-    pick_zip: "SMAC-ZIP wählen…", play_clean: "Ohne SMAC-Dateien spielen (eigene Namen)", continue_ac: "Mit meinen SMAC-Dateien weiter", forget_zip: "SMAC-ZIP vergessen",
+  de: { title: "Colony4X", debug: "Debug", sound_on: "Ton: an", sound_off: "Ton: aus",
+    start_title: "Start", start_help: "Optional: Wähle EINE ZIP-Datei eines Spieldaten-Ordners, den du besitzt (im Dateimanager: Rechtsklick auf den Ordner, Komprimieren…, .zip). Sie wird hier geprüft, nur in diesem Browser gespeichert und nie hochgeladen. Oder spiele mit den eingebauten Daten.",
+    pick_zip: "Spieldaten-ZIP laden…", play_clean: "Mit eingebauten Daten spielen", continue_ac: "Mit meiner Daten-ZIP weiter", forget_zip: "Daten-ZIP vergessen",
     privacy: "Deine Dateien bleiben auf diesem Rechner. Die Seite liest sie im Browser und speichert sie im Speicher dieses Browsers.",
-    ac_found: "Alien Crossfire gefunden", smac_only: "Nur SMAC (ohne Alien Crossfire)", not_smac: "Keine SMAC-ZIP", reading: "ZIP wird gelesen…",
-    mode: "Modus:", mode_ac: "Alien Crossfire (deine Dateien)", mode_clean: "Eigene Namen (ohne SMAC-Dateien)",
+    data_full: "Vollständiger Datensatz gefunden", data_base: "Nur Basisdaten", not_data: "Keine Spieldaten-ZIP", reading: "ZIP wird gelesen…",
+    mode: "Modus:", mode_ac: "Deine Daten-ZIP", mode_clean: "Eingebaute Daten (ohne ZIP)",
     turn: "Runde", seed: "Startwert", hash: "Zustands-Hash", actions: "Protokollierte Aktionen", engine: "Engine-Prüfung",
     end_turn: "Runde beenden", auto_on: "Autoplay: an", auto_off: "Autoplay: aus", speed: "Tempo", new_game: "Neues Spiel", back: "Zurück zum Start",
-    item1_note: "Punkt 1: Ada-Engine, Runden, Protokoll und deine SMAC-ZIP. Karte, Einheiten und Regeln folgen.",
+    item1_note: "Punkt 1: Ada-Engine, Runden, Protokoll und deine Daten-ZIP. Karte, Einheiten und Regeln folgen.",
     report_title: "Feedback-Bericht", expected_help: "Was hattest du erwartet?", download_report: "Bericht herunterladen", cancel: "Abbrechen",
     newer: "Auf GitHub gibt es einen neueren Build:", turn_ended: "Runde {a} beginnt", refused: "Aktion {a} abgelehnt (Grund {b})", started: "Neues Spiel, Startwert {a}" },
-  es: { title: "Colony4X – edición Alien Crossfire", debug: "Depurar", sound_on: "Sonido: sí", sound_off: "Sonido: no",
-    start_title: "Inicio", start_help: "Elige UN zip de tu carpeta de Sid Meier's Alpha Centauri (en Archivos: clic derecho en la carpeta, Comprimir…, .zip). Se comprueba aquí, se guarda solo en este navegador y nunca se sube. O juega sin él.",
-    pick_zip: "Elegir zip de SMAC…", play_clean: "Jugar sin archivos de SMAC (nombres propios)", continue_ac: "Seguir con mis archivos de SMAC", forget_zip: "Olvidar zip de SMAC",
+  es: { title: "Colony4X", debug: "Depurar", sound_on: "Sonido: sí", sound_off: "Sonido: no",
+    start_title: "Inicio", start_help: "Opcional: elige UN zip de una carpeta de datos de juego que poseas (en Archivos: clic derecho en la carpeta, Comprimir…, .zip). Se comprueba aquí, se guarda solo en este navegador y nunca se sube. O juega con los datos integrados.",
+    pick_zip: "Cargar zip de datos…", play_clean: "Jugar con datos integrados", continue_ac: "Continuar con mi zip de datos", forget_zip: "Olvidar zip de datos",
     privacy: "Tus archivos se quedan en este ordenador. La página los lee en el navegador y los guarda en su almacenamiento.",
-    ac_found: "Alien Crossfire encontrado", smac_only: "Solo SMAC (sin Alien Crossfire)", not_smac: "No es un zip de SMAC", reading: "Leyendo zip…",
-    mode: "Modo:", mode_ac: "Alien Crossfire (tus archivos)", mode_clean: "Nombres propios (sin archivos de SMAC)",
+    data_full: "Conjunto de datos completo", data_base: "Solo datos base", not_data: "No es un zip de datos", reading: "Leyendo zip…",
+    mode: "Modo:", mode_ac: "Tu zip de datos", mode_clean: "Datos integrados (sin zip)",
     turn: "Turno", seed: "Semilla", hash: "Hash del estado", actions: "Acciones registradas", engine: "Prueba del motor",
     end_turn: "Terminar turno", auto_on: "Autojuego: sí", auto_off: "Autojuego: no", speed: "Velocidad", new_game: "Partida nueva", back: "Volver al inicio",
-    item1_note: "Punto 1: motor Ada, turnos, registro y tu zip de SMAC. Mapa, unidades y reglas llegan después.",
+    item1_note: "Punto 1: motor Ada, turnos, registro y tu zip de datos. Mapa, unidades y reglas llegan después.",
     report_title: "Informe", expected_help: "¿Qué esperabas?", download_report: "Descargar informe", cancel: "Cancelar",
     newer: "Hay una versión más nueva en GitHub:", turn_ended: "Empieza el turno {a}", refused: "Acción {a} rechazada (motivo {b})", started: "Partida nueva, semilla {a}" },
-  fr: { title: "Colony4X – édition Alien Crossfire", debug: "Débogage", sound_on: "Son : oui", sound_off: "Son : non",
-    start_title: "Départ", start_help: "Choisissez UN zip de votre dossier Sid Meier's Alpha Centauri (dans Fichiers : clic droit sur le dossier, Compresser…, .zip). Il est vérifié ici, gardé dans ce navigateur seulement et jamais envoyé. Ou jouez sans.",
-    pick_zip: "Choisir le zip SMAC…", play_clean: "Jouer sans fichiers SMAC (noms originaux)", continue_ac: "Continuer avec mes fichiers SMAC", forget_zip: "Oublier le zip SMAC",
+  fr: { title: "Colony4X", debug: "Débogage", sound_on: "Son : oui", sound_off: "Son : non",
+    start_title: "Départ", start_help: "Facultatif : choisissez UN zip d'un dossier de données de jeu que vous possédez (dans Fichiers : clic droit sur le dossier, Compresser…, .zip). Il est vérifié ici, gardé dans ce navigateur seulement et jamais envoyé. Ou jouez avec les données intégrées.",
+    pick_zip: "Charger un zip de données…", play_clean: "Jouer avec les données intégrées", continue_ac: "Continuer avec mon zip de données", forget_zip: "Oublier le zip de données",
     privacy: "Vos fichiers restent sur cet ordinateur. La page les lit dans le navigateur et les garde dans son stockage.",
-    ac_found: "Alien Crossfire trouvé", smac_only: "SMAC seul (sans Alien Crossfire)", not_smac: "Pas un zip SMAC", reading: "Lecture du zip…",
-    mode: "Mode :", mode_ac: "Alien Crossfire (vos fichiers)", mode_clean: "Noms originaux (sans fichiers SMAC)",
+    data_full: "Jeu de données complet trouvé", data_base: "Données de base seulement", not_data: "Pas un zip de données", reading: "Lecture du zip…",
+    mode: "Mode :", mode_ac: "Votre zip de données", mode_clean: "Données intégrées (sans zip)",
     turn: "Tour", seed: "Graine", hash: "Hash d'état", actions: "Actions enregistrées", engine: "Test du moteur",
     end_turn: "Fin du tour", auto_on: "Jeu auto : oui", auto_off: "Jeu auto : non", speed: "Vitesse", new_game: "Nouvelle partie", back: "Retour au départ",
-    item1_note: "Étape 1 : moteur Ada, tours, journal et votre zip SMAC. Carte, unités et règles suivent.",
+    item1_note: "Étape 1 : moteur Ada, tours, journal et votre zip de données. Carte, unités et règles suivent.",
     report_title: "Rapport", expected_help: "Qu'attendiez-vous ?", download_report: "Télécharger le rapport", cancel: "Annuler",
     newer: "Une version plus récente est sur GitHub :", turn_ended: "Début du tour {a}", refused: "Action {a} refusée (raison {b})", started: "Nouvelle partie, graine {a}" },
 };
 // Item 2 words (our own UI text).
 const L2 = {
-  en: { rules: "Rules", rules_btn: "Rules", rules_title: "Rules (read-only)", close: "Close", rules_from_file: "from your {a}", rules_builtin: "built-in AC numbers",
+  en: { rules: "Rules", rules_btn: "Rules", rules_title: "Rules (read-only)", close: "Close", rules_from_file: "from your {a}", rules_builtin: "built-in numbers",
     rows: "rows", warnings: "warnings", rule_n: "Rule {a}", const_n: "Constant {a}", ref_none: "none", ref_disabled: "disabled", ref_unknown: "unknown", line: "Line", field: "field", name: "Name",
-    item1_note: "Item 2: the rule tables. With your zip they come from your alphax.txt; without it, from the built-in AC numbers. Map and units arrive in the next items.",
+    item1_note: "Item 2: the rule tables. With your zip they come from your rules file; without it, from the built-in numbers. Map and units arrive in the next items.",
     w1: "section missing", w2: "not a number", w3: "out of range", w4: "too few fields", w5: "unknown tech", w6: "unknown name", w7: "bad flags", w8: "table full", w9: "count line does not match", w10: "file too long",
     sec_rules: "Rules", sec_terrain: "Terraforming", sec_resources: "Yields", sec_world_builder: "World builder", sec_world_size: "Planet sizes", sec_technology: "Technologies",
     sec_chassis: "Chassis", sec_reactors: "Reactors", sec_weapons: "Weapons", sec_defenses: "Armour", sec_units: "Units", sec_facilities: "Facilities", sec_factions: "Factions",
@@ -487,10 +487,10 @@ const L2 = {
     col_mil: "military", col_comp: "computing", col_expl: "exploring", col_build: "building", col_prereq1: "needs 1", col_prereq2: "needs 2", col_flags: "flags",
     col_speed: "speed", col_triad: "triad", col_range: "range", col_missile: "missile", col_cargo: "cargo", col_cost: "cost", col_prereq: "needs", col_power: "power",
     col_attack: "attack", col_mode: "mode", col_icon: "icon", col_armour: "armour", col_chassis: "chassis", col_weapon: "weapon", col_plan: "plan", col_carry: "carry", col_abilities: "abilities",
-    col_upkeep: "upkeep", col_free_tech: "old free tech", col_project: "project", col_ai_fight: "AI fight", col_ai_mil: "AI military", col_ai_tech: "AI tech", col_ai_infra: "AI build", col_ai_colony: "AI colony", col_is_new: "Crossfire" },
-  de: { rules: "Regeln", rules_btn: "Regeln", rules_title: "Regeln (nur lesen)", close: "Schließen", rules_from_file: "aus deiner {a}", rules_builtin: "eingebaute AC-Zahlen",
+    col_upkeep: "upkeep", col_free_tech: "old free tech", col_project: "project", col_ai_fight: "AI fight", col_ai_mil: "AI military", col_ai_tech: "AI tech", col_ai_infra: "AI build", col_ai_colony: "AI colony", col_is_new: "expansion" },
+  de: { rules: "Regeln", rules_btn: "Regeln", rules_title: "Regeln (nur lesen)", close: "Schließen", rules_from_file: "aus deiner {a}", rules_builtin: "eingebaute Zahlen",
     rows: "Zeilen", warnings: "Warnungen", rule_n: "Regel {a}", const_n: "Konstante {a}", ref_none: "keine", ref_disabled: "gesperrt", ref_unknown: "unbekannt", line: "Zeile", field: "Feld", name: "Name",
-    item1_note: "Punkt 2: die Regeltabellen. Mit deiner ZIP kommen sie aus deiner alphax.txt, sonst aus den eingebauten AC-Zahlen. Karte und Einheiten folgen.",
+    item1_note: "Punkt 2: die Regeltabellen. Mit deiner ZIP kommen sie aus deiner Regeldatei, sonst aus den eingebauten Zahlen. Karte und Einheiten folgen.",
     w1: "Abschnitt fehlt", w2: "keine Zahl", w3: "außerhalb des Bereichs", w4: "zu wenige Felder", w5: "unbekannte Technologie", w6: "unbekannter Name", w7: "ungültige Flags", w8: "Tabelle voll", w9: "Anzahlzeile passt nicht", w10: "Datei zu lang",
     sec_rules: "Regeln", sec_terrain: "Terraforming", sec_resources: "Erträge", sec_world_builder: "Weltgenerator", sec_world_size: "Planetengrößen", sec_technology: "Technologien",
     sec_chassis: "Fahrgestelle", sec_reactors: "Reaktoren", sec_weapons: "Waffen", sec_defenses: "Panzerung", sec_units: "Einheiten", sec_facilities: "Gebäude", sec_factions: "Fraktionen",
@@ -498,10 +498,10 @@ const L2 = {
     col_width: "Breite", col_height: "Höhe", col_mil: "Militär", col_comp: "Rechnen", col_expl: "Erkunden", col_build: "Bauen", col_prereq1: "braucht 1", col_prereq2: "braucht 2", col_flags: "Flags",
     col_speed: "Tempo", col_triad: "Triade", col_range: "Reichweite", col_missile: "Rakete", col_cargo: "Fracht", col_cost: "Kosten", col_prereq: "braucht", col_power: "Leistung",
     col_attack: "Angriff", col_mode: "Modus", col_icon: "Symbol", col_armour: "Panzerung", col_chassis: "Fahrgestell", col_weapon: "Waffe", col_plan: "Plan", col_carry: "Ladung", col_abilities: "Fähigkeiten",
-    col_upkeep: "Unterhalt", col_free_tech: "alte Gratis-Tech", col_project: "Projekt", col_ai_fight: "KI Kampf", col_ai_mil: "KI Militär", col_ai_tech: "KI Tech", col_ai_infra: "KI Bau", col_ai_colony: "KI Siedeln", col_is_new: "Crossfire" },
-  es: { rules: "Reglas", rules_btn: "Reglas", rules_title: "Reglas (solo lectura)", close: "Cerrar", rules_from_file: "de tu {a}", rules_builtin: "números de AC integrados",
+    col_upkeep: "Unterhalt", col_free_tech: "alte Gratis-Tech", col_project: "Projekt", col_ai_fight: "KI Kampf", col_ai_mil: "KI Militär", col_ai_tech: "KI Tech", col_ai_infra: "KI Bau", col_ai_colony: "KI Siedeln", col_is_new: "Erweiterung" },
+  es: { rules: "Reglas", rules_btn: "Reglas", rules_title: "Reglas (solo lectura)", close: "Cerrar", rules_from_file: "de tu {a}", rules_builtin: "números integrados",
     rows: "filas", warnings: "avisos", rule_n: "Regla {a}", const_n: "Constante {a}", ref_none: "ninguna", ref_disabled: "desactivada", ref_unknown: "desconocida", line: "Línea", field: "campo", name: "Nombre",
-    item1_note: "Punto 2: las tablas de reglas. Con tu zip salen de tu alphax.txt; sin él, de los números de AC integrados. Mapa y unidades llegan después.",
+    item1_note: "Punto 2: las tablas de reglas. Con tu zip salen de tu archivo de reglas; sin él, de los números integrados. Mapa y unidades llegan después.",
     w1: "falta la sección", w2: "no es un número", w3: "fuera de rango", w4: "faltan campos", w5: "tecnología desconocida", w6: "nombre desconocido", w7: "indicadores no válidos", w8: "tabla llena", w9: "la línea de cantidad no coincide", w10: "archivo demasiado largo",
     sec_rules: "Reglas", sec_terrain: "Terraformación", sec_resources: "Rendimientos", sec_world_builder: "Generador", sec_world_size: "Tamaños", sec_technology: "Tecnologías",
     sec_chassis: "Chasis", sec_reactors: "Reactores", sec_weapons: "Armas", sec_defenses: "Blindaje", sec_units: "Unidades", sec_facilities: "Instalaciones", sec_factions: "Facciones",
@@ -509,10 +509,10 @@ const L2 = {
     col_width: "ancho", col_height: "alto", col_mil: "militar", col_comp: "cálculo", col_expl: "explorar", col_build: "construir", col_prereq1: "requiere 1", col_prereq2: "requiere 2", col_flags: "indicadores",
     col_speed: "velocidad", col_triad: "tríada", col_range: "alcance", col_missile: "misil", col_cargo: "carga", col_cost: "coste", col_prereq: "requiere", col_power: "potencia",
     col_attack: "ataque", col_mode: "modo", col_icon: "icono", col_armour: "blindaje", col_chassis: "chasis", col_weapon: "arma", col_plan: "plan", col_carry: "capacidad", col_abilities: "habilidades",
-    col_upkeep: "mantenimiento", col_free_tech: "tec. gratis antigua", col_project: "proyecto", col_ai_fight: "IA combate", col_ai_mil: "IA militar", col_ai_tech: "IA tec.", col_ai_infra: "IA obras", col_ai_colony: "IA colonias", col_is_new: "Crossfire" },
-  fr: { rules: "Règles", rules_btn: "Règles", rules_title: "Règles (lecture seule)", close: "Fermer", rules_from_file: "de votre {a}", rules_builtin: "nombres AC intégrés",
+    col_upkeep: "mantenimiento", col_free_tech: "tec. gratis antigua", col_project: "proyecto", col_ai_fight: "IA combate", col_ai_mil: "IA militar", col_ai_tech: "IA tec.", col_ai_infra: "IA obras", col_ai_colony: "IA colonias", col_is_new: "ampliación" },
+  fr: { rules: "Règles", rules_btn: "Règles", rules_title: "Règles (lecture seule)", close: "Fermer", rules_from_file: "de votre {a}", rules_builtin: "nombres intégrés",
     rows: "lignes", warnings: "avertissements", rule_n: "Règle {a}", const_n: "Constante {a}", ref_none: "aucune", ref_disabled: "désactivée", ref_unknown: "inconnue", line: "Ligne", field: "champ", name: "Nom",
-    item1_note: "Étape 2 : les tables de règles. Avec votre zip, elles viennent de votre alphax.txt ; sinon, des nombres AC intégrés. Carte et unités suivent.",
+    item1_note: "Étape 2 : les tables de règles. Avec votre zip, elles viennent de votre fichier de règles ; sinon, des nombres intégrés. Carte et unités suivent.",
     w1: "section absente", w2: "pas un nombre", w3: "hors limites", w4: "trop peu de champs", w5: "technologie inconnue", w6: "nom inconnu", w7: "indicateurs invalides", w8: "table pleine", w9: "la ligne de nombre ne correspond pas", w10: "fichier trop long",
     sec_rules: "Règles", sec_terrain: "Terraformation", sec_resources: "Rendements", sec_world_builder: "Générateur", sec_world_size: "Tailles", sec_technology: "Technologies",
     sec_chassis: "Châssis", sec_reactors: "Réacteurs", sec_weapons: "Armes", sec_defenses: "Blindage", sec_units: "Unités", sec_facilities: "Bâtiments", sec_factions: "Factions",
@@ -520,7 +520,7 @@ const L2 = {
     col_width: "largeur", col_height: "hauteur", col_mil: "militaire", col_comp: "calcul", col_expl: "exploration", col_build: "construction", col_prereq1: "requiert 1", col_prereq2: "requiert 2", col_flags: "indicateurs",
     col_speed: "vitesse", col_triad: "triade", col_range: "portée", col_missile: "missile", col_cargo: "cargaison", col_cost: "coût", col_prereq: "requiert", col_power: "puissance",
     col_attack: "attaque", col_mode: "mode", col_icon: "icône", col_armour: "blindage", col_chassis: "châssis", col_weapon: "arme", col_plan: "plan", col_carry: "capacité", col_abilities: "capacités",
-    col_upkeep: "entretien", col_free_tech: "ancienne tech gratuite", col_project: "projet", col_ai_fight: "IA combat", col_ai_mil: "IA militaire", col_ai_tech: "IA tech", col_ai_infra: "IA travaux", col_ai_colony: "IA colonies", col_is_new: "Crossfire" },
+    col_upkeep: "entretien", col_free_tech: "ancienne tech gratuite", col_project: "projet", col_ai_fight: "IA combat", col_ai_mil: "IA militaire", col_ai_tech: "IA tech", col_ai_infra: "IA travaux", col_ai_colony: "IA colonies", col_is_new: "extension" },
 };
 // Item 3 words (our own UI text).
 const L3 = {
@@ -529,7 +529,7 @@ const L3 = {
     map_facts: "{a} tiles, {b} % land", ocean: "Ocean", erosion: "Erosion", life: "Native life", clouds: "Clouds",
     ocean_0: "little", ocean_1: "average", ocean_2: "much", erosion_0: "strong (smooth)", erosion_1: "average", erosion_2: "weak (rugged)",
     life_0: "rare", life_1: "average", life_2: "abundant", clouds_0: "sparse", clouds_1: "average", clouds_2: "dense",
-    art_smac: "Art: your SMAC files", art_drawn: "Art: drawn", tile_hint: "Click a tile to see its terrain and yields.", tile_at: "Tile {a}, {b}",
+    art_zip: "Art: your data zip", monolith: "Elder stone", art_drawn: "Art: drawn", tile_hint: "Click a tile to see its terrain and yields.", tile_at: "Tile {a}, {b}",
     "lv-3": "Ocean trench", "lv-2": "Ocean", "lv-1": "Ocean shelf", lv0: "Lowland", lv1: "Hills", lv2: "Highland", lv3: "Mountain",
     arid: "Arid", moist: "Moist", rainy: "Rainy", flat: "Flat", rolling: "Rolling", rocky: "Rocky", river: "river", fungus: "native growth",
     bonus_n: "rich in nutrients", bonus_m: "rich in minerals", bonus_e: "rich in energy", yields: "nutrients / minerals / energy: {a}" },
@@ -538,7 +538,7 @@ const L3 = {
     map_facts: "{a} Felder, {b} % Land", ocean: "Ozean", erosion: "Erosion", life: "Einheimisches Leben", clouds: "Wolken",
     ocean_0: "wenig", ocean_1: "mittel", ocean_2: "viel", erosion_0: "stark (glatt)", erosion_1: "mittel", erosion_2: "schwach (zerklüftet)",
     life_0: "selten", life_1: "mittel", life_2: "reichlich", clouds_0: "dünn", clouds_1: "mittel", clouds_2: "dicht",
-    art_smac: "Grafik: deine SMAC-Dateien", art_drawn: "Grafik: gezeichnet", tile_hint: "Klicke ein Feld an, um Gelände und Erträge zu sehen.", tile_at: "Feld {a}, {b}",
+    art_zip: "Grafik: deine Daten-ZIP", monolith: "Ältester Stein", art_drawn: "Grafik: gezeichnet", tile_hint: "Klicke ein Feld an, um Gelände und Erträge zu sehen.", tile_at: "Feld {a}, {b}",
     "lv-3": "Tiefseegraben", "lv-2": "Ozean", "lv-1": "Schelf", lv0: "Tiefland", lv1: "Hügel", lv2: "Hochland", lv3: "Gebirge",
     arid: "trocken", moist: "feucht", rainy: "regnerisch", flat: "eben", rolling: "wellig", rocky: "felsig", river: "Fluss", fungus: "einheimischer Bewuchs",
     bonus_n: "reich an Nahrung", bonus_m: "reich an Mineralien", bonus_e: "reich an Energie", yields: "Nahrung / Mineralien / Energie: {a}" },
@@ -547,7 +547,7 @@ const L3 = {
     map_facts: "{a} casillas, {b} % tierra", ocean: "Océano", erosion: "Erosión", life: "Vida nativa", clouds: "Nubes",
     ocean_0: "poco", ocean_1: "medio", ocean_2: "mucho", erosion_0: "fuerte (suave)", erosion_1: "media", erosion_2: "débil (abrupto)",
     life_0: "escasa", life_1: "media", life_2: "abundante", clouds_0: "escasas", clouds_1: "medias", clouds_2: "densas",
-    art_smac: "Gráficos: tus archivos de SMAC", art_drawn: "Gráficos: dibujados", tile_hint: "Haz clic en una casilla para ver su terreno y rendimiento.", tile_at: "Casilla {a}, {b}",
+    art_zip: "Gráficos: tu zip de datos", monolith: "Piedra ancestral", art_drawn: "Gráficos: dibujados", tile_hint: "Haz clic en una casilla para ver su terreno y rendimiento.", tile_at: "Casilla {a}, {b}",
     "lv-3": "Fosa oceánica", "lv-2": "Océano", "lv-1": "Plataforma", lv0: "Llanura baja", lv1: "Colinas", lv2: "Meseta", lv3: "Montaña",
     arid: "árido", moist: "húmedo", rainy: "lluvioso", flat: "llano", rolling: "ondulado", rocky: "rocoso", river: "río", fungus: "vegetación nativa",
     bonus_n: "rico en nutrientes", bonus_m: "rico en minerales", bonus_e: "rico en energía", yields: "nutrientes / minerales / energía: {a}" },
@@ -556,33 +556,33 @@ const L3 = {
     map_facts: "{a} cases, {b} % de terre", ocean: "Océan", erosion: "Érosion", life: "Vie indigène", clouds: "Nuages",
     ocean_0: "peu", ocean_1: "moyen", ocean_2: "beaucoup", erosion_0: "forte (lisse)", erosion_1: "moyenne", erosion_2: "faible (accidenté)",
     life_0: "rare", life_1: "moyenne", life_2: "abondante", clouds_0: "rares", clouds_1: "moyens", clouds_2: "denses",
-    art_smac: "Graphismes : vos fichiers SMAC", art_drawn: "Graphismes : dessinés", tile_hint: "Cliquez sur une case pour voir son terrain et ses rendements.", tile_at: "Case {a}, {b}",
+    art_zip: "Graphismes : votre zip de données", monolith: "Pierre ancienne", art_drawn: "Graphismes : dessinés", tile_hint: "Cliquez sur une case pour voir son terrain et ses rendements.", tile_at: "Case {a}, {b}",
     "lv-3": "Fosse océanique", "lv-2": "Océan", "lv-1": "Plateau continental", lv0: "Plaine basse", lv1: "Collines", lv2: "Haut plateau", lv3: "Montagne",
     arid: "aride", moist: "humide", rainy: "pluvieux", flat: "plat", rolling: "vallonné", rocky: "rocheux", river: "rivière", fungus: "végétation indigène",
     bonus_n: "riche en nutriments", bonus_m: "riche en minéraux", bonus_e: "riche en énergie", yields: "nutriments / minéraux / énergie : {a}" },
 };
 // Item 3b words (our own UI text).
 const L4 = {
-  en: { item1_note: "Item 3b: relief shading, named places and landmarks, and your own planet maps (SMAC mode). Units and bases arrive in the next items.",
-    map_file_std: "Planet map – your {a}", map_file_huge: "Huge planet map – your {a}", map_hint: "Your planet maps are not in this browser yet: pick your SMAC zip once more on the start screen.",
+  en: { item1_note: "Item 3b: relief shading, named places and landmarks, and your own planet maps (zip mode). Units and bases arrive in the next items.",
+    map_file_std: "Planet map – your {a}", map_file_huge: "Huge planet map – your {a}", map_hint: "Your planet maps are not in this browser yet: pick your data zip once more on the start screen.",
     labels_on: "Names: on", labels_off: "Names: off", places_n: "{a} named places", pod: "supply pod", forest: "woods",
     lm_crater: "crater", lm_volcano: "volcano", lm_jungle: "jungle", lm_uranium: "radiant flats", lm_sargasso: "weed sea", lm_ruins: "ruins", lm_dunes: "dunes",
     lm_fresh: "fresh water", lm_mesa: "mesa", lm_canyon: "canyon", lm_geothermal: "hot shallows", lm_ridge: "ridge", lm_borehole: "heat wells", lm_nexus: "ancient circle",
     lm_unity: "wreck", lm_fossil: "fossil ridge" },
-  de: { item1_note: "Punkt 3b: Reliefschattierung, benannte Orte und Landmarken sowie deine eigenen Planetenkarten (SMAC-Modus). Einheiten und Basen folgen.",
-    map_file_std: "Planetenkarte – deine {a}", map_file_huge: "Riesige Planetenkarte – deine {a}", map_hint: "Deine Planetenkarten sind noch nicht in diesem Browser: wähle deine SMAC-ZIP auf dem Startbildschirm noch einmal.",
+  de: { item1_note: "Punkt 3b: Reliefschattierung, benannte Orte und Landmarken sowie deine eigenen Planetenkarten (Zip-Modus). Einheiten und Basen folgen.",
+    map_file_std: "Planetenkarte – deine {a}", map_file_huge: "Riesige Planetenkarte – deine {a}", map_hint: "Deine Planetenkarten sind noch nicht in diesem Browser: wähle deine Daten-ZIP auf dem Startbildschirm noch einmal.",
     labels_on: "Namen: an", labels_off: "Namen: aus", places_n: "{a} benannte Orte", pod: "Versorgungskapsel", forest: "Wald",
     lm_crater: "Krater", lm_volcano: "Vulkan", lm_jungle: "Dschungel", lm_uranium: "strahlende Ebene", lm_sargasso: "Tangmeer", lm_ruins: "Ruinen", lm_dunes: "Dünen",
     lm_fresh: "Süßwasser", lm_mesa: "Tafelberg", lm_canyon: "Schlucht", lm_geothermal: "heiße Untiefen", lm_ridge: "Grat", lm_borehole: "Hitzequellen", lm_nexus: "alter Kreis",
     lm_unity: "Wrack", lm_fossil: "Fossiliengrat" },
-  es: { item1_note: "Punto 3b: relieve sombreado, lugares con nombre y lugares notables, y tus propios mapas del planeta (modo SMAC). Unidades y bases llegan después.",
-    map_file_std: "Mapa del planeta – tu {a}", map_file_huge: "Mapa enorme del planeta – tu {a}", map_hint: "Tus mapas del planeta aún no están en este navegador: elige otra vez tu zip de SMAC en la pantalla de inicio.",
+  es: { item1_note: "Punto 3b: relieve sombreado, lugares con nombre y lugares notables, y tus propios mapas del planeta (modo zip). Unidades y bases llegan después.",
+    map_file_std: "Mapa del planeta – tu {a}", map_file_huge: "Mapa enorme del planeta – tu {a}", map_hint: "Tus mapas del planeta aún no están en este navegador: elige otra vez tu zip de datos en la pantalla de inicio.",
     labels_on: "Nombres: sí", labels_off: "Nombres: no", places_n: "{a} lugares con nombre", pod: "cápsula", forest: "bosque",
     lm_crater: "cráter", lm_volcano: "volcán", lm_jungle: "selva", lm_uranium: "llanura radiante", lm_sargasso: "mar de algas", lm_ruins: "ruinas", lm_dunes: "dunas",
     lm_fresh: "agua dulce", lm_mesa: "meseta", lm_canyon: "cañón", lm_geothermal: "bajíos calientes", lm_ridge: "cresta", lm_borehole: "pozos de calor", lm_nexus: "círculo antiguo",
     lm_unity: "restos", lm_fossil: "cresta fósil" },
-  fr: { item1_note: "Étape 3b : relief ombré, lieux nommés et sites remarquables, et vos propres cartes de la planète (mode SMAC). Unités et bases suivent.",
-    map_file_std: "Carte de la planète – votre {a}", map_file_huge: "Carte géante de la planète – votre {a}", map_hint: "Vos cartes de la planète ne sont pas encore dans ce navigateur : choisissez de nouveau votre zip SMAC sur l'écran de départ.",
+  fr: { item1_note: "Étape 3b : relief ombré, lieux nommés et sites remarquables, et vos propres cartes de la planète (mode zip). Unités et bases suivent.",
+    map_file_std: "Carte de la planète – votre {a}", map_file_huge: "Carte géante de la planète – votre {a}", map_hint: "Vos cartes de la planète ne sont pas encore dans ce navigateur : choisissez de nouveau votre zip de données sur l'écran de départ.",
     labels_on: "Noms : oui", labels_off: "Noms : non", places_n: "{a} lieux nommés", pod: "capsule", forest: "forêt",
     lm_crater: "cratère", lm_volcano: "volcan", lm_jungle: "jungle", lm_uranium: "plaine radieuse", lm_sargasso: "mer d'algues", lm_ruins: "ruines", lm_dunes: "dunes",
     lm_fresh: "eau douce", lm_mesa: "mesa", lm_canyon: "canyon", lm_geothermal: "hauts-fonds chauds", lm_ridge: "crête", lm_borehole: "puits de chaleur", lm_nexus: "cercle ancien",
@@ -591,69 +591,69 @@ const L4 = {
 // Item 4 words (our own UI text): side panel, title screen, start flow.
 const L5 = {
   en: { auto_on: "Auto: on", auto_off: "Auto: off", t_by: "ROBERT BOETTCHER'S", t_design: "A STERNENFISCH DESIGN",
-    zip_box: "Your SMAC files:", zip_none: "none picked", zip_ready: "ready", zip_stale: "saved copy is from an older version – please pick your zip again",
-    zip_saving: "saving {a} / {b} files…", zip_details: "details", names_smac: "Names: SMAC", names_orig: "Names: original",
-    m_start: "Start Game", m_quick: "Quick Start", m_scenario: "Scenario", m_load: "Load Game", m_multi: "Multiplayer", m_credits: "View Credits", m_exit: "Exit Game",
-    m_random: "Make Random Map", m_custom: "Customize Random Map", m_planet: "The Map of Planet", m_huge: "Huge Map of Planet", m_loadmap: "Load Map File", m_back: "Back",
-    h_map: "Choose a map", h_size: "Select size of planet", h_ocean: "Select ocean coverage", h_erosion: "Adjust erosive forces", h_life: "Native life forms",
-    h_clouds: "Select cloud cover", h_diff: "Pick a difficulty level", h_rules: "Game rules", h_factions: "Choose your faction",
-    size_custom: "Custom size", oc_0: "30–50% of surface", oc_1: "50–70% of surface", oc_2: "70–90% of surface",
+    zip_box: "Your data zip:", zip_none: "none picked", zip_ready: "ready", zip_stale: "saved copy is from an older version – please pick your zip again",
+    zip_saving: "saving {a} / {b} files…", zip_details: "details", names_zip: "Names: zip", names_orig: "Names: original",
+    m_start: "New Game", m_quick: "Quick Launch", m_scenario: "Scenarios", m_load: "Resume Game", m_multi: "Multiplayer", m_credits: "Credits", m_exit: "Leave",
+    m_random: "Random Map", m_custom: "Shape the World", m_planet: "Standard Planet", m_huge: "Huge Planet", m_loadmap: "Open Map File", m_back: "Back",
+    h_map: "Choose a map", h_size: "Planet size", h_ocean: "Sea level", h_erosion: "Erosion", h_life: "Native life",
+    h_clouds: "Cloud cover", h_diff: "Difficulty", h_rules: "Game rules", h_factions: "Choose your faction",
+    size_custom: "Custom size", oc_0: "Mostly land", oc_1: "Balanced", oc_2: "Mostly sea",
     er_0: "Strong", er_1: "Average", er_2: "Weak", lf_0: "Rare", lf_1: "Average", lf_2: "Abundant", cl_0: "Sparse", cl_1: "Average", cl_2: "Dense",
     r_0: "Play with standard rules", r_1: "Play with current rules", r_2: "Customize rules", f_continue: "Continue as {a}", f_later: "Picking a faction comes in the next item.",
-    pf_head: "PLANETFALL!", pf_ok: "Begin", pf_1: "Mission Year 2100. After the long night between the stars, the landing pods of {a} come down through the clouds of the new world.",
+    pf_head: "LANDING!", pf_ok: "Begin", pf_1: "Colony Year 1. After the long night between the stars, the landing pods of {a} come down through the clouds of the new world.",
     pf_2: "The world below: {a}. Difficulty: {b}.", pf_3: "Rules: {a}. Your colonists wait for your first orders.",
-    year: "Mission year", setup: "Setup", my: "M.Y. {a}", rules_std: "standard", rules_cur: "your alphax.txt",
-    map_random_n: "random map, {a}", map_custom_n: "customized map, {a}", map_planet_n: "the Map of Planet", map_huge_n: "the Huge Map of Planet",
-    item1_note: "Item 4: the start flow (main menu, map menu, customize, difficulty, rules, Planetfall). Factions and units arrive in the next item." },
+    year: "Colony year", setup: "Setup", my: "Year {a}", rules_std: "standard", rules_cur: "your rules file",
+    map_random_n: "random map, {a}", map_custom_n: "customized map, {a}", map_planet_n: "the standard planet", map_huge_n: "the huge planet",
+    item1_note: "Item 4: the start flow (main menu, map menu, customize, difficulty, rules, Landing). Factions and units arrive in the next item." },
   de: { auto_on: "Auto: an", auto_off: "Auto: aus", t_by: "ROBERT BOETTCHERS", t_design: "EIN STERNENFISCH-DESIGN",
-    zip_box: "Deine SMAC-Dateien:", zip_none: "keine gewählt", zip_ready: "bereit", zip_stale: "gespeicherte Kopie stammt von einer älteren Version – bitte wähle deine ZIP noch einmal",
-    zip_saving: "speichere {a} / {b} Dateien…", zip_details: "Details", names_smac: "Namen: SMAC", names_orig: "Namen: eigene",
-    m_start: "Spiel starten", m_quick: "Schnellstart", m_scenario: "Szenario", m_load: "Spiel laden", m_multi: "Mehrspieler", m_credits: "Mitwirkende", m_exit: "Spiel beenden",
-    m_random: "Zufallskarte erstellen", m_custom: "Zufallskarte anpassen", m_planet: "Die Karte des Planeten", m_huge: "Riesige Karte des Planeten", m_loadmap: "Kartendatei laden", m_back: "Zurück",
-    h_map: "Karte wählen", h_size: "Größe des Planeten", h_ocean: "Meeresanteil", h_erosion: "Erosionskräfte", h_life: "Einheimisches Leben",
-    h_clouds: "Wolkendecke", h_diff: "Schwierigkeitsgrad", h_rules: "Spielregeln", h_factions: "Fraktion wählen",
-    size_custom: "Eigene Größe", oc_0: "30–50 % der Oberfläche", oc_1: "50–70 % der Oberfläche", oc_2: "70–90 % der Oberfläche",
+    zip_box: "Deine Daten-ZIP:", zip_none: "keine gewählt", zip_ready: "bereit", zip_stale: "gespeicherte Kopie stammt von einer älteren Version – bitte wähle deine ZIP noch einmal",
+    zip_saving: "speichere {a} / {b} Dateien…", zip_details: "Details", names_zip: "Namen: ZIP", names_orig: "Namen: eigene",
+    m_start: "Neues Spiel", m_quick: "Schnellstart", m_scenario: "Szenarien", m_load: "Spiel fortsetzen", m_multi: "Mehrspieler", m_credits: "Mitwirkende", m_exit: "Verlassen",
+    m_random: "Zufallskarte", m_custom: "Welt gestalten", m_planet: "Standardplanet", m_huge: "Riesenplanet", m_loadmap: "Kartendatei öffnen", m_back: "Zurück",
+    h_map: "Karte wählen", h_size: "Planetengröße", h_ocean: "Meeresspiegel", h_erosion: "Erosion", h_life: "Einheimisches Leben",
+    h_clouds: "Wolkendecke", h_diff: "Schwierigkeit", h_rules: "Spielregeln", h_factions: "Fraktion wählen",
+    size_custom: "Eigene Größe", oc_0: "Meist Land", oc_1: "Ausgewogen", oc_2: "Meist Meer",
     er_0: "Stark", er_1: "Mittel", er_2: "Schwach", lf_0: "Selten", lf_1: "Mittel", lf_2: "Häufig", cl_0: "Dünn", cl_1: "Mittel", cl_2: "Dicht",
     r_0: "Mit Standardregeln spielen", r_1: "Mit aktuellen Regeln spielen", r_2: "Regeln anpassen", f_continue: "Weiter als {a}", f_later: "Die Fraktionswahl kommt im nächsten Punkt.",
-    pf_head: "PLANETFALL!", pf_ok: "Beginnen", pf_1: "Missionsjahr 2100. Nach der langen Nacht zwischen den Sternen sinken die Landekapseln von {a} durch die Wolken der neuen Welt.",
+    pf_head: "LANDUNG!", pf_ok: "Beginnen", pf_1: "Koloniejahr 1. Nach der langen Nacht zwischen den Sternen sinken die Landekapseln von {a} durch die Wolken der neuen Welt.",
     pf_2: "Die Welt unter euch: {a}. Schwierigkeit: {b}.", pf_3: "Regeln: {a}. Deine Siedler warten auf die ersten Befehle.",
-    year: "Missionsjahr", setup: "Einstellungen", my: "M.J. {a}", rules_std: "Standard", rules_cur: "deine alphax.txt",
-    map_random_n: "Zufallskarte, {a}", map_custom_n: "angepasste Karte, {a}", map_planet_n: "die Karte des Planeten", map_huge_n: "die riesige Karte des Planeten",
-    item1_note: "Punkt 4: der Spielstart (Hauptmenü, Kartenmenü, Anpassen, Schwierigkeit, Regeln, Planetfall). Fraktionen und Einheiten folgen im nächsten Punkt." },
+    year: "Koloniejahr", setup: "Einstellungen", my: "Jahr {a}", rules_std: "Standard", rules_cur: "deine Regeldatei",
+    map_random_n: "Zufallskarte, {a}", map_custom_n: "angepasste Karte, {a}", map_planet_n: "der Standardplanet", map_huge_n: "der Riesenplanet",
+    item1_note: "Punkt 4: der Spielstart (Hauptmenü, Kartenmenü, Anpassen, Schwierigkeit, Regeln, Landing). Fraktionen und Einheiten folgen im nächsten Punkt." },
   es: { auto_on: "Auto: sí", auto_off: "Auto: no", t_by: "DE ROBERT BOETTCHER", t_design: "UN DISEÑO STERNENFISCH",
-    zip_box: "Tus archivos de SMAC:", zip_none: "ninguno", zip_ready: "listos", zip_stale: "la copia guardada es de una versión anterior: elige otra vez tu zip",
-    zip_saving: "guardando {a} / {b} archivos…", zip_details: "detalles", names_smac: "Nombres: SMAC", names_orig: "Nombres: propios",
-    m_start: "Empezar partida", m_quick: "Inicio rápido", m_scenario: "Escenario", m_load: "Cargar partida", m_multi: "Multijugador", m_credits: "Créditos", m_exit: "Salir",
-    m_random: "Mapa aleatorio", m_custom: "Personalizar mapa aleatorio", m_planet: "El mapa del planeta", m_huge: "Mapa enorme del planeta", m_loadmap: "Cargar mapa", m_back: "Atrás",
-    h_map: "Elige un mapa", h_size: "Tamaño del planeta", h_ocean: "Superficie de océano", h_erosion: "Fuerzas de erosión", h_life: "Vida nativa",
-    h_clouds: "Nubosidad", h_diff: "Nivel de dificultad", h_rules: "Reglas", h_factions: "Elige tu facción",
-    size_custom: "Tamaño propio", oc_0: "30–50 % de la superficie", oc_1: "50–70 % de la superficie", oc_2: "70–90 % de la superficie",
+    zip_box: "Tu zip de datos:", zip_none: "ninguno", zip_ready: "listos", zip_stale: "la copia guardada es de una versión anterior: elige otra vez tu zip",
+    zip_saving: "guardando {a} / {b} archivos…", zip_details: "detalles", names_zip: "Nombres: zip", names_orig: "Nombres: propios",
+    m_start: "Nueva partida", m_quick: "Inicio rápido", m_scenario: "Escenarios", m_load: "Reanudar partida", m_multi: "Multijugador", m_credits: "Créditos", m_exit: "Salir",
+    m_random: "Mapa aleatorio", m_custom: "Dar forma al mundo", m_planet: "Planeta estándar", m_huge: "Planeta enorme", m_loadmap: "Abrir archivo de mapa", m_back: "Atrás",
+    h_map: "Elige un mapa", h_size: "Tamaño del planeta", h_ocean: "Nivel del mar", h_erosion: "Erosión", h_life: "Vida nativa",
+    h_clouds: "Nubosidad", h_diff: "Dificultad", h_rules: "Reglas", h_factions: "Elige tu facción",
+    size_custom: "Tamaño propio", oc_0: "Sobre todo tierra", oc_1: "Equilibrado", oc_2: "Sobre todo mar",
     er_0: "Fuerte", er_1: "Media", er_2: "Débil", lf_0: "Escasa", lf_1: "Media", lf_2: "Abundante", cl_0: "Escasa", cl_1: "Media", cl_2: "Densa",
     r_0: "Jugar con las reglas estándar", r_1: "Jugar con las reglas actuales", r_2: "Personalizar reglas", f_continue: "Seguir como {a}", f_later: "Elegir facción llega en el siguiente punto.",
-    pf_head: "PLANETFALL!", pf_ok: "Empezar", pf_1: "Año de misión 2100. Tras la larga noche entre las estrellas, las cápsulas de {a} atraviesan las nubes del nuevo mundo.",
+    pf_head: "¡ATERRIZAJE!", pf_ok: "Empezar", pf_1: "Año 1 de la colonia. Tras la larga noche entre las estrellas, las cápsulas de {a} atraviesan las nubes del nuevo mundo.",
     pf_2: "El mundo de abajo: {a}. Dificultad: {b}.", pf_3: "Reglas: {a}. Tus colonos esperan las primeras órdenes.",
-    year: "Año de misión", setup: "Ajustes", my: "A.M. {a}", rules_std: "estándar", rules_cur: "tu alphax.txt",
-    map_random_n: "mapa aleatorio, {a}", map_custom_n: "mapa personalizado, {a}", map_planet_n: "el mapa del planeta", map_huge_n: "el mapa enorme del planeta",
-    item1_note: "Punto 4: el inicio (menú, mapas, personalizar, dificultad, reglas, Planetfall). Facciones y unidades llegan en el siguiente punto." },
+    year: "Año de la colonia", setup: "Ajustes", my: "Año {a}", rules_std: "estándar", rules_cur: "tu archivo de reglas",
+    map_random_n: "mapa aleatorio, {a}", map_custom_n: "mapa personalizado, {a}", map_planet_n: "el planeta estándar", map_huge_n: "el planeta enorme",
+    item1_note: "Punto 4: el inicio (menú, mapas, personalizar, dificultad, reglas, Landing). Facciones y unidades llegan en el siguiente punto." },
   fr: { auto_on: "Auto : oui", auto_off: "Auto : non", t_by: "DE ROBERT BOETTCHER", t_design: "UNE CRÉATION STERNENFISCH",
-    zip_box: "Vos fichiers SMAC :", zip_none: "aucun", zip_ready: "prêts", zip_stale: "la copie enregistrée vient d'une ancienne version : choisissez de nouveau votre zip",
-    zip_saving: "enregistrement {a} / {b} fichiers…", zip_details: "détails", names_smac: "Noms : SMAC", names_orig: "Noms : originaux",
-    m_start: "Nouvelle partie", m_quick: "Partie rapide", m_scenario: "Scénario", m_load: "Charger", m_multi: "Multijoueur", m_credits: "Crédits", m_exit: "Quitter",
-    m_random: "Carte aléatoire", m_custom: "Carte aléatoire personnalisée", m_planet: "La carte de la planète", m_huge: "Grande carte de la planète", m_loadmap: "Charger une carte", m_back: "Retour",
-    h_map: "Choisir une carte", h_size: "Taille de la planète", h_ocean: "Surface des océans", h_erosion: "Forces d'érosion", h_life: "Vie indigène",
-    h_clouds: "Couverture nuageuse", h_diff: "Niveau de difficulté", h_rules: "Règles", h_factions: "Choisir sa faction",
-    size_custom: "Taille libre", oc_0: "30–50 % de la surface", oc_1: "50–70 % de la surface", oc_2: "70–90 % de la surface",
+    zip_box: "Votre zip de données :", zip_none: "aucun", zip_ready: "prêts", zip_stale: "la copie enregistrée vient d'une ancienne version : choisissez de nouveau votre zip",
+    zip_saving: "enregistrement {a} / {b} fichiers…", zip_details: "détails", names_zip: "Noms : zip", names_orig: "Noms : originaux",
+    m_start: "Nouvelle partie", m_quick: "Lancement rapide", m_scenario: "Scénarios", m_load: "Reprendre la partie", m_multi: "Multijoueur", m_credits: "Crédits", m_exit: "Quitter",
+    m_random: "Carte aléatoire", m_custom: "Façonner le monde", m_planet: "Planète standard", m_huge: "Planète géante", m_loadmap: "Ouvrir un fichier de carte", m_back: "Retour",
+    h_map: "Choisir une carte", h_size: "Taille de la planète", h_ocean: "Niveau de la mer", h_erosion: "Érosion", h_life: "Vie indigène",
+    h_clouds: "Couverture nuageuse", h_diff: "Difficulté", h_rules: "Règles", h_factions: "Choisir sa faction",
+    size_custom: "Taille libre", oc_0: "Surtout terre", oc_1: "Équilibré", oc_2: "Surtout mer",
     er_0: "Fortes", er_1: "Moyennes", er_2: "Faibles", lf_0: "Rare", lf_1: "Moyenne", lf_2: "Abondante", cl_0: "Faible", cl_1: "Moyenne", cl_2: "Dense",
     r_0: "Règles standard", r_1: "Règles actuelles", r_2: "Personnaliser les règles", f_continue: "Continuer avec {a}", f_later: "Le choix de faction arrive à l'étape suivante.",
-    pf_head: "PLANETFALL !", pf_ok: "Commencer", pf_1: "Année de mission 2100. Après la longue nuit entre les étoiles, les capsules de {a} traversent les nuages du nouveau monde.",
+    pf_head: "ATTERRISSAGE !", pf_ok: "Commencer", pf_1: "Année 1 de la colonie. Après la longue nuit entre les étoiles, les capsules de {a} traversent les nuages du nouveau monde.",
     pf_2: "Le monde en dessous : {a}. Difficulté : {b}.", pf_3: "Règles : {a}. Vos colons attendent leurs premiers ordres.",
-    year: "Année de mission", setup: "Réglages", my: "A.M. {a}", rules_std: "standard", rules_cur: "votre alphax.txt",
-    map_random_n: "carte aléatoire, {a}", map_custom_n: "carte personnalisée, {a}", map_planet_n: "la carte de la planète", map_huge_n: "la grande carte de la planète",
-    item1_note: "Étape 4 : le départ (menu, cartes, réglages, difficulté, règles, Planetfall). Factions et unités à l'étape suivante." },
+    year: "Année de la colonie", setup: "Réglages", my: "An {a}", rules_std: "standard", rules_cur: "votre fichier de règles",
+    map_random_n: "carte aléatoire, {a}", map_custom_n: "carte personnalisée, {a}", map_planet_n: "la planète standard", map_huge_n: "la planète géante",
+    item1_note: "Étape 4 : le départ (menu, cartes, réglages, difficulté, règles, Landing). Factions et unités à l'étape suivante." },
 };
 // Our own difficulty names for original-name mode (six levels, easiest first).
 const ORIGINAL_DIFF = ["Newcomer", "Colonist", "Pathfinder", "Archivist", "Sage", "Ascendant"];
-// Item 5 words: Customize Rules (our own labels; SMAC mode may show the
+// Item 5 words: Customize Rules (our own labels; zip mode may show the
 // labels from your own script.txt instead).
 const L6 = {
   en: { h_custom_rules: "Customize game rules", ro_standard: "Standard rules", ro_ok: "OK", tag_live: "live", tag_dormant: "later",
@@ -740,36 +740,36 @@ const L7 = {
 // Item 7 words: Quote/Info, Customize Your Faction, Enter Your Name.
 const L8 = {
   en: { fac_quote: "Quote", fac_orig_en: "Original: English", h_name: "Enter your name", name_gender: "Change gender", name_male: "Name (Male):", name_female: "Name (Female):",
-    h_customize: "Customize your faction", cf_name: "Name", cf_formal: "Formal", cf_noun: "Noun", cf_adjective: "Adjective", cf_title: "Title", cf_desc: "Description", cf_gender: "Gender",
-    g_male: "Male", g_female: "Female", cf_reset: "Restore defaults", pk_leader: "LEADER", pk_background: "BACKGROUND", pk_agenda: "AGENDA", pk_tech: "TECH",
+    h_customize: "Edit your faction", cf_name: "Name", cf_formal: "Formal", cf_noun: "Noun", cf_adjective: "Adjective", cf_title: "Title", cf_desc: "Description", cf_gender: "Gender",
+    g_male: "Male", g_female: "Female", cf_reset: "Restore defaults", pk_leader: "LEADER", pk_background: "ORIGIN", pk_agenda: "GOAL", pk_tech: "START TECH",
     voices_old: "saved before item 7: pick the zip again to add the leaders' voices",
-    item1_note: "Item 7: the faction screen as in AC (Info/Quote, Customize Your Faction, Enter Your Name), leader voices from your zip, spoken quotes in original-name mode. Landing with your first units comes next." },
+    item1_note: "Item 7: the faction screen (Info/Quote, Edit Your Faction, Enter Your Name), leader voices from your zip, spoken quotes in original-name mode. Landing with your first units comes next." },
   de: { fac_quote: "Zitat", fac_orig_en: "Original: Englisch", h_name: "Gib deinen Namen ein", name_gender: "Geschlecht ändern", name_male: "Name (männlich):", name_female: "Name (weiblich):",
-    h_customize: "Fraktion anpassen", cf_name: "Name", cf_formal: "Formell", cf_noun: "Substantiv", cf_adjective: "Adjektiv", cf_title: "Titel", cf_desc: "Beschreibung", cf_gender: "Geschlecht",
-    g_male: "Männlich", g_female: "Weiblich", cf_reset: "Standard wiederherstellen", pk_leader: "ANFÜHRER", pk_background: "HERKUNFT", pk_agenda: "AGENDA", pk_tech: "TECHNIK",
+    h_customize: "Fraktion bearbeiten", cf_name: "Name", cf_formal: "Formell", cf_noun: "Substantiv", cf_adjective: "Adjektiv", cf_title: "Titel", cf_desc: "Beschreibung", cf_gender: "Geschlecht",
+    g_male: "Männlich", g_female: "Weiblich", cf_reset: "Standard wiederherstellen", pk_leader: "ANFÜHRER", pk_background: "HERKUNFT", pk_agenda: "ZIEL", pk_tech: "START-TECH",
     voices_old: "vor Punkt 7 gespeichert: ZIP erneut wählen, um die Stimmen der Anführer hinzuzufügen",
-    item1_note: "Punkt 7: der Fraktionsbildschirm wie in AC (Info/Zitat, Fraktion anpassen, Namen eingeben), Anführerstimmen aus deiner ZIP, gesprochene Zitate im Modus mit eigenen Namen. Die Landung mit den ersten Einheiten folgt." },
+    item1_note: "Punkt 7: der Fraktionsbildschirm (Info/Zitat, Fraktion anpassen, Namen eingeben), Anführerstimmen aus deiner ZIP, gesprochene Zitate im Modus mit eigenen Namen. Die Landung mit den ersten Einheiten folgt." },
   es: { fac_quote: "Cita", fac_orig_en: "Original: inglés", h_name: "Escribe tu nombre", name_gender: "Cambiar género", name_male: "Nombre (hombre):", name_female: "Nombre (mujer):",
-    h_customize: "Personaliza tu facción", cf_name: "Nombre", cf_formal: "Formal", cf_noun: "Sustantivo", cf_adjective: "Adjetivo", cf_title: "Título", cf_desc: "Descripción", cf_gender: "Género",
-    g_male: "Hombre", g_female: "Mujer", cf_reset: "Restaurar", pk_leader: "LÍDER", pk_background: "ORIGEN", pk_agenda: "AGENDA", pk_tech: "TECNOLOGÍA",
+    h_customize: "Editar tu facción", cf_name: "Nombre", cf_formal: "Formal", cf_noun: "Sustantivo", cf_adjective: "Adjetivo", cf_title: "Título", cf_desc: "Descripción", cf_gender: "Género",
+    g_male: "Hombre", g_female: "Mujer", cf_reset: "Restaurar", pk_leader: "LÍDER", pk_background: "ORIGEN", pk_agenda: "META", pk_tech: "TEC. INICIAL",
     voices_old: "guardado antes del punto 7: elige el zip otra vez para añadir las voces",
-    item1_note: "Punto 7: la pantalla de facciones como en AC (Info/Cita, personalizar, tu nombre), voces de tu zip, citas habladas sin archivos. El aterrizaje llega después." },
+    item1_note: "Punto 7: la pantalla de facciones (Info/Cita, personalizar, tu nombre), voces de tu zip, citas habladas sin archivos. El aterrizaje llega después." },
   fr: { fac_quote: "Citation", fac_orig_en: "Original : anglais", h_name: "Entrez votre nom", name_gender: "Changer de genre", name_male: "Nom (homme) :", name_female: "Nom (femme) :",
-    h_customize: "Personnaliser la faction", cf_name: "Nom", cf_formal: "Formel", cf_noun: "Nom commun", cf_adjective: "Adjectif", cf_title: "Titre", cf_desc: "Description", cf_gender: "Genre",
-    g_male: "Homme", g_female: "Femme", cf_reset: "Valeurs d'origine", pk_leader: "CHEF", pk_background: "ORIGINES", pk_agenda: "PROGRAMME", pk_tech: "TECHNOLOGIE",
+    h_customize: "Modifier votre faction", cf_name: "Nom", cf_formal: "Formel", cf_noun: "Nom commun", cf_adjective: "Adjectif", cf_title: "Titre", cf_desc: "Description", cf_gender: "Genre",
+    g_male: "Homme", g_female: "Femme", cf_reset: "Valeurs d'origine", pk_leader: "CHEF", pk_background: "ORIGINE", pk_agenda: "BUT", pk_tech: "TECH DE DÉPART",
     voices_old: "enregistré avant l'étape 7 : choisissez le zip à nouveau pour ajouter les voix",
-    item1_note: "Étape 7 : l'écran des factions comme dans AC (Info/Citation, personnaliser, votre nom), voix de votre zip, citations parlées sans fichiers. L'atterrissage suit." },
+    item1_note: "Étape 7 : l'écran des factions (Info/Citation, personnaliser, votre nom), voix de votre zip, citations parlées sans fichiers. L'atterrissage suit." },
 };
 // Item 8 words: Scan.
 const L9 = {
   en: { scan: "Scan", scan_running: "Scanning…", scan_done: "Scan: {a} ok, {b} failed", scan_speech: "Colony four X. Sound check.",
-    item1_note: "Item 8: Scan checks sounds, voices, portraits, your cached files and the setup, and saves a report. Leader voices, the Planetfall narration and varied menu sounds from your zip. Landing with your first units comes next." },
+    item1_note: "Item 8: Scan checks sounds, voices, portraits, your cached files and the setup, and saves a report. Leader voices, the Landing narration and varied menu sounds from your zip. Landing with your first units comes next." },
   de: { scan: "Scan", scan_running: "Prüfe…", scan_done: "Scan: {a} ok, {b} Fehler", scan_speech: "Colony four X. Tonprüfung.",
-    item1_note: "Punkt 8: Scan prüft Töne, Stimmen, Porträts, deine gespeicherten Dateien und die Einstellungen und speichert einen Bericht. Anführerstimmen, die Planetfall-Erzählung und verschiedene Menütöne aus deiner ZIP. Die Landung mit den ersten Einheiten folgt." },
+    item1_note: "Punkt 8: Scan prüft Töne, Stimmen, Porträts, deine gespeicherten Dateien und die Einstellungen und speichert einen Bericht. Anführerstimmen, die Landungs-Erzählung und verschiedene Menütöne aus deiner ZIP. Die Landung mit den ersten Einheiten folgt." },
   es: { scan: "Escanear", scan_running: "Comprobando…", scan_done: "Escaneo: {a} ok, {b} fallos", scan_speech: "Colony four X. Prueba de sonido.",
-    item1_note: "Punto 8: Escanear comprueba sonidos, voces, retratos, tus archivos guardados y la configuración, y guarda un informe. Voces, narración de Planetfall y sonidos de menú de tu zip. El aterrizaje llega después." },
+    item1_note: "Punto 8: Escanear comprueba sonidos, voces, retratos, tus archivos guardados y la configuración, y guarda un informe. Voces, narración del aterrizaje y sonidos de menú de tu zip. El aterrizaje llega después." },
   fr: { scan: "Scan", scan_running: "Analyse…", scan_done: "Scan : {a} ok, {b} échecs", scan_speech: "Colony four X. Test du son.",
-    item1_note: "Étape 8 : Scan vérifie les sons, les voix, les portraits, vos fichiers enregistrés et la configuration, et enregistre un rapport. Voix des chefs, narration de Planetfall et sons de menu variés depuis votre zip. L'atterrissage suit." },
+    item1_note: "Étape 8 : Scan vérifie les sons, les voix, les portraits, vos fichiers enregistrés et la configuration, et enregistre un rapport. Voix des chefs, narration de l'atterrissage et sons de menu variés depuis votre zip. L'atterrissage suit." },
 };
 // Item 9 words: the intro splash.
 const L10 = {
@@ -784,22 +784,22 @@ const L10 = {
 };
 
 const L11 = {
-  en: { con_menu: "Menu", con_commlink: "Commlink", con_year: "Mission Year", con_energy: "Energy", con_econ: "Econ", con_psych: "Psych", con_labs: "Labs", con_turn: "Turn Complete",
-    unit_pod: "Colony Pod", unit_scout: "Scout Patrol", unit_none: "No unit selected", tile_none: "No tile", moves_left: "Moves: {a}", elev_m: "Elev {a}m", rock_rain: "{a} & {b}", morale_green: "Green", no_orders: "No Orders", map_tools: "Map tools", attack: "(1-1-1)", found_hint: "Press B to found a base",
+  en: { con_menu: "Menu", con_comms: "Comms", con_year: "Colony Year", con_energy: "Energy", con_econ: "Coin", con_psych: "Mood", con_labs: "Study", con_turn: "End Turn",
+    unit_pod: "Settler Pod", unit_scout: "Scout Team", unit_none: "No unit selected", tile_none: "No tile", moves_left: "Moves: {a}", elev_m: "Elev {a}m", rock_rain: "{a} & {b}", morale_green: "Raw", no_orders: "Idle", map_tools: "Map tools", attack: "(1-1-1)", found_hint: "Press B to found a base",
     base_named: "Base {a}", comm_none: "No incoming transmissions.",
-    moved: "Unit {a} moved", founded: "Base {a} founded", ai_turn: "AI faction {a} acted ({b})", item1_note: "Item 11: after Planetfall the map opens in a close view on your units, with fog of war, raised terrain, unit labels, and in zip mode the original console art and faction ambience." },
-  de: { con_menu: "Menü", con_commlink: "Commlink", con_year: "Missionsjahr", con_energy: "Energie", con_econ: "Wirt.", con_psych: "Psych", con_labs: "Labore", con_turn: "Zug beenden",
-    unit_pod: "Koloniepod", unit_scout: "Spähtrupp", unit_none: "Keine Einheit gewählt", tile_none: "Kein Feld", moves_left: "Bewegung {a}", elev_m: "Höhe {a}m", rock_rain: "{a} & {b}", morale_green: "Grün", no_orders: "Keine Befehle", map_tools: "Kartenwerkzeuge", attack: "(1-1-1)", found_hint: "B gründet eine Basis",
+    moved: "Unit {a} moved", founded: "Base {a} founded", ai_turn: "AI faction {a} acted ({b})", item1_note: "Item 11: after Landing the map opens in a close view on your units, with fog of war, raised terrain, unit labels, and in zip mode the original console art and faction ambience." },
+  de: { con_menu: "Menü", con_comms: "Funk", con_year: "Koloniejahr", con_energy: "Energie", con_econ: "Geld", con_psych: "Stimmung", con_labs: "Studium", con_turn: "Zug beenden",
+    unit_pod: "Siedlerkapsel", unit_scout: "Spähtrupp", unit_none: "Keine Einheit gewählt", tile_none: "Kein Feld", moves_left: "Bewegung {a}", elev_m: "Höhe {a}m", rock_rain: "{a} & {b}", morale_green: "Neu", no_orders: "Untätig", map_tools: "Kartenwerkzeuge", attack: "(1-1-1)", found_hint: "B gründet eine Basis",
     base_named: "Basis {a}", comm_none: "Keine eingehenden Funksprüche.",
-    item1_note: "Punkt 11: nach Planetfall öffnet sich die Karte nah bei deinen Einheiten, mit Nebel, Relief, Beschriftungen und im ZIP-Modus der Original-Konsole und Atmosphäre." },
-  es: { con_menu: "Menú", con_commlink: "Commlink", con_year: "Año de misión", con_energy: "Energía", con_econ: "Econ.", con_psych: "Psique", con_labs: "Labs", con_turn: "Turno terminado",
-    unit_pod: "Módulo colonial", unit_scout: "Patrulla de reconocimiento", unit_none: "Ninguna unidad", tile_none: "Ninguna casilla", moves_left: "Movimientos {a}", elev_m: "Elev. {a}m", rock_rain: "{a} y {b}", morale_green: "Verde", no_orders: "Sin órdenes", map_tools: "Herramientas del mapa", attack: "(1-1-1)", found_hint: "Pulsa B para fundar una base",
+    item1_note: "Punkt 11: nach der Landung öffnet sich die Karte nah bei deinen Einheiten, mit Nebel, Relief, Beschriftungen und im ZIP-Modus der Original-Konsole und Atmosphäre." },
+  es: { con_menu: "Menú", con_comms: "Radio", con_year: "Año colonial", con_energy: "Energía", con_econ: "Oro", con_psych: "Ánimo", con_labs: "Estudio", con_turn: "Fin de turno",
+    unit_pod: "Cápsula colona", unit_scout: "Equipo explorador", unit_none: "Ninguna unidad", tile_none: "Ninguna casilla", moves_left: "Movimientos {a}", elev_m: "Elev. {a}m", rock_rain: "{a} y {b}", morale_green: "Novato", no_orders: "Inactivo", map_tools: "Herramientas del mapa", attack: "(1-1-1)", found_hint: "Pulsa B para fundar una base",
     base_named: "Base {a}", comm_none: "No hay transmisiones.",
-    item1_note: "Punto 11: tras Planetfall el mapa se abre cerca de tus unidades, con niebla, relieve, etiquetas y, en modo zip, la consola y el ambiente originales." },
-  fr: { con_menu: "Menu", con_commlink: "Commlink", con_year: "Année de mission", con_energy: "Énergie", con_econ: "Écon.", con_psych: "Psych", con_labs: "Labs", con_turn: "Tour terminé",
-    unit_pod: "Module colonial", unit_scout: "Patrouille d'éclaireurs", unit_none: "Aucune unité", tile_none: "Aucune case", moves_left: "Mouvements {a}", elev_m: "Élév. {a}m", rock_rain: "{a} et {b}", morale_green: "Vert", no_orders: "Aucun ordre", map_tools: "Outils de carte", attack: "(1-1-1)", found_hint: "Appuyez sur B pour fonder une base",
+    item1_note: "Punto 11: tras el aterrizaje el mapa se abre cerca de tus unidades, con niebla, relieve, etiquetas y, en modo zip, la consola y el ambiente originales." },
+  fr: { con_menu: "Menu", con_comms: "Radio", con_year: "Année coloniale", con_energy: "Énergie", con_econ: "Pièces", con_psych: "Moral", con_labs: "Étude", con_turn: "Fin du tour",
+    unit_pod: "Capsule de colons", unit_scout: "Équipe d'éclaireurs", unit_none: "Aucune unité", tile_none: "Aucune case", moves_left: "Mouvements {a}", elev_m: "Élév. {a}m", rock_rain: "{a} et {b}", morale_green: "Novice", no_orders: "Inactif", map_tools: "Outils de carte", attack: "(1-1-1)", found_hint: "Appuyez sur B pour fonder une base",
     base_named: "Base {a}", comm_none: "Aucune transmission entrante.",
-    item1_note: "Étape 11 : après Planetfall, la carte s'ouvre près de vos unités, avec brouillard, relief, libellés, et en mode zip la console et l'ambiance d'origine." },
+    item1_note: "Étape 11 : après l'atterrissage, la carte s'ouvre près de vos unités, avec brouillard, relief, libellés, et en mode zip la console et l'ambiance d'origine." },
 };
 for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
@@ -943,7 +943,7 @@ function show(which) {
 }
 
 // ---------- start flow (item 4): screens and choices come from AC.Setup (Ada) ----------
-const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, PLANETFALL: 10, GAME: 11, CUSTOM_RULES: 12, NAME: 13 };
+const SCR = { TITLE: 0, MAP: 1, SIZE: 2, OCEAN: 3, EROSION: 4, LIFE: 5, CLOUDS: 6, DIFF: 7, RULES: 8, FACTIONS: 9, LANDING: 10, GAME: 11, CUSTOM_RULES: 12, NAME: 13 };
 const SCR_HEAD = [null, "h_map", "h_size", "h_ocean", "h_erosion", "h_life", "h_clouds", "h_diff", "h_rules", "h_factions", null, null, "h_custom_rules", null];
 const SETUP_FIELDS = ["map", "size", "ocean", "erosion", "life", "clouds", "difficulty", "rules", "faction", "game_rules",
   "slot_0", "slot_1", "slot_2", "slot_3", "slot_4", "slot_5", "slot_6", "renamed", "gender", "own_name"];
@@ -952,23 +952,27 @@ const FAC = { OK: 0, CANCEL: 1, SELECTED: 2, RANDOM: 3, INFO: 4, NAME: 5, SLOT0:
 // change the game today; the rest are stored, hashed and reported.
 const RULE_KEYS = ["win_transcend", "win_conquest", "win_diplomatic", "win_economic", "win_cooperative", "do_or_die", "look_first", "tech_slow", "spoils",
   "blind_research", "rivalry", "no_survey", "no_scatter", "bell_curve", "time_warp", "iron_man", "random_persona", "random_agenda"];
-const RULE_LIVE = new Set([12]);   // No Unity Scattering: generated maps keep no pods
+const RULE_LIVE = new Set([12]);   // Pods Only At Landing Sites: generated maps keep no pods
+// Inner file names the data zip loader looks up (the folder layout it
+// supports). They are only looked up and read at run time; no content of
+// these files is shipped with the page.
+const ZIP_NAMES = { rulesX: "alphax.txt", rules: "alpha.txt", exeX: "terranx.exe", exe: "terran.exe", planet: "planet.mp", planetX: "planetx.mp" };
 let gameRules = 543, scriptRuleLabels = null;
 const ruleBitsList = (b) => RULE_KEYS.map((k, i) => [k, i]).filter(([, i]) => (b >> i) & 1).map(([k]) => k);
 function ruleLabel(i) { return curMode() === "ac" && scriptRuleLabels && scriptRuleLabels[i] ? scriptRuleLabels[i] : t("ro_" + i); }
 function optsWords(st) { const b = st.rules === 0 ? ada.ac_rules_standard_bits() : st.game_rules; return b === ada.ac_rules_standard_bits() ? t("opts_std") : t("opts_n", { a: ruleBitsList(b).length }); }
-let entering = false, autoOn = false, flowAutoTimer = null, smacNames = null, mapNames = null, setupInfo = null;
-function curMode() { return zipUsable() && useSmac ? "ac" : "clean"; }
+let entering = false, autoOn = false, flowAutoTimer = null, zipNames = null, mapNames = null, setupInfo = null;
+function curMode() { return zipUsable() && useZipNames ? "ac" : "clean"; }
 function planetFile(base) {
   if (!zipIndex) return null;
   const find = (n) => zipIndex.find((x) => x.key === n || x.key.endsWith("/" + n));
-  return find("x" + base) || find(base) || null;   // the Alien Crossfire copy first
+  return find("x" + base) || find(base) || null;   // the expansion copy (x prefix) first
 }
 function planetSummary() { return ["planet.mp", "planetx.mp"].map(planetFile).filter(Boolean).map((e) => e.key).join(", ") || "–"; }
-// What this browser can offer: planet maps and the rules file (SMAC mode only).
+// What this browser can offer: planet maps and the rules file (zip mode only).
 function flowCaps() {
   if (curMode() !== "ac") return 0;
-  return (planetFile("planet.mp") ? 1 : 0) | (planetFile("planetx.mp") ? 2 : 0) | (zipIndex.some((e) => e.key === "alphax.txt" || e.key === "alpha.txt") ? 4 : 0);
+  return (planetFile(ZIP_NAMES.planet) ? 1 : 0) | (planetFile(ZIP_NAMES.planetX) ? 2 : 0) | (zipIndex.some((e) => e.key === ZIP_NAMES.rulesX || e.key === ZIP_NAMES.rules) ? 4 : 0);
 }
 const titleCase = (k) => k.charAt(0) + k.slice(1).toLowerCase();
 // Names from your own files, read at run time once the zip is ready:
@@ -978,7 +982,7 @@ const titleCase = (k) => k.charAt(0) + k.slice(1).toLowerCase();
 async function zipReady() {
   if (!ada || !zipIndex) return;
   const names = { rows: {}, diff: [], factions: [] };
-  const e = zipIndex.find((x) => x.key === "alphax.txt") || zipIndex.find((x) => x.key === "alpha.txt");
+  const e = zipIndex.find((x) => x.key === ZIP_NAMES.rulesX) || zipIndex.find((x) => x.key === ZIP_NAMES.rules);
   if (e) {
     try {
       const d = await readEntry(await sourceFor(e), e);
@@ -1010,7 +1014,7 @@ async function zipReady() {
     names.factions.push((info && info.formal) || (key ? titleCase(key) : ""));
   }
   portraits = {}; audioLog.matched_voices = {}; audioLog.sound_map = null; audioLog.opening = {}; audioLog.faction_click = null; decoded = {}; shortClick = null;
-  smacNames = names;
+  zipNames = names;
   // Customize Rules labels from your own script.txt, if it has them.
   scriptRuleLabels = null;
   const se = zipIndex.find((x) => x.key === "script.txt");
@@ -1041,11 +1045,11 @@ async function zipReady() {
 }
 function sizeName(i) {
   if (i === 5) return t("size_custom");
-  const raw = curMode() === "ac" && smacNames && smacNames.rows[5] && smacNames.rows[5][i] ? smacNames.rows[5][i] : ORIGINAL.world_size[i] || "#" + i;
+  const raw = curMode() === "ac" && zipNames && zipNames.rows[5] && zipNames.rows[5][i] ? zipNames.rows[5][i] : ORIGINAL.world_size[i] || "#" + i;
   return raw.split("|").map((x) => x.trim()).join(" ");
 }
-function diffName(i) { return curMode() === "ac" && smacNames && smacNames.diff[i] ? smacNames.diff[i] : ORIGINAL_DIFF[i]; }
-function factionName(i) { return curMode() === "ac" && smacNames && smacNames.factions[i] ? smacNames.factions[i] : ORIGINAL.factions[i]; }
+function diffName(i) { return curMode() === "ac" && zipNames && zipNames.diff[i] ? zipNames.diff[i] : ORIGINAL_DIFF[i]; }
+function factionName(i) { return curMode() === "ac" && zipNames && zipNames.factions[i] ? zipNames.factions[i] : ORIGINAL.factions[i]; }
 // ---------- factions (item 6) ----------
 // One faction file through AC.Faction_File: the words are cut from the
 // bytes at the offsets the Ada reader returns.
@@ -1073,12 +1077,12 @@ function builtinFaction(i) {
   return { rules: Array.from({ length: ada.ac_faction_rules() }, (_, k) => ({ code: ada.ac_faction_rule(k, 0), param: ada.ac_faction_rule(k, 1), effect: ada.ac_faction_rule(k, 2),
     delta: ada.ac_faction_rule(k, 3), ref: ada.ac_faction_rule(k, 4), text: "" })) };
 }
-const facFile = (i) => (curMode() === "ac" && smacNames && smacNames.facFiles ? smacNames.facFiles[i] || null : null);
+const facFile = (i) => (curMode() === "ac" && zipNames && zipNames.facFiles ? zipNames.facFiles[i] || null : null);
 let facNames = {};
 try { facNames = JSON.parse(localStorage.getItem("ac.facnames") || "{}") || {}; } catch (e) { facNames = {}; }
 function customNames(i) { return ada && ((ada.ac_setup_get(17) >> i) & 1) === 1 && facNames[i] ? facNames[i] : null; }
 // The seven Customize Your Faction fields of a faction as the game has
-// them: from your faction file in SMAC mode, our own words otherwise.
+// them: from your faction file in zip mode, our own words otherwise.
 function defaultNames(i) {
   const f = facFile(i);
   if (f) return { name: f.leader, formal: f.formal, noun: f.noun, adjective: f.adjective, title: f.title, desc: f.desc, gender: f.leaderGender };
@@ -1139,7 +1143,7 @@ function ruleWords(r) {
 }
 // The Info box as AC shows it: LEADER, BACKGROUND, AGENDA and TECH, a
 // blank line, then the strengths and weaknesses. Each line is [key, rest];
-// the key is drawn in light blue. Your file's own lines in SMAC mode;
+// the key is drawn in light blue. Your file's own lines in zip mode;
 // our own words and the built-in numbers otherwise.
 function splitKey(l) { const m = l.match(/^([^:]{1,40}):\s*(.*)$/); return m ? [m[1].trim(), m[2].trim()] : ["", l]; }
 function facProfile(i) {
@@ -1168,7 +1172,7 @@ function facQuote(i) {
 // Leader portraits from your own faction art (<key>.pcx): the atlas has
 // the portraits in a band below the base pictures. The crop is derived
 // from each file's own layout (gaps in the portrait band), not from one
-// fixed rectangle, so Alien Crossfire atlases whose cells sit a little
+// fixed rectangle, so some atlases whose cells sit a little
 // to one side do not keep a strip of the neighbour. The left cell is the
 // small council portrait (top row), the right cell the diplomacy portrait
 // (info box). Without a portrait: our emblem.
@@ -1246,7 +1250,7 @@ function portraitBoxes(img) {
 async function loadPortraits(i) {
   if (portraits[i] !== undefined) return portraits[i];
   portraits[i] = null;
-  const key = smacNames && smacNames.keys && smacNames.keys[i], e = key && findZipPcx(key + ".pcx");
+  const key = zipNames && zipNames.keys && zipNames.keys[i], e = key && findZipPcx(key + ".pcx");
   if (!e) return null;
   try {
     const cv = decodePcx(await readEntry(await sourceFor(e), e));
@@ -1402,10 +1406,10 @@ function commitName() {
 for (const b of document.querySelectorAll("#nameWin button[data-item]")) b.onclick = () => choose(+b.dataset.item, "click");
 
 // ---------- audio (items 7 and 8) ----------
-// SMAC mode: sounds from your own zip, found by looking at its file list
+// zip mode: sounds from your own zip, found by looking at its file list
 // at run time (no fixed file names). A faction's voice is a .mp3/.wav whose
-// name is the faction's key from your alphax.txt (#FACTIONS), preferably in
-// a "voices" folder; the Planetfall narration is a voices file whose name
+// name is the faction's key from your rules file (#FACTIONS), preferably in
+// a "voices" folder; the Landing narration is a voices file whose name
 // starts with "opening" and ends in m or f (by the leader's gender). Menu
 // sounds: AC.Setup.Sound_Of names the event of each step (click, OK,
 // cancel, toggle, select, open, close); each event takes the fx .wav whose
@@ -1415,7 +1419,7 @@ for (const b of document.querySelectorAll("#nameWin button[data-item]")) b.oncli
 // When a leader's voice starts, any UI sound still playing fades out in
 // 0.1 s; a new pick fades the previous voice at once so quotes never stack.
 // Original-name mode: the browser's own speech reads our quotes and the
-// Planetfall text, in a male or female English voice to match the leader.
+// Landing text, in a male or female English voice to match the leader.
 // Everything honours the Sound switch, and every attempt is logged for F9.
 const SND = { NONE: 0, CLICK: 1, OK: 2, CANCEL: 3, TOGGLE: 4, SELECT: 5, OPEN: 6, CLOSE: 7 };
 const SND_NAMES = ["none", "click", "ok", "cancel", "toggle", "select", "open", "close"];
@@ -1473,8 +1477,8 @@ const baseName = (k) => k.split("/").pop().replace(/\.[^.]+$/, "").toLowerCase()
 const inVoices = (k) => /(^|\/)voices\//i.test(k);
 const byMp3 = (a, b) => (/\.mp3$/i.test(a.key) ? 0 : 1) - (/\.mp3$/i.test(b.key) ? 0 : 1);
 function voiceFile(i) {
-  const key = smacNames && smacNames.keys && smacNames.keys[i];
-  if (!key || !zipIndex) { audioLog.matched_voices[i] = { key: key || null, file: null, how: !zipIndex ? "no zip" : "no faction key from alphax.txt" }; return null; }
+  const key = zipNames && zipNames.keys && zipNames.keys[i];
+  if (!key || !zipIndex) { audioLog.matched_voices[i] = { key: key || null, file: null, how: !zipIndex ? "no zip" : "no faction key from the rules file" }; return null; }
   if (audioLog.matched_voices[i] !== undefined && audioLog.matched_voices[i].key === key) return audioLog.matched_voices[i].file ? zipIndex.find((e) => e.key === audioLog.matched_voices[i].file) || null : null;
   const k = key.toLowerCase(), audioOf = zipIndex.filter((e) => /\.(mp3|wav)$/i.test(e.key));
   const steps = [["voices folder, same name", (e) => inVoices(e.key) && baseName(e.key) === k],
@@ -1665,7 +1669,7 @@ function openingVoice(why) {
     return;
   }
   logRequest(Object.assign(req, { file: null, result: "speech" }));
-  speakText(document.getElementById("pfText").textContent, g, "planetfall");
+  speakText(document.getElementById("pfText").textContent, g, "landing");
 }
 // Browser speech for our own texts. Voice names that say male or female,
 // or are common first names, decide; otherwise the first English voice.
@@ -2130,16 +2134,16 @@ async function startZipMapAudio() {
   if (audio.state === "suspended") audio.resume().then(run).catch(() => {});
 }
 // The menu loop plays behind the start screens and Choose Your Factions; it fades out at
-// Planetfall (the narration follows) and stays off in the game.
+// Landing (the narration follows) and stays off in the game.
 function musicWanted() {
   if (!ada || !soundOn || introSt.phase === "run" || introSt.phase === "ready" || introSt.phase === "wait" || introSt.phase === "loading") return false;
   const scr = ada.ac_flow_screen();
-  return scr !== SCR.GAME && scr !== SCR.PLANETFALL && !document.getElementById("title").hidden;
+  return scr !== SCR.GAME && scr !== SCR.LANDING && !document.getElementById("title").hidden;
 }
 function musicSync() {
   if (!ada) return;
   const want = musicWanted();
-  if (!want) { if (musicSt.menu && audio) stopMenu(soundOn ? (ada.ac_flow_screen() === SCR.PLANETFALL ? 2.5 : 0.8) : 0.15); return; }
+  if (!want) { if (musicSt.menu && audio) stopMenu(soundOn ? (ada.ac_flow_screen() === SCR.LANDING ? 2.5 : 0.8) : 0.15); return; }
   if (musicSt.menu || !audio) return;   // running, or no click yet (the next click calls this again)
   if (audio.state !== "running") { audio.resume().then(() => { if (audio.state === "running") musicSync(); }).catch(() => {}); return; }
   if (music.menu) { startMenu({ fade: introSt.phase === "ending" ? 1.5 : 1.2 }); return; }
@@ -2399,7 +2403,7 @@ function introReport() { return Object.assign({ enabled_setting: localStorage.ge
 
 // ---------- Scan (item 8) ----------
 // One click checks what the page needs and plays a short sample of every
-// sound kind: menu events, leader voice, opening narration (SMAC mode) or
+// sound kind: menu events, leader voice, opening narration (zip mode) or
 // browser speech (original-name mode). It checks the portraits, faction
 // files, the cached copy of your zip (each needed file really in IndexedDB,
 // its bytes, its CRC), the saved setup, and that each sound decodes and
@@ -2422,7 +2426,7 @@ async function runScan(opts) {
     add("audio", "audio unlocked", audio && audio.state === "running", audio ? (audio.state === "running" ? "running" : "state " + audio.state + ": the browser blocks sound until a click on the page") : "-");
     if (navigator.getAutoplayPolicy) { const p = navigator.getAutoplayPolicy("audiocontext"); add("audio", "autoplay policy", p === "allowed", "audiocontext: " + p + ", mediaelement: " + navigator.getAutoplayPolicy("mediaelement")); }
     add("audio", "sound switch", soundOn, soundOn ? "on" : "off: sounds are decoded and checked but not played");
-    add("files", "mode", true, mode === "ac" ? "SMAC mode: your files" : "original-name mode" + (zipUsable() ? " (zip present, original names chosen)" : ": no zip picked"));
+    add("files", "mode", true, mode === "ac" ? "zip mode: your files" : "original-name mode" + (zipUsable() ? " (zip present, original names chosen)" : ": no zip picked"));
     // Cached copy of the zip.
     let idbKeys = null;
     try { idbKeys = await idbDo("files", (st) => st.count()); } catch (e) { add("cache", "IndexedDB", false, String(e)); }
@@ -2435,8 +2439,8 @@ async function runScan(opts) {
     // Needed files: each one in the index, in IndexedDB, and readable.
     const needed = [];
     if (zipIndex) {
-      const keys = (smacNames && smacNames.keys) || [];
-      needed.push(["rules", "alphax.txt"]);
+      const keys = (zipNames && zipNames.keys) || [];
+      needed.push(["rules", ZIP_NAMES.rulesX]);
       keys.forEach((k, i) => { if (!k) return; const lk = k.toLowerCase(); needed.push(["faction file", lk + ".txt", i], ["portrait file", lk + ".pcx", i]); const v = voiceFile(i); needed.push(["leader voice", v ? v.key : "voices/" + lk + ".mp3", i]); });
       for (const g of [0, 1]) { const e = openingFile(g); needed.push(["opening " + (g ? "female" : "male"), e ? e.key : "voices/opening" + (g ? "f" : "m") + ".mp3"]); }
       const sm = soundMap(); for (const [ev] of SND_MATCH) if (sm[ev].file) needed.push(["sound " + ev, sm[ev].file]);
@@ -2456,7 +2460,7 @@ async function runScan(opts) {
     // Faction files and portraits of the seven.
     const lineup = lineupNow();
     if (mode === "ac") {
-      const ff = (smacNames && smacNames.facFiles) || [];
+      const ff = (zipNames && zipNames.facFiles) || [];
       add("factions", "faction files", ff.filter(Boolean).length === 14, ff.filter(Boolean).length + " of 14 read" + (ff.some((f) => f && f.warnings) ? ", warnings in " + ff.filter((f) => f && f.warnings).map((f) => f.file).join(", ") : ", 0 warnings"));
       for (const i of lineup) { const p = await loadPortraits(i); add("factions", "portrait", !!p, p ? (p.file + (p.big ? ", big and small" : ", small only")) : "no portrait rows found", { faction: i }); }
     } else add("factions", "portraits", true, "drawn emblems (no files needed)");
@@ -2535,12 +2539,12 @@ async function runScan(opts) {
     {
       const onMap = ada.ac_flow_screen() === SCR.GAME && ada.ac_landed && ada.ac_landed();
       const con = document.getElementById("console");
-      add("play", "console", !con.hidden && !!con.querySelector("#endTurnBtn"), onMap || !document.getElementById("play").hidden ? "MENU, COMMLINK, unit box, tile box, Mission Year, Energy, Econ, Psych, Labs, TURN COMPLETE" : "console is in the page, shown after Planetfall");
+      add("play", "console", !con.hidden && !!con.querySelector("#endTurnBtn"), onMap || !document.getElementById("play").hidden ? "MENU, COMMS, unit box, tile box, Colony Year, Energy, Coin, Mood, Study, END TURN" : "console is in the page, shown after Landing");
       if (onMap) {
         const pod = listUnits().filter((u) => u.alive && u.kind === 0);
         const land = pod.every((u) => { const i = ada.ac_map_index(u.x, u.y); return i >= 0 && mapData.level[i] >= 0; });
-        add("play", "units on land", pod.length >= 2 && land, pod.length + " colony pods, " + listUnits().filter((u) => u.alive).length + " units, " + listBases().length + " bases, energy " + ada.ac_stock(ada.ac_player_slot(), 0));
-        add("play", "clean teams", curMode() !== "clean" || (CLEAN_TEAMS[0].leader === "Commander Mara Hess" && CLEAN_TEAMS[1].leader === "Captain Niels Voss" && CLEAN_TEAMS.every((x) => x.quotes.length === 3)), curMode() === "clean" ? CLEAN_TEAMS.map((x) => x.name + " / " + x.leader).join("; ") : "SMAC factions in zip mode");
+        add("play", "units on land", pod.length >= 2 && land, pod.length + " settler pods, " + listUnits().filter((u) => u.alive).length + " units, " + listBases().length + " bases, energy " + ada.ac_stock(ada.ac_player_slot(), 0));
+        add("play", "clean teams", curMode() !== "clean" || (CLEAN_TEAMS[0].leader === "Commander Mara Hess" && CLEAN_TEAMS[1].leader === "Captain Niels Voss" && CLEAN_TEAMS.every((x) => x.quotes.length === 3)), curMode() === "clean" ? CLEAN_TEAMS.map((x) => x.name + " / " + x.leader).join("; ") : "zip factions in zip mode");
         if (ada.ac_fog_count) {
           const fc = ada.ac_fog_count(ada.ac_player_slot()), n = mapData ? mapData.n : 0;
           add("play", "fog of war", fc > 0 && fc < n, "player has explored " + fc + " of " + n + " tiles (sight 1, hashed in the state)");
@@ -2560,7 +2564,7 @@ async function runScan(opts) {
             bar ? ("bar " + bar.key + " native " + bar.w + "x" + bar.h + ", css " + Math.round(box.width) + "x" + Math.round(box.height) + ", sides " + (consoleArt.sides || "?") + "; interface " + (consoleArt.interface ? consoleArt.interface.key + " " + (consoleArt.interface.note || "") : "none") + (consoleArt.rects && consoleArt.rects.length ? "; rects " + consoleArt.rects.map((r) => r.file + " -> " + r.dest).join("; ") : ""))
                 : "no console*.pcx in pack " + artPack + "; drawn frames");
         } else add("play", "console art", true, "drawn frames (clean mode)");
-      } else add("play", "map view", true, "not in the game yet; Quick Start after Planetfall opens the map");
+      } else add("play", "map view", true, "not in the game yet; Quick Start after Landing opens the map");
       if (zipIndex) {
         const ambs = zipIndex.filter((e) => /\.amb$/i.test(e.key));
         for (const e of ambs.slice(0, 12)) {
@@ -2632,7 +2636,7 @@ function itemLabel(scr, i) {
     case SCR.DIFF: return diffName(i);
     case SCR.RULES: return t("r_" + i);
     case SCR.FACTIONS: return t("f_continue", { a: displayFaction(ada.ac_setup_get(8)) });
-    case SCR.PLANETFALL: return t("pf_ok");
+    case SCR.LANDING: return t("pf_ok");
     case SCR.CUSTOM_RULES: return i === ada.ac_rules_option_count() ? t("ro_standard") : t("ro_ok");
   }
   return "#" + i;
@@ -2658,10 +2662,10 @@ function renderFlow() {
   const rl = document.getElementById("ruleList"); rl.hidden = scr !== SCR.CUSTOM_RULES; rl.innerHTML = "";
   document.getElementById("menu").classList.toggle("wide", scr === SCR.CUSTOM_RULES);
   const box = document.getElementById("menuItems"); box.innerHTML = "";
-  const pf = document.getElementById("planetfall"); pf.hidden = scr !== SCR.PLANETFALL;
-  document.getElementById("menu").hidden = scr === SCR.PLANETFALL || scr === SCR.FACTIONS || scr === SCR.NAME;
+  const pf = document.getElementById("landing"); pf.hidden = scr !== SCR.LANDING;
+  document.getElementById("menu").hidden = scr === SCR.LANDING || scr === SCR.FACTIONS || scr === SCR.NAME;
   const def = ada.ac_flow_default(caps);
-  if (scr === SCR.PLANETFALL) {
+  if (scr === SCR.LANDING) {
     const st = readSetup(), el = document.getElementById("pfText"); el.innerHTML = "";
     for (const line of [t("pf_1", { a: displayFaction(st.faction) }), t("pf_4", { a: playerLeader() }), t("pf_2", { a: mapWords(st), b: diffName(st.difficulty) }), t("pf_3", { a: rulesWords(st) + ", " + optsWords(st) })]) { const p = document.createElement("p"); p.textContent = line; el.appendChild(p); }
     document.getElementById("pfOk").disabled = entering;
@@ -2683,7 +2687,7 @@ function renderFlow() {
       box.appendChild(b);
     }
   }
-  document.getElementById("menuBack").hidden = scr === SCR.TITLE || scr === SCR.PLANETFALL;
+  document.getElementById("menuBack").hidden = scr === SCR.TITLE || scr === SCR.LANDING;
   document.getElementById("title").dataset.screen = String(scr);
   fitTitle();
   const cv = document.getElementById("space"), sec = document.getElementById("title");
@@ -2753,7 +2757,7 @@ async function choose(i, who) {
   if (!ada || entering) return;
   const scr = ada.ac_flow_screen(), caps = flowCaps();
   if (scr === SCR.TITLE && (i === 0 || i === 1) && importing) return;
-  if (!ada.ac_flow_open(caps, i) && scr !== SCR.PLANETFALL) return;
+  if (!ada.ac_flow_open(caps, i) && scr !== SCR.LANDING) return;
   if (scr === SCR.FACTIONS && i === FAC.NAME) { hlog("flow", who + " screen " + scr + " item " + i + " (change name)"); openNames(); return; }
   if (scr === SCR.FACTIONS && i === FAC.OK) { const seed = (crypto.getRandomValues(new Uint32Array(1))[0] & 0x3fffffff); ada.ac_flow_seed(seed); }
   if (scr === SCR.NAME && i === 0) commitName();
@@ -2761,18 +2765,18 @@ async function choose(i, who) {
   const r = ada.ac_flow_choose(caps, i), quick = ada.ac_flow_quick();
   const next = ada.ac_flow_screen();
   if (quick && scr === SCR.TITLE && i === 1) {
-    lastQuick = { mode: curMode(), result: r, screen: next, setup: readSetup(), errors: errors.slice(-5).map((e) => e.detail || String(e)), ok: r === 0 && (next === SCR.PLANETFALL || next === SCR.GAME || next === SCR.NAME) };
-    hlog("flow", "quick start: " + (lastQuick.ok ? "reached " + (next === SCR.GAME ? "the game" : next === SCR.NAME ? "the name screen" : "planetfall") : "did not finish") + " " + JSON.stringify(lastQuick));
+    lastQuick = { mode: curMode(), result: r, screen: next, setup: readSetup(), errors: errors.slice(-5).map((e) => e.detail || String(e)), ok: r === 0 && (next === SCR.LANDING || next === SCR.GAME || next === SCR.NAME) };
+    hlog("flow", "quick start: " + (lastQuick.ok ? "reached " + (next === SCR.GAME ? "the game" : next === SCR.NAME ? "the name screen" : "landing") : "did not finish") + " " + JSON.stringify(lastQuick));
   }
   const soundP = menuSound(scr, i, r);
   if (scr === SCR.FACTIONS && next === SCR.NAME) enterName();
   // Voices (item 8): the leader speaks when Choose Your Factions opens and
-  // whenever a faction is picked; Planetfall plays the opening narration.
+  // whenever a faction is picked; Landing plays the opening narration.
   // The menu sound is allowed to start first so a still-playing click can
   // fade under the voice (v0.19.6).
   const voiceWhy = (r === 0 && next === SCR.FACTIONS && (scr === SCR.FACTIONS ? i >= FAC.SLOT0 || i === FAC.RANDOM : scr !== SCR.NAME)) ? (scr === SCR.FACTIONS ? (before !== ada.ac_setup_get(8) ? "picked" : "picked again") : "screen opened") : null;
   if (voiceWhy) Promise.resolve(soundP).then(() => leaderVoice(ada.ac_setup_get(8), voiceWhy));
-  if (r === 0 && next === SCR.PLANETFALL && scr !== SCR.PLANETFALL) Promise.resolve(soundP).then(() => openingVoice("planetfall"));
+  if (r === 0 && next === SCR.LANDING && scr !== SCR.LANDING) Promise.resolve(soundP).then(() => openingVoice("landing"));
   hlog("flow", who + " screen " + scr + " item " + i + " result " + r + " next " + ada.ac_flow_screen() + (quick ? " quick" : ""));
   if (r === 3) { setAuto(false); location.href = new URL("../", location.href).href; return; }
   if (ada.ac_flow_screen() === SCR.GAME) { await startPlay(quick); return; }
@@ -2783,7 +2787,7 @@ function back() {
   if (!ada || entering) return;
   const scr = ada.ac_flow_screen(); if (scr === SCR.TITLE || scr === SCR.GAME) return;
   ada.ac_flow_back(); menuSound(scr, -2, 0);
-  if (scr === SCR.PLANETFALL) stopVoices();
+  if (scr === SCR.LANDING) stopVoices();
   hlog("flow", "back from " + scr + " to " + ada.ac_flow_screen()); renderFlow();
 }
 document.getElementById("menuBack").onclick = back;
@@ -2822,7 +2826,7 @@ async function enterGame(m, st, quick) {
   await enterMap(st, seed);
   await beginPlay(st);
   setupInfo.year = ada.ac_year();
-  hlog("game", "planetfall: " + JSON.stringify(setupInfo));
+  hlog("game", "landing: " + JSON.stringify(setupInfo));
   if (quick) {
     lastQuick = Object.assign({}, lastQuick || {}, { mode: m, ok: true, screen: SCR.GAME, year: setupInfo.year, seed: (params.has("seed") ? +params.get("seed") : 7919), setup_hash: setupInfo.setup_hash, errors: errors.slice(-5).map((e) => e.detail || String(e)) });
     hlog("flow", "quick start entered the game: " + JSON.stringify(lastQuick));
@@ -2848,7 +2852,7 @@ function setAuto(on) {
   else flowAutoTimer = setInterval(flowAutoStep, MENU_DELAY);
   refreshButtons();
 }
-// ---------- SMAC zip: index, inflate, cache (JS host; nothing uploaded) ----------
+// ---------- data zip: index, inflate, cache (JS host; nothing uploaded) ----------
 // Kept in the browser: text, PCX, WAV, fonts, map files and (item 7) the
 // MP3 files in a voices folder whose names hold no digits (one per
 // faction; the numbered tech and facility quotes are left out for size).
@@ -2888,7 +2892,7 @@ async function readZipIndex(file) {
     list.push({ name, method, crc, csize, usize, off });
     p += 46 + nl + xl + cl;
   }
-  // Strip one shared top folder ("Sid Meier's Alpha Centauri/").
+  // Strip one shared top folder (e.g. "Game Data Folder/").
   const firsts = new Set(list.map((e) => e.name.split("/")[0]));
   const top = firsts.size === 1 && list.some((e) => e.name.includes("/")) ? [...firsts][0] : "";
   for (const e of list) { e.key = (top ? e.name.slice(top.length + 1) : e.name).toLowerCase(); }
@@ -2975,7 +2979,9 @@ async function readEntry(blob, e) {
 // IndexedDB: an index record plus one ArrayBuffer per kept entry (its local
 // header and data, as in the zip). Plain buffers, not Blobs: WebKit refuses
 // Blobs in IndexedDB in some sessions.
-function idb() { return new Promise((res, rej) => { const r = indexedDB.open("colony4x-ac", 2); r.onupgradeneeded = () => { for (const n of ["smac", "files"]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
+// v0.22.0 moved the cache to a new database; the old one (earlier builds) is removed.
+try { indexedDB.deleteDatabase("colony4x-ac"); } catch (e) { /* no IndexedDB */ }
+function idb() { return new Promise((res, rej) => { const r = indexedDB.open("colony4x-data", 1); r.onupgradeneeded = () => { for (const n of ["zipdata", "files"]) if (!r.result.objectStoreNames.contains(n)) r.result.createObjectStore(n); }; r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); }); }
 async function idbDo(store, fn) {
   const db = await idb();
   return new Promise((res, rej) => {
@@ -3007,7 +3013,7 @@ async function cacheZip(file, idx, info, progress) {
     const set = keep === KEEP_FULL ? "txt,pcx,wav,ttf,mp,voices" : "txt,pcx,ttf,mp";
     let db = null;
     try {
-      await idbDo("files", (st) => st.clear()); await idbDo("smac", (st) => st.delete("zip"));
+      await idbDo("files", (st) => st.clear()); await idbDo("zipdata", (st) => st.delete("zip"));
       db = await idb();
       const want = byOff.map((e, i) => [e, i]).filter(([e]) => keep.test(e.key));
       const index = []; let bytes = 0, batch = [], batchBytes = 0, done = 0;
@@ -3020,7 +3026,7 @@ async function cacheZip(file, idx, info, progress) {
       }
       if (batch.length) { await idbBatch(db, batch); done += batch.length; progress(done, want.length); }
       db.close(); db = null;
-      await idbDo("smac", (st) => st.put({ index, info: Object.assign({}, info, { cached: true, cached_bytes: bytes, cached_set: set, cache_version: CACHE_VERSION, cached_files: index.length }) }, "zip"));
+      await idbDo("zipdata", (st) => st.put({ index, info: Object.assign({}, info, { cached: true, cached_bytes: bytes, cached_set: set, cache_version: CACHE_VERSION, cached_files: index.length }) }, "zip"));
       return { ok: true, bytes, set, index };
     } catch (e) { if (db) db.close(); lastErr = String((e && (e.name || e.message)) || e); hlog("cache", "store failed (" + set + "): " + lastErr); }
   }
@@ -3038,18 +3044,18 @@ async function sourceFor(e) {
 function cacheIsCurrent(info) { return !!info && (info.cache_version === CACHE_VERSION || info.cache_version === 2) && String(info.cached_set || "").split(",").includes("mp"); }
 async function loadCached() {
   try {
-    const rec = await idbDo("smac", (st) => st.get("zip"));
+    const rec = await idbDo("zipdata", (st) => st.get("zip"));
     if (rec && rec.index && !cacheIsCurrent(rec.info)) {
       // Written by an older page (no map files, no version): drop it.
       zipStale = true; hlog("cache", "stale saved copy (version " + (rec.info && rec.info.cache_version) + ", set " + (rec.info && rec.info.cached_set) + "): asking for the zip again");
-      try { await idbDo("smac", (st) => st.delete("zip")); await idbDo("files", (st) => st.clear()); } catch (e) { hlog("cache", e); }
+      try { await idbDo("zipdata", (st) => st.delete("zip")); await idbDo("files", (st) => st.clear()); } catch (e) { hlog("cache", e); }
       showZip(null); return;
     }
     if (rec && rec.index) { zipBlob = cachedSource; zipIndex = rec.index; zipInfo = Object.assign({}, rec.info, { from_cache: true }); hlog("cache", "loaded index, " + rec.info.cached_bytes + " bytes cached");
-      const ax = zipIndex.find((e) => e.key === "alphax.txt");
+      const ax = zipIndex.find((e) => e.key === ZIP_NAMES.rulesX);
       importing = true; showZip(null); renderFlow();   // menu locked until the names are read
       try {
-        if (ax) { try { await readEntry(await sourceFor(ax), ax); zipInfo.cache_read_ok = true; } catch (e) { zipInfo.cache_read_ok = false; zipInfo.alphax_error = String(e); } }
+        if (ax) { try { await readEntry(await sourceFor(ax), ax); zipInfo.cache_read_ok = true; } catch (e) { zipInfo.cache_read_ok = false; zipInfo.rules_error = String(e); } }
         await zipReady();
       } finally { importing = false; } }
   } catch (e) { hlog("cache", "read failed: " + e); }
@@ -3057,14 +3063,14 @@ async function loadCached() {
 }
 async function examine(blob, idx, extra) {
   const find = (name) => idx.list.find((e) => e.key === name);
-  const ax = find("alphax.txt"), tx = find("terranx.exe"), a = find("alpha.txt"), te = find("terran.exe");
-  const verdict = ax && tx ? "ac_found" : a && te ? "smac_only" : "not_smac";
+  const ax = find(ZIP_NAMES.rulesX), tx = find(ZIP_NAMES.exeX), a = find(ZIP_NAMES.rules), te = find(ZIP_NAMES.exe);
+  const verdict = ax && tx ? "data_full" : a && te ? "data_base" : "not_data";
   const info = Object.assign({ verdict, entries: idx.list.length, top_folder: idx.top, zip64: idx.zip64,
-    alphax_size: ax ? ax.usize : 0, terranx_size: tx ? tx.usize : 0, audio_inventory: audioInventory(idx.list) }, extra);
+    rules_ext_size: ax ? ax.usize : 0, exe_ext_size: tx ? tx.usize : 0, audio_inventory: audioInventory(idx.list) }, extra);
   if (ax) {   // read the rules file once: proves zip + deflate work here
     try { const d = await readEntry(blob, ax); const txt = new TextDecoder("windows-1252").decode(d);
-      info.alphax_sections = (txt.match(/^#[A-Z]/gm) || []).length; info.inflate_path = inflatePath; info.alphax_crc_ok = true;
-    } catch (e) { info.alphax_error = String(e); hlog("zip", e); }
+      info.rules_sections = (txt.match(/^#[A-Z]/gm) || []).length; info.inflate_path = inflatePath; info.rules_crc_ok = true;
+    } catch (e) { info.rules_error = String(e); hlog("zip", e); }
   }
   return info;
 }
@@ -3080,27 +3086,27 @@ function audioInventory(list) {
   }
   return { total: list.filter((e) => AUDIO_EXT.test(e.key)).length, folders, names, names_dropped: Math.max(0, list.filter((e) => AUDIO_EXT.test(e.key)).length - names.length) };
 }
-function zipUsable() { return !!(zipIndex && zipInfo && zipInfo.verdict !== "not_smac" && !importing); }
+function zipUsable() { return !!(zipIndex && zipInfo && zipInfo.verdict !== "not_data" && !importing); }
 function showZip(info) {
   const st = document.getElementById("zipStatus");
   st.className = ""; 
   if (importing) { st.textContent = t("reading"); }
   else if (!info) { st.textContent = zipStale ? t("zip_stale") : t("zip_none"); if (zipStale) st.className = "warn"; }
-  else { st.textContent = t(info.verdict) + (zipUsable() ? " – " + t("zip_ready") : ""); st.className = info.verdict === "ac_found" ? "ok" : info.verdict === "smac_only" ? "warn" : "bad"; }
+  else { st.textContent = t(info.verdict) + (zipUsable() ? " – " + t("zip_ready") : ""); st.className = info.verdict === "data_full" ? "ok" : info.verdict === "data_base" ? "warn" : "bad"; }
   document.getElementById("forgetBtn").hidden = !info && !importing;
   document.getElementById("namesBtn").hidden = !zipUsable();
-  document.getElementById("namesBtn").textContent = t(useSmac ? "names_smac" : "names_orig");
-  document.getElementById("namesBtn").setAttribute("aria-pressed", String(useSmac));
+  document.getElementById("namesBtn").textContent = t(useZipNames ? "names_zip" : "names_orig");
+  document.getElementById("namesBtn").setAttribute("aria-pressed", String(useZipNames));
   const res = document.getElementById("zipResult"); res.hidden = !info;
   if (!info) { document.getElementById("zipFacts").innerHTML = ""; return; }
-  const v = document.getElementById("verdict"); v.textContent = t(info.verdict); v.className = info.verdict === "ac_found" ? "ok" : info.verdict === "smac_only" ? "warn" : "bad";
+  const v = document.getElementById("verdict"); v.textContent = t(info.verdict); v.className = info.verdict === "data_full" ? "ok" : info.verdict === "data_base" ? "warn" : "bad";
   const facts = [["zip", (info.zip_name || "") + (info.zip_size ? " (" + (info.zip_size / 1048576).toFixed(1) + " MB)" : "")], ["entries", info.entries], ["top folder", info.top_folder || "–"],
-    ["alphax.txt", info.alphax_size ? info.alphax_size + " bytes, " + (info.alphax_sections || 0) + " sections" : "missing"], ["terranx.exe", info.terranx_size ? info.terranx_size + " bytes" : "missing"],
-    ["deflate", info.inflate_path || "–"], ["from cache", info.from_cache ? (info.cache_read_ok ? "yes, alphax.txt re-read ok" : "yes, re-read FAILED") : "no"],
+    [ZIP_NAMES.rulesX, info.rules_ext_size ? info.rules_ext_size + " bytes, " + (info.rules_sections || 0) + " sections" : "missing"], [ZIP_NAMES.exeX, info.exe_ext_size ? info.exe_ext_size + " bytes" : "missing"],
+    ["deflate", info.inflate_path || "–"], ["from cache", info.from_cache ? (info.cache_read_ok ? "yes, rules file re-read ok" : "yes, re-read FAILED") : "no"],
     ["cached", info.cached === false ? "no: " + info.cache_error : info.cached_bytes ? (info.cached_bytes / 1048576).toFixed(1) + " MB (" + info.cached_set + ")" : "–"],
     ["audio", info.audio_inventory ? info.audio_inventory.total + " files" + (info.cache_version === 2 ? " – " + t("voices_old") : "") : (info.cache_version === 2 ? t("voices_old") : "–")],
     ["planet maps", planetSummary()]];
-  if (info.alphax_error) facts.push(["error", info.alphax_error]);
+  if (info.rules_error) facts.push(["error", info.rules_error]);
   document.getElementById("zipFacts").innerHTML = "";
   for (const [k, val] of facts) { const dt = document.createElement("dt"), dd = document.createElement("dd"); dt.textContent = k; dd.textContent = String(val); document.getElementById("zipFacts").append(dt, dd); }
 }
@@ -3110,7 +3116,7 @@ document.getElementById("zipInput").onchange = async (ev) => {
   if (!file || importing) return;
   hlog("zip", "picked " + file.name + " " + file.size);
   // A new pick starts from nothing: no old facts, no old index, menu locked.
-  importing = true; zipStale = false; zipInfo = null; zipBlob = null; zipIndex = null; mapNames = null; smacNames = null;
+  importing = true; zipStale = false; zipInfo = null; zipBlob = null; zipIndex = null; mapNames = null; zipNames = null;
   document.getElementById("zipFacts").innerHTML = ""; showZip(null); renderFlow();
   const bar = document.getElementById("zipProgress"); bar.hidden = false; bar.max = 1; bar.value = 0;
   const st = document.getElementById("zipStatus");
@@ -3119,12 +3125,12 @@ document.getElementById("zipInput").onchange = async (ev) => {
   try {
     const idx = await readZipIndex(file);
     info = await examine(file, idx, { zip_name: file.name, zip_size: file.size });
-    if (info.verdict !== "not_smac") {
+    if (info.verdict !== "not_data") {
       const c = await cacheZip(file, idx, info, (done, total) => { bar.max = total; bar.value = done; st.textContent = t("zip_saving", { a: done, b: total }); });
       info = Object.assign(info, c.ok ? { cached: true, cached_bytes: c.bytes, cached_set: c.set, cache_version: CACHE_VERSION } : { cached: false, cache_error: c.error });
       zipBlob = file; zipIndex = idx.list;
     }
-  } catch (e) { info = { verdict: "not_smac", zip_name: file.name, zip_size: file.size, alphax_error: String(e) }; hlog("zip", e); }
+  } catch (e) { info = { verdict: "not_data", zip_name: file.name, zip_size: file.size, rules_error: String(e) }; hlog("zip", e); }
   zipInfo = info;
   if (zipIndex) await zipReady();   // names from your files, before the menu opens
   importing = false; bar.hidden = true;
@@ -3135,13 +3141,13 @@ document.getElementById("zipInput").onchange = async (ev) => {
 let forgetDone = Promise.resolve();
 document.getElementById("forgetBtn").onclick = () => {
   if (importing) return;
-  zipInfo = zipBlob = zipIndex = null; zipStale = false; mapNames = null; smacNames = null; shortClick = null; if (audioLog) audioLog.faction_click = audioLog.sound_map = null;
+  zipInfo = zipBlob = zipIndex = null; zipStale = false; mapNames = null; zipNames = null; shortClick = null; if (audioLog) audioLog.faction_click = audioLog.sound_map = null;
   document.getElementById("zipInput").value = "";
   hlog("ui", "forget zip"); showZip(null); renderFlow();
-  forgetDone = (async () => { try { await idbDo("smac", (st) => st.delete("zip")); await idbDo("files", (st) => st.clear()); } catch (e) { hlog("cache", e); } })();
+  forgetDone = (async () => { try { await idbDo("zipdata", (st) => st.delete("zip")); await idbDo("files", (st) => st.clear()); } catch (e) { hlog("cache", e); } })();
 };
-let useSmac = localStorage.getItem("ac.names") !== "original";
-document.getElementById("namesBtn").onclick = () => { useSmac = !useSmac; localStorage.setItem("ac.names", useSmac ? "smac" : "original"); hlog("ui", "names " + (useSmac ? "smac" : "original")); showZip(zipInfo); renderFlow(); };
+let useZipNames = localStorage.getItem("ac.names") !== "builtin";
+document.getElementById("namesBtn").onclick = () => { useZipNames = !useZipNames; localStorage.setItem("ac.names", useZipNames ? "zip" : "builtin"); hlog("ui", "names " + (useZipNames ? "zip" : "builtin")); showZip(zipInfo); renderFlow(); };
 
 // ---------- rule tables (item 2): numbers from Ada, names from the host ----------
 // Sections in AC.Rules.Section_Id order (host numbers them from 1).
@@ -3160,79 +3166,58 @@ const SECTIONS = [
   ["facilities", ["cost", "upkeep", "prereq", "free_tech", "project", "ai_fight", "ai_mil", "ai_tech", "ai_infra", "ai_colony"]],
   ["factions", ["is_new"]],
 ];
-// Our own original names for original-name mode: no SMAC or AC text.
+// Colony4X's own names for built-in data mode (generated by tools/gen_own_data.py).
 const slots = (n, from, word) => Array.from({ length: n }, (_, i) => word + " " + (from + i));
+// BEGIN OWN DATA (generated by tools/gen_own_data.py; do not edit by hand)
 const ORIGINAL = {
-  terrain: ["Field", "Soil Booster", "Quarry", "Sun Panel", "Woodland", "Track", "Lev Rail", "Blockhouse", "Airstrip", "Watch Array", "Clear Native Growth", "Seed Native Growth",
-    "Rain Tower", "Sun Mirror", "Heat Shaft", "Spring Well", "Lift Land", "Sink Land", "Flatten Land", "Ancient Spire"],
-  resources: ["Sea tile", "Base tile", "Rich tile", "Wood tile", "Recycler", "Worked land", "Worked sea", "Spire tile", "Heat shaft tile"],
-  world_size: ["Very small world", "Small world", "Medium world", "Big world", "Very big world"],
-  technology: ["Cell Lore", "Workshop Basics", "Signal Webs", "Field Physics", "Group Minds", "Rapid March", "Native Ecology", "Cold Conduction", "Chaos Calculus", "Lightspeed Studies",
-    "Star Fire", "Spun Metal", "Deep Particle Theory", "Hot Chemistry", "Slick Surfaces", "Tiny Forging", "Strand Theory", "War Logic", "Single-Pole Lodestones", "Dense Matter",
-    "One Field", "Weight Waves", "Shifting Code", "Lift Engineering", "Unused tech slot 25", "Shell Energy", "Pinpoint Mechanics", "Tamed Pinpoint", "Clockwork of Time", "Odds Engineering",
-    "Near-Mind Logic", "Tough Lattices", "World Web", "Woken Code", "Thinking Engines", "Naval Drive", "Sea Tactics", "Honest Inquiry", "Brewed Fuels", "Sky Tactics",
-    "Light Waves", "Neural Link", "Shrinking Craft", "Oath Tactics", "Moral Arithmetic", "Factory Trade", "Self-Running Works", "Native Stillness", "Inner Mind Riddles", "Gene Weaving",
-    "Living Design", "Flesh Engines", "Nerve Grafts", "Machine Ethics", "Good Life", "Drive to Rule", "Edge of Ascent", "Matter Beaming", "Native Kinship", "Green Ledger",
-    "Land Shaping", "World Trade", "Deep Land Shaping", "Native Mindsong", "Riddles of the Star", "Riddles of Origin", "Deep Orbit Flight", "Next Humans", "Living Oil", "Shell Machines",
-    "Unused tech slot 71", "Matter Rewriting", "Light Computing", "Swarm Factories", "Native Genes", "Thinking Markets", "Virus Craft", "First Orbit", "Elder Minds", "Field Tuning",
-    "Shifting Tactics", "Shifting Trade", "Living Echo", "Thinking Echo", "Riddles of the Folds", "Folded Space", "Strand Echo", "Custom tech slot", "Ascended Thought"],
-  chassis: ["Foot", "Runner", "Hover Tank", "Skiff", "Warship", "Jet", "Rotorcraft", "Lifter", "Rocket"],
-  reactors: ["Split Core", "Star Core", "Shell Core", "Point Core"],
-  weapons: ["Rifles", "Light Beam", "Particle Gun", "Rotary Beam", "Rocket Pod", "Chaos Cannon", "Fusion Beam", "Fast Bolt", "Plasma Spike", "Shell Beam", "Weight Gun", "Point Beam",
-    "Echo Beam", "Echo Bolt", "Strand Breaker", "Mind Strike", "World Breaker", "Settler Kit", "Shaping Kit", "Troop Bay", "Freight Bay", "Spy Kit", "Relic", "Blast Payload",
-    "Quake Payload", "Growth Payload"],
-  defenses: ["Bare", "Alloy Plate", "Plasma Plate", "Woven Plate", "Light Wall", "Odds Field", "Dense Plate", "Mirror Plate", "Still Field", "Mind Shield", "Pulse Plate 3", "Echo Plate 3",
-    "Pulse Plate 8", "Echo Plate 8"],
-  units: ["Settlers", "Shapers", "Patrol", "Troop Skiff", "Sea Shapers", "Freight Crawler", "Spy Team", "Relic", "Mindcrawlers", "Deep Leviathan", "Sky Swarm", "Ark Rover", "Ark Rotorcraft",
-    "Ark Skiff", "Sea Stalker", "Spore Mortar", "War Golem I", "War Golem II", "War Golem III", "Growth Tower", "Ark Cutter Beam", "Escape Raft", "Ark Gunboat"],
-  facilities: ["Capitol", "Nursery", "Recycler", "Wall Ring", "Fast Field", "Leisure Hall", "Treasury", "Data Hub", "Life Lab", "Prototype Shop", "Light Theatre", "Sky Garden", "Orchard",
-    "Mixed Grove", "Star Lab", "Shell Lab", "Clinic", "Tiny Clinic", "Robot Works", "Copier Works", "Shell Converter", "Gene Works", "Calm Sphere", "Housing Block", "Housing Dome",
-    "Sealed Dome", "Command Post", "Dockyard", "Sky Yard", "Training Centre", "Native Reserve", "Shrine of the World", "Mind Gate", "Spy Office", "Breeding Pit", "Sea Farm", "Sea Mine",
-    "Sea Heat Plant", "Dart Shield", "Rift Engine", "Survey Satellite", ...slots(23, 42, "Unused facility slot"),
-    "Sky Farm", "Moon Mine", "Power Satellite", "Shield Satellite", "Bank Energy",
-    "Gene Map Project", "Command Web", "Climate Control", "Trade Hall", "Kinship Guild", "Home Guard", "Dream World", "World Transit", "Kinship Dome", "Mind Amplifier", "Sea Command",
-    "World Datalinks", "Great Collider", "Plain Virtues", "Long-Life Serum", "Tracker Code", "Mutation Agent", "Golem Foundry", "Final Theory", "Dream Weaver", "Common Tongue", "Data Spine",
-    "Tiny Foundry", "Bio Refinery", "Growth Tanks", "Thinking Town", "Endless Life", "Sky Tether", "Point Forge", "Mass Beamer", "Mind Lattice", "World Song", "Final Ascent", "Fold Harmony",
-    "Breach Terminal", "Sky Academy", "World Power Grid", ...slots(27, 38, "Unused project slot")],
-  factions: ["Verdant Covenant", "Iron Meridian", "Lumen Collective", "Free Drift Syndicate", "Steel Vanguard", "Choir of the Dawn", "Concord Assembly", "Circuit Union", "Tidewake Raiders",
-    "Foundry Commune", "Veil Network", "Spore Kin", "Wardens of the Root", "Ascendant Host"],
+  terrain: ["Tilled Plot", "Compost Bed", "Stone Cut", "Mirror Array", "Timber Belt", "Dirt Road", "Rail Spur", "Watchtower", "Landing Pad", "Beacon Mast", "Burn Back Growth", "Seed Growth"],
+  resources: ["Open sea", "Base site", "Rich site", "Woodland", "Recycler site", "Worked land", "Worked sea", "Elder stone"],
+  world_size: ["Tiny world", "Small world", "Medium world", "Large world", "Vast world"],
+  technology: ["Basic Tools", "Seed Selection", "Signal Fires", "Simple Machines", "Shared Stories", "Metal Casting", "Crop Rotation", "Radio Waves", "Steam Power", "Written Law", "Steel Work", "Soil Chemistry", "Circuit Craft", "Electric Motors", "Courts and Councils", "Alloys", "Gene Mapping", "Data Networks", "Fusion Basics", "Civic Charters", "Ceramic Armour", "Cloning Vats", "Learning Machines", "Compact Reactors", "Planet Council", "Field Plating", "Tailored Organisms", "Distributed Minds", "Gravity Control", "Free Markets", "Smart Armour", "Synthetic Life", "Mind Mapping", "Antimatter Studies", "Cooperative Law", "Adaptive Armour", "Life Engineering", "Swarm Intelligence", "Zero-Point Power", "Unified Society"],
+  chassis: ["Walker", "Wheeler", "Hoverskid", "Cutter", "Glider", "Lifter"],
+  reactors: ["Basic Cell", "Dense Cell", "Deep Cell"],
+  weapons: ["Hand Rifle", "Pulse Rifle", "Arc Gun", "Rail Gun", "Missile Pod", "Beam Lance", "Plasma Lance", "Shock Mortar", "Settler Module", "Builder Module", "Troop Bay", "Cargo Bay", "Spy Kit", "Dig Kit"],
+  defenses: ["Bare Frame", "Light Plate", "Alloy Plate", "Ceramic Plate", "Field Plate", "Smart Plate", "Wide Screen", "Adaptive Plate"],
+  units: ["Settlers", "Builders", "Scout Team", "Mule Hauler", "Spy Team", "Relic Crate", "Raider Skiff", "Marine Cutter", "Wing Fighter", "Rocket", "Gun Walker", "Heavy Walker"],
+  facilities: ["Command Hub", "Nursery", "Recycler", "Perimeter Wall", "Rapid Transit", "Rec Hall", "Treasury", "Data Hub", "Biolab", "Test Workshop", "Light Theatre", "Skygarden", "Orchard", "Genome Vault", "Fusion Lab", "Dock", "Clinic", "Habitat Block", "Habitat Dome", "Command Post", "Training Yard", "Sea Farm", "Sea Mine", "Sky Dock", "Reserve Park", "Spy Office", "Power Link", "Shield Grid", "Silo", "Observatory", "Genome Atlas", "Council Hall", "Weather Engine", "Trade Exchange", "Guild Hall", "Peace Garrison", "Dreamline", "Orbital Lift", "Great Collider", "Elder Medicine", "Grand Unified Notes", "Shared Language"],
+  factions: ["Lantern Guild", "Ironroot Union", "Tidebound Fleet", "Verdant Circle", "Ember Concord", "Silent Cartel", "Aurora Pact", "Cinder Host", "Gloam Network", "Harvest Assembly", "Skyward Reach", "Deepwell Order", "Bright Fallow", "Starling Collective"],
 };
-// Original-name mode (item 6): our own ideology, leader, colour and line
-// for each of the 14 factions. The numbers behind them are the built-in
-// faction numbers (AC.Faction_File.Builtin).
+// Built-in faction look: our own ideology, leader, colour and line for each
+// of the 14 factions. The numbers behind them are AC.Faction_File.Builtin.
 const ORIGINAL_FAC = [
-  ["The Gardeners", "Warden Isla Moor", "#3f9a4a", "We plant slowly, and we stay.", 1, "Seed-vault keeper, field botanist", "Living with the land",
-    { 4: "Gentle by habit", 5: "Distrust of uniforms", 1: "Careful stewardship", 7: "Listens to the soil" }],
-  ["The Wardens of Order", "Chairman Teo Varn", "#8a8f99", "One will, many hands.", 0, "Shift supervisor, crisis planner", "Order above comfort",
-    { 6: "Planned households", 9: "Work quotas", 0: "Little room for trade" }],
-  ["The Seekers", "Provost Anton Belik", "#4f8fd8", "Every question is a lamp we carry into the dark.", 0, "Ship's lead physicist", "Knowledge first",
-    { 10: "Open laboratories", 8: "Trusting colleagues" }],
-  ["The Traders", "Director Lena Holt", "#d8b84a", "Everything has a price. We like to know it first.", 1, "Cargo broker, ship's purser", "Free exchange",
-    { 0: "Trading houses", 2: "Pays for nothing it can sell" }],
-  ["The Defenders", "Marshal Ines Calder", "#a0603a", "Readiness is the only kindness that lasts.", 1, "Security chief, survival trainer", "Strength through readiness",
-    { 4: "Drilled from childhood", 5: "Watchful streets", 9: "Barracks before workshops" }],
-  ["The Faithful", "Speaker Ruth Amsel", "#c8a0d8", "We sing until the sky answers.", 1, "Ship's counsellor, choir leader", "Faith in common",
-    { 10: "Doubts the laboratories", 8: "Watchful congregations", 2: "Shared burdens", 7: "Clearing the wilds" }],
-  ["The Mediators", "Envoy Rafael Ortiz", "#5fb0b0", "Every voice at one table, even the loud ones.", 0, "Ship's ombudsman", "Rights for everyone",
-    { 1: "Endless committees" }],
-  ["The Thinking Engine", "Node Seren-4", "#7ad0e0", "An error is only data that arrived early.", 1, "Ship's medical intelligence", "Perfect information",
-    { 10: "Networked minds", 1: "Exact routines", 6: "Slow to reproduce" }],
-  ["The Sea Rovers", "Captain Bram Ostby", "#2f6fa0", "The sea keeps no borders, and neither do we.", 0, "Hydroponics tech, smuggler", "Freedom of the sea",
-    { 6: "Cramped ships", 1: "Loose command" }],
-  ["The Workers", "Foreman Jaro Mkhize", "#c8743a", "Hands first. Speeches later.", 0, "Engine room hand", "Work and fair shares",
-    { 9: "Skilled hands", 10: "Little time for study" }],
-  ["The Unseen", "Ghost Mira Kade", "#b05a9a", "A lock is a suggestion.", 1, "Systems intruder", "Information wants out",
-    { 8: "Masters of the network", 5: "No love for police" }],
-  ["The Listeners", "Elder Oren Vale", "#8a6a3a", "The ground remembers us. We should remember it.", 0, "Survey team scout", "One with the native life",
-    { 7: "Hears the wilds", 9: "Shuns heavy industry", 0: "Little use for money" }],
-  ["The Keepers", "Keeper Ashi-Ta", "#5a8a7a", "We guard what you have not yet understood.", 1, "Guardian of an old trust", "Protect the hidden places",
-    { 7: "Ancient custodians" }],
-  ["The Claimants", "Prime Vor-Kal", "#a03a3a", "What was left behind is ours to take.", 0, "Heir of an old claim", "Take back the world",
-    { 6: "Many hatchlings", 4: "Born soldiers", 7: "Ruthless with the wilds" }],
+  ["The Archivists", "Archivist Sela Quinn", "#e0b84a", "Every question is a candle. Carry many.", 1, "Keeper of the ship's records", "Knowledge shared freely",
+    { 10: "Open archives", 9: "Slow, careful builders" }],
+  ["The Foundrymen", "Foreman Dag Halvor", "#7a5a3a", "We build what lasts.", 0, "Foundry shift lead", "Industry before ease",
+    { 9: "Heavy workshops", 3: "Few gifted idlers" }],
+  ["The Mariners", "Admiral Corin Ashby", "#2f6fa0", "The tide takes what the shore will not keep.", 0, "Harbour pilot, convoy master", "Freedom of the water",
+    { 0: "Trade routes", 6: "Cramped decks" }],
+  ["The Growers", "Healer Anwen Rhys", "#3f9a4a", "Tend it, and it will tend you.", 1, "Orchard medic", "Living with the land",
+    { 6: "Fertile habits", 9: "Slow to dig and smelt" }],
+  ["The Hearthkeepers", "Speaker Hale Tormund", "#c8503a", "Warmth is a duty we owe the cold.", 0, "Heating engineer, shelter warden", "No one left outside",
+    { 4: "Strong common bonds", 2: "Shared burdens", 10: "Distrust of lab talk" }],
+  ["The Brokers", "Broker Nadia Pell", "#8a8f99", "Everything is a ledger, if you read it closely.", 1, "Cargo clerk, quiet fixer", "Quiet profit",
+    { 0: "Trading houses", 5: "Always watched, never seen" }],
+  ["The Pactmakers", "Chancellor Joss Merrin", "#5fb0b0", "Agreement is slower than force, and cheaper.", 0, "Ship's arbitrator", "Rights for everyone",
+    { 1: "Orderly councils", 4: "Reluctant to fight" }],
+  ["The Cindermen", "Warlord Tessa Brandt", "#a03a3a", "Strength is the only treaty that holds.", 1, "Quarry foreman turned marshal", "Take and keep",
+    { 4: "Drilled and fearless", 0: "War before wages" }],
+  ["The Weavers", "Weaver Ilya Kost", "#7a5ab0", "A lock is only a suggestion.", 0, "Systems tinkerer, relay keeper", "Information wants to move",
+    { 8: "Masters of the relays", 5: "Allergic to uniforms" }],
+  ["The Gleaners", "Elder Mara Tull", "#b8c84a", "Leave no field unwalked.", 1, "Granary steward", "Plenty, shared fairly",
+    { 2: "Shared stores", 6: "Many hands in the field", 9: "Small workshops" }],
+  ["The Aeronauts", "Captain Ruan Idris", "#4f8fd8", "The ground is only where we start.", 0, "Shuttle pilot", "Command of the air",
+    { 9: "Busy hangars", 1: "Loose flight rosters" }],
+  ["The Delvers", "Prior Osric Vane", "#5a8a7a", "What lies below keeps what lies above.", 0, "Mine chaplain", "Hold the deep places",
+    { 7: "Quiet halls" }],
+  ["The Fallowers", "Rowan Ashdown", "#c8a0d8", "Rest is the field's way of working.", 1, "Soil surveyor", "Slow, steady renewal",
+    { 7: "Patient habits", 0: "Little appetite for coin" }],
+  ["The Starlings", "Pilot Nia Okoro", "#c87aa0", "We travel light and arrive together.", 1, "Flock navigator", "Move as one",
+    { 3: "Gifted flock-mates", 2: "Light packers" }],
 ].map(([desc, leader, color, quote, gender, background, agenda, why]) => ({ desc, leader, color, quote, gender, background, agenda, why }));
+// END OWN DATA
 
 // Clean-mode sides for the first turn (item 10): original names, colours,
-// emblems and quotes. No SMAC wording, names or characters.
+// emblems and quotes. Original wording, names and characters.
 const CLEAN_TEAMS = [
   { name: "Red Team", noun: "the Red Team", leader: "Commander Mara Hess", color: "#c43c2c", gender: 1,
     quotes: ["A landing is only a beginning. The work starts when the dust settles.", "Hold the line, then move it forward.", "We rise by the labour of every hand."] },
@@ -3278,12 +3263,12 @@ const KIND_NUM = 0, KIND_TECH = 1, KIND_FLAGS = 2, KIND_CHASSIS = 3, KIND_WEAPON
 const REF_SECTION = { [KIND_TECH]: 6, [KIND_CHASSIS]: 7, [KIND_WEAPON]: 9, [KIND_DEFENSE]: 10 };
 let rulesText = null, rulesFile = "", rulesInfo = null, rulesTab = 6;
 const cp1252 = new TextDecoder("windows-1252");
-// Standard rules = the built-in numbers (names still from your file in SMAC
-// mode); current rules = your alphax.txt.
+// Standard rules = the built-in numbers (names still from your file in zip
+// mode); current rules = your rules file.
 async function loadRules(m, fromFile) {
   rulesText = null; rulesFile = "";
   if (m === "ac" && zipIndex && fromFile) {
-    const e = zipIndex.find((x) => x.key === "alphax.txt") || zipIndex.find((x) => x.key === "alpha.txt");
+    const e = zipIndex.find((x) => x.key === ZIP_NAMES.rulesX) || zipIndex.find((x) => x.key === ZIP_NAMES.rules);
     if (e) {
       try {
         const d = await readEntry(await sourceFor(e), e);
@@ -3316,7 +3301,7 @@ function collectRules() {
 function rowName(s, r) {
   const key = SECTIONS[s - 1][0];
   if (rulesText) { const off = ada.ac_rules_name_off(s, r), len = ada.ac_rules_name_len(s, r); if (len > 0 && off + len <= rulesText.length) return cp1252.decode(rulesText.subarray(off, off + len)); }
-  if (mode === "ac" && smacNames && smacNames.rows[s] && smacNames.rows[s][r]) return smacNames.rows[s][r];
+  if (mode === "ac" && zipNames && zipNames.rows[s] && zipNames.rows[s][r]) return zipNames.rows[s][r];
   if (key === "rules") return t("rule_n", { a: r + 1 });
   if (key === "world_builder") return t("const_n", { a: r + 1 });
   return (ORIGINAL[key] && ORIGINAL[key][r]) || "#" + r;
@@ -3372,7 +3357,7 @@ document.getElementById("rulesClose").onclick = () => { document.getElementById(
 
 // ---------- the map (item 3): generated in Ada, drawn here ----------
 // Ada owns the map; the host copies the tiles out once per map and draws
-// them as diamonds. SMAC mode uses the terrain art of your texture.pcx
+// them as diamonds. zip mode uses the terrain art of your texture.pcx
 // (decoded here, never stored elsewhere); clean mode draws its own tiles.
 const MAP_CLASSES = ["trench", "ocean", "shelf", "low", "m1000", "m2000", "m3000", "arid", "moist", "rainy", "flat", "rolling", "rocky",
   "river", "fungus_land", "fungus_sea", "monolith", "bonus_nutrient", "bonus_mineral", "bonus_energy", "pod", "forest", "landmark"];
@@ -3381,7 +3366,7 @@ const F_RIVER = 1, F_FUNGUS = 2, F_MONOLITH = 4, F_BN = 8, F_BM = 16, F_BE = 32,
 const PLACE_KINDS = ["crater", "volcano", "jungle", "uranium", "sargasso", "ruins", "dunes", "fresh", "mesa", "canyon", "geothermal", "ridge",
   "borehole", "nexus", "unity", "fossil", "sea", "land"];
 // Our own original names for generated maps (checked: none equals a name
-// in the SMAC files).
+// in your zip files).
 const PLACE_LANDMARKS = ["Hollow Ring Basin", "Ash Crown", "Steamwood Tangle", "Glowstone Plain", "Drift Weed Gyre", "Silent Spires", "Shifting Sands",
   "Sweetwater Basin", "Table Rock", "Deep Cut Gorge", "Steam Vent Shoals", "Spine of Embers", "Heat Wells", "Old Gate Circle", "Starfall Wreck", "Bone Shelf Ridge"];
 const PLACE_SEAS = ["Outer Deep", "Quiet Expanse", "Bright Water", "Long Sound"];
@@ -3393,7 +3378,7 @@ let mapSettings = { ocean: 1, erosion: 1, life: 1, clouds: 1 };
 const mapCanvas = document.getElementById("mapCanvas"), mapCtx = mapCanvas.getContext("2d");
 
 // PCX (8-bit, RLE, 256-colour palette at the end) -> canvas. Index 255 is
-// the transparent colour of the SMAC art.
+// the transparent colour of the zip art.
 function decodePcx(d) {
   if (d.length < 128 + 769 || d[0] !== 10 || d[3] !== 8 || d[65] !== 1) throw new Error("not an 8-bit PCX");
   const w16 = (o) => d[o] | (d[o + 1] << 8);
@@ -3437,7 +3422,7 @@ async function loadAtlas() {
 // index-255 pixels are transparent).
 const CELL = 56, PITCH = 57;
 const cellAt = (x0, y0, c, r) => [x0 + c * PITCH, y0 + r * PITCH];
-function smacLayers(t) {   // t = { base, rock, fungus, v } with v in 0..15
+function zipLayers(t) {   // t = { base, rock, fungus, v } with v in 0..15
   const L = [];
   if (t.base === "shelf") L.push([280, 79]);
   else if (t.base === "ocean" || t.base === "trench") L.push([280, 136]);
@@ -3449,7 +3434,7 @@ function smacLayers(t) {   // t = { base, rock, fungus, v } with v in 0..15
   if (t.fungus) L.push(cellAt(t.base === "shelf" || t.base === "ocean" || t.base === "trench" ? 508 : 280, 516, t.v % 3, 3));
   return L;
 }
-// Our own tiles for clean mode (and as the SMAC fallback).
+// Our own tiles for clean mode (and as the zip fallback).
 const DRAWN = { arid: "#a88f55", moist: "#6f8f45", moist_r: "#66863f", rainy: "#3f7a3a", rainy_r: "#3a7035", rocky: "#7d7468",
   shelf: "#3b78a0", ocean: "#245a86", trench: "#173c60", fungus_land: "#a4507e", fungus_sea: "#6e3f88" };
 function drawnCell(g, kind, v) {
@@ -3470,14 +3455,14 @@ const diamondCache = new Map();
 function diamond(i) {
   const d = mapData, kind = d.kind[i], v = d.vari[i];
   const lt = { base: d.level[i] < 0 ? ["trench", "ocean", "shelf"][d.level[i] + 3] : ["arid", "moist", "rainy"][d.rain[i]], rock: d.level[i] < 0 ? 0 : d.rock[i], fungus: (d.feat[i] & F_FUNGUS) !== 0, v, dunes: d.level[i] >= 0 && (d.lm[i] & 64) !== 0 };
-  const key = artMode === "smac" && atlas ? "s:" + lt.base + ":" + lt.rock + ":" + lt.fungus + ":" + lt.dunes + ":" + v : "d:" + kind + ":" + (v % 4);
+  const key = artMode === "zip" && atlas ? "s:" + lt.base + ":" + lt.rock + ":" + lt.fungus + ":" + lt.dunes + ":" + v : "d:" + kind + ":" + (v % 4);
   let cv = diamondCache.get(key);
   if (cv) return cv;
   cv = document.createElement("canvas"); cv.width = 2 * CELL; cv.height = CELL;
   const g = cv.getContext("2d");
   g.beginPath(); g.moveTo(CELL, 0); g.lineTo(2 * CELL, CELL / 2); g.lineTo(CELL, CELL); g.lineTo(0, CELL / 2); g.closePath(); g.clip();
   g.setTransform(1, 0.5, -1, 0.5, CELL, 0);   // square (0..56)^2 onto the diamond
-  if (artMode === "smac" && atlas) { for (const [sx, sy] of smacLayers(lt)) g.drawImage(atlas, sx, sy, CELL, CELL, 0, 0, CELL, CELL); }
+  if (artMode === "zip" && atlas) { for (const [sx, sy] of zipLayers(lt)) g.drawImage(atlas, sx, sy, CELL, CELL, 0, 0, CELL, CELL); }
   else drawnCell(g, kind, v % 4);
   if (lt.base === "trench") { g.fillStyle = "rgba(0,0,30,0.35)"; g.fillRect(0, 0, CELL, CELL); }
   diamondCache.set(key, cv);
@@ -3521,7 +3506,7 @@ const CORNERS = [[[-1, -1], [1, -1], [0, -2]], [[1, -1], [1, 1], [2, 0]], [[-1, 
 let mapPlaces = [], mapFileBytes = null, mapFileKey = "", showLabels = true;
 function placeName(kind, off, len) {
   if (len > 0 && mapFileBytes && off + len <= mapFileBytes.length) return cp1252.decode(mapFileBytes.subarray(off, off + len));
-  // Generated maps carry landmarks only; SMAC mode names them from your planet maps.
+  // Generated maps carry landmarks only; zip mode names them from your planet maps.
   if (kind < 16 && mode === "ac" && mapNames && mapNames[kind]) return mapNames[kind];
   const list = kind === 16 ? PLACE_SEAS : kind === 17 ? PLACE_LANDS : [PLACE_LANDMARKS[kind]];
   return list[off % list.length] || "?";
@@ -3538,9 +3523,9 @@ function newMap(s, size) {
   const r = ada.ac_map_new(s | 0, size, mapSettings.ocean, mapSettings.erosion, mapSettings.life, mapSettings.clouds);
   if (r !== 0) { hlog("map", "refused: result " + r + " size " + size); return false; }
   mapFileBytes = null; mapFileKey = "";
-  // No Unity Scattering (live game rule): a generated map keeps no pods.
+  // Pods Only At Landing Sites (live game rule): a generated map keeps no pods.
   const podsDropped = (gameRules >> 12) & 1 ? ada.ac_map_drop_pods() : 0;
-  if (podsDropped) hlog("map", "no unity scattering: " + podsDropped + " pods removed");
+  if (podsDropped) hlog("map", "pods only at landing sites: " + podsDropped + " pods removed");
   readMap();
   const counts = {};
   for (let k = 0; k < ada.ac_map_classes(); k++) counts[MAP_CLASSES[k] || "c" + k] = ada.ac_map_count(k);
@@ -3726,7 +3711,7 @@ function ensureBaseArt() {
 async function loadBaseArt(kindId) {
   if (spriteArt.bases[kindId] !== undefined) return spriteArt.bases[kindId];
   spriteArt.bases[kindId] = null;
-  const key = smacNames && smacNames.keys && smacNames.keys[kindId], e = key && findZipPcx(key + ".pcx");
+  const key = zipNames && zipNames.keys && zipNames.keys[kindId], e = key && findZipPcx(key + ".pcx");
   if (!e) return null;
   try {
     const cv = decodePcx(await readEntry(await sourceFor(e), e));
@@ -3879,7 +3864,7 @@ function showTile() {
   if (lv >= 0) parts.push(t(["arid", "moist", "rainy"][d.rain[i]]), t(["flat", "rolling", "rocky"][d.rock[i]]));
   if (d.feat[i] & F_RIVER) parts.push(t("river"));
   if (d.feat[i] & F_FUNGUS) parts.push(t("fungus"));
-  if (d.feat[i] & F_MONOLITH) parts.push(rowName(2, 19));
+  if (d.feat[i] & F_MONOLITH) parts.push(rulesText || (mode === "ac" && zipNames) ? rowName(2, 19) : t("monolith"));
   if (d.feat[i] & F_BN) parts.push(t("bonus_n")); if (d.feat[i] & F_BM) parts.push(t("bonus_m")); if (d.feat[i] & F_BE) parts.push(t("bonus_e"));
   if (d.feat[i] & F_POD) parts.push(t("pod"));
   if (d.feat[i] & F_FOREST) parts.push(t("forest"));
@@ -3897,8 +3882,8 @@ function fillMapControls(reset) {
   // Without a #WORLDSIZE section the engine uses the standard five sizes.
   const sizes = rulesInfo && rulesInfo.tables.world_size.length ? rulesInfo.tables.world_size : [[24, 48], [32, 64], [40, 80], [44, 90], [64, 128]];
   sizes.forEach((row, z) => { const o = document.createElement("option"); o.value = String(z); o.textContent = rowName(5, z).split("|")[0].trim() + " (" + row[0] * row[1] + ")"; sel.appendChild(o); });
-  // Planet maps from your own SMAC files (SMAC mode only): the Alien
-  // Crossfire copy (x...) first.
+  // Planet maps from your own zip files (zip mode only): the
+  // expansion copy (x...) first.
   mapFiles = [];
   if (mode === "ac" && zipIndex) {
     for (const [base, word] of [["planet.mp", "map_file_std"], ["planetx.mp", "map_file_huge"]]) {
@@ -3915,7 +3900,7 @@ function fillMapControls(reset) {
     for (let j = 0; j < 3; j++) { const o = document.createElement("option"); o.value = String(j); o.textContent = t(k + "_" + j); s.appendChild(o); }
     s.value = v;
   }
-  const ab = document.getElementById("artBtn"); ab.hidden = !atlas; ab.textContent = t(artMode === "smac" ? "art_smac" : "art_drawn");
+  const ab = document.getElementById("artBtn"); ab.hidden = !atlas; ab.textContent = t(artMode === "zip" ? "art_zip" : "art_drawn");
 }
 function mapLang() { fillMapControls(); mapFacts(); readPlacesNames(); showTile(); drawMap(); }
 function readPlacesNames() { if (mapData && ada.ac_map_tiles() === mapData.n) readPlaces(); }
@@ -3954,7 +3939,7 @@ async function loadMapFile(key) {
 }
 async function enterMap(st, playSeed) {
   await loadAtlas();
-  artMode = atlas ? "smac" : "drawn"; diamondCache.clear();
+  artMode = atlas ? "zip" : "drawn"; diamondCache.clear();
   document.getElementById("mapCard").hidden = false;
   mapReady = true;
   mapSettings = { ocean: st.ocean, erosion: st.erosion, life: st.life, clouds: st.clouds };
@@ -3982,7 +3967,7 @@ document.getElementById("newMapBtn").onclick = () => {
   if (v.startsWith("f:")) loadMapFile(v.slice(2)); else newMap(s, +v);
 };
 document.getElementById("randSeedBtn").onclick = () => { document.getElementById("mapSeed").value = String((Math.random() * 2147483647) | 0); document.getElementById("newMapBtn").click(); };
-document.getElementById("artBtn").onclick = () => { artMode = artMode === "smac" ? "drawn" : "smac"; if (mapInfo) mapInfo.art = artMode; hlog("ui", "art " + artMode); fillMapControls(); drawMap(); };
+document.getElementById("artBtn").onclick = () => { artMode = artMode === "zip" ? "drawn" : "zip"; if (mapInfo) mapInfo.art = artMode; hlog("ui", "art " + artMode); fillMapControls(); drawMap(); };
 function zoomAt(dir, px, py) {
   if (!mapData) return;
   const [vw, vh] = viewSize(); px = px === undefined ? vw / 2 : px; py = py === undefined ? vh / 2 : py;
@@ -4055,7 +4040,12 @@ function listBases() {
 }
 function unitById(id) { return listUnits().find((u) => u.id === id && u.alive) || null; }
 function unitsAt(x, y) { return listUnits().filter((u) => u.alive && u.x === x && u.y === y); }
-function kindName(k) { return k === 0 ? t("unit_pod") : t("unit_scout"); }
+// Unit names: in zip mode the names of the zip's own unit rows (the first
+// unit is the settler, the third the scout); built-in words otherwise.
+function kindName(k) {
+  if (curMode() === "ac" && zipNames && zipNames.rows[11]) { const n = zipNames.rows[11][k === 0 ? 0 : 2]; if (n) return n; }
+  return k === 0 ? t("unit_pod") : t("unit_scout");
+}
 function factionKind(slot) { return ada && ada.ac_landed() ? ada.ac_faction_kind(slot) : 0; }
 
 async function beginPlay(st) {
@@ -4113,7 +4103,7 @@ async function loadConsoleArt() {
 }
 // Frame rectangles on a 1024x257 console2 bar, from the original layout.
 const CON_FRAMES = {
-  menuGameBtn: [10, 8, 118, 28], commlinkBtn: [886, 8, 128, 28],
+  menuGameBtn: [10, 8, 118, 28], commsBtn: [886, 8, 128, 28],
   conUnit: [8, 62, 128, 188], conTile: [140, 62, 118, 118],
   conStats: [262, 70, 460, 100], conMI: [728, 74, 26, 96],
   conStack: [140, 188, 616, 62], conTurnWrap: [780, 62, 236, 188]
@@ -4405,7 +4395,7 @@ document.getElementById("menuGameBtn").onclick = () => {
 };
 document.getElementById("menuPopBack").onclick = () => { document.getElementById("menuPop").hidden = true; document.getElementById("backBtn").click(); };
 document.getElementById("menuPopRules").onclick = () => { document.getElementById("menuPop").hidden = true; document.getElementById("rulesBtn").click(); };
-document.getElementById("commlinkBtn").onclick = () => { hlog("ui", "commlink"); document.getElementById("tileBox").textContent = t("comm_none"); };
+document.getElementById("commsBtn").onclick = () => { hlog("ui", "comms"); document.getElementById("tileBox").textContent = t("comm_none"); };
 
 function edgeTick() {
   if (!edgeDir || !mapData || document.getElementById("mapCard").hidden) return;
@@ -4511,7 +4501,7 @@ function factionReport(st) {
   const lineup = [0, 1, 2, 3, 4, 5, 6].map((k) => st["slot_" + k]);
   return { player: st.faction, player_name: playerName(), player_leader: playerLeader(), gender: st.gender, own_name: st.own_name, lineup, random: ada.ac_flow_flag(0) === 1, info: ada.ac_flow_flag(1) === 1, renamed: st.renamed,
     names: lineup.map((i) => ({ id: i, faction: displayFaction(i), leader: displayLeader(i), custom: !!customNames(i) })),
-    files: smacNames && smacNames.facFiles ? smacNames.facFiles.map((f, i) => (f ? { id: i, file: f.file, warnings: f.warnings, rules: f.rules.length, hash: f.hash } : { id: i, file: null })) : [],
+    files: zipNames && zipNames.facFiles ? zipNames.facFiles.map((f, i) => (f ? { id: i, file: f.file, warnings: f.warnings, rules: f.rules.length, hash: f.hash } : { id: i, file: null })) : [],
     portraits: Object.keys(portraits).filter((k) => portraits[k]).length };
 }   // for the browser test
 

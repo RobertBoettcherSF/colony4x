@@ -40,14 +40,14 @@ else
 fi
 node tests/inflate_test.mjs
 
-# Rule tables (item 2). A made-up file in the alphax.txt format: row
+# Rule tables (item 2). A made-up file in the rules file format: row
 # counts, values and the three warnings it is built to trigger.
-FX=tests/fixtures/sample-alphax.txt
+FX=tests/fixtures/sample-rules.txt
 ./obj/native/ac_check rules $FX > obj/native-sample.txt
 grep -v '^L' obj/native-sample.txt | sed 's/ hash=[0-9a-f]*//' > obj/native-sample.expect
-if ! cmp -s obj/native-sample.expect tests/fixtures/sample-alphax.expect; then
-  echo "sample-alphax.txt parse differs from the expected rows and warnings:" >&2
-  diff tests/fixtures/sample-alphax.expect obj/native-sample.expect | head -8 >&2
+if ! cmp -s obj/native-sample.expect tests/fixtures/sample-rules.expect; then
+  echo "sample-rules.txt parse differs from the expected rows and warnings:" >&2
+  diff tests/fixtures/sample-rules.expect obj/native-sample.expect | head -8 >&2
   exit 1
 fi
 echo "rules ok: sample file $(grep -c '^R ' obj/native-sample.txt) rows, $(grep -c '^W ' obj/native-sample.txt) expected warnings (bad number line 43, unknown tech line 48, count line 51)"
@@ -56,16 +56,13 @@ echo "rules ok: sample file $(grep -c '^R ' obj/native-sample.txt) rows, $(grep 
 grep -q '^T source=1 warnings=0 ' obj/native-builtin.txt || { echo "built-in rules did not load cleanly" >&2; exit 1; }
 echo "built-in rules: $(grep -c '^R ' obj/native-builtin.txt) rows, $(tail -1 obj/native-builtin.txt | sed 's/.*hash=/hash /')"
 
-# Box only: Robert's own alphax.txt, never committed. Its numbers must
-# equal the built-in copy exactly.
-if [ -n "${SMAC_ALPHAX:-}" ] && [ -f "$SMAC_ALPHAX" ]; then
-  ./obj/native/ac_check rules "$SMAC_ALPHAX" > obj/native-smac.txt
-  grep '^R ' obj/native-smac.txt > obj/smac-cells.txt
-  grep '^R ' obj/native-builtin.txt > obj/builtin-cells.txt
-  cmp -s obj/smac-cells.txt obj/builtin-cells.txt || { echo "real alphax.txt differs from the built-in numbers" >&2; diff obj/builtin-cells.txt obj/smac-cells.txt | head -5 >&2; exit 1; }
-  [ "$(tail -1 obj/native-smac.txt | sed 's/.*hash=//')" = "$(tail -1 obj/native-builtin.txt | sed 's/.*hash=//')" ] || { echo "table hashes differ" >&2; exit 1; }
-  echo "real alphax.txt = built-in: $(grep -c '^R ' obj/smac-cells.txt) rows, $(grep -c '^W ' obj/native-smac.txt) warnings, same hash"
-  ./obj/native/ac_check fuzz "$SMAC_ALPHAX"
+# Box only: a player's own rules file (never committed), set C4X_RULES_FILE.
+# It must read without warnings and survive the fuzzer.
+if [ -n "${C4X_RULES_FILE:-}" ] && [ -f "$C4X_RULES_FILE" ]; then
+  ./obj/native/ac_check rules "$C4X_RULES_FILE" > obj/native-userrules.txt
+  grep -q ' warnings=0 ' obj/native-userrules.txt || echo "note: the rules file has parse warnings" >&2
+  echo "user rules file: $(grep -c '^R ' obj/native-userrules.txt) rows, $(grep -c '^W ' obj/native-userrules.txt) warnings"
+  ./obj/native/ac_check fuzz "$C4X_RULES_FILE"
 fi
 # Maps (item 3): every seed and size twice (same hash), the counts per
 # terrain class, and a pinned copy so a generator change is never silent.
@@ -92,18 +89,18 @@ if ! cmp -s obj/native-mapfile.txt tests/fixtures/sample-map.expect; then
 fi
 echo "map file ok: sample-map.mp $(grep -c '^P ' obj/native-mapfile.txt) places, $(grep -c '^W ' obj/native-mapfile.txt) expected warnings"
 ./obj/native/ac_check mapfuzz tests/fixtures/sample-map.mp
-# Box only: Robert's own .MP files (never committed) must read cleanly.
-if [ -n "${SMAC_MAPS:-}" ] && [ -d "$SMAC_MAPS" ]; then
-  for F in "$SMAC_MAPS"/*.[mM][pP]; do
+# Box only: a player's own .MP files (never committed), set C4X_MAP_DIR.
+if [ -n "${C4X_MAP_DIR:-}" ] && [ -d "$C4X_MAP_DIR" ]; then
+  for F in "$C4X_MAP_DIR"/*.[mM][pP]; do
     B=$(basename "$F" | tr 'A-Z' 'a-z')
-    ./obj/native/ac_check mapfile "$F" > "obj/native-smac-$B.txt"
-    grep -q '^F result=0 .* warnings=0 ' "obj/native-smac-$B.txt" || { echo "$B: not read cleanly" >&2; head -1 "obj/native-smac-$B.txt" >&2; exit 1; }
-    echo "real $B: $(head -1 "obj/native-smac-$B.txt" | sed 's/.* w=\([0-9]*\) rows=\([0-9]*\).*hash=\([0-9a-f]*\).*places=\([0-9]*\).*/\1x\2, hash \3, \4 places, 0 warnings/')"
+    ./obj/native/ac_check mapfile "$F" > "obj/native-usermap-$B.txt"
+    grep -q '^F result=0 .* warnings=0 ' "obj/native-usermap-$B.txt" || { echo "$B: not read cleanly" >&2; head -1 "obj/native-usermap-$B.txt" >&2; exit 1; }
+    echo "real $B: $(head -1 "obj/native-usermap-$B.txt" | sed 's/.* w=\([0-9]*\) rows=\([0-9]*\).*hash=\([0-9a-f]*\).*places=\([0-9]*\).*/\1x\2, hash \3, \4 places, 0 warnings/')"
     ./obj/native/ac_check mapfuzz "$F"
   done
 fi
 # Start flow (item 4): scripted walks through the menus (Auto's
-# defaults, Back, greyed items, Quick Start) and the mission years.
+# defaults, Back, greyed items, Quick Start) and the colony years.
 ./obj/native/ac_check flow > obj/native-flow.txt
 if ! cmp -s obj/native-flow.txt tests/fixtures/flow.expect; then
   echo "start flow differs from tests/fixtures/flow.expect:" >&2
@@ -127,34 +124,16 @@ if ! cmp -s obj/native-factions.txt tests/fixtures/factions.expect; then
   exit 1
 fi
 echo "factions ok: sample file $(grep -c '^R ' obj/native-faction.txt) rules, $(grep -c '^W ' obj/native-faction.txt) expected warnings; built-in $(grep -c '^B ' obj/native-factions.txt) factions, $(grep -c '^R ' obj/native-factions.txt) rules"
-# Box only: Robert's own faction files (never committed) must read with no
-# warnings, and their special rules must equal the built-in numbers.
-if [ -n "${SMAC_FACTIONS:-}" ] && [ -d "$SMAC_FACTIONS" ] && [ -n "${SMAC_ALPHAX:-}" ]; then
-  python3 - "$SMAC_FACTIONS" "$SMAC_ALPHAX" <<'PY'
-import os, subprocess, sys
-folder, alphax = sys.argv[1], sys.argv[2]
-lines = open(alphax, "rb").read().decode("cp1252").splitlines()
-def section(name):
-    out, on = [], False
-    for l in lines:
-        t = l.strip()
-        if t.upper() == "#" + name: on = True; continue
-        if on and t.startswith("#"): break
-        if on and t and not t.startswith(";"): out.append(t)
-    return out
-keys = [l.split(",")[0].strip() for l in section("FACTIONS") + section("NEWFACTIONS")]
-built = open("obj/native-factions.txt").read().split("B ")[1:]
-for i, k in enumerate(keys):
-    name = next(f for f in os.listdir(folder) if f.lower() == k.lower() + ".txt")
-    d = subprocess.run(["./obj/native/ac_check", "faction", os.path.join(folder, name)], check=True, capture_output=True, text=True).stdout
-    if " warnings=0 " not in d.split("\n")[0]: sys.exit(name + ": " + d.split("\n")[0])
-    real = [l.split()[2:6] for l in d.split("\n") if l.startswith("R ")]
-    want = [l.split()[2:6] for l in built[i].split("\n") if l.startswith("R ")]
-    if real != want: sys.exit(name + ": special rules differ from the built-in numbers")
-print("real faction files: %d read with 0 warnings, rules = built-in" % len(keys))
-PY
-  for F in "$SMAC_FACTIONS"/*.[tT][xX][tT]; do ./obj/native/ac_check factionfuzz "$F" > /dev/null; done
+# Box only: a player's own faction files (never committed), set
+# C4X_FACTION_DIR. They must read with no warnings and survive the fuzzer.
+if [ -n "${C4X_FACTION_DIR:-}" ] && [ -d "$C4X_FACTION_DIR" ]; then
+  for F in "$C4X_FACTION_DIR"/*.[tT][xX][tT]; do
+    ./obj/native/ac_check faction "$F" | head -1 | grep -q ' warnings=0 ' || echo "note: $(basename "$F") has parse warnings" >&2
+    ./obj/native/ac_check factionfuzz "$F" > /dev/null
+  done
 fi
+# Clean-room check: no name, text or link of another game in the public tree.
+node tools/check_clean.mjs --sources
 # The intro splash (item 9): the integer Lorenz attractor at fixed step
 # counts, its largest swing (must stay inside the guard), cue timing.
 ./obj/native/ac_check intro > obj/native-intro.txt

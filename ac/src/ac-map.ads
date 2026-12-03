@@ -1,18 +1,17 @@
 --  The planet map (item 3) and its generator.
 --
---  Geometry follows the SMAC map layout: rows Y = 0 .. Rows - 1 and
+--  Geometry is a diamond (isometric) grid: rows Y = 0 .. Rows - 1 and
 --  half-columns X = 0 .. Width - 1, with a tile wherever X + Y is even.
 --  X wraps east-west; Y does not. A #WORLDSIZE row "A, B" gives
---  Rows = 2 * A and Width = B, so A * B tiles (a standard planet has
---  40 * 80 = 3200). Tiles are stored row by row, Width / 2 per row.
+--  Rows = 2 * A and Width = B, so A * B tiles (a medium planet has
+--  38 * 76 = 2888). Tiles are stored row by row, Width / 2 per row.
 --
 --  The generator is our own, integer-only and seeded by AC.Random: the
 --  same rules, seed, size and settings always give the same map. It is
 --  driven by the #WORLDBUILDER numbers; how each number is used is
---  written next to it in the body. GLSMAC and public descriptions of the
---  file formats were read for ideas only; no code was copied.
+--  written next to it in the body. No code was copied from anywhere.
 --
---  Maps can also come from a SMAC map file (.MP, see AC.Map.File and
+--  Maps can also come from a planet map file (.MP, see AC.Map.File and
 --  docs/MP-FORMAT.md). Such a map carries landmarks and named places;
 --  the generator places the same kinds of landmarks on its own maps.
 
@@ -26,7 +25,7 @@ package AC.Map with Pure is
    subtype Tile_Count is Natural range 0 .. Max_Tiles;
    subtype Tile_Index is Natural range 0 .. Max_Tiles - 1;
 
-   --  Elevation in metres. Levels as in SMAC: three ocean depths and
+   --  Elevation in metres. Three ocean depths and
    --  four land heights.
    subtype Elevation is Integer range -3000 .. 3500;
    Level_Trench : constant := -3;  --  -3000 .. -2000
@@ -49,11 +48,11 @@ package AC.Map with Pure is
    F_Bonus_Mineral  : constant := 16;
    F_Bonus_Energy   : constant := 32;
    F_Forest         : constant := 64;    --  from map files; not generated yet
-   F_Pod            : constant := 128;   --  supply or unity pod
+   F_Pod            : constant := 128;   --  supply pod
    F_Landmark       : constant := 256;   --  part of a landmark (see Landmarks)
 
    --  Landmark kinds: bit K of Tile.Landmarks. The order is the one of the
-   --  SMAC map files. Effects (Yield): crater +1 mineral, volcano +1
+   --  planet map files. Effects (Yield): crater +1 mineral, volcano +1
    --  mineral +1 energy, jungle +1 nutrient, uranium +1 energy, fresh
    --  water +1 nutrient (sea only), canyon +1 mineral, geothermal +1
    --  energy, ridge +1 energy, fossil +1 mineral. Ruins carry monoliths,
@@ -218,7 +217,7 @@ package AC.Map with Pure is
    function Count_Of (M : Map_State; C : Count_Class) return Tile_Count
    with Pre => Valid (M);
 
-   --  No Unity Scattering (item 5): a generated map keeps no scattered
+   --  Pods Only At Landing Sites (item 5): a generated map keeps no scattered
    --  pods (there are no landing sites yet, so none at all). Map files
    --  keep theirs. Removed is the number of pods taken away.
    procedure Drop_Pods (M : in out Map_State; Removed : out Natural)

@@ -1,5 +1,5 @@
 --  Reader for faction files (item 6): the text file each faction has in
---  the SMAC folder (one per #FACTIONS / #NEWFACTIONS key). Like AC.Rules
+--  the player's data folder (one per #FACTIONS / #NEWFACTIONS key). Like AC.Rules
 --  it keeps text as offsets and lengths into the bytes the host passed
 --  in; only numbers come out as numbers. The host shows the words.
 --

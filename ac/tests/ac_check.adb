@@ -483,7 +483,7 @@ procedure AC_Check is
       end loop;
       Map_Line (42, 9, 1, 1, 1, 1);    --  no such size
       Map_Line (42, 2, 3, 1, 1, 1);    --  bad setting
-      --  No Unity Scattering (item 5): the same maps without pods.
+      --  Pods Only At Landing Sites (item 5): the same maps without pods.
       for S of Map_Seeds loop
          declare
             Res : Integer;
@@ -532,7 +532,7 @@ procedure AC_Check is
       0, 1, 0, 0, -1, -1, 0, 12, 2, 4, -2, -9,
       --  Item 7: Enter Your Name after OK: Change Gender, Cancel back to
       --  the factions, OK again, two gender switches, Back, OK, OK to
-      --  Planetfall, Back to the name, Change Gender, OK, Begin; then a
+      --  Landing, Back to the name, Change Gender, OK, Begin; then a
       --  Quick Start keeps the gender.
       0, 1, 0, 0, -1, -1, 0, 9, 0, 2, 1, 0, 2, 2, -2, 0, 0, -2, 2, 0, 0, -9,
       0, 1, 1, 0, -9];

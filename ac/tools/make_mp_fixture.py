@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Writes tests/fixtures/sample-map.mp: a MADE-UP 32 x 16 map in the SMAC
-map-file layout (docs/MP-FORMAT.md), for the reader tests. Invented
-terrain and invented place names; no SMAC data. It also carries a few
+"""Writes tests/fixtures/sample-map.mp: a MADE-UP 32 x 16 map in the planet map
+file layout (docs/MP-FORMAT.md), for the reader tests. Invented
+terrain and invented place names; no data from any game. It also carries a few
 deliberately bad values, one per reader warning."""
 import struct, sys
 

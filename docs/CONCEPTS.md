@@ -9,7 +9,7 @@ art from any existing game are used.
 |---|---|
 | Terrain: elevation, rainfall, rockiness | moisture 0-2, rockiness 0-2, elevation → nutrients / minerals / energy |
 | Nutrients, minerals, energy, labs | city yields; energy slider splits credits vs labs |
-| Research | 16 techs, prerequisites, cost scales with techs known and city count; optional blind research |
+| Research | 16 techs, prerequisites, cost scales with techs known and city count; optional auto research |
 | Native life & fungus | spreading fungus, Spore Beasts, Mycelial Accord tech, Verdant Covenant affinity |
 | Territory / borders | radius 3 (4 at pop 5+), no founding inside rival land, dominion victory |
 | Inefficiency | -5% energy per city above 5 (max -50%), +1 credit upkeep per city above 8, research cost +4%/city above 4 |

@@ -1,4 +1,4 @@
---  Colony4X, Alien Crossfire edition: root package.
+--  Colony4X: root package.
 --  Plain Ada, web-safe subset (D-001): no tasking, no heap, no access
 --  types, no exception handlers, fixed-size data, integers only.
 

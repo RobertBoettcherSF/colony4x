@@ -1,4 +1,5 @@
 Colony4X v0.9
+Licence: MIT, see LICENSE. Copyright (c) 2026 Carbon & Code (Robert Boettcher).
 PLAY: double-click index.html (works offline in GNOME Web, Firefox, Chrome). Press ? in game for help.
 
 FEEDBACK: F9 or the purple "Save feedback (F9)" button, at any time, downloads col-feedback.json to Downloads.
@@ -164,7 +165,7 @@ NEW IN v0.3
  - Main menu (Start game, Quick start = last settings, Load game, Watch autoplay, Credits) and one setup page:
    rules (Standard / Customize), 6 difficulty levels with explanations, map, faction.
  - Toggleable rules: conquest, ascension, economic, dominion victories; full map survey, accelerated start,
-   slower research, blind research, aggressive rivals, random events. Score victory at turn 300 always on.
+   slower research, auto research, aggressive rivals, random events. Score victory at turn 300 always on.
  - Multi-stage ascension: Ascendant Convergence -> Resonance Beacon -> Ascension Array (needs 5 cities, 35 pop,
    announced to everyone) -> 12-turn charge that fails if the city is captured. Rivals strike the builder.
  - AI strategy: depth-3 minimax (alpha-beta) over an abstract economy model each turn (expand/econ/military/
