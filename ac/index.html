@@ -253,7 +253,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.23.2 b20261203-2112 90a0aca</span>
+  <span id="stamp">v0.23.3 b20261204-0012 30b38ac</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -441,7 +441,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "90a0aca11c395d44e54f7da2d9b931fc83ce1737";
+const COMMIT = "30b38ac28e586854beeedd37216a49df5b4c8bc4";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -4281,6 +4281,142 @@ function cellPreview(image, maxW) {
   c.getContext("2d").drawImage(image, 0, 0, c.width, c.height);
   try { return c.toDataURL("image/png"); } catch (e) { return null; }
 }
+// ---- v0.23.3: voxel unit models (.cvr), our own reader ----------------------
+// Written from the public notes on the format: nested chunks (u32 tag, u32
+// size including the 8-byte header), little-endian. A palette chunk holds the
+// first and last colour used, 256 RGB entries and 24 shade rows of 256 indexes;
+// a voxel object holds a 42-byte header (flags, sizes, units per voxel, scale,
+// position and rotation centre as z,x,y int16, voxel count), then either one
+// run of voxels, runs each after its own jump header (flags & 2: start point,
+// two size vectors, start offset, count, jump flags, optional next offset), or
+// several headers (flags & 1). A voxel is 3 bytes: the top 5 bits of the first
+// give the step to the next voxel (26 neighbours, 0x1A ends a run), the low 3
+// bits with the second byte a packed normal, the third the colour column.
+const CVR = { FILE: 0x00525643, VERSION: 0x01000000, DB: 0x02000000, PAL: 0x03000000, PAL_NAME: 0x01010000, PAL_DATA: 0x01020000, MATERIAL: 0x01030000,
+  SCENE: 0x04000000, SCENE_NAME: 0x04010000, OBJ_COUNT: 0x04020000, FRAMES: 0x04030000, OBJ: 0x04040000, OBJ_NAME: 0x04040100, GEOM: 0x04040200, VOXELS: 0x04040201, ANIM: 0x04040300 };
+const CVR_CONTAINERS = new Set([CVR.FILE, CVR.PAL, CVR.SCENE, CVR.OBJ, CVR.GEOM, CVR.ANIM]);
+const CVR_KIND = { pod: /(colon|colpod|col_pod|settler)/i, scout: /(infantry|scout)/i };
+const CVR_STEP = (() => { const t = []; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dz || dx || dy) t.push([dz, dx, dy]); return t; })();
+function cvrParse(d) {
+  const dv = new DataView(d.buffer, d.byteOffset, d.byteLength), u32 = (o) => dv.getUint32(o, true);
+  const txt = (o, n) => { let s = ""; for (let i = 0; i < n; i++) { const c = d[o + i]; if (!c) break; s += String.fromCharCode(c); } return s; };
+  if (d.length < 16 || u32(0) !== CVR.FILE) throw new Error("not a CVR file (root tag)");
+  const m = { size_field: u32(4), version: null, db_name: "", palette: null, scene: "", objects_field: null, frames: null, objects: [], unknown: [], problems: [] };
+  if (m.size_field !== d.length) m.problems.push("root size " + m.size_field + " != file " + d.length);
+  let obj = null;
+  const walk = (s, e, depth) => {
+    let o = s;
+    while (o + 8 <= e) {
+      const tag = u32(o), sz = u32(o + 4);
+      if (sz < 8 || o + sz > e) { m.problems.push("bad chunk 0x" + tag.toString(16) + " size " + sz + " at " + o); return; }
+      const ds = o + 8, de = o + sz;
+      if (tag === CVR.OBJ) { obj = { name: "", voxel: null }; m.objects.push(obj); }
+      if (CVR_CONTAINERS.has(tag) && depth < 8) walk(ds, de, depth + 1);
+      else if (tag === CVR.VERSION && sz >= 12) m.version = Math.round(dv.getFloat32(ds, true) * 100) / 100;
+      else if (tag === CVR.DB) m.db_name = txt(ds, sz - 8);
+      else if (tag === CVR.PAL_NAME) m.palette = Object.assign(m.palette || {}, { name: txt(ds, sz - 8) });
+      else if (tag === CVR.PAL_DATA) { if (sz - 8 >= 2 + 768 + 6144) m.palette = Object.assign(m.palette || {}, { first: d[ds], last: d[ds + 1], rgb: ds + 2, shade: ds + 2 + 768 }); else m.problems.push("short palette " + (sz - 8)); }
+      else if (tag === CVR.MATERIAL) m.palette = Object.assign(m.palette || {}, { material: true });
+      else if (tag === CVR.SCENE_NAME) m.scene = txt(ds, sz - 8);
+      else if (tag === CVR.OBJ_COUNT && sz >= 12) m.objects_field = u32(ds);
+      else if (tag === CVR.FRAMES && sz >= 12) m.frames = u32(ds);
+      else if (tag === CVR.OBJ_NAME && obj) obj.name = txt(ds, sz - 8);
+      else if (tag === CVR.VOXELS && obj) {
+        if (sz - 8 >= 42) { const v3 = (q) => [dv.getInt16(q, true), dv.getInt16(q + 2, true), dv.getInt16(q + 4, true)];
+          obj.voxel = { start: ds, end: de, flags: u32(ds), units: Math.round(dv.getFloat32(ds + 8, true) * 1000) / 1000, scale: v3(ds + 20), pos: v3(ds + 26), rot: v3(ds + 32), count: u32(ds + 38) }; }
+        else m.problems.push("short voxel object");
+      } else if (![CVR.ANIM, 0x04040301, 0x04040302, 0x04040303].includes(tag) && m.unknown.length < 8) m.unknown.push("0x" + tag.toString(16));
+      o = de;
+    }
+  };
+  walk(8, Math.min(d.length, m.size_field || d.length), 0);
+  return m;
+}
+function cvrMeta(file, m) {
+  const objs = m.objects.map((o) => ({ name: o.name, voxels: o.voxel ? o.voxel.count : 0, flags: o.voxel ? o.voxel.flags : null, units: o.voxel ? o.voxel.units : null, scale_zxy: o.voxel ? o.voxel.scale : null }));
+  return { file, version: m.version, db_name: m.db_name, palette: m.palette ? { name: m.palette.name || "", data: m.palette.rgb !== undefined, first: m.palette.first, last: m.palette.last, material: !!m.palette.material } : null,
+    scene: m.scene, objects_field: m.objects_field, frames: m.frames, objects: objs, voxels: objs.reduce((a, o) => a + o.voxels, 0), problems: m.problems.slice(0, 4), unknown_tags: m.unknown };
+}
+// Decode one voxel object into points (x, y, z; y up) with colour column and normal.
+function cvrVoxels(d, v) {
+  const dv = new DataView(d.buffer, d.byteOffset, d.byteLength), u32 = (o) => dv.getUint32(o, true), v3 = (q) => [dv.getInt16(q, true), dv.getInt16(q + 2, true), dv.getInt16(q + 4, true)];
+  const pts = []; let bad = 0, stops = 0, groups = 0, expect = 0, h = v.start, guard = 0;
+  const run = (p, n, cur, end) => {
+    let k = 0;
+    for (; k < n && p + 3 <= end; k++) {
+      const b0 = d[p], b1 = d[p + 1], c = d[p + 2]; p += 3;
+      const dir = b0 >> 3;
+      if (dir === 0x1a) { stops++; break; }
+      if (dir > 25) { bad++; break; }
+      pts.push(cur[1], cur[2], cur[0], c, ((b0 & 7) << 8) | b1);   // x, y, z, colour, normal
+      const st = CVR_STEP[dir]; cur[0] += st[0]; cur[1] += st[1]; cur[2] += st[2];
+    }
+    return [p, k];
+  };
+  while (h + 42 <= v.end && guard++ < 4096) {
+    const flags = u32(h), toNext = u32(h + 12), count = u32(h + 38), pos = v3(h + 26);
+    expect += count; let p = h + 42; groups++;
+    const blockEnd = (flags & 1) && toNext > 42 ? Math.min(v.end, h + toNext) : v.end;
+    if (flags & 2) {
+      let left = count, g2 = 0;
+      while (left > 0 && p + 32 <= blockEnd && g2++ < 1 << 20) {
+        const jp = v3(p), off = v3(p + 18), n = u32(p + 24), jf = u32(p + 28); p += 32 + ((jf & 1) ? 4 : 0);
+        if (!n || n > left) { bad++; break; }
+        const r = run(p, n, [jp[0] + off[0], jp[1] + off[1], jp[2] + off[2]], blockEnd); p = r[0]; left -= n;
+        if (r[1] < n && !stops) { bad++; break; }
+      }
+    } else run(p, count, pos.slice(), blockEnd);
+    if (!(flags & 1) || toNext <= 42) break;
+    h += toNext;
+  }
+  return { pts, bad, stops, groups, expect };
+}
+// Render the largest object once: isometric, integer plot (2x1 pixels per voxel,
+// depth buffer), one light picking a shade row, then a smoothed small copy.
+function cvrRender(d, m) {
+  const t0 = performance.now(), stats = { ok: false, why: "", object: null, voxels: 0, expected: 0, light: null };
+  try {
+    if (!m.palette || m.palette.rgb === undefined) throw new Error("no palette data");
+    const objs = m.objects.filter((o) => o.voxel && o.voxel.count > 0).sort((a, b) => b.voxel.count - a.voxel.count);
+    if (!objs.length) throw new Error("no voxel object");
+    const o = objs[0], r = cvrVoxels(d, o.voxel), n = r.pts.length / 5;
+    Object.assign(stats, { object: o.name, objects: m.objects.length, voxels: n, expected: r.expect, stops: r.stops, groups: r.groups, bad: r.bad, flags: o.voxel.flags, scale_zxy: o.voxel.scale });
+    if (r.bad) throw new Error(r.bad + " bad run(s) in the voxel data");
+    if (!n || Math.abs(n - r.expect) > Math.max(2, r.expect / 100)) throw new Error("decoded " + n + " of " + r.expect + " voxels");
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9, z0 = 1e9, z1 = -1e9;
+    for (let i = 0; i < r.pts.length; i += 5) { const x = r.pts[i], y = r.pts[i + 1], z = r.pts[i + 2]; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; if (z < z0) z0 = z; if (z > z1) z1 = z; }
+    stats.box_xyz = [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1];
+    const sc = o.voxel.scale.map(Math.abs);   // z, x, y extents in the header
+    if (stats.box_xyz[0] > sc[1] + 4 || stats.box_xyz[1] > sc[2] + 4 || stats.box_xyz[2] > sc[0] + 4) stats.box_note = "decoded box larger than the header extents";
+    // shade rows: which end is bright (sum of the used colours' luminance)
+    const pal = m.palette, rgbMax = (() => { let mx = 0; for (let i = 0; i < 768; i++) mx = Math.max(mx, d[pal.rgb + i]); return mx; })(), k6 = rgbMax <= 63 ? 4 : 1;
+    const lum = (row) => { let s = 0; for (let c = 0; c < 256; c++) { const q = d[pal.shade + row * 256 + c]; s += 2 * d[pal.rgb + q * 3] + 3 * d[pal.rgb + q * 3 + 1] + d[pal.rgb + q * 3 + 2]; } return s; };
+    const brightHigh = lum(23) >= lum(0);
+    stats.palette = { six_bit: k6 === 4, bright_row: brightHigh ? 23 : 0 };
+    const L = [-0.45, 0.8, 0.4], ln = Math.hypot(...L); for (let i = 0; i < 3; i++) L[i] /= ln;
+    const W = (x1 - x0) + (z1 - z0) + 3, H = Math.ceil(((x1 - x0) + (z1 - z0)) / 2) + (y1 - y0) + 3;
+    if (W * H > 4e6) throw new Error("render too large " + W + "x" + H);
+    const img = new ImageData(W, H), px = img.data, depth = new Int32Array(W * H).fill(-1e9);
+    let lsum = 0;
+    for (let i = 0; i < r.pts.length; i += 5) {
+      const x = r.pts[i] - x0, y = r.pts[i + 1] - y0, z = r.pts[i + 2] - z0, c = r.pts[i + 3], nn = r.pts[i + 4] + 88;
+      const a1 = (88 - nn % 89) / 88 * 2 * Math.PI, a2 = Math.floor(nn / 89) / 23 * Math.PI / 2;
+      const nz = Math.sin(a1) * Math.sin(a2), nx = Math.cos(a1) * Math.sin(a2), ny = Math.cos(a2);
+      const dot = Math.max(0, nx * L[0] + ny * L[1] + nz * L[2]);
+      let lv = Math.round(6 + dot * 17); if (!brightHigh) lv = 23 - lv; lsum += lv;
+      const q = d[pal.shade + lv * 256 + c], R = d[pal.rgb + q * 3] * k6, G = d[pal.rgb + q * 3 + 1] * k6, B = d[pal.rgb + q * 3 + 2] * k6;
+      const sx = x + ((z1 - z0) - z) + 1, sy = ((x + z) >> 1) + ((y1 - y0) - y) + 1, dep = x + z + y;
+      for (const xx of [sx, sx + 1]) { const j = sy * W + xx; if (dep >= depth[j]) { depth[j] = dep; px[j * 4] = Math.min(255, R); px[j * 4 + 1] = Math.min(255, G); px[j * 4 + 2] = Math.min(255, B); px[j * 4 + 3] = 255; } }
+    }
+    stats.light = Math.round(lsum / n);
+    const big = document.createElement("canvas"); big.width = W; big.height = H; big.getContext("2d").putImageData(img, 0, 0);
+    const k = Math.min(1, 112 / Math.max(W, H * 1.2)), small = document.createElement("canvas");
+    small.width = Math.max(8, Math.round(W * k)); small.height = Math.max(8, Math.round(H * k));
+    const g = small.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(big, 0, 0, small.width, small.height);
+    Object.assign(stats, { ok: true, size: W + "x" + H, small: small.width + "x" + small.height, ms: Math.round(performance.now() - t0) });
+    return { big, small, stats };
+  } catch (err) { stats.why = String(err && err.message || err); stats.ms = Math.round(performance.now() - t0); return { big: null, small: null, stats }; }
+}
 // ---- v0.23.2: unit art survey -------------------------------------------
 // The original draws its soldiers and vehicles from voxel models (.cvr), one
 // per chassis, weapon, armour and reactor, assembled when the game runs;
@@ -4320,20 +4456,52 @@ async function surveyUnitArt(notes) {
   const cvr = zipIndex.filter((e) => /\.cvr$/i.test(e.key));
   const cachedCvr = !(zipInfo && zipInfo.from_cache) || String((zipInfo && zipInfo.cached_set) || "").split(",").includes("cvr");
   sv.models = { kind: "cvr (voxel unit models)", in_index: cvr.length, bytes: cvr.reduce((a, e) => a + (e.usize || 0), 0), readable_here: cachedCvr && cvr.length > 0,
-    names: cvr.slice(0, 80).map((e) => [e.key, e.usize || 0]), heads: [] };
+    files: [], proof: null, candidates: { pod: [], scout: [] } };
+  const parsed = {};
   if (cvr.length && cachedCvr) {
-    const pri = (e) => /(inf|pod|colon|scout|foot|rover|speed)/i.test(e.key) ? 0 : 1;
-    const pick = cvr.slice().sort((a, b) => pri(a) - pri(b) || (a.usize || 0) - (b.usize || 0)).slice(0, 8);
-    for (const e of pick) {
-      try {
-        const d = await readEntry(await sourceFor(e), e), chunks = []; let o = 0;
-        const dv = new DataView(d.buffer, d.byteOffset, d.byteLength);
-        while (o + 8 <= d.length && chunks.length < 10) { const tag = String.fromCharCode(...d.subarray(o, o + 4)).replace(/[^\x20-\x7e]/g, "?"), sz = dv.getUint32(o + 4, true); chunks.push([tag, sz]); if (sz > d.length - o - 8) break; o += 8 + sz; }
-        sv.models.heads.push({ file: e.key, size: d.length, first48: Array.from(d.subarray(0, 48), (b) => b.toString(16).padStart(2, "0")).join(" "), chunks_tag_size: chunks });
-      } catch (err) { sv.models.heads.push({ file: e.key, error: String(err) }); }
+    const t0 = performance.now();
+    for (const e of cvr) {
+      try { const d = await readEntry(await sourceFor(e), e), m = cvrParse(d); parsed[e.key] = { d, m }; sv.models.files.push(cvrMeta(e.key, m)); }
+      catch (err) { sv.models.files.push({ file: e.key, error: String(err && err.message || err) }); }
     }
+    sv.models.parse_ms = Math.round(performance.now() - t0);
+    // v0.23.3: a model is used for a unit only when its own names say what it
+    // is (file name, source .max name, scene or object name) and none of them
+    // says alien. Several matches: the one named inside the file, then the largest.
+    for (const f of sv.models.files) {
+      if (f.error) { for (const [k, re] of [["pod", CVR_KIND.pod], ["scout", CVR_KIND.scout]]) if (re.test(f.file.split("/").pop()) && !/alien/i.test(f.file)) sv.models.candidates[k].push({ file: f.file, inside: false, voxels: 0, error: f.error }); continue; }
+      const names = [f.file.split("/").pop(), f.db_name, f.scene, ...(f.objects || []).map((o) => o.name)].join(" "), inside = [f.db_name, f.scene, ...(f.objects || []).map((o) => o.name)].join(" ");
+      if (/alien/i.test(names)) continue;
+      for (const [k, re] of [["pod", CVR_KIND.pod], ["scout", CVR_KIND.scout]]) if (re.test(names)) sv.models.candidates[k].push({ file: f.file, inside: re.test(inside), voxels: f.voxels || 0 });
+    }
+    for (const k of ["pod", "scout"]) sv.models.candidates[k].sort((a, b) => (b.inside - a.inside) || (b.voxels - a.voxels));
+    // One proof render at load: the pod model the format notes describe, else the first candidate, else the first file with voxels.
+    const proofKey = (cvr.find((e) => /(^|\/)acolpod\.cvr$/i.test(e.key)) || {}).key || (sv.models.candidates.pod[0] || {}).file || (sv.models.files.find((f) => f.voxels > 0) || {}).file;
+    if (proofKey && parsed[proofKey]) { const r = cvrRender(parsed[proofKey].d, parsed[proofKey].m); sv.models.proof = Object.assign({ file: proofKey }, r.stats, { preview: r.small ? cellPreview(r.small, 160) : null }); }
   }
-  sv.note = cvr.length ? cvr.length + " .cvr unit model file(s) in the zip" + (cachedCvr ? "" : " (not in the saved copy)") + ": drawing them needs a voxel renderer this page does not have yet"
+  sv.modelWhy = {};
+  for (const [kind, k] of [[0, "pod"], [1, "scout"]]) {
+    const role = UNIT_ROLE[kind];
+    if (spriteArt.unitCells[kind]) continue;
+    const cands = sv.models.candidates[k], tried = [];
+    for (const c of cands) {
+      if (!parsed[c.file]) { tried.push(c.file.split("/").pop() + ": " + (c.error || "not read")); continue; }
+      const r = cvrRender(parsed[c.file].d, parsed[c.file].m);
+      if (r.small) {
+        spriteArt.unitCells[kind] = { image: r.small, cellW: Math.round(r.small.width / 0.75), cellH: Math.round(r.small.height / 0.75) };
+        const rec = { role, sheet: c.file, rect: { x: 0, y: 0, w: r.small.width, h: r.small.height }, why: "rendered once from .cvr (" + r.stats.object + ", " + r.stats.voxels + " voxels, " + r.stats.size + " -> " + r.small.width + "x" + r.small.height + ", light level " + r.stats.light + "); named " + (c.inside ? "inside the file" : "by its file name") };
+        const old = spriteArt.picks.findIndex((x) => x.role === role);
+        if (old >= 0) spriteArt.picks[old] = rec; else spriteArt.picks.push(rec);
+        spriteArt.units && spriteArt.units.used_for.push(role + " " + c.file);
+        sv.models["render_" + k] = Object.assign({ file: c.file }, r.stats, { preview: cellPreview(r.small, 160) });
+        break;
+      }
+      tried.push(c.file.split("/").pop() + ": " + r.stats.why);
+    }
+    if (!spriteArt.unitCells[kind]) sv.modelWhy[kind] = !cvr.length ? "no .cvr model in the zip" : !cachedCvr ? "the saved copy has no .cvr files (pick the zip once more)"
+      : cands.length ? "the .cvr model(s) named for it did not decode: " + tried.join("; ") : "no .cvr model is named " + (kind ? "infantry/scout" : "colony/settler") + " (file, source .max, scene or object name; alien models left out), so it is not guessed";
+  }
+  sv.note = cvr.length ? cvr.length + " .cvr unit model file(s) in the zip" + (cachedCvr ? ", " + sv.models.files.filter((f) => !f.error).length + " parsed" + (sv.models.proof ? "; proof render " + sv.models.proof.file.split("/").pop() + ": " + (sv.models.proof.ok ? sv.models.proof.voxels + " voxels" : sv.models.proof.why) : "") : " (not in the saved copy)")
     : (zipInfo && zipInfo.from_cache && !cachedCvr ? "the saved copy does not hold .cvr files: pick the zip once more to list and read them" : "no .cvr file in the zip");
   // A still is used for a unit only when named for it and sprite-like.
   for (const kind of [1, 0]) {
@@ -4348,7 +4516,7 @@ async function surveyUnitArt(notes) {
       if (old >= 0) spriteArt.picks[old] = rec; else spriteArt.picks.push(rec);
       spriteArt.units && spriteArt.units.used_for.push(role + " " + s.file);
     } else {
-      const why = "no unit picture in units.pcx fits a unit on the tile, and no still is named " + (kind ? "scout/infantry" : "colony_pod/settler") + " (" + sv.stills.length + " unit-like still(s) checked); " + sv.note;
+      const why = "no unit picture in units.pcx fits a unit on the tile, no still is named " + (kind ? "scout/infantry" : "colony_pod/settler") + " (" + sv.stills.length + " unit-like still(s) checked); " + (sv.modelWhy[kind] || "") + "; " + sv.note;
       if (old >= 0) spriteArt.picks[old] = Object.assign({}, spriteArt.picks[old], { why: (spriteArt.picks[old].why ? spriteArt.picks[old].why + "; " : "") + why });
       else spriteArt.picks.push({ role, sheet: "own drawing", why: (u0() ? "" : "units.pcx not in the zip; ") + why });
     }
@@ -5738,7 +5906,8 @@ function mediaSource() {
     add(r.role, r.sheet === "own drawing" ? "own" : "zip", r.sheet === "own drawing" ? null : r.sheet, r.cell ? "cell r" + r.cell.row + " c" + r.cell.col + " rect " + r.rect.x + "," + r.rect.y + " " + r.rect.w + "x" + r.rect.h + (r.why ? " (" + r.why + ")" : "") : r.why);
   }
   if (spriteArt.survey) { const sv = spriteArt.survey;
-    add("unit models (.cvr)", "own", null, sv.note + (sv.models && sv.models.in_index ? " (" + sv.models.in_index + " files, " + sv.models.bytes + " bytes; start of " + sv.models.heads.length + " dumped under unit_survey)" : ""));
+    const pr = sv.models && sv.models.proof;
+    add("unit models (.cvr)", pr && pr.ok ? "zip" : "own", pr ? pr.file : null, sv.note + (sv.models && sv.models.in_index ? " (" + sv.models.in_index + " files, " + sv.models.bytes + " bytes; every file's version, names, palette and voxel counts under unit_survey.models.files)" : "") + (pr && pr.ok ? "; proof render " + pr.size + " -> " + pr.small + ", " + pr.ms + " ms, shown in F9 only" : ""));
     add("unit stills", sv.stills.some((x) => x.verdict === "sprite-like") ? "zip" : "own", null, sv.stills.length + " checked: " + (sv.stills.map((x) => x.file.split("/").pop() + " " + (x.size || "") + " " + x.verdict).join("; ") || "none")); }
   if (!spriteArt.flags) add("flags", "own", null, "no flags.pcx: our flag");
   else add("flag tint", "own", spriteArt.flags.file, "the zip's flag, its red cloth tinted to the faction colour");
@@ -5768,7 +5937,7 @@ function mediaSource() {
   // Box-local look at the zip's console and interface sheets (small previews) and
   // every PCX name, so the next round can place pieces exactly.
   const pcx = zipIndex.filter((e) => /\.pcx$/i.test(e.key)).map((e) => ({ key: e.key, pack: artPackOf(e.key), bytes: e.usize || null }));
-  const otherArt = zipIndex.filter((e) => /\.(vox|flc|bmp|spr|vxl|cvr)$/i.test(e.key)).map((e) => e.key).slice(0, 160);
+  const otherArt = zipIndex.filter((e) => /\.(vox|flc|bmp|spr|vxl|cvr)$/i.test(e.key)).map((e) => e.key);
   return { mode: curMode(), counts, elements: list, art_files: { pcx, other: otherArt, note: zipInfo && zipInfo.from_cache ? "from the browser cache (cached file kinds only)" : "from the zip" },
     previews: { console_bar: consoleArt && consoleArt.bar ? cellPreview(consoleArt.bar.cv, 512) : null, interface: consoleArt && consoleArt.interface ? consoleArt.interface.preview || null : null,
       interface_regions: consoleArt && consoleArt.interface ? (consoleArt.interface.regions || []).slice(0, 120).map((r) => [r.x, r.y, r.w, r.h, r.opaque, r.std, r.sat, r.ring, r.hollow, (r.fits || []).join("/"), r.verified || ""]) : null,
