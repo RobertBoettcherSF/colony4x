@@ -95,3 +95,114 @@ and take effect in later items.
 
 Later: units and combat, base economy and growth, research and facilities,
 terraforming, diplomacy, victory conditions, save/load, the SPARK pass.
+The map-screen menu bar and console are described in section 8 (not built yet,
+except the pieces listed there as already in the game).
+
+## 8. Map-screen menus and console
+
+This section records the structure of the in-game map screen: a nine-item menu
+bar, the bottom console, hover tips, and a few small dialogs. Wording below is
+ours (Colony Year, Coin, Mood, Study, End Turn, Settler Pod, Scout Team, and
+the rest of the host vocabulary). A later optional layout may rearrange the
+same commands; the default is the layout in this section.
+
+### 8.1 Console
+
+The map fills the screen. A console sits along the bottom, above the visible
+map (the camera keeps units and the last row in the part of the map that is
+not covered). From left to right:
+
+- **Menu** and **Comms**. Menu opens the nine-item bar in 8.2. Comms is
+  contact with other factions; a contacts and council strip sits above it.
+- **Unit box.** Picture of the selected unit (Settler Pod or Scout Team),
+  faction flag, name, a short status (including Hold / Zzz), remaining moves,
+  and the attack-defence-moves label.
+- **Tile box.** A small picture of the selected tile, a short description
+  (terrain, rain, rock, yields, and any base or unit on it) and its
+  coordinates.
+- **Centre panel.** Colony Year, Energy, Coin, Mood and Study, with the
+  **M** and **I** letters beside them. M and I stay our letters. They will
+  open a map overview and an information panel; they are not yet hooked up.
+- **Turn panel.** End Turn, Colony Year and Energy again, a small faction
+  emblem and a globe.
+
+Already in the game (v0.23.2): the console itself, the unit and tile boxes,
+the centre figures, M and I as our letters, End Turn, the Comms idle line
+("No incoming transmissions."), pan, zoom and click on the map, Hold (H, with
+Zzz on the unit), founding a base with a Settler Pod (B), and fog. Menu today
+only opens a small pop-up (Back to start, Rules). Comms, the contacts strip,
+and the M / I panels are later. Hover tips (8.4) are later.
+
+### 8.2 The nine menus
+
+Menu opens a bar of nine menus, in this order. Each menu is a drop-down with
+items in groups, separated by a line. A command that needs a unit, a network
+session, or an editor is dimmed when it does not apply.
+
+1. **Game** — the session. One group for ending the year (End Turn, already
+   on the console) and for preferences. One group that points at Help and at
+   a scenario. One group for saved games (resume, save). One group for leaving
+   (resign, start a new game, Leave). Leave on the map asks first (8.3).
+   Today End Turn and a return to the title exist; save, load, preferences and
+   the confirm-leave dialog are later.
+2. **Colony** — reports about your people. Groups for policy and social life,
+   Study, Coin and the treasury, the list of bases, forces in the field, and
+   a score or history. All later (the read-only Rules table is not this).
+3. **Network** — play with others: sit at a table, chat, and related options.
+   The title already names Multiplayer; the in-game menu is later.
+4. **Map** — how the planet is shown: zoom, centre on the selected unit or
+   base, show yields or ownership, show or hide labels. Wheel zoom, drag-pan
+   and a labels control already exist; the menu entries are later.
+5. **Orders** — commands for the selected unit, in groups: stance and
+   movement (Hold, wait, go to a base, patrol), founding and field work
+   (a Settler Pod founds a base), and combat or special gear. Hold and
+   founding a base are already in the game; the rest is later.
+6. **Land work** — orders for a worker to change a tile (paths, farms, mines,
+   sensors and other improvements). Later; the engine backlog already lists
+   terraforming.
+7. **Scenario** — tools for a set-piece game (change rules mid-game, place
+   units, set a victory). The title already names Scenarios; the in-game
+   editor is later.
+8. **Edit map** — paint terrain and place landmarks on a custom map. Later.
+9. **Help** — a short handbook, what last happened, and about this game.
+   Later. The Rules panel already exists and can stay reachable from Help.
+
+### 8.3 Dialogs
+
+Three small patterns, all in our own wording:
+
+- **Leave.** If the player chooses Leave from Game (or the title's Leave
+  while a game is in progress), ask first: a short question and two buttons,
+  Leave and Stay. Do not drop the game without that confirm.
+- **Welcome.** After Landing and Begin, a first-map note may appear once: a
+  short welcome, a button that starts a brief tour of the console and the
+  menus, and Close. The existing Landing card (LANDING!, Begin, and our
+  flavour lines) stays as it is; this note is an extra, later step.
+- **Name the first base.** When a Settler Pod founds the first base, ask for
+  a name. Offer a suggested name, with OK and a way to keep the suggestion.
+  Today a new base is named automatically ("Base {a}").
+
+### 8.4 Tooltips and keys
+
+Hovering Menu, Comms, M or I shows a short tip in our words (what the control
+is for). None of those tips exist yet.
+
+Keys, as a scheme, not a finished list:
+
+- A single letter gives an order to the selected unit. H already toggles
+  Hold; B already founds a base with a Settler Pod. Further letters can cover
+  wait, return to a base, disband, patrol and the land-work orders, assigned
+  when those orders land.
+- Control plus a letter opens a full-screen panel (Study, treasury, bases,
+  forces, diplomacy, a map overview).
+- Function keys open the same reports. F9 already downloads the play report.
+
+Exact bindings for the later commands are chosen when those commands are
+built, and are written in our own labels, not copied from another game.
+
+### 8.5 Later: optional optimized layout
+
+The default map screen stays the console and nine-menu bar above. Later, an
+optional compact or rearranged layout may be offered (narrow windows, or a
+player preference) that keeps the same commands and vocabulary without
+forcing the default arrangement.
