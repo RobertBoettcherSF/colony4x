@@ -253,7 +253,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.23.1 b20261203-1631 1e2439b</span>
+  <span id="stamp">v0.23.2 b20261203-2112 90a0aca</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -441,7 +441,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "1e2439b15e844a6445837de0438ad1ab1c6e8a03";
+const COMMIT = "90a0aca11c395d44e54f7da2d9b931fc83ce1737";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -3030,7 +3030,7 @@ function setAuto(on) {
 // MP3 files in a voices folder whose names hold no digits (one per
 // faction; the numbered tech and facility quotes are left out for size).
 const VOICE_KEEP = /(^|\/)voices\/[^\/0-9]+\.mp3$/i;
-const KEEP_FULL = { test: (k) => /\.(txt|pcx|wav|ttf|mp|amb)$/i.test(k) || VOICE_KEEP.test(k) }, KEEP_MIN = /\.(txt|pcx|ttf|mp)$/i;
+const KEEP_FULL = { test: (k) => /\.(txt|pcx|wav|ttf|mp|amb|cvr)$/i.test(k) || VOICE_KEEP.test(k) }, KEEP_MIN = /\.(txt|pcx|ttf|mp)$/i;
 const AUDIO_EXT = /\.(wav|mp3|ogg|amb|mid|midi|aif|aiff|voc)$/i;
 let zipInfo = null, zipBlob = null, zipIndex = null;
 const u16 = (d, o) => d.getUint16(o, true), u32 = (d, o) => d.getUint32(o, true);
@@ -3165,9 +3165,10 @@ async function idbDo(store, fn) {
 }
 // Cache format version (item 4). A saved copy written by an older page,
 // or one without the map files, is stale: the page asks for the zip again.
+// Version 4 (v0.23.2) adds the .cvr unit models (version 3 copies still work).
 // Version 3 (item 7) adds the faction voices; a version 2 copy still works
 // (no voices) and the zip box suggests picking the zip once more.
-const CACHE_VERSION = 3;
+const CACHE_VERSION = 4;
 let importing = false, zipStale = false;
 async function idbBatch(db, puts) {
   return new Promise((res, rej) => {
@@ -3183,7 +3184,7 @@ async function cacheZip(file, idx, info, progress) {
   const byOff = idx.list.slice().sort((a, b) => a.off - b.off);
   let lastErr = "";
   for (const keep of [KEEP_FULL, KEEP_MIN]) {
-    const set = keep === KEEP_FULL ? "txt,pcx,wav,ttf,mp,amb,voices" : "txt,pcx,ttf,mp";
+    const set = keep === KEEP_FULL ? "txt,pcx,wav,ttf,mp,amb,voices,cvr" : "txt,pcx,ttf,mp";
     let db = null;
     try {
       await idbDo("files", (st) => st.clear()); await idbDo("zipdata", (st) => st.delete("zip"));
@@ -3214,7 +3215,7 @@ async function sourceFor(e) {
   if (!buf) throw new Error("not in cache: " + e.key);
   return new Blob([buf]);
 }
-function cacheIsCurrent(info) { return !!info && (info.cache_version === CACHE_VERSION || info.cache_version === 2) && String(info.cached_set || "").split(",").includes("mp"); }
+function cacheIsCurrent(info) { return !!info && (info.cache_version === CACHE_VERSION || info.cache_version === 3 || info.cache_version === 2) && String(info.cached_set || "").split(",").includes("mp"); }
 async function loadCached() {
   try {
     const rec = await idbDo("zipdata", (st) => st.get("zip"));
@@ -3234,12 +3235,18 @@ async function loadCached() {
   } catch (e) { hlog("cache", "read failed: " + e); }
   showZip(zipInfo);
 }
+// What kinds of files the zip holds (extension: [count, bytes], top 24 by bytes).
+function fileKinds(list) {
+  const m = {};
+  for (const e of list) { const x = (/\.([a-z0-9]{1,5})$/i.exec(e.key) || [0, "(none)"])[1].toLowerCase(); const r = m[x] || (m[x] = [0, 0]); r[0]++; r[1] += e.usize || 0; }
+  return Object.fromEntries(Object.entries(m).sort((a, b) => b[1][1] - a[1][1]).slice(0, 24));
+}
 async function examine(blob, idx, extra) {
   const find = (name) => idx.list.find((e) => e.key === name);
   const ax = find(ZIP_NAMES.rulesX), tx = find(ZIP_NAMES.exeX), a = find(ZIP_NAMES.rules), te = find(ZIP_NAMES.exe);
   const verdict = ax && tx ? "data_full" : a && te ? "data_base" : "not_data";
   const info = Object.assign({ verdict, entries: idx.list.length, top_folder: idx.top, zip64: idx.zip64,
-    rules_ext_size: ax ? ax.usize : 0, exe_ext_size: tx ? tx.usize : 0, audio_inventory: audioInventory(idx.list) }, extra);
+    rules_ext_size: ax ? ax.usize : 0, exe_ext_size: tx ? tx.usize : 0, audio_inventory: audioInventory(idx.list), file_kinds: fileKinds(idx.list) }, extra);
   if (ax) {   // read the rules file once: proves zip + deflate work here
     try { const d = await readEntry(blob, ax); const txt = new TextDecoder("windows-1252").decode(d);
       info.rules_sections = (txt.match(/^#[A-Z]/gm) || []).length; info.inflate_path = inflatePath; info.rules_crc_ok = true;
@@ -4274,6 +4281,82 @@ function cellPreview(image, maxW) {
   c.getContext("2d").drawImage(image, 0, 0, c.width, c.height);
   try { return c.toDataURL("image/png"); } catch (e) { return null; }
 }
+// ---- v0.23.2: unit art survey -------------------------------------------
+// The original draws its soldiers and vehicles from voxel models (.cvr), one
+// per chassis, weapon, armour and reactor, assembled when the game runs;
+// units.pcx only holds the 2D units (natives, markers). So the survey
+// (1) decodes every unit-like still (names with unit, pod, scout ...) and says
+// whether it is a map sprite or a popup picture, (2) lists the .cvr files and
+// dumps the start of a few, (3) counts the file kinds of the whole zip. A still
+// is drawn for a unit only when its file name names that unit AND it looks
+// like a sprite; nothing else is guessed.
+const UNIT_STILL_NAME = /(unit|pod|worm|native|ogre|isle|infantry|scout|colony|settler|former|artifact)/i;
+const KIND_STILL = { 1: /(^|[\/_ -])(scout|infantry)[^\/]*\.pcx$/i, 0: /(^|[\/_ -])(colony[ _-]?pod|settler)[^\/]*\.pcx$/i };
+const UNIT_ROLE = { 1: "unit scout", 0: "unit settler pod" };
+async function surveyUnitArt(notes) {
+  const sv = { stills: [], models: null, kinds: (zipInfo && zipInfo.file_kinds) || fileKinds(zipIndex), kinds_from: zipInfo && zipInfo.file_kinds ? "zip import" : "cached files only", note: "" };
+  const pack = artPack || "root";
+  const cand = zipIndex.filter((e) => /\.pcx$/i.test(e.key) && artPackOf(e.key) === pack && UNIT_STILL_NAME.test(e.key.split("/").pop()) && !/(^|\/)units\.pcx$/i.test(e.key))
+    .sort((a, b) => zipDepth(a.key) - zipDepth(b.key) || a.key.length - b.key.length).slice(0, 14);
+  const imgs = {};
+  for (const e of cand) {
+    const rec = { file: e.key, bytes: e.usize || null };
+    try {
+      const sheet = await loadSheet(e), cv = rawToCanvas(sheet.raw, sheet.clear), W = cv.width, H = cv.height;
+      const d = cv.getContext("2d").getImageData(0, 0, W, H).data;
+      let x0 = W, y0 = H, x1 = -1, y1 = -1, n = 0;
+      for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) if (d[(y * W + x) * 4 + 3]) { n++; if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+      const box = n ? { x: x0, y: y0, w: x1 - x0 + 1, h: y1 - y0 + 1 } : null;
+      rec.size = W + "x" + H; rec.box = box; rec.fill = Math.round(n / (W * H) * 1000) / 1000; rec.key = sheet.info.key ? sheet.info.key.rgb : null;
+      if (!box) rec.verdict = "empty";
+      else if (box.w >= W * 0.85 && box.h >= H * 0.85 && rec.fill >= 0.6) rec.verdict = "full picture (a popup illustration, not a map sprite)";
+      else if (box.w > 160 || box.h > 160) rec.verdict = "large (not tile sized)";
+      else rec.verdict = "sprite-like";
+      rec.preview = cellPreview(cv, 120);
+      if (box) { const c2 = document.createElement("canvas"); c2.width = box.w; c2.height = box.h; c2.getContext("2d").drawImage(cv, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h); imgs[e.key] = c2; }
+    } catch (err) { rec.verdict = "unreadable: " + err; }
+    sv.stills.push(rec);
+  }
+  const cvr = zipIndex.filter((e) => /\.cvr$/i.test(e.key));
+  const cachedCvr = !(zipInfo && zipInfo.from_cache) || String((zipInfo && zipInfo.cached_set) || "").split(",").includes("cvr");
+  sv.models = { kind: "cvr (voxel unit models)", in_index: cvr.length, bytes: cvr.reduce((a, e) => a + (e.usize || 0), 0), readable_here: cachedCvr && cvr.length > 0,
+    names: cvr.slice(0, 80).map((e) => [e.key, e.usize || 0]), heads: [] };
+  if (cvr.length && cachedCvr) {
+    const pri = (e) => /(inf|pod|colon|scout|foot|rover|speed)/i.test(e.key) ? 0 : 1;
+    const pick = cvr.slice().sort((a, b) => pri(a) - pri(b) || (a.usize || 0) - (b.usize || 0)).slice(0, 8);
+    for (const e of pick) {
+      try {
+        const d = await readEntry(await sourceFor(e), e), chunks = []; let o = 0;
+        const dv = new DataView(d.buffer, d.byteOffset, d.byteLength);
+        while (o + 8 <= d.length && chunks.length < 10) { const tag = String.fromCharCode(...d.subarray(o, o + 4)).replace(/[^\x20-\x7e]/g, "?"), sz = dv.getUint32(o + 4, true); chunks.push([tag, sz]); if (sz > d.length - o - 8) break; o += 8 + sz; }
+        sv.models.heads.push({ file: e.key, size: d.length, first48: Array.from(d.subarray(0, 48), (b) => b.toString(16).padStart(2, "0")).join(" "), chunks_tag_size: chunks });
+      } catch (err) { sv.models.heads.push({ file: e.key, error: String(err) }); }
+    }
+  }
+  sv.note = cvr.length ? cvr.length + " .cvr unit model file(s) in the zip" + (cachedCvr ? "" : " (not in the saved copy)") + ": drawing them needs a voxel renderer this page does not have yet"
+    : (zipInfo && zipInfo.from_cache && !cachedCvr ? "the saved copy does not hold .cvr files: pick the zip once more to list and read them" : "no .cvr file in the zip");
+  // A still is used for a unit only when named for it and sprite-like.
+  for (const kind of [1, 0]) {
+    const role = UNIT_ROLE[kind], has = spriteArt.unitCells[kind];
+    if (has) continue;
+    const s = sv.stills.find((x) => x.verdict === "sprite-like" && KIND_STILL[kind].test(x.file));
+    const old = spriteArt.picks.findIndex((r) => r.role === role);
+    if (s && imgs[s.file]) {
+      const im = imgs[s.file];
+      spriteArt.unitCells[kind] = { image: im, cellW: Math.round(im.width / 0.7), cellH: Math.round(im.height / 0.7) };
+      const rec = { role, sheet: s.file, rect: s.box, why: "still named for this unit, sprite-like (" + s.size + ", picture " + s.box.w + "x" + s.box.h + ")" };
+      if (old >= 0) spriteArt.picks[old] = rec; else spriteArt.picks.push(rec);
+      spriteArt.units && spriteArt.units.used_for.push(role + " " + s.file);
+    } else {
+      const why = "no unit picture in units.pcx fits a unit on the tile, and no still is named " + (kind ? "scout/infantry" : "colony_pod/settler") + " (" + sv.stills.length + " unit-like still(s) checked); " + sv.note;
+      if (old >= 0) spriteArt.picks[old] = Object.assign({}, spriteArt.picks[old], { why: (spriteArt.picks[old].why ? spriteArt.picks[old].why + "; " : "") + why });
+      else spriteArt.picks.push({ role, sheet: "own drawing", why: (u0() ? "" : "units.pcx not in the zip; ") + why });
+    }
+  }
+  spriteArt.survey = sv;
+  notes.push("unit survey: " + sv.stills.length + " still(s), " + sv.note);
+}
+function u0() { return !!findZipPcx("units.pcx"); }
 async function loadSpriteArt() {
   spriteArt = { units: null, flags: null, bases: {}, note: "not loaded", picks: [], sheets: {}, rows: [], unitCells: {}, baseSheet: null };
   ownSpriteCache.clear(); flagTintCache.clear();
@@ -4323,6 +4406,9 @@ async function loadSpriteArt() {
       notes.push(u.key + " " + sheet.info.size + ", " + how + (sheet.info.grid ? " " + sheet.info.grid.rows + "x" + sheet.info.grid.cols + ", " + sheet.info.grid.filled + " drawn cells" : ", " + cells.length + " blocks") + ", key " + sheet.info.key.rgb + (sheet.info.guide ? ", guide " + sheet.info.guide.rgb : "") + (sheet.info.template ? ", template " + sheet.info.template.colours.map((c) => c.rgb).join("/") : "") + "; units from the sheet: " + (spriteArt.units.used_for.join(", ") || "none (own drawings)"));
     } catch (err) { notes.push("units.pcx unreadable: " + err); }
   } else notes.push("units.pcx not in zip (drawn fallback used)");
+  // v0.23.2: the unit survey. Stills named for a unit are only used when they
+  // look like a map sprite; what the zip holds as unit models is reported.
+  try { await surveyUnitArt(notes); } catch (err) { notes.push("unit survey failed: " + err); }
   const f = findZipPcx("flags.pcx");
   if (f) {
     try {
@@ -5621,7 +5707,7 @@ function artReport() {
   return {
     mode: curMode(), art_pack: artPack || "root",
     texture: atlasSheet ? { file: atlasSheet.file, sheet: atlasSheet.sheet.info, picks: texPicks, rivers: riverArt ? { block: riverArt.block, matched: riverArt.matched, masks: riverArt.masks } : null, note: atlasNote } : { note: atlasNote },
-    sheets: spriteArt.sheets || {}, sprites: spriteArt.picks || [], unit_sheet_rows: spriteArt.rows || [], bases,
+    sheets: spriteArt.sheets || {}, sprites: spriteArt.picks || [], unit_sheet_rows: spriteArt.rows || [], unit_survey: spriteArt.survey || null, bases,
     map: { blend: blendInfo, rivers: riverInfo, zoom: ZOOMS[zoomIx], tile_px: tileW(), crisp_texels: artMode === "zip", water_detail: artMode === "zip" ? "own ripples on the sea cells" : "drawn tiles" },
     console: consoleArt ? { bar: consoleArt.bar ? consoleArt.bar.key : null, key: consoleArt.keyInfo || null, pieces: consoleArt.pieces || [], rects: consoleArt.rects || [],
       panels: consoleArt.panels || [], body: consoleArt.body || null, files: consoleArt.fileLooks || [] } : null
@@ -5651,6 +5737,9 @@ function mediaSource() {
     if (/^flag [1-9]/.test(r.role)) continue;
     add(r.role, r.sheet === "own drawing" ? "own" : "zip", r.sheet === "own drawing" ? null : r.sheet, r.cell ? "cell r" + r.cell.row + " c" + r.cell.col + " rect " + r.rect.x + "," + r.rect.y + " " + r.rect.w + "x" + r.rect.h + (r.why ? " (" + r.why + ")" : "") : r.why);
   }
+  if (spriteArt.survey) { const sv = spriteArt.survey;
+    add("unit models (.cvr)", "own", null, sv.note + (sv.models && sv.models.in_index ? " (" + sv.models.in_index + " files, " + sv.models.bytes + " bytes; start of " + sv.models.heads.length + " dumped under unit_survey)" : ""));
+    add("unit stills", sv.stills.some((x) => x.verdict === "sprite-like") ? "zip" : "own", null, sv.stills.length + " checked: " + (sv.stills.map((x) => x.file.split("/").pop() + " " + (x.size || "") + " " + x.verdict).join("; ") || "none")); }
   if (!spriteArt.flags) add("flags", "own", null, "no flags.pcx: our flag");
   else add("flag tint", "own", spriteArt.flags.file, "the zip's flag, its red cloth tinted to the faction colour");
   const bk = Object.entries(spriteArt.bases || {});
@@ -5679,7 +5768,7 @@ function mediaSource() {
   // Box-local look at the zip's console and interface sheets (small previews) and
   // every PCX name, so the next round can place pieces exactly.
   const pcx = zipIndex.filter((e) => /\.pcx$/i.test(e.key)).map((e) => ({ key: e.key, pack: artPackOf(e.key), bytes: e.usize || null }));
-  const otherArt = zipIndex.filter((e) => /\.(vox|flc|bmp|spr|vxl)$/i.test(e.key)).map((e) => e.key).slice(0, 80);
+  const otherArt = zipIndex.filter((e) => /\.(vox|flc|bmp|spr|vxl|cvr)$/i.test(e.key)).map((e) => e.key).slice(0, 160);
   return { mode: curMode(), counts, elements: list, art_files: { pcx, other: otherArt, note: zipInfo && zipInfo.from_cache ? "from the browser cache (cached file kinds only)" : "from the zip" },
     previews: { console_bar: consoleArt && consoleArt.bar ? cellPreview(consoleArt.bar.cv, 512) : null, interface: consoleArt && consoleArt.interface ? consoleArt.interface.preview || null : null,
       interface_regions: consoleArt && consoleArt.interface ? (consoleArt.interface.regions || []).slice(0, 120).map((r) => [r.x, r.y, r.w, r.h, r.opaque, r.std, r.sat, r.ring, r.hollow, (r.fits || []).join("/"), r.verified || ""]) : null,
