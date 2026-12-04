@@ -1051,33 +1051,38 @@ for (const name of names) {
       await page.mouse.click(box.x, box.y); await page.waitForTimeout(150);
       const got = await page.evaluate(() => acMap().sel);
       if (got !== want || got < 0) bad.push("click picked " + got + ", expected " + want);
-      // v0.23.2 units: the pod is the zip still named for it (drawn from that picture), the scout stays
-      // ours with the reason; the structure cell and the popup picture are not used; the .cvr file is listed and read
+      // v0.23.4 units: the scout is the confirmed three-part model composed from its frame-0 placement
+      // (not stacked raw), the probe decoy with a part named infantry is not used, the pod stays ours even
+      // with a capsule-named model in the zip, and the F9 gallery lists every model by family with a decode check
+      await page.waitForFunction(() => { const sv = artReport().unit_survey; return sv && sv.models && sv.models.gallery && sv.models.gallery.done; }, null, { timeout: 30000 });
       const un = await page.evaluate(() => {
-        const zc = zipUnitCell(0), ms = acReport("", "v0.23.2").custom.media_source, el = (n) => ms.elements.find((e) => e.element === n) || {};
-        const sv = artReport().unit_survey || {}, im = zc && zc.image; let drew = 0;
+        const zc = zipUnitCell(1), ms = acReport("", "v0.23.4").custom.media_source, el = (n) => ms.elements.find((e) => e.element === n) || {};
+        const sv = artReport().unit_survey || {}, im = zc && zc.image; const drew = [];
         const orig = CanvasRenderingContext2D.prototype.drawImage;
-        CanvasRenderingContext2D.prototype.drawImage = function (i) { if (im && i === im) drew++; return orig.apply(this, arguments); };
+        CanvasRenderingContext2D.prototype.drawImage = function (i) { if (im && i === im && arguments.length >= 5) drew.push([arguments[3], arguments[4]]); return orig.apply(this, arguments); };
         try { paint(); } finally { CanvasRenderingContext2D.prototype.drawImage = orig; }
-        return { pod: el("unit settler pod"), scout: el("unit scout"), zc: zc ? [zc.image.width, zc.image.height] : null, scoutZip: !!zipUnitCell(1), drew,
-          stills: (sv.stills || []).map((x) => x.file.split("/").pop() + ":" + x.verdict), kinds: sv.kinds && sv.kinds.cvr,
-          models: sv.models && { n: sv.models.in_index, files: (sv.models.files || []).map((f) => [f.file.split("/").pop(), f.db_name || f.error, f.voxels || 0, !!(f.palette && f.palette.data)]),
-            proof: sv.models.proof && [sv.models.proof.file.split("/").pop(), sv.models.proof.ok, sv.models.proof.voxels, sv.models.proof.expected, !!sv.models.proof.preview], pods: sv.models.candidates.pod.map((c) => c.file) },
-          other: ms.art_files.other.length, mod: el("unit models (.cvr)") };
+        const g = sv.models && sv.models.gallery, rs = sv.models && sv.models.render_scout;
+        return { pod: el("unit settler pod"), scout: el("unit scout"), zc: zc ? [zc.image.width, zc.image.height, !!zc.fit] : null, podZip: !!zipUnitCell(0), drew,
+          stills: (sv.stills || []).map((x) => x.file.split("/").pop() + ":" + x.verdict), kinds: sv.kinds && sv.kinds.cvr, mapping: sv.models && sv.models.mapping,
+          rs: rs && { ok: rs.ok, parts: rs.parts, way: rs.way, unique: rs.unique, box: rs.box_xyz, ways: (rs.ways || []).map((w) => [w.way, w.unique, !!w.preview]), voxels: rs.voxels, expected: rs.expected },
+          fam: g && Object.fromEntries(Object.entries(g.families).map(([k, v]) => [k, v.map((x) => [x.file, !!x.ok, !!x.preview, x.way])])), gdec: g && [g.decode_ok, g.decode_bad, g.rendered, g.failed.length],
+          proof: sv.models && sv.models.proof && [sv.models.proof.file.split("/").pop(), sv.models.proof.ok, sv.models.proof.voxels, sv.models.proof.expected],
+          mod: el("unit models (.cvr)") };
       });
-      // v0.23.3: the pod is rendered once from the .cvr model named for it (ahead of the named still), the
-      // alien-named model is only the F9 proof render, the broken infantry model leaves the scout ours with the reason
-      if (!un.zc || un.pod.source !== "zip" || !/colcaps\.cvr$/i.test(un.pod.file || "") || !/rendered once from \.cvr/.test(un.pod.detail || "")) bad.push("pod not from the model render " + JSON.stringify(un.pod));
-      if (!un.drew) bad.push("the pod render was not drawn on the map " + JSON.stringify(un.drew));
-      if (un.scoutZip || un.scout.source !== "own" || !/did not decode: infantry\.cvr/.test(un.scout.detail || "") || !/units\.pcx/.test(un.scout.detail || "")) bad.push("scout must stay ours with a reason " + JSON.stringify(un.scout));
-      if (!un.stills.includes("unit_sm.pcx:full picture (a popup illustration, not a map sprite)") || !un.stills.includes("colony_pod.pcx:sprite-like")) bad.push("still verdicts " + JSON.stringify(un.stills));
-      const mf = un.models && Object.fromEntries(un.models.files.map((f) => [f[0], f]));
-      if (!un.models || un.models.n !== 3 || !mf["colcaps.cvr"] || mf["colcaps.cvr"][1] !== "COLONY_CAPSULE.MAX" || !(mf["colcaps.cvr"][2] > 1000) || !mf["colcaps.cvr"][3] || !/not a CVR/.test(mf["infantry.cvr"][1])
-        || un.models.pods.length !== 1 || !un.kinds || un.kinds[0] !== 3) bad.push("model survey " + JSON.stringify([un.models, un.kinds]));
-      if (!un.models || !un.models.proof || un.models.proof[0] !== "acolpod.cvr" || !un.models.proof[1] || un.models.proof[2] !== un.models.proof[3] || !un.models.proof[4] || un.mod.source !== "zip") bad.push("proof render " + JSON.stringify([un.models && un.models.proof, un.mod]));
+      if (!un.zc || !un.zc[2] || un.scout.source !== "zip" || !/vi\.cvr$/i.test(un.scout.file || "") || !/3 part\(s\)/.test(un.scout.detail || "") || !/hand weapon part not added/.test(un.scout.detail || "")) bad.push("scout not from the composed model " + JSON.stringify([un.scout, un.zc]));
+      if (!un.drew.length) bad.push("the scout render was not drawn on the map");
+      if (!un.rs || !un.rs.ok || un.rs.parts !== 3 || un.rs.way === "raw" || !(un.rs.unique >= 0.99) || !(un.rs.box[1] >= 26) || un.rs.voxels !== un.rs.expected) bad.push("composition " + JSON.stringify(un.rs));
+      const raw = un.rs && un.rs.ways.find((w) => w[0] === "raw");
+      if (!raw || !(raw[1] < 0.8) || un.rs.ways.length !== 6 || !un.rs.ways.every((w) => w[2])) bad.push("placement ways " + JSON.stringify(un.rs && un.rs.ways));
+      if (un.podZip || un.pod.source !== "own" || !/no model is confirmed as the settler pod/.test(un.pod.detail || "") || !un.mapping || un.mapping.pod.file !== null) bad.push("pod must stay ours " + JSON.stringify([un.pod, un.mapping]));
+      if (!un.mapping || !/vi\.cvr$/.test(un.mapping.scout.file || "") || /vpt/.test(JSON.stringify(un.scout))) bad.push("decoy or mapping " + JSON.stringify(un.mapping));
+      if (!un.stills.includes("unit_sm.pcx:full picture (a popup illustration, not a map sprite)")) bad.push("still verdicts " + JSON.stringify(un.stills));
+      if (!un.fam || !un.fam["INFANTRY.MAX"] || !un.fam["PROBE.MAX"] || !un.fam["COLONY_CAPSULE.MAX"] || !Object.values(un.fam).flat().filter((x) => x[0] !== "infantry.cvr").every((x) => x[1] && x[2])
+        || !un.gdec || un.gdec[0] !== 4 || un.gdec[1].length || un.gdec[2] !== 4 || !un.kinds || un.kinds[0] !== 5) bad.push("gallery " + JSON.stringify([un.fam, un.gdec, un.kinds]));
+      if (!un.proof || un.proof[0] !== "acolpod.cvr" || !un.proof[1] || un.proof[2] !== un.proof[3] || un.mod.source !== "zip") bad.push("proof render " + JSON.stringify([un.proof, un.mod]));
       if (errs.length) bad.push("page errors " + errs.join("; "));
       if (bad.length) throw new Error(bad.join(" | "));
-      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.3 units: pod rendered from its named .cvr, alien proof render in F9, broken model leaves the scout ours with the reason, popup picture and structure cell rejected): ok`);
+      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.4 units: scout composed from the confirmed three-part model, probe decoy refused, pod stays ours, F9 gallery by family with decode check, popup picture and structure cell rejected): ok`);
     } catch (e) { failed++; console.error(`${name} v0.23.1 real-shaped zip: FAIL ${(bad.length && !e.message.startsWith(bad[0]) ? bad.join(" | ") + " | " : "") + e.message}`); }
     await ctx.close();
   }

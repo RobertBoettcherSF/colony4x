@@ -121,6 +121,15 @@ A unit is drawn from a render only when a model's own names say what it is
 (colony or settler for the pod, infantry or scout for the scout) and none of
 them says alien; otherwise it keeps our drawing and media_source says why.
 
+v0.23.4: units only. A model is drawn with all its parts: each part is placed
+from its frame-0 location and matrix (six ways are tried; the most compact one
+that keeps the parts apart wins, and F9 shows each way). Units no longer match
+on object names: the scout uses only the confirmed infantry model file and
+family (no hand weapon yet, not verified), the settler pod keeps our drawing
+until a model is confirmed. On the map the render is 0.7 of a tile wide with
+its feet on the tile centre. F9 "unit_survey.models.gallery" renders every
+model small, grouped by source family, with a decode check per part.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check

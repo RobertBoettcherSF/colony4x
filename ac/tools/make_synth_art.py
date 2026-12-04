@@ -488,12 +488,67 @@ def cvr_model(db: str, obj: str, rx: int, rz: int, ry: int, dome: bool) -> bytes
     return ch(0x00525643, ch(0x01000000, struct.pack("<f", 10.1)) + ch(0x02000000, db.encode()) + pal + scene)
 
 
+def cvr_multi(db: str, parts: list) -> bytes:
+    # v0.23.4: an invented multi-part voxel model in the same public chunk
+    # layout: each part has its own voxels around its own origin and a frame-0
+    # location (z, x, y) and identity matrix that stack the parts; drawn as
+    # stored they pile on top of each other. Parts: (name, cells, loc_zxy).
+    import struct
+    def ch(tag: int, data: bytes) -> bytes:
+        return struct.pack("<II", tag, len(data) + 8) + data
+    whole = cvr_model(db, "X", 2, 2, 2, False)
+    pal_at = whole.index(struct.pack("<I", 0x03000000))
+    pal = whole[pal_at:pal_at + struct.unpack("<I", whole[pal_at + 4:pal_at + 8])[0]]
+    objs = b""
+    for (name, cells, loc) in parts:
+        cells = sorted(set(cells), key=lambda c: (c[1], c[2], c[0]))
+        stream, count, rows = bytearray(), 0, {}
+        for (x, y, z, col) in cells:
+            rows.setdefault((y, z), []).append((x, col))
+        for (y, z), xs in sorted(rows.items()):
+            xs.sort()
+            runs, cur = [], [xs[0]]
+            for a, b in zip(xs, xs[1:]):
+                if b[0] == a[0] + 1:
+                    cur.append(b)
+                else:
+                    runs.append(cur)
+                    cur = [b]
+            runs.append(cur)
+            for r in runs:
+                stream += struct.pack("<hhh", z, r[0][0], y) + bytes(18) + struct.pack("<II", len(r), 0)
+                for (_, col) in r:
+                    stream += bytes((0x0F << 3, 0, col))
+                count += len(r)
+        head = struct.pack("<IIfII", 2, 42 + len(stream), 1.0, 42 + len(stream), 42 + len(stream) - 1)
+        head += struct.pack("<hhh", 8, 8, 12) + struct.pack("<hhh", 0, 0, 0) + struct.pack("<hhh", 0, 0, 0) + struct.pack("<I", count)
+        anim = ch(0x04040301, b"\x01") + ch(0x04040302, struct.pack("<fff", *loc)) + ch(0x04040303, struct.pack("<9f", 1, 0, 0, 0, 1, 0, 0, 0, 1))
+        objs += ch(0x04040000, ch(0x04040100, name.encode()) + ch(0x04040200, ch(0x04040201, head + bytes(stream))) + ch(0x04040300, anim))
+    scene = ch(0x04000000, ch(0x04010000, db.encode()) + ch(0x04020000, struct.pack("<I", len(parts))) + ch(0x04030000, struct.pack("<I", 1)) + objs)
+    return ch(0x00525643, ch(0x01000000, struct.pack("<f", 10.1)) + ch(0x02000000, db.encode()) + pal + scene)
+
+
+def test_figure() -> bytes:
+    # three made-up parts: legs, body, head; each part's own y starts at 0
+    legs = [(x, y, z, 16) for x in range(-3, 4) for z in range(-2, 3) for y in range(0, 10) if abs(x) >= 1]
+    body = [(x, y, z, 32) for x in range(-4, 5) for z in range(-2, 3) for y in range(0, 10)]
+    head = [(x, y, z, 48) for x in range(-3, 4) for z in range(-3, 4) for y in range(0, 7) if x * x + z * z + (y - 3) ** 2 <= 10]
+    return cvr_multi("INFANTRY.MAX", [("LEGS", legs, (0.0, 0.0, 0.0)), ("BODY", body, (0.0, 0.0, 10.0)), ("HEAD", head, (0.0, 0.0, 20.0))])
+
+
+def test_probe() -> bytes:
+    # a probe-like decoy: a flat device whose part names mention infantry
+    dev = [(x, y, z, 32) for x in range(-8, 9) for z in range(-8, 9) for y in range(0, 3)]
+    return cvr_multi("PROBE.MAX", [("TAP", dev, (0.0, 0.0, 0.0)), ("infantry03", dev[:40], (0.0, 0.0, 3.0))])
+
+
 def add_realshape(z: zipfile.ZipFile, top: str = "Game Data Folder/") -> None:
     # v0.23.2: units.pcx whose first cell is a structure (no fitting unit), a popup
     # unit picture, a sprite named for the pod and a voxel-model stand-in.
     z.writestr(top + "Units.pcx", units_pcx(True))
     z.writestr(top + "unit_sm.pcx", still_pcx(120, 90, True))
-    z.writestr(top + "colony_pod.pcx", still_pcx(60, 44, False))
+    z.writestr(top + "vi.cvr", test_figure())     # v0.23.4: the confirmed scout file name, three parts
+    z.writestr(top + "vpt.cvr", test_probe())     # decoy: part named infantry, must not be used
     z.writestr(top + "models/infantry.cvr", cvr_like())   # broken on purpose: the scout stays ours
     z.writestr(top + "colcaps.cvr", cvr_model("COLONY_CAPSULE.MAX", "CAPSULE", 20, 10, 8, True))
     z.writestr(top + "acolpod.cvr", cvr_model("MB_ALIEN_TEST.MAX", "ALIENTEST", 12, 8, 6, False))
