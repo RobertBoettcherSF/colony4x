@@ -1,0 +1,105 @@
+// v0.24.5 browser check (dev only) for the zip-mode map look: with a data zip the map is one lifted surface (each
+// tile's corners at the height of the ground there, every half tile lit by its own slope) and the shore cells of
+// texture.pcx lie along every coast on the land side; with the built-in art the map keeps its raised diamonds.
+// Uses a SYNTHETIC zip only: tools/make_synth_art.py writes made-up sheets in the expected layout (bright yellow
+// invented sand in the shore cells); no third-party bytes. WebKit (GTK MiniBrowser), Firefox, Chromium.
+// usage: node tests/zip_look_test.mjs [webkit|firefox|chromium ...]
+import { createServer } from "node:http";
+import { readFileSync, mkdirSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+const pw = await import("playwright-core");
+const ac = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+mkdirSync(path.join(ac, "obj"), { recursive: true });
+const zipPath = path.join(ac, "obj", "synthetic-look.zip");
+execFileSync("python3", ["-c", `
+import sys, zipfile
+sys.path.insert(0, ${JSON.stringify(path.join(ac, "tools"))})
+import make_synth_art
+top = "Game Data Folder/"
+with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z:
+    z.writestr(top + "AlphaX.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-rules.txt"))}, "rb").read())
+    z.writestr(top + "TERRANX.EXE", b"MZ synthetic stand-in")
+    z.writestr(top + "FIRSTONE.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-faction.txt"))}, "rb").read())
+    make_synth_art.add_to_zip(z, top)
+`]);
+const server = createServer((req, res) => {
+  const u = new URL(req.url, "http://x");
+  if (u.pathname === "/" || u.pathname === "/index.html") { res.writeHead(200, { "content-type": "text/html" }); res.end(readFileSync(path.join(ac, "index.html"))); return; }
+  if (u.pathname === "/version.txt") { res.writeHead(200, { "content-type": "text/plain" }); res.end(readFileSync(path.join(ac, "version.txt"))); return; }
+  res.writeHead(404); res.end();
+}).listen(0);
+const base = `http://127.0.0.1:${server.address().port}/`;
+const exe = { webkit: process.env.PW_WEBKIT, firefox: process.env.PW_FIREFOX, chromium: process.env.PW_CHROMIUM };
+const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", "firefox", "chromium"];
+const pageNoise = /raw\.githubusercontent|jsdelivr|Failed to load resource|ERR_|NS_ERROR|network|access control|Not allowed to request resource|loadMusic|assets\/music|Cannot load blob:/i;
+// the shore cells of the synthetic sheet (columns 13-16 of row 0: x = 1 + 57c, y = 1)
+const SHORE_X = [742, 799, 856, 913];
+let failed = 0;
+async function start(page, zip) {
+  await page.goto(base + "?mapseed=7919");
+  await page.waitForFunction(() => typeof ada !== "undefined" && ada && document.querySelectorAll("#menuItems button").length === 7, null, { timeout: 30000 });
+  if (zip) {
+    await page.setInputFiles("#zipInput", zipPath);
+    await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 60000 });
+  }
+  await page.click('#menuItems button[data-item="1"]');
+  await page.waitForFunction(() => ada.ac_flow_screen() === 10, null, { timeout: 30000 });
+  await page.click("#pfOk");
+  await page.waitForFunction(() => !entering && ada.ac_flow_screen() === 11 && !document.getElementById("game").hidden, null, { timeout: 60000 });
+  await page.waitForTimeout(600);
+  return page.evaluate(() => { paint(); const c = document.getElementById("mapCanvas"), g = c.getContext("2d"), px = g.getImageData(0, 0, c.width, c.height).data;
+    let sand = 0; for (let k = 0; k < px.length; k += 4) if (px[k] > 225 && px[k + 1] > 150 && px[k + 1] < 235 && px[k + 2] < 60) sand++;
+    // seams: a near-black pixel with drawn ground 3 px to its left and right (or above and below)
+    const W = c.width, H = c.height, lum = (x, y) => { const k = (y * W + x) * 4; return px[k] + px[k + 1] + px[k + 2]; };
+    let drawn = 0, seam = 0;
+    for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) { const v = lum(x, y); if (v >= 18) { drawn++; continue; }
+      if ((lum(x - 3, y) > 200 && lum(x + 3, y) > 200) || (lum(x, y - 3) > 200 && lum(x, y + 3) > 200)) { seam++; if (seam % 40 === 0) (window.__seams = window.__seams || []).push([x, y]); } }
+    const dark = drawn ? seam / drawn : 1;
+    return { look: acPlay().look, mode: artMode, sand, dark, picks: texPicks.coast || null, at: window.__seams }; });
+}
+for (const name of names) {
+  let checks = 0;
+  const bad = [];
+  const need = (ok, what) => { checks++; if (!ok) bad.push(what); };
+  const browser = await pw[name].launch(exe[name] ? { executablePath: exe[name] } : {});
+  const errs = [];
+  try {
+    for (const zip of [false, true]) {
+      const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+      await ctx.addInitScript(() => { try { localStorage.setItem("ac.intro", "off"); localStorage.setItem("ac.autoend", "off"); localStorage.removeItem("ac.setup"); localStorage.removeItem("ac.player"); } catch (e) { /* no storage */ } });
+      const page = await ctx.newPage();
+      page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });
+      const r = await start(page, zip);
+      if (process.env.LOOK_SHOT) await page.screenshot({ path: process.env.LOOK_SHOT + "-" + name + (zip ? "-zip" : "-builtin") + ".png" });
+      const tag = zip ? "zip" : "built-in";
+      need(r.look && typeof r.look === "object", tag + ": acPlay().look missing");
+      if (!r.look) { await ctx.close(); continue; }
+      if (!zip) {
+        need(r.mode !== "zip", "built-in: art mode is " + r.mode);
+        need(r.look.relief === "raised diamonds", "built-in: relief is " + r.look.relief);
+        need(r.look.tris === 0 && r.look.coast_edges === 0 && r.look.coast_corners === 0, "built-in: surface or shore pieces drawn " + JSON.stringify(r.look));
+        need(r.sand === 0, "built-in: synthetic sand on screen (" + r.sand + " px)");
+      } else {
+        need(r.mode === "zip", "zip: art mode is " + r.mode);
+        need(r.look.relief === "surface", "zip: relief is " + r.look.relief);
+        need(r.look.tris > 40, "zip: only " + r.look.tris + " surface triangles");
+        need(r.look.coast_edges > 0, "zip: no shore sides drawn " + JSON.stringify(r.look));
+        const picks = Object.values(r.picks || {});
+        need(picks.length > 0, "zip: no shore cell picked");
+        need(picks.every((p) => SHORE_X.includes(p.rect[0]) && p.rect[1] === 1 && /checked \(overlay\)/.test(p.why)), "zip: shore cells " + JSON.stringify(picks));
+        need(r.sand > 200, "zip: synthetic sand not on screen (" + r.sand + " px)");
+        need(r.dark < 0.002, "zip: seams in the surface (" + (r.dark * 100).toFixed(2) + "% of drawn pixels, e.g. " + JSON.stringify(r.at) + ")");
+        console.log(`${name}: zip look ${JSON.stringify(r.look.tris)} triangles, ${r.look.coast_edges} shore sides, ${r.look.coast_corners} shore corners, ${r.sand} sand px, ${(r.dark * 100).toFixed(2)}% seams`);
+      }
+      await ctx.close();
+    }
+    need(errs.length === 0, "page errors: " + errs.join(" | "));
+  } catch (e) { bad.push("exception: " + (e && e.message ? e.message.split("\n")[0] : e)); }
+  await browser.close();
+  if (bad.length) { failed++; console.log(`${name}: FAIL (${bad.length} of ${checks} checks)\n  - ` + bad.join("\n  - ")); }
+  else console.log(`${name}: ok (${checks} checks)`);
+}
+server.close();
+process.exit(failed ? 1 : 0);

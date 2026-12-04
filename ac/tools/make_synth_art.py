@@ -79,7 +79,9 @@ def texture_pcx() -> bytes:
     # "mask" cells sit on the expected ocean and shelf spots so the content
     # check has to reject them. Rows 5-8, columns 12-15 are a river block:
     # cell k joins the sides in the bits of k (1 right, 2 bottom, 4 left,
-    # 8 top), drawn as invented blue strokes.
+    # 8 top), drawn as invented blue strokes. Row 0, columns 13-15 are shore cells
+    # (bright yellow sand along the left side, the rest see-through) and
+    # column 16 a shore corner (sand at the top right).
     w, h = 1024, 768
     pix = [255] * (w * h)
     seed = 12345
@@ -114,6 +116,10 @@ def texture_pcx() -> bytes:
                         on = on or (mask & 1 and x >= 28 and abs(dy) < 4) or (mask & 4 and x <= 28 and abs(dy) < 4)
                         on = on or (mask & 2 and y >= 28 and abs(dx) < 4) or (mask & 8 and y <= 28 and abs(dx) < 4)
                         v = 120 + n if on else 255
+                    elif r == 0 and 13 <= c <= 15:
+                        v = 230 + n if x < 20 else 255                                   # shore: sand along the left side
+                    elif r == 0 and c == 16:
+                        v = 230 + n if x > 36 and y < 20 else 255                        # shore corner: sand top right
                     elif r == 0 and c < 4:
                         v = 255 if (x - 28) ** 2 + (y - 28) ** 2 > 380 else 200 + n   # rock
                     elif r == 10 and c >= 12:
@@ -129,6 +135,7 @@ def texture_pcx() -> bytes:
         cols[120 + k] = (40 + 5 * k, 120 + 6 * k, 170 + 6 * k)
         cols[200 + k] = (120 + 6 * k, 118 + 6 * k, 112 + 6 * k)
         cols[210 + k] = (190 + 6 * k, 70 + 4 * k, 170 + 6 * k)
+        cols[230 + k] = (255, 220 - 2 * k, 0)
     for g in range(10):
         for k in range(6):
             cols[10 + g * 8 + k] = (150 - g * 8 + 5 * k, 110 + g * 6 + 5 * k, 60 + 4 * k)

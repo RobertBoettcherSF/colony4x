@@ -4,6 +4,23 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.24.5 - zip mode: relief and coasts (2026-12-04)
+
+- With your own data zip the map is now one lifted surface instead of raised
+  flat diamonds: each tile's corners sit at the height of the ground where the
+  tiles meet, and every half tile is lit by its own slope (light from the upper
+  left), so hills and valleys read at a glance and there are no gaps between
+  tiles.
+- Coasts: the shore cells of your texture.pcx (sand along one side, and a corner
+  piece) are laid along every side and corner of a land tile that touches the
+  sea, turned to face the water. The pick is checked like the other sheet cells
+  and is listed in the F9 report under map.look.
+- The built-in art keeps its raised diamonds; portraits are unchanged.
+- Checked: the Auto panel and the hint line do not overlap the console in zip
+  mode at 1280x800, 1920x1080 and 2400x1191 (nothing to fix).
+- New browser check tests/zip_look_test.mjs with an invented, layout-only sheet
+  (bright yellow made-up sand in the shore cells).
+
 ## ac v0.24.4 - Auto plays the game (2026-12-04)
 
 - Press Auto and the game plays itself: your own side is now played by the same
