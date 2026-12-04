@@ -1,3 +1,3 @@
-A seed=7919 turn=51 bases=14 mine=5 pop=11 units=5 built=25 grew=34 met=0 fog=522 energy=249 actions=101 hash=5a3f90cf replay=ok
-A seed=1 turn=51 bases=11 mine=5 pop=12 units=5 built=19 grew=28 met=1 fog=610 energy=236 actions=101 hash=cbc350dd replay=ok
-A seed=4242 turn=51 bases=15 mine=5 pop=13 units=5 built=22 grew=36 met=0 fog=364 energy=238 actions=101 hash=4c48d829 replay=ok
+A seed=7919 turn=51 bases=18 mine=7 pop=12 units=7 built=33 grew=36 met=0 fog=646 techs=6/6 rovers=12 energy=253 actions=106 hash=baada03e replay=ok
+A seed=1 turn=51 bases=12 mine=5 pop=11 units=7 built=24 grew=29 met=1 fog=758 techs=6/4 rovers=8 energy=232 actions=106 hash=6e88f238 replay=ok
+A seed=4242 turn=51 bases=17 mine=5 pop=11 units=7 built=32 grew=36 met=0 fog=573 techs=6/6 rovers=11 energy=234 actions=106 hash=93e6e427 replay=ok

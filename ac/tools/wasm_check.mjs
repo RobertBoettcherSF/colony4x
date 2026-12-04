@@ -264,6 +264,10 @@ if (mode === "oracle") {
     let pod = 0;
     for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
     if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+    // v0.24.9 research: the same refused and accepted picks as ac_check
+    for (const a of [2, 10, -2]) if (x.ac_act(5, a, 0, 0) === 0) throw new Error("research " + a + " taken");
+    if (x.ac_research(0, 1) !== -1 || x.ac_act(5, 1, 0, 0) !== 0 || x.ac_research(0, 1) !== 1 || x.ac_research(0, 3) !== 10) throw new Error("research pick 1");
+    if (x.ac_act(5, -1, 0, 0) !== 0 || x.ac_research(0, 1) !== 0 || x.ac_advance(1, 2) !== 1 || x.ac_advance(4, 2) !== 0) throw new Error("research AI pick");
     x.ac_events_clear();
     let built = 0, grew = 0, met = 0;
     for (let t = 1; t <= 50; t++) {
@@ -275,9 +279,11 @@ if (mode === "oracle") {
     let mine = 0, pop = 0, units = 0;
     for (let i = 1; i <= x.ac_base_count(); i++) if (x.ac_base(i, 1) === 0) { mine++; pop += x.ac_base(i, 5); }
     for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 7) === 1) units++;
+    let rovers = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 2) === 2) { rovers++; if (x.ac_unit(i, 6) !== 2) throw new Error("rover moves"); }
     const log = [];
     for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
-    const line = `A seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} pop=${pop} units=${units} built=${built} grew=${grew} met=${met} fog=${x.ac_fog_count(0)} energy=${x.ac_stock(0, 0)} actions=${x.ac_log_count()} hash=${hex(x.ac_hash())}`;
+    const line = `A seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} pop=${pop} units=${units} built=${built} grew=${grew} met=${met} fog=${x.ac_fog_count(0)} techs=${x.ac_research(0, 4)}/${x.ac_research(1, 4)} rovers=${rovers} energy=${x.ac_stock(0, 0)} actions=${x.ac_log_count()} hash=${hex(x.ac_hash())}`;
     const h = x.ac_hash() >>> 0;
     x.ac_start(sd, x.ac_game_rules());
     for (let k = 0; k < 3; k++) x.ac_land_set(k, k);

@@ -70,6 +70,41 @@ package body AC.Game is
    Food_Turn   : constant := 2;   --  food gathered per base per turn
    Pod_Cost    : constant := 24;
    Scout_Cost  : constant := 10;
+   Rover_Cost  : constant := 14;  --  v0.24.9
+
+   function Known_Count (Bits : Natural) return Natural is
+      N : Natural := 0;
+      V : Natural := Bits;
+   begin
+      while V > 0 loop
+         N := N + V mod 2;
+         V := V / 2;
+      end loop;
+      return N;
+   end Known_Count;
+
+   function Bit_Set (Bits : Natural; A : Advance) return Boolean is ((Bits / 2 ** A) mod 2 = 1);
+
+   function Adv_Cost (Bits : Natural) return Natural is (10 + 8 * Known_Count (Bits));
+
+   function Is_Open (Bits : Natural; A : Advance) return Boolean is
+     (not Bit_Set (Bits, A)
+      and then (Prereq (A, 1) < 0 or else Bit_Set (Bits, Prereq (A, 1)))
+      and then (Prereq (A, 2) < 0 or else Bit_Set (Bits, Prereq (A, 2))));
+
+   --  The AI's pick: the first open advance in its order of preference
+   --  (the rover and the production advances first), -1 when none is left.
+   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 7, 2, 5, 3, 6, 8, 9];
+
+   function First_Open (Bits : Natural) return Integer is
+   begin
+      for A of AI_Order loop
+         if Is_Open (Bits, A) then
+            return A;
+         end if;
+      end loop;
+      return -1;
+   end First_Open;
 
    function Grow_At (Size : Positive) return Natural is (10 + 5 * Size);
 
@@ -255,7 +290,7 @@ package body AC.Game is
       end if;
       G.U (Ix) :=
         (Id => G.Next_Id, Faction => Slot, Kind => Kind, X => X, Y => Y,
-         Moves => 1, Max => 1, Alive => True);
+         Moves => (if Kind = Kind_Rover then 2 else 1), Max => (if Kind = Kind_Rover then 2 else 1), Alive => True);
       G.Next_Id := G.Next_Id + 1;
       Placed := True;
    end Place_Unit;
@@ -386,7 +421,7 @@ package body AC.Game is
       for S in 0 .. Count - 1 loop
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
-            Labs => 0, Found => 0, Met => 0);
+            Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -397,13 +432,13 @@ package body AC.Game is
       Result := OK;
    end Land;
 
-   --  What a base builds next: a scout while the side has few of them for
-   --  its bases, otherwise a settler pod for the next base.
+   --  What a base builds next: a scout (a rover once the side knows advance 4)
+   --  while the side has few of them for its bases, otherwise a settler pod.
    function Pick_Build (G : State; Slot : Faction_Index) return Unit_Kind is
       Scouts, Own : Natural := 0;
    begin
       for I in 1 .. G.U_N loop
-         if G.U (I).Alive and then G.U (I).Faction = Slot and then G.U (I).Kind = Kind_Scout then
+         if G.U (I).Alive and then G.U (I).Faction = Slot and then G.U (I).Kind /= Kind_Pod then
             Scouts := Scouts + 1;
          end if;
       end loop;
@@ -413,7 +448,7 @@ package body AC.Game is
          end if;
       end loop;
       if Scouts < 1 + Own / 3 or else G.B_N = Max_Bases then
-         return Kind_Scout;
+         return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
       end if;
       return Kind_Pod;
    end Pick_Build;
@@ -551,6 +586,9 @@ package body AC.Game is
       Acts : Natural := 0;
       Dir, NX, NY, Pick, Best, Best_Dir, Here_D, V, T : Integer;
    begin
+      if G.Side (Slot).Current < 0 then
+         G.Side (Slot).Current := First_Open (G.Side (Slot).Known);
+      end if;
       for I in 1 .. G.U_N loop
          if G.U (I).Alive and then G.U (I).Faction = Slot then
             T := Tile (G, G.U (I).X, G.U (I).Y);
@@ -589,28 +627,30 @@ package body AC.Game is
                      end if;
                   end if;
                end if;
-            elsif G.U (I).Moves > 0 then
-               AC.Random.Below (G.Rng, 8, Pick);
-               Best := -1;
-               Best_Dir := -1;
-               for S in 0 .. 7 loop
-                  Dir := (Pick + S) mod 8;
-                  NX := G.U (I).X + DX (Dir);
-                  NY := G.U (I).Y + DY (Dir);
-                  if Can_Enter (G, Slot, NX, NY) then
-                     V := Unexplored_Near (G, Slot, NX, NY);
-                     if V > Best then
-                        Best := V;
-                        Best_Dir := Dir;
+            else
+               --  a scout steps once, a rover (v0.24.9) up to twice
+               for Step in 1 .. G.U (I).Max loop
+                  exit when G.U (I).Moves = 0;
+                  AC.Random.Below (G.Rng, 8, Pick);
+                  Best := -1;
+                  Best_Dir := -1;
+                  for S in 0 .. 7 loop
+                     Dir := (Pick + S) mod 8;
+                     NX := G.U (I).X + DX (Dir);
+                     NY := G.U (I).Y + DY (Dir);
+                     if Can_Enter (G, Slot, NX, NY) then
+                        V := Unexplored_Near (G, Slot, NX, NY);
+                        if V > Best then
+                           Best := V;
+                           Best_Dir := Dir;
+                        end if;
                      end if;
-                  end if;
-               end loop;
-               if Best_Dir >= 0 then
+                  end loop;
+                  exit when Best_Dir < 0;
                   Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
-                  if R = OK then
-                     Acts := Acts + 1;
-                  end if;
-               end if;
+                  exit when R /= OK;
+                  Acts := Acts + 1;
+               end loop;
             end if;
          end if;
       end loop;
@@ -626,7 +666,8 @@ package body AC.Game is
       Kind : Unit_Kind;
    begin
       for I in 1 .. G.B_N loop
-         G.B (I).Food := G.B (I).Food + Food_Turn;
+         G.B (I).Food := G.B (I).Food + Food_Turn
+           + (if Bit_Set (G.Side (G.B (I).Faction).Known, Adv_Food) then 1 else 0);
          if G.B (I).Size < Max_Size then
             if G.B (I).Food >= Grow_At (G.B (I).Size) then
                G.B (I).Size := G.B (I).Size + 1;
@@ -637,10 +678,12 @@ package body AC.Game is
             G.B (I).Food := Natural'Min (G.B (I).Food, Grow_At (Max_Size));
          end if;
          Kind := G.B (I).Build;
-         Cost := (if Kind = Kind_Pod then Pod_Cost else Scout_Cost);
-         G.B (I).Prod := Natural'Min (G.B (I).Prod + 1 + G.B (I).Size / 2, Cost);
+         Cost := (case Kind is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost);
+         G.B (I).Prod := Natural'Min
+           (G.B (I).Prod + 1 + G.B (I).Size / 2
+              + (if Bit_Set (G.Side (G.B (I).Faction).Known, Adv_Prod) then 1 else 0), Cost);
          if G.B (I).Prod = Cost
-           and then (Kind = Kind_Scout or else (G.B (I).Size >= 2 and then G.B_N < Max_Bases))
+           and then (Kind /= Kind_Pod or else (G.B (I).Size >= 2 and then G.B_N < Max_Bases))
          then
             Place_Unit (G, G.B (I).Faction, Kind, G.B (I).X, G.B (I).Y, Placed);
             if Placed then
@@ -655,6 +698,33 @@ package body AC.Game is
       end loop;
       Refresh_Yields (G);
    end Base_Turn;
+
+   --  Research at the end of a turn (v0.24.9): each side adds its labs; with
+   --  an advance chosen and enough points it learns it, and an AI side picks
+   --  its next one. Points wait while the player has not chosen.
+   procedure Research_Turn (G : in out State) is
+      C : Natural;
+   begin
+      for S in 0 .. G.Side_N - 1 loop
+         declare
+            F : Faction_Rec renames G.Side (S);
+         begin
+            if F.Progress <= Natural'Last - F.Labs then
+               F.Progress := F.Progress + F.Labs;
+            end if;
+            if F.Current < 0 and then S /= G.Player then
+               F.Current := First_Open (F.Known);
+            end if;
+            C := Adv_Cost (F.Known);
+            if F.Current >= 0 and then F.Progress >= C then
+               F.Progress := F.Progress - C;
+               F.Known := F.Known + 2 ** F.Current;
+               Push_Event (G, Ev_Learned, S, F.Current);
+               F.Current := (if S /= G.Player then First_Open (F.Known) else -1);
+            end if;
+         end;
+      end loop;
+   end Research_Turn;
 
    --  Two sides meet the first time one of them stands within sight of the
    --  other (units and bases).
@@ -708,6 +778,7 @@ package body AC.Game is
             end if;
          end loop;
          Base_Turn (G);
+         Research_Turn (G);
          Refresh_Fog (G);
          Check_Met (G);
          for S2 in 0 .. G.Side_N - 1 loop
@@ -759,6 +830,24 @@ package body AC.Game is
                Result := Err_Bad_Argument;
             else
                AI_Side (G, G.Player);
+               Result := OK;
+            end if;
+         when Act_Research =>
+            if not G.Ready then
+               Result := Err_Not_Ready;
+            elsif B /= 0 or else C /= 0 or else A < -1 or else A >= Advance_Count then
+               Result := Err_Bad_Argument;
+            elsif A = -1 then
+               if First_Open (G.Side (G.Player).Known) < 0 then
+                  Result := Err_Bad_Argument;
+               else
+                  G.Side (G.Player).Current := First_Open (G.Side (G.Player).Known);
+                  Result := OK;
+               end if;
+            elsif not Is_Open (G.Side (G.Player).Known, A) then
+               Result := Err_Bad_Argument;
+            else
+               G.Side (G.Player).Current := A;
                Result := OK;
             end if;
          when Act_Found =>
@@ -836,6 +925,24 @@ package body AC.Game is
          when S_Econ   => G.Side (Slot).Econ,
          when S_Psych  => G.Side (Slot).Psych,
          when S_Labs   => G.Side (Slot).Labs);
+
+   function Research (G : State; Slot : Faction_Index; F : Research_Field) return Integer is
+      S : Faction_Rec renames G.Side (Slot);
+   begin
+      case F is
+         when R_Known    => return S.Known;
+         when R_Current  => return S.Current;
+         when R_Progress => return S.Progress;
+         when R_Cost     => return Adv_Cost (S.Known);
+         when R_Count    => return Known_Count (S.Known);
+      end case;
+   end Research;
+
+   function Knows (G : State; Slot : Faction_Index; A : Advance) return Boolean is
+     (Bit_Set (G.Side (Slot).Known, A));
+
+   function Open (G : State; Slot : Faction_Index; A : Advance) return Boolean is
+     (Is_Open (G.Side (Slot).Known, A));
 
    function Units (G : State) return Unit_Count is (G.U_N);
 
@@ -948,6 +1055,12 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.Side (S).Labs);
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Met);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Known);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Current);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Progress);
       end loop;
       for I in 1 .. G.U_N loop
          if G.U (I).Alive then

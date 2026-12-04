@@ -4,6 +4,29 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.24.9 - research (2026-12-04)
+
+- Ten advances of our own (Soil Lore, Signal Craft, Tide Reading, Field Optics,
+  Light Frames, Hydro Culture, Grid Logic, Foundry Work, Deep Survey, Commons
+  Charter), each with up to two prerequisites. The core keeps what every side
+  knows, studies and has stored; each turn a side adds its study points (the
+  Study figure, from its bases); an advance costs 10 + 8 for every one known.
+- The player picks the next advance in the Research window (the new Research
+  button beside Auto): open advances are buttons, locked ones say what they
+  need. An Auto-pick switch (off by default, remembered) takes the AI's choice
+  whenever nothing is chosen. Points wait, they are not lost, while nothing is
+  chosen. Auto and the rival sides pick for themselves.
+- What advances give: Light Frames lets bases build rovers (two moves a turn,
+  drawn with the scout figure); Hydro Culture adds 1 food and Foundry Work 1
+  production in every base.
+- The Auto summary lists the advances known; F9 has custom.research; learned
+  advances appear in the event log and the Auto log.
+- Core: new action 5 (research, -1 = the AI's pick), event 10 (learned), unit
+  kind 2 (rover); exports ac_research, ac_advance_count, ac_advance (ABI 12,
+  additive). The state hash covers research, so the pinned play, start and
+  auto lines are re-pinned (auto lines now show techs and rovers).
+- tests/research_test.mjs (new) and the ac_check auto mode check it.
+
 ## ac v0.24.8 - zip console: M/I beside the status panel (2026-12-04)
 
 - On a window wider than the console bar, the second status panel and the M/I

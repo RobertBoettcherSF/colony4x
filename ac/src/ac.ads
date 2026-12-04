@@ -13,8 +13,9 @@ package AC with Pure is
    --  Engine and host interface versions. Bump ABI_Version when an
    --  export changes meaning.
    ABI_Version : constant := 12;  --  2: rules (item 2), 3: map (item 3), 4: map files and places (3b), 5: start flow (4), 6: game rule options (5), 7: factions (6), 8: Enter Your Name (7), 9: sound events (8), 10: intro splash (9), 11: first turn, units, bases (10), 12: fog of war (item 11 / v0.21)
-   --  v0.24.4 adds action 4, events 7-9 and base fields 5-8; no existing export
-   --  changes meaning, so the ABI stays 12.
+   --  v0.24.4 adds action 4, events 7-9 and base fields 5-8; v0.24.9 adds action 5,
+   --  event 10, unit kind 2 and the research exports; no existing export changes
+   --  meaning, so the ABI stays 12.
 
    Max_Turn : constant := 100_000;
    subtype Turn_Number is Integer range 1 .. Max_Turn;
@@ -40,6 +41,7 @@ package AC with Pure is
    Act_Move     : constant := 2;  --  A = unit id, B = dest X, C = dest Y
    Act_Found    : constant := 3;  --  A = colony-pod unit id
    Act_Auto_Side : constant := 4;  --  v0.24.4: the AI plays the player's own side once (no arguments)
+   Act_Research  : constant := 5;  --  v0.24.9: A = advance to study (0 .. 9), or -1 to let the AI pick
    subtype Action_Code is Integer;
 
    --  Event kinds (numeric, D-004). The host maps them to words.
@@ -52,11 +54,13 @@ package AC with Pure is
    Ev_Built          : constant := 7;  --  A = base id, B = unit kind (v0.24.4)
    Ev_Grew           : constant := 8;  --  A = base id, B = new size (v0.24.4)
    Ev_Met            : constant := 9;  --  A, B = the two faction slots (v0.24.4)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Met;
+   Ev_Learned        : constant := 10; --  A = faction slot, B = advance (v0.24.9)
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Learned;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;
    Kind_Scout : constant := 1;
-   subtype Unit_Kind is Integer range Kind_Pod .. Kind_Scout;
+   Kind_Rover : constant := 2;  --  v0.24.9: a fast scout (two moves), after advance 4
+   subtype Unit_Kind is Integer range Kind_Pod .. Kind_Rover;
 
 end AC;

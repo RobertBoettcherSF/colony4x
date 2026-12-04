@@ -88,6 +88,30 @@ package AC.Game is
 
    type Faction_Id_Array is array (Faction_Index) of Faction_Id;
 
+   --  Research (v0.24.9, our own list and numbers): ten advances, each needing
+   --  up to two others first. Every base adds its size to its side's labs each
+   --  turn; an advance costs 10 + 8 x (advances known). AI sides (and the
+   --  player's side under Auto or with -1) pick the first open advance in list
+   --  order. Effects: 4 lets bases build rovers, 5 adds one food and 7 one
+   --  production per base per turn.
+   Advance_Count : constant := 10;
+   subtype Advance is Integer range 0 .. Advance_Count - 1;
+   type Advance_Prereqs is array (Advance, 1 .. 2) of Integer;
+   Prereq : constant Advance_Prereqs :=
+     [0 => [-1, -1], 1 => [-1, -1], 2 => [0, -1], 3 => [1, -1], 4 => [0, 1],
+      5 => [2, -1], 6 => [3, -1], 7 => [4, -1], 8 => [6, -1], 9 => [5, 7]];
+   Adv_Rover : constant := 4;
+   Adv_Food  : constant := 5;
+   Adv_Prod  : constant := 7;
+   --  Research fields: known bits, current advance (-1 none), points stored,
+   --  cost of the next advance, advances known.
+   R_Known    : constant := 0;
+   R_Current  : constant := 1;
+   R_Progress : constant := 2;
+   R_Cost     : constant := 3;
+   R_Count    : constant := 4;
+   subtype Research_Field is Integer range R_Known .. R_Count;
+
    type State is limited private;
 
    --  A new game: the seed and the game rule options it was set up with
@@ -150,6 +174,13 @@ package AC.Game is
    with Pre => Slot < Factions (G);
    function Stock (G : State; Slot : Faction_Index; F : Stock_Field) return Natural
    with Pre => Slot < Factions (G);
+   --  Research (v0.24.9). Open: not known yet and its prerequisites are known.
+   function Research (G : State; Slot : Faction_Index; F : Research_Field) return Integer
+   with Pre => Slot < Factions (G);
+   function Knows (G : State; Slot : Faction_Index; A : Advance) return Boolean
+   with Pre => Slot < Factions (G);
+   function Open (G : State; Slot : Faction_Index; A : Advance) return Boolean
+   with Pre => Slot < Factions (G);
 
    function Units (G : State) return Unit_Count;
    function Unit_Value (G : State; I : Unit_Index; F : Unit_Field) return Integer
@@ -169,9 +200,9 @@ package AC.Game is
    function Visible (G : State; Slot : Faction_Index; Tile : Integer) return Boolean
      with Pre => Slot < Factions (G) and then Landed (G);
 
-   --  AC state hash, canonical text v3: FNV-1a of
+   --  AC state hash, canonical text v4: FNV-1a of
    --  "[rs,turn,actions,rules,nf,nu,nb," then each faction (with its met
-   --  bits since v0.24.4), live unit and base (with size, food, build store
+   --  bits since v0.24.4 and known, current, progress since v0.24.9), live unit and base (with size, food, build store
    --  and kind since v0.24.4), then when landed ",f," and each faction's
    --  explored tile indices, then "]". Games that never landed hash as in v2.
    function Hash (G : State) return U32;
@@ -224,6 +255,9 @@ private
       Labs   : Natural := 0;
       Found  : Natural := 0;
       Met    : Natural range 0 .. 2 ** Max_Factions - 1 := 0;
+      Known  : Natural range 0 .. 2 ** Advance_Count - 1 := 0;
+      Current : Integer range -1 .. Advance_Count - 1 := -1;
+      Progress : Natural := 0;
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 

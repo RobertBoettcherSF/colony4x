@@ -844,7 +844,7 @@ procedure AC_Check is
       type Int_Array is array (Positive range <>) of Integer;
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
-      R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K : Integer;
+      R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers : Integer;
       Replay : Boolean;
    begin
       AC.Rules.Builtin.Load (Rules);
@@ -867,10 +867,25 @@ procedure AC_Check is
          end loop;
          AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
          pragma Assert (R = AC.OK);
+         --  v0.24.9 research: only an open advance (or -1, the AI's pick) is taken
+         AC.Game.Act (G1, AC.Act_Research, 2, 0, 0, R);
+         pragma Assert (R = AC.Err_Bad_Argument);
+         AC.Game.Act (G1, AC.Act_Research, 10, 0, 0, R);
+         pragma Assert (R = AC.Err_Bad_Argument);
+         AC.Game.Act (G1, AC.Act_Research, -2, 0, 0, R);
+         pragma Assert (R = AC.Err_Bad_Argument);
+         pragma Assert (AC.Game.Research (G1, 0, AC.Game.R_Current) = -1);
+         AC.Game.Act (G1, AC.Act_Research, 1, 0, 0, R);
+         pragma Assert (R = AC.OK and then AC.Game.Research (G1, 0, AC.Game.R_Current) = 1);
+         pragma Assert (AC.Game.Research (G1, 0, AC.Game.R_Cost) = 10);
+         AC.Game.Act (G1, AC.Act_Research, -1, 0, 0, R);
+         pragma Assert (R = AC.OK and then AC.Game.Research (G1, 0, AC.Game.R_Current) = 0);
+         pragma Assert (AC.Game.Open (G1, 0, 1) and then not AC.Game.Open (G1, 0, 4));
          AC.Game.Clear_Events (G1);
          Built := 0;
          Grew := 0;
          Met := 0;
+         Learned := 0;
          for T in 1 .. 50 loop
             AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
@@ -884,6 +899,8 @@ procedure AC_Check is
                   Grew := Grew + 1;
                elsif K = AC.Ev_Met then
                   Met := Met + 1;
+               elsif K = AC.Ev_Learned then
+                  Learned := Learned + 1;
                end if;
             end loop;
             AC.Game.Clear_Events (G1);
@@ -900,7 +917,12 @@ procedure AC_Check is
             end if;
          end loop;
          Mine_U := 0;
+         Rovers := 0;
          for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Rover then
+               Rovers := Rovers + 1;
+               pragma Assert (AC.Game.Unit_Value (G1, I, AC.Game.U_Max) = 2);
+            end if;
             if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0
               and then AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1
             then
@@ -909,6 +931,10 @@ procedure AC_Check is
          end loop;
          pragma Assert (Mine >= 2 and then Max_Size >= 2 and then Built >= 3 and then Grew >= 3);
          pragma Assert (AC.Game.Fog_Count (G1, 0) > 100);
+         --  v0.24.9: Auto researched for the player's side, and the AI sides too
+         pragma Assert (AC.Game.Research (G1, 0, AC.Game.R_Count) >= 2
+                        and then AC.Game.Research (G1, 1, AC.Game.R_Count) >= 2);
+         pragma Assert (Learned >= 4 and then AC.Game.Knows (G1, 0, 0) and then Rovers >= 1);
          AC.Game.Start (G2, Sd, AC.Setup.Standard_Rules);
          AC.Game.Land (G2, Map_A, 0, Ids, 3, R);
          pragma Assert (R = AC.OK);
@@ -928,6 +954,7 @@ procedure AC_Check is
                    & " pop=" & Img (Pop) & " units=" & Img (Mine_U)
                    & " built=" & Img (Built) & " grew=" & Img (Grew) & " met=" & Img (Met)
                    & " fog=" & Img (AC.Game.Fog_Count (G1, 0))
+                   & " techs=" & Img (AC.Game.Research (G1, 0, AC.Game.R_Count)) & "/" & Img (AC.Game.Research (G1, 1, AC.Game.R_Count)) & " rovers=" & Img (Rovers)
                    & " energy=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Energy))
                    & " actions=" & Img (AC.Game.Actions (G1))
                    & " hash=" & Hex (AC.Game.Hash (G1))

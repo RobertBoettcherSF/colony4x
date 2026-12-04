@@ -51,6 +51,11 @@ small { color: #9fb8a8; }
 #autoTurn { font-weight: 700; font-size: 13px; }
 #autoLog { margin: 2px 0 0; padding: 0; list-style: none; }
 #autoLog li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#resList { list-style: none; padding: 0; margin: 6px 0; max-height: 60vh; overflow: auto; }
+#resList li { margin: 2px 0; }
+#resList button { min-width: 15em; text-align: left; }
+#resList .known { color: #8fd18a; } #resList .locked { color: #8a8f96; }
+#researchBtn.choose { outline: 2px solid #ffd76a; }
 #autoSummary { margin-top: 4px; padding-top: 3px; border-top: 1px solid #5a7fb0; }
 #mapCanvas { display: block; width: 100%; height: 62vh; min-height: 320px; background: #05090a; border: 1px solid #284235; border-radius: 6px; touch-action: none; cursor: grab; }
 #mapCanvas:focus { outline: 2px solid #8fd3a8; }
@@ -260,6 +265,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="soundBtn"></button>
   <button id="autoBtn" aria-pressed="false"></button>
   <button id="autoEndBtn" aria-pressed="true"></button>
+  <button id="researchBtn" hidden></button>
   <button id="introBtn"></button>
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
@@ -431,6 +437,16 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
   <div class="row">
     <button id="reportGo" class="main" data-i18n="download_report"></button>
     <button id="reportCancel" data-i18n="cancel"></button>
+  </div>
+</dialog>
+
+<dialog id="resDlg">
+  <h3 data-i18n="res_title"></h3>
+  <p id="resNow"></p>
+  <ul id="resList"></ul>
+  <div class="row">
+    <label class="ctl"><input type="checkbox" id="resAuto"> <span data-i18n="res_auto"></span></label>
+    <button id="resClose" data-i18n="close"></button>
   </div>
 </dialog>
 
@@ -864,11 +880,37 @@ const L13 = {   // v0.24.4 Auto: the counter, the event log and the summary (our
     auto_sum: "Auto arrêté après {a} tours", auto_why_user: "vous avez appuyé sur Auto", auto_why_cap: "limite de tours atteinte", auto_why_end: "la partie ne peut pas continuer",
     auto_sum_bases: "Vos bases : {a}, population {b}", auto_sum_units: "Vos unités : {a}", auto_sum_techs: "Technologies : aucune pour l'instant" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k]);
+const L14 = {   // v0.24.9 research: our own list of advances and words
+  en: { adv0: "Soil Lore", adv1: "Signal Craft", adv2: "Tide Reading", adv3: "Field Optics", adv4: "Light Frames", adv5: "Hydro Culture", adv6: "Grid Logic", adv7: "Foundry Work", adv8: "Deep Survey", adv9: "Commons Charter",
+    adv_gives4: "bases build rovers (two moves)", adv_gives5: "+1 food in every base", adv_gives7: "+1 production in every base",
+    res_title: "Research", res_btn: "Research: {a}", res_btn_choose: "Research: choose", res_btn_none: "Research: all known",
+    res_now: "Studying {a}: {b} of {c} points (+{d} a turn). Known: {e} of {f}.", res_now_none: "Nothing chosen: {b} points are waiting (the next advance costs {c}). Known: {e} of {f}.",
+    res_needs: "needs {a}", res_known: "known", res_auto: "Auto-pick the next advance", res_learned: "{a} learned {b}",
+    auto_ev_learned: "{a} learned {b}", auto_ev_built2: "{a} built a rover", unit_rover: "Rover", auto_sum_techs_n: "Techs: {a} ({b})" },
+  de: { adv0: "Bodenkunde", adv1: "Funktechnik", adv2: "Gezeitenkunde", adv3: "Feldoptik", adv4: "Leichtbau", adv5: "Hydrokultur", adv6: "Netzlogik", adv7: "Gießerei", adv8: "Tiefenerkundung", adv9: "Gemeinschaftscharta",
+    adv_gives4: "Basen bauen Rover (zwei Züge)", adv_gives5: "+1 Nahrung in jeder Basis", adv_gives7: "+1 Produktion in jeder Basis",
+    res_title: "Forschung", res_btn: "Forschung: {a}", res_btn_choose: "Forschung: wählen", res_btn_none: "Forschung: alles bekannt",
+    res_now: "Erforsche {a}: {b} von {c} Punkten (+{d} pro Runde). Bekannt: {e} von {f}.", res_now_none: "Nichts gewählt: {b} Punkte warten (die nächste kostet {c}). Bekannt: {e} von {f}.",
+    res_needs: "braucht {a}", res_known: "bekannt", res_auto: "Nächste Forschung automatisch wählen", res_learned: "{a} erforscht {b}",
+    auto_ev_learned: "{a} erforscht {b}", auto_ev_built2: "{a} baut einen Rover", unit_rover: "Rover", auto_sum_techs_n: "Technologien: {a} ({b})" },
+  es: { adv0: "Saber del suelo", adv1: "Arte de señales", adv2: "Lectura de mareas", adv3: "Óptica de campo", adv4: "Armazones ligeros", adv5: "Hidrocultivo", adv6: "Lógica de red", adv7: "Fundición", adv8: "Prospección profunda", adv9: "Carta común",
+    adv_gives4: "las bases construyen róveres (dos movimientos)", adv_gives5: "+1 de comida en cada base", adv_gives7: "+1 de producción en cada base",
+    res_title: "Investigación", res_btn: "Investigación: {a}", res_btn_choose: "Investigación: elegir", res_btn_none: "Investigación: todo conocido",
+    res_now: "Investigando {a}: {b} de {c} puntos (+{d} por turno). Conocidas: {e} de {f}.", res_now_none: "Nada elegido: esperan {b} puntos (la siguiente cuesta {c}). Conocidas: {e} de {f}.",
+    res_needs: "requiere {a}", res_known: "conocida", res_auto: "Elegir la siguiente automáticamente", res_learned: "{a} descubre {b}",
+    auto_ev_learned: "{a} descubre {b}", auto_ev_built2: "{a} construye un róver", unit_rover: "Róver", auto_sum_techs_n: "Tecnologías: {a} ({b})" },
+  fr: { adv0: "Science des sols", adv1: "Art des signaux", adv2: "Lecture des marées", adv3: "Optique de terrain", adv4: "Châssis légers", adv5: "Hydroculture", adv6: "Logique de réseau", adv7: "Fonderie", adv8: "Prospection profonde", adv9: "Charte commune",
+    adv_gives4: "les bases construisent des rovers (deux mouvements)", adv_gives5: "+1 nourriture dans chaque base", adv_gives7: "+1 production dans chaque base",
+    res_title: "Recherche", res_btn: "Recherche : {a}", res_btn_choose: "Recherche : choisir", res_btn_none: "Recherche : tout est connu",
+    res_now: "Recherche de {a} : {b} sur {c} points (+{d} par tour). Connues : {e} sur {f}.", res_now_none: "Rien de choisi : {b} points attendent (la suivante coûte {c}). Connues : {e} sur {f}.",
+    res_needs: "exige {a}", res_known: "connue", res_auto: "Choisir la suivante automatiquement", res_learned: "{a} découvre {b}",
+    auto_ev_learned: "{a} découvre {b}", auto_ev_built2: "{a} construit un rover", unit_rover: "Rover", auto_sum_techs_n: "Technologies : {a} ({b})" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
-const t = (k, v) => (L[lang][k] || L.en[k] || k).replace("{a}", v && v.a).replace("{b}", v && v.b);
+const t = (k, v) => (L[lang][k] || L.en[k] || k).replace("{a}", v && v.a).replace("{b}", v && v.b).replace(/\{([c-f])\}/g, (m, c) => (v && c in v ? v[c] : m));   // {c}-{f}: v0.24.9
 function applyLang() {
   document.documentElement.lang = lang === "en" ? "en-GB" : lang;
   { const ip = document.getElementById("introPresents"); if (ip) { ip.textContent = t("intro_presents"); const by = document.querySelector("#introTitle .by .studio"); if (by) by.textContent = t("t_by"); introFitText(); } const im = document.getElementById("introMsg"); if (im && im.dataset.key) im.textContent = t(im.dataset.key); }
@@ -966,7 +1008,7 @@ function drainEvents() {
   const n = ada.ac_event_count();
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
   }
@@ -1041,6 +1083,7 @@ function act(code, a = 0, b = 0, c = 0, who = "player") {
   drainEvents(); refresh();
   if (r === 0 && who === "player" && (code === 2 || code === 3)) scheduleAutoEnd(code === 2 ? "move" : "found");
   else if (code === 1 && r === 0) { clearTimeout(autoEndTimer); autoEndTimer = 0; }
+  if (r === 0 && (code === 1 || code === 3) && who !== "autoplay") autoPickResearch();
   return r;
 }
 function refresh() {
@@ -1054,11 +1097,11 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
-  renderAutoPanel();
+  renderAutoPanel(); renderResearch();
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
@@ -1079,20 +1122,21 @@ const AUTO_LOG_LINES = 6;
 function autoSnapshot() {
   const me = ada.ac_player_slot(), bases = listBases().filter((b) => b.faction === me), units = listUnits().filter((u) => u.alive && u.faction === me);
   const pop = bases.reduce((n, b) => n + ada.ac_base(b.id, 5), 0);
-  return { turn: ada.ac_turn(), year: ada.ac_year(), bases: bases.length, pop, units: units.length, fog: ada.ac_fog_count(me), energy: ada.ac_stock(me, 0), all_bases: ada.ac_base_count() };
+  return { turn: ada.ac_turn(), year: ada.ac_year(), bases: bases.length, pop, units: units.length, fog: ada.ac_fog_count(me), energy: ada.ac_stock(me, 0), all_bases: ada.ac_base_count(), techs: knownAdvances(me) };
 }
 function autoNote(turn, kind, a, b) {
   let key = null, slot = -1, other = -1, x = -1, y = -1;
   if (kind === 5 || kind === 7 || kind === 8) { if (a < 1 || a > ada.ac_base_count()) return; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3);
-    key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b === 0 ? "0" : "1") : "auto_ev_grew"; }
+    key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b === 0 ? "0" : b === 2 ? "2" : "1") : "auto_ev_grew"; }
   else if (kind === 9) { key = "auto_ev_met"; slot = a; other = b; }
+  else if (kind === 10) { key = "auto_ev_learned"; slot = a; }
   else return;
   autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
   { const ck = (slot === ada.ac_player_slot() || other === ada.ac_player_slot() ? "mine_" : "all_") + key; autoRun.counts[ck] = (autoRun.counts[ck] || 0) + 1; if (!ck.startsWith("all_")) autoRun.counts["all_" + key] = (autoRun.counts["all_" + key] || 0) + 1; }
   if (autoRun.events.length > 200) autoRun.events.splice(0, autoRun.events.length - 200);
 }
 function sideName(slot) { try { return displayFaction(factionKind(slot)); } catch (e) { return "#" + slot; } }
-function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" ? sideName(e.other) : e.b }); }
+function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" ? sideName(e.other) : e.key === "auto_ev_learned" ? advName(e.b) : e.b }); }
 function renderAutoPanel() {
   const panel = document.getElementById("autoPanel"); if (!panel) return;
   const show = !!autoRun && !!ada && ada.ac_landed && ada.ac_landed() && ada.ac_flow_screen() === 11;
@@ -1103,7 +1147,7 @@ function renderAutoPanel() {
   const sum = document.getElementById("autoSummary");
   if (autoRun.done && autoRun.summary) {
     const m = autoRun.summary; sum.hidden = false; sum.textContent = "";
-    for (const line of [t("auto_sum", { a: autoRun.turns }) + " (" + t("auto_why_" + autoRun.stop_reason) + ")", t("auto_sum_bases", { a: m.bases, b: m.pop }), t("auto_sum_units", { a: m.units }), t("auto_sum_techs")]) {
+    for (const line of [t("auto_sum", { a: autoRun.turns }) + " (" + t("auto_why_" + autoRun.stop_reason) + ")", t("auto_sum_bases", { a: m.bases, b: m.pop }), t("auto_sum_units", { a: m.units }), m.techs && m.techs.length ? t("auto_sum_techs_n", { a: m.techs.length, b: m.techs.map(advName).join(", ") }) : t("auto_sum_techs")]) {
       const d = document.createElement("div"); d.textContent = line; sum.appendChild(d);
     }
   } else sum.hidden = true;
@@ -5925,6 +5969,7 @@ function unitsAt(x, y) { return listUnits().filter((u) => u.alive && u.x === x &
 // unit is the settler, the third the scout); built-in words otherwise.
 function kindName(k) {
   if (curMode() === "ac" && zipNames && zipNames.rows[11]) { const n = zipNames.rows[11][k === 0 ? 0 : 2]; if (n) return n; }
+  if (k === 2) return t("unit_rover");
   return k === 0 ? t("unit_pod") : t("unit_scout");
 }
 function factionKind(slot) { return ada && ada.ac_landed() ? ada.ac_faction_kind(slot) : 0; }
@@ -6841,7 +6886,54 @@ function edgeTick() {
 }
 if (!edgeTimer) edgeTimer = setInterval(edgeTick, 32);
 
+// ---------- v0.24.9 research ----------
+// Ten advances of our own; the core holds what each side knows, studies and has stored (ac_research), the list
+// and its prerequisites (ac_advance). The player picks in the Research window (action 5); with Auto-pick on
+// (localStorage ac.respick = "on", off by default) the page sends action 5 with -1, the AI's own pick, whenever
+// nothing is chosen. Auto (action 4) and the rival sides pick for themselves in the core.
+const ADV_GIVES = { 4: "adv_gives4", 5: "adv_gives5", 7: "adv_gives7" };
+let resPicks = 0;
+function advName(k) { return k >= 0 && k < 10 ? t("adv" + k) : "–"; }
+function advCount() { return ada && ada.ac_advance_count ? ada.ac_advance_count() : 0; }
+function knownAdvances(slot) { const out = []; if (!ada || !ada.ac_research || !ada.ac_landed()) return out; const bits = ada.ac_research(slot, 0); for (let k = 0; k < advCount(); k++) if ((bits >> k) & 1) out.push(k); return out; }
+function resPickOn() { try { return localStorage.getItem("ac.respick") === "on"; } catch (e) { return false; } }
+function researchInfo() {
+  if (!ada || !ada.ac_research || !ada.ac_landed()) return null;
+  const me = ada.ac_player_slot(), sides = [];
+  for (let s = 0; s < ada.ac_faction_count(); s++) sides.push({ slot: s, known: knownAdvances(s), current: ada.ac_research(s, 1), points: ada.ac_research(s, 2), cost: ada.ac_research(s, 3), labs: ada.ac_stock(s, 3) });
+  const list = []; for (let k = 0; k < advCount(); k++) list.push({ k, name: advName(k), needs: [ada.ac_advance(k, 0), ada.ac_advance(k, 1)].filter((x) => x >= 0), open: ada.ac_advance(k, 2) === 1, gives: ADV_GIVES[k] ? t(ADV_GIVES[k]) : null });
+  return { player: sides[me], sides, list, auto_pick: resPickOn(), picks: resPicks };
+}
+function autoPickResearch() {
+  if (!resPickOn() || !ada || !ada.ac_landed() || ada.ac_research(ada.ac_player_slot(), 1) >= 0) return;
+  if (ada.ac_research(ada.ac_player_slot(), 4) >= advCount()) return;
+  if (act(5, -1, 0, 0, "auto-pick") === 0) resPicks++;
+}
+function renderResearch() {
+  const btn = document.getElementById("researchBtn"); if (!btn) return;
+  const ri = ada && ada.ac_landed && ada.ac_landed() && ada.ac_research ? researchInfo() : null;
+  btn.hidden = !ri; if (!ri) return;
+  const p = ri.player, all = p.known.length >= ri.list.length;
+  btn.textContent = all ? t("res_btn_none") : p.current >= 0 ? t("res_btn", { a: advName(p.current) + " " + p.points + "/" + p.cost }) : t("res_btn_choose");
+  btn.classList.toggle("choose", !all && p.current < 0);
+  const dlg = document.getElementById("resDlg"); if (!dlg.open) return;
+  document.getElementById("resNow").textContent = t(p.current >= 0 ? "res_now" : "res_now_none", { a: advName(p.current), b: p.points, c: p.cost, d: p.labs, e: p.known.length, f: ri.list.length });
+  document.getElementById("resAuto").checked = ri.auto_pick;
+  const ul = document.getElementById("resList"); ul.textContent = "";
+  for (const a of ri.list) {
+    const li = document.createElement("li"), known = p.known.includes(a.k);
+    const label = a.name + (a.gives ? " — " + a.gives : "");
+    if (a.open) { const b = document.createElement("button"); b.textContent = (a.k === p.current ? "▶ " : "") + label; b.dataset.adv = a.k; b.onclick = () => { act(5, a.k, 0, 0, "player"); hlog("ui", "research " + a.k); }; li.appendChild(b); }
+    else { li.textContent = (known ? "✓ " : "· ") + label + (known ? " (" + t("res_known") + ")" : " (" + t("res_needs", { a: a.needs.map(advName).join(", ") }) + ")"); li.className = known ? "known" : "locked"; }
+    ul.appendChild(li);
+  }
+}
+document.getElementById("researchBtn").onclick = () => { const d = document.getElementById("resDlg"); if (!d.open) d.showModal(); renderResearch(); };
+document.getElementById("resClose").onclick = () => { document.getElementById("resDlg").close(); scheduleAutoEnd("research"); };
+document.getElementById("resAuto").onchange = (e) => { try { if (e.target.checked) localStorage.setItem("ac.respick", "on"); else localStorage.removeItem("ac.respick"); } catch (x) { /* no storage */ } hlog("ui", "research auto-pick " + (e.target.checked ? "on" : "off")); autoPickResearch(); renderResearch(); };
+
 window.acPlay = () => ({
+  research: researchInfo(),
   landed: !!(ada && ada.ac_landed && ada.ac_landed()),
   units: listUnits(), bases: listBases(), sel: selUnit, player: ada && ada.ac_landed() ? ada.ac_player_slot() : -1,
   stocks: ada && ada.ac_landed() ? { energy: ada.ac_stock(ada.ac_player_slot(), 0), econ: ada.ac_stock(ada.ac_player_slot(), 1), psych: ada.ac_stock(ada.ac_player_slot(), 2), labs: ada.ac_stock(ada.ac_player_slot(), 3) } : null,
@@ -6924,6 +7016,7 @@ function buildReport(exp, reason) {
       start_rules: startRules,
       auto_end_turn: autoEndReport(),
       autoplay: autoReport(),
+      research: researchInfo(),
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],
         live: RULE_KEYS.filter((k, i) => RULE_LIVE.has(i)), dormant: RULE_KEYS.filter((k, i) => !RULE_LIVE.has(i)) },

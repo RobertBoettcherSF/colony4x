@@ -238,6 +238,16 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_base_count";
    function Base (I, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_base";
+   --  Research (v0.24.9): per side 0 known bits, 1 current advance (-1 none),
+   --  2 points stored, 3 cost of the next advance, 4 advances known; -2 when out
+   --  of range. Advance: 0 and 1 its prerequisites (-1 none), 2 open for the
+   --  player (1/0); -2 when out of range.
+   function Research (Slot, Fld : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_research";
+   function Advance_Count return Integer
+   with Export, Convention => C, External_Name => "ac_advance_count";
+   function Advance (K, Fld : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_advance";
    --  Fog of war (v0.21 / ABI 12): 0 unexplored, 1 explored, 2 visible;
    --  -1 if the slot or tile is out of range. Fog_Count is the number of
    --  explored tiles for that slot.

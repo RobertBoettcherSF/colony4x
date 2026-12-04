@@ -624,6 +624,38 @@ package body AC.API is
    end Base;
 
 
+   function Research (Slot, Fld : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game)
+        or else Fld not in AC.Game.Research_Field
+      then
+         return -2;
+      end if;
+      return AC.Game.Research (The_Game, Slot, Fld);
+   end Research;
+
+   function Advance_Count return Integer is (AC.Game.Advance_Count);
+
+   function Advance (K, Fld : Integer) return Integer is
+   begin
+      if K not in AC.Game.Advance then
+         return -2;
+      end if;
+      case Fld is
+         when 0 => return AC.Game.Prereq (K, 1);
+         when 1 => return AC.Game.Prereq (K, 2);
+         when 2 =>
+            if AC.Game.Landed (The_Game)
+              and then AC.Game.Player_Of (The_Game) < AC.Game.Factions (The_Game)
+              and then AC.Game.Open (The_Game, AC.Game.Player_Of (The_Game), K)
+            then
+               return 1;
+            end if;
+            return 0;
+         when others => return -2;
+      end case;
+   end Advance;
+
    function Fog (Slot, Tile : Integer) return Integer is
    begin
       if not AC.Game.Landed (The_Game)
