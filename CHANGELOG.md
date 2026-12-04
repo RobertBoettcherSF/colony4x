@@ -4,6 +4,26 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.1 - production choice (2026-12-04)
+
+- The base view now has a Build row: one button for each unit kind the base can
+  build (Settler Pod, Scout Team, and Rover once Light Frames is known) and
+  Auto. A chosen kind is kept: the base builds it again after each unit. Auto
+  gives the choice back to the AI. The stored production is kept when the
+  choice changes (up to the new cost).
+- Autoplay plays the whole side, so it gives every choice back to the AI;
+  rival sides always choose for themselves.
+- F9 custom.yields lists each base's build and whether it was chosen.
+- Core: action 6 (build: base id, unit kind or -1), base field 15 (chosen);
+  refused for another side's base, an unknown base, a kind out of range and a
+  rover before Light Frames. ABI 12, additive. The state hash covers the
+  choice, so the pinned lines are re-pinned (hashes only).
+- tests/build_test.mjs (new) and a build check in ac_check auto mode (a kept
+  scout choice over 20 turns, -1, Autoplay, refusals).
+- tests/yields_test.mjs paints the map before it counts the outlined tiles
+  (Firefox paints later; its v0.25.0 run failed on that count, the game was
+  fine).
+
 ## ac v0.25.0 - yields (2026-12-04)
 
 - A base's food, production and study now come from the tiles it works: its

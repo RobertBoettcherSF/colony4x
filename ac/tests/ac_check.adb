@@ -840,6 +840,77 @@ procedure AC_Check is
    --  the end of turn), 50 turns at three seeds with three sides. The bases
    --  grow and build, pods found new bases, scouts explore, sides meet. The
    --  whole run replays from the action log to the same hash.
+   --  v0.25.1 production choice: the player's own base takes a unit kind it
+   --  can build and keeps it after each unit; -1 gives the choice back to the
+   --  AI, and Auto takes every choice back. Refused: another side's base, an
+   --  unknown base, a kind out of range, a rover before Light Frames.
+   procedure Build_Checks is
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, Mine, Scouts : Integer;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      Ids (1) := 1;
+      AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+      AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+      pragma Assert (R = AC.OK);
+      Pod := 0;
+      for I in 1 .. AC.Game.Units (G2) loop
+         if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0
+           and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+         then
+            Pod := AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+         end if;
+      end loop;
+      AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+      pragma Assert (R = AC.OK);
+      AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);   --  the other side founds too
+      Mine := 0;
+      for I in 1 .. AC.Game.Bases (G2) loop
+         if AC.Game.Base_Value (G2, I, AC.Game.B_Faction) = 0 then
+            Mine := AC.Game.Base_Value (G2, I, AC.Game.B_Id);
+         else
+            AC.Game.Act (G2, AC.Act_Build, AC.Game.Base_Value (G2, I, AC.Game.B_Id), AC.Kind_Scout, 0, R);
+            pragma Assert (R = AC.Err_Bad_Argument);
+         end if;
+      end loop;
+      pragma Assert (Mine > 0 and then AC.Game.Bases (G2) = 2);
+      AC.Game.Act (G2, AC.Act_Build, 99, AC.Kind_Scout, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Build, Mine, 3, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Kind_Rover, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Kind_Scout, 0, R);
+      pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Build) = AC.Kind_Scout
+                     and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 1
+                     and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Cost) = 10);
+      --  twenty turns: the base keeps building scouts (the AI would switch to pods)
+      Scouts := 0;
+      AC.Game.Clear_Events (G2);
+      for T in 1 .. 20 loop
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         for E in 1 .. AC.Game.Events (G2) loop
+            if AC.Game.Event_Value (G2, E, 1) = AC.Ev_Built and then AC.Game.Event_Value (G2, E, 2) = Mine then
+               pragma Assert (AC.Game.Event_Value (G2, E, 3) = AC.Kind_Scout);
+               Scouts := Scouts + 1;
+            end if;
+         end loop;
+         AC.Game.Clear_Events (G2);
+      end loop;
+      pragma Assert (Scouts >= 2 and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Build) = AC.Kind_Scout);
+      --  -1: the AI chooses again; a choice, then Auto: the AI chooses again
+      AC.Game.Act (G2, AC.Act_Build, Mine, -1, 0, R);
+      pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 0);
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Kind_Pod, 0, R);
+      pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 1
+                     and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Cost) = 32);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 0);
+   end Build_Checks;
+
    procedure Auto_Lines is
       type Int_Array is array (Positive range <>) of Integer;
       Seeds : constant Int_Array := [7919, 1, 4242];
@@ -1054,6 +1125,7 @@ begin
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "auto"
    then
+      Build_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"

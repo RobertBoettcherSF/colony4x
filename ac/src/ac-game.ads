@@ -88,7 +88,8 @@ package AC.Game is
    B_Cost      : constant := 12;
    B_Worked    : constant := 13;
    B_Labs_Rate : constant := 14;
-   subtype Base_Field is Integer range B_Id .. B_Labs_Rate;
+   B_Chosen    : constant := 15;  --  v0.25.1: 1 when the player chose the build
+   subtype Base_Field is Integer range B_Id .. B_Chosen;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -256,6 +257,7 @@ private
       Food    : Natural := 0;
       Prod    : Natural := 0;
       Build   : Unit_Kind := Kind_Pod;
+      Chosen  : Boolean := False;   --  v0.25.1: the player's choice, kept after each unit
    end record;
    type Base_Array is array (Base_Index) of Base_Rec;
 

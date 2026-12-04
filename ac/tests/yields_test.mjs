@@ -60,6 +60,7 @@ for (const name of names) {
     let [px, py] = await tileXY(mine.x, mine.y);
     await page.mouse.click(px, py);
     if (!(await page.evaluate(() => acPlay().base_view))) await page.mouse.click(px, py);
+    await page.evaluate(() => paint());   // the outlines are counted when the map is painted (Firefox paints later)
     const bv = await page.evaluate(() => ({ v: acPlay().base_view, panel: !document.getElementById("basePanel").hidden, text: document.getElementById("basePanel").textContent, drawn: acPlay().yields.drawn }));
     need(bv.v && bv.v.id === mine.id && bv.panel, "the base view did not open: " + JSON.stringify(bv.v));
     need(bv.v && bv.text.includes(bv.v.food + "/" + bv.v.grow_at) && bv.text.includes("+" + bv.v.food_rate) && bv.text.includes(bv.v.prod + "/" + bv.v.cost) && bv.text.includes("+" + bv.v.labs_rate) && bv.text.includes(String(bv.v.worked.length)), "the base view text: " + bv.text);

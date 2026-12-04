@@ -563,7 +563,7 @@ package body AC.Game is
       G.B (G.B_N) :=
         (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
          Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
-         Build => Kind_Pod);
+         Build => Kind_Pod, Chosen => False);
       G.Base_At (I) := G.B_N;
       U.Alive := False;
       U.Moves := 0;
@@ -767,7 +767,9 @@ package body AC.Game is
                   G.B (I).Size := G.B (I).Size - 1;
                end if;
                Push_Event (G, Ev_Built, G.B (I).Id, Kind);
-               G.B (I).Build := Pick_Build (G, G.B (I).Faction);
+               if not G.B (I).Chosen then
+                  G.B (I).Build := Pick_Build (G, G.B (I).Faction);
+               end if;
             end if;
          end if;
       end loop;
@@ -904,9 +906,46 @@ package body AC.Game is
             elsif A /= 0 or else B /= 0 or else C /= 0 then
                Result := Err_Bad_Argument;
             else
+               --  v0.25.1: Auto plays the whole side, so it chooses the builds again
+               for I in 1 .. G.B_N loop
+                  if G.B (I).Faction = G.Player and then G.B (I).Chosen then
+                     G.B (I).Chosen := False;
+                     G.B (I).Build := Pick_Build (G, G.Player);
+                  end if;
+               end loop;
                AI_Side (G, G.Player);
                Result := OK;
             end if;
+         when Act_Build =>
+            declare
+               Bi : Natural := 0;
+            begin
+               if G.Ready then
+                  for I in 1 .. G.B_N loop
+                     if G.B (I).Id = A then
+                        Bi := I;
+                     end if;
+                  end loop;
+               end if;
+               if not G.Ready then
+                  Result := Err_Not_Ready;
+               elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
+                 or else B < -1 or else B > Kind_Rover
+                 or else (B = Kind_Rover and then not Bit_Set (G.Side (G.Player).Known, Adv_Rover))
+               then
+                  Result := Err_Bad_Argument;
+               elsif B = -1 then
+                  G.B (Bi).Chosen := False;
+                  G.B (Bi).Build := Pick_Build (G, G.Player);
+                  Result := OK;
+               else
+                  --  the stored production is kept (up to the new cost)
+                  G.B (Bi).Chosen := True;
+                  G.B (Bi).Build := B;
+                  G.B (Bi).Prod := Natural'Min (G.B (Bi).Prod, Build_Cost (B));
+                  Result := OK;
+               end if;
+            end;
          when Act_Research =>
             if not G.Ready then
                Result := Err_Not_Ready;
@@ -1057,6 +1096,7 @@ package body AC.Game is
          when B_Cost      => return Build_Cost (B.Build);
          when B_Worked    => return Worked_Mask (G, I);
          when B_Labs_Rate => return Labs_Rate (G, I);
+         when B_Chosen    => return Boolean'Pos (B.Chosen);
       end case;
    end Base_Value;
 
@@ -1178,6 +1218,7 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.B (I).Prod);
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.B (I).Build);
+         AC.Hash.Add_Char (H, (if G.B (I).Chosen then 'c' else 'a'));
       end loop;
       if G.Ready then
          AC.Hash.Add_Char (H, ',');
