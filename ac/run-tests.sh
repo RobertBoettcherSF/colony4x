@@ -26,6 +26,16 @@ if ! cmp -s obj/native-play.txt tests/fixtures/play.expect; then
   exit 1
 fi
 echo "play ok: $(cat obj/native-play.txt)"
+# Start rules (v0.24.1): the player's first base founds from the pod right
+# after landing (the host's one extra Act_Found); the pinned lines cover
+# five seeds and two lineups, and the wasm build must print the same.
+./obj/native/ac_check start > obj/native-start.txt
+if ! cmp -s obj/native-start.txt tests/fixtures/start.expect; then
+  echo "start rules differ from tests/fixtures/start.expect:" >&2
+  diff tests/fixtures/start.expect obj/native-start.txt | head -6 >&2
+  exit 1
+fi
+echo "start rules ok: $(grep -c '^S ' obj/native-start.txt) games (found at start, one scout left, replay)"
 ./obj/native/ac_check oracle > obj/native-oracle.txt
 if command -v node >/dev/null 2>&1; then
   node tools/js_oracle.mjs > obj/js-oracle.txt

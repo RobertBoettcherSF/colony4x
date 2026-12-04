@@ -1,4 +1,4 @@
-// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map|mapfile FILE|flow|faction FILE|factions|intro|play`,
+// Prints the same lines as `ac_check game|oracle|builtin|rules FILE|map|mapfile FILE|flow|faction FILE|factions|intro|play|start`,
 // through the wasm build.
 // build.sh compares them byte for byte with the native output.
 import { readFileSync } from "node:fs";
@@ -224,6 +224,35 @@ if (mode === "oracle") {
   if (x.ac_land_set(0, 0) !== 0 || x.ac_land_set(1, 1) !== 0 || x.ac_land(0, 2) !== 0) throw new Error("replay land");
   for (const [c, a, b, cc, rr] of log) if (x.ac_act(c, a, b, cc) !== rr) throw new Error("replay result differs");
   out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
+} else if (mode === "start") {
+  // v0.24.1: the same lines as `ac_check start`: found the player's first base from the pod right after landing
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  for (const sd of [7919, 1, 4242, -5, 99991]) for (const cnt of [2, 3]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < cnt; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, cnt) !== 0) throw new Error("land");
+    let pod = 0, scout = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0) { if (x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0); else scout = x.ac_unit(i, 0); }
+    if (!pod || !scout || x.ac_base_count() !== 0 || x.ac_log_count() !== 0) throw new Error("before found");
+    const px = x.ac_unit(pod, 3), py = x.ac_unit(pod, 4);
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found refused");
+    if (x.ac_base_count() !== 1 || x.ac_log_count() !== 1 || x.ac_base(1, 2) !== px || x.ac_base(1, 3) !== py || x.ac_base(1, 1) !== 0) throw new Error("base");
+    let alive = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 7) === 1) { alive++; if (x.ac_unit(i, 0) !== scout || x.ac_unit(i, 5) !== x.ac_unit(i, 6) || x.ac_unit(i, 5) < 1) throw new Error("scout"); }
+    if (alive !== 1) throw new Error("units left " + alive);
+    if (x.ac_act(3, pod, 0, 0) !== 5 || x.ac_base_count() !== 1) throw new Error("second found");
+    if (x.ac_act(1, 0, 0, 0) !== 0 || x.ac_base_count() !== cnt) throw new Error("end turn");
+    const log = [];
+    for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
+    const line = `S seed=${sd} factions=${cnt} pod=${px},${py} units=${x.ac_unit_count()} bases=${x.ac_base_count()} actions=${x.ac_log_count()} hash=${hex(x.ac_hash())}`;
+    const h = x.ac_hash() >>> 0;
+    x.ac_start(sd, x.ac_game_rules());
+    for (let k = 0; k < cnt; k++) x.ac_land_set(k, k);
+    if (x.ac_land(0, cnt) !== 0) throw new Error("replay land");
+    for (const [c, a, b, cc, rr] of log) if (x.ac_act(c, a, b, cc) !== rr) throw new Error("replay result differs");
+    out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
+  }
 } else {
   const runs = seeds.map((s) => [s, x.ac_rules_standard_bits()]).concat([[7919, 0], [7919, 2 ** x.ac_rules_option_count() - 1]]);
   for (const [s, bits] of runs) {

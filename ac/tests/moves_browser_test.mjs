@@ -1,6 +1,6 @@
 // v0.24.0 browser check (dev only) for moving units: every numpad direction (Num Lock on and off), a drag
 // and drop, a refused drag, a refused numpad step, and click-to-move still working. WebKit (GTK MiniBrowser),
-// Firefox, Chromium, one after the other. Built-in data only (no zip, nothing private).
+// Firefox, Chromium, one after the other. Built-in data only (no zip, nothing private). Starts with "found the first base by hand" on (v0.24.1), so the pod waits as these checks expect.
 // usage: node tests/moves_browser_test.mjs [webkit|firefox|chromium ...]
 //   C4X_SHOTS=/some/private/dir  also saves a shot of a drag in progress and of a refused move
 import { createServer } from "node:http";
@@ -31,7 +31,7 @@ let failed = 0;
 for (const name of names) {
   const browser = await pw[name].launch(exe[name] ? { executablePath: exe[name] } : {});
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem("ac.intro", "off"); localStorage.removeItem("ac.lang"); } catch (e) { /* no storage */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem("ac.intro", "off"); localStorage.setItem("ac.foundhand", "1"); localStorage.removeItem("ac.lang"); } catch (e) { /* no storage */ } });
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });

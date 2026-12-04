@@ -326,6 +326,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     <div class="box" role="dialog" aria-labelledby="pfHead">
       <h2 id="pfHead" data-i18n="pf_head"></h2>
       <div id="pfText"></div>
+      <label id="pfHandRow" class="row"><input type="checkbox" id="pfHand"> <span id="pfHandText" data-i18n="pf_hand"></span></label>
       <div class="row"><button id="pfOk" class="main" data-i18n="pf_ok"></button></div>
     </div>
   </div>
@@ -629,7 +630,7 @@ const L5 = {
     size_custom: "Custom size", oc_0: "Mostly land", oc_1: "Balanced", oc_2: "Mostly sea",
     er_0: "Strong", er_1: "Average", er_2: "Weak", lf_0: "Rare", lf_1: "Average", lf_2: "Abundant", cl_0: "Sparse", cl_1: "Average", cl_2: "Dense",
     r_0: "Play with standard rules", r_1: "Play with current rules", r_2: "Customize rules", f_continue: "Continue as {a}", f_later: "Picking a faction comes in the next item.",
-    pf_head: "LANDING!", pf_ok: "Begin", pf_1: "Colony Year 1. After the long night between the stars, the landing pods of {a} come down through the clouds of the new world.",
+    pf_head: "LANDING!", pf_ok: "Begin", pf_hand: "Found the first base by hand", pf_1: "Colony Year 1. After the long night between the stars, the landing pods of {a} come down through the clouds of the new world.",
     pf_2: "The world below: {a}. Difficulty: {b}.", pf_3: "Rules: {a}. Your colonists wait for your first orders.",
     year: "Colony year", setup: "Setup", my: "Year {a}", rules_std: "standard", rules_cur: "your rules file",
     map_random_n: "random map, {a}", map_custom_n: "customized map, {a}", map_planet_n: "the standard planet", map_huge_n: "the huge planet",
@@ -644,7 +645,7 @@ const L5 = {
     size_custom: "Eigene Größe", oc_0: "Meist Land", oc_1: "Ausgewogen", oc_2: "Meist Meer",
     er_0: "Stark", er_1: "Mittel", er_2: "Schwach", lf_0: "Selten", lf_1: "Mittel", lf_2: "Häufig", cl_0: "Dünn", cl_1: "Mittel", cl_2: "Dicht",
     r_0: "Mit Standardregeln spielen", r_1: "Mit aktuellen Regeln spielen", r_2: "Regeln anpassen", f_continue: "Weiter als {a}", f_later: "Die Fraktionswahl kommt im nächsten Punkt.",
-    pf_head: "LANDUNG!", pf_ok: "Beginnen", pf_1: "Koloniejahr 1. Nach der langen Nacht zwischen den Sternen sinken die Landekapseln von {a} durch die Wolken der neuen Welt.",
+    pf_head: "LANDUNG!", pf_ok: "Beginnen", pf_hand: "Erste Basis von Hand gründen", pf_1: "Koloniejahr 1. Nach der langen Nacht zwischen den Sternen sinken die Landekapseln von {a} durch die Wolken der neuen Welt.",
     pf_2: "Die Welt unter euch: {a}. Schwierigkeit: {b}.", pf_3: "Regeln: {a}. Deine Siedler warten auf die ersten Befehle.",
     year: "Koloniejahr", setup: "Einstellungen", my: "Jahr {a}", rules_std: "Standard", rules_cur: "deine Regeldatei",
     map_random_n: "Zufallskarte, {a}", map_custom_n: "angepasste Karte, {a}", map_planet_n: "der Standardplanet", map_huge_n: "der Riesenplanet",
@@ -659,7 +660,7 @@ const L5 = {
     size_custom: "Tamaño propio", oc_0: "Sobre todo tierra", oc_1: "Equilibrado", oc_2: "Sobre todo mar",
     er_0: "Fuerte", er_1: "Media", er_2: "Débil", lf_0: "Escasa", lf_1: "Media", lf_2: "Abundante", cl_0: "Escasa", cl_1: "Media", cl_2: "Densa",
     r_0: "Jugar con las reglas estándar", r_1: "Jugar con las reglas actuales", r_2: "Personalizar reglas", f_continue: "Seguir como {a}", f_later: "Elegir facción llega en el siguiente punto.",
-    pf_head: "¡ATERRIZAJE!", pf_ok: "Empezar", pf_1: "Año 1 de la colonia. Tras la larga noche entre las estrellas, las cápsulas de {a} atraviesan las nubes del nuevo mundo.",
+    pf_head: "¡ATERRIZAJE!", pf_ok: "Empezar", pf_hand: "Fundar la primera base a mano", pf_1: "Año 1 de la colonia. Tras la larga noche entre las estrellas, las cápsulas de {a} atraviesan las nubes del nuevo mundo.",
     pf_2: "El mundo de abajo: {a}. Dificultad: {b}.", pf_3: "Reglas: {a}. Tus colonos esperan las primeras órdenes.",
     year: "Año de la colonia", setup: "Ajustes", my: "Año {a}", rules_std: "estándar", rules_cur: "tu archivo de reglas",
     map_random_n: "mapa aleatorio, {a}", map_custom_n: "mapa personalizado, {a}", map_planet_n: "el planeta estándar", map_huge_n: "el planeta enorme",
@@ -674,7 +675,7 @@ const L5 = {
     size_custom: "Taille libre", oc_0: "Surtout terre", oc_1: "Équilibré", oc_2: "Surtout mer",
     er_0: "Fortes", er_1: "Moyennes", er_2: "Faibles", lf_0: "Rare", lf_1: "Moyenne", lf_2: "Abondante", cl_0: "Faible", cl_1: "Moyenne", cl_2: "Dense",
     r_0: "Règles standard", r_1: "Règles actuelles", r_2: "Personnaliser les règles", f_continue: "Continuer avec {a}", f_later: "Le choix de faction arrive à l'étape suivante.",
-    pf_head: "ATTERRISSAGE !", pf_ok: "Commencer", pf_1: "Année 1 de la colonie. Après la longue nuit entre les étoiles, les capsules de {a} traversent les nuages du nouveau monde.",
+    pf_head: "ATTERRISSAGE !", pf_ok: "Commencer", pf_hand: "Fonder la première base à la main", pf_1: "Année 1 de la colonie. Après la longue nuit entre les étoiles, les capsules de {a} traversent les nuages du nouveau monde.",
     pf_2: "Le monde en dessous : {a}. Difficulté : {b}.", pf_3: "Règles : {a}. Vos colons attendent leurs premiers ordres.",
     year: "Année de la colonie", setup: "Réglages", my: "An {a}", rules_std: "standard", rules_cur: "votre fichier de règles",
     map_random_n: "carte aléatoire, {a}", map_custom_n: "carte personnalisée, {a}", map_planet_n: "la planète standard", map_huge_n: "la planète géante",
@@ -3013,6 +3014,7 @@ function renderFlow() {
     const st = readSetup(), el = document.getElementById("pfText"); el.innerHTML = "";
     for (const line of [t("pf_1", { a: displayFaction(st.faction) }), t("pf_4", { a: playerLeader() }), t("pf_2", { a: mapWords(st), b: diffName(st.difficulty) }), t("pf_3", { a: rulesWords(st) + ", " + optsWords(st) })]) { const p = document.createElement("p"); p.textContent = line; el.appendChild(p); }
     document.getElementById("pfOk").disabled = entering;
+    document.getElementById("pfHand").checked = foundByHand();
   } else {
     const bits = ada.ac_setup_get(9), nOpts = ada.ac_rules_option_count();
     for (let i = 0; i < ada.ac_flow_items(); i++) {
@@ -5583,6 +5585,14 @@ function kindName(k) {
 }
 function factionKind(slot) { return ada && ada.ac_landed() ? ada.ac_faction_kind(slot) : 0; }
 
+// v0.24.1 start rules: by default the first base founds itself from the settler pod on the start tile (one scout
+// is left); the new-game setting "found the first base by hand" (localStorage ac.foundhand = 1) keeps the old start.
+let startRules = null;               // for F9: how the last game started
+function foundByHand() { try { return localStorage.getItem("ac.foundhand") === "1"; } catch (e) { return false; } }
+document.getElementById("pfHand").onchange = (e) => {
+  try { if (e.target.checked) localStorage.setItem("ac.foundhand", "1"); else localStorage.removeItem("ac.foundhand"); } catch (err) { /* no storage */ }
+  hlog("setup", "found the first base by hand: " + (e.target.checked ? "on" : "off"));
+};
 async function beginPlay(st) {
   if (!ada || !mapData) return;
   const clean = curMode() === "clean";
@@ -5599,11 +5609,25 @@ async function beginPlay(st) {
   const pod = listUnits().find((u) => u.faction === player && u.kind === 0 && u.alive);
   unitHold.clear(); turnVoiceInfo = null;
   zoomIx = PLAY_ZOOM_IX;
+  const byHand = foundByHand();
+  startRules = { mode: byHand ? "hand" : "auto", result: null, pod_unit: pod ? pod.id : 0, tile: pod ? [pod.x, pod.y] : null, units_left: null, bases: 0 };
   if (pod) { centreOn(pod.x, pod.y); selUnit = pod.id; }
   readFog();
   await loadSpriteArt();
   if (!clean) for (const b of listBases()) await loadBaseArt(factionKind(b.faction));
   await loadConsoleArt();
+  if (pod && !byHand) {
+    // the first base founds itself with the ordinary found order, logged as the first action of the game;
+    // done once the art is loaded, so that nothing is drawn from half-loaded art by the refresh this order makes
+    startRules.result = act(3, pod.id, 0, 0, "start");
+    hlog("act", "start rules: first base founded from pod " + pod.id + " -> " + startRules.result);
+    const left = listUnits().filter((u) => u.faction === player && u.alive);
+    const scout = left.find((u) => u.kind === 1);
+    if (startRules.result === 0 && scout) selUnit = scout.id;
+    else if (startRules.result !== 0) selUnit = pod.id;   // refused (cannot happen on land): the pod stays, found it by hand
+    if (!clean) for (const b of listBases()) await loadBaseArt(factionKind(b.faction));
+  }
+  { const left = listUnits().filter((u) => u.faction === player && u.alive); startRules.units_left = left.length; startRules.bases = listBases().filter((b) => b.faction === player).length; }
   // again now that the zip console lies over the map's lower edge: the
   // landing site must sit in the part of the map above it
   if (pod) centreOn(pod.x, pod.y); else clampCam();
@@ -6527,6 +6551,7 @@ function buildReport(exp, reason) {
         summary: { mode: repMode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode: repMode, autoplay: params.get("autoplay") === "1" },
         errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
       input_moves: moveReport(),
+      start_rules: startRules,
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],
         live: RULE_KEYS.filter((k, i) => RULE_LIVE.has(i)), dormant: RULE_KEYS.filter((k, i) => !RULE_LIVE.has(i)) },

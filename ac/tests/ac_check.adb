@@ -3,7 +3,7 @@
 --  (the wasm build) must reproduce exactly, then a small smoke.
 --  Usage: ac_check oracle | game | builtin | rules FILE | fuzz FILE | map
 --         | mapfile FILE | mapfuzz FILE | flow | faction FILE
---         | factionfuzz FILE | factions | intro | play
+--         | factionfuzz FILE | factions | intro | play | start
 
 with Ada.Command_Line;
 with Ada.Streams.Stream_IO;
@@ -734,6 +734,104 @@ procedure AC_Check is
                 & " replay=" & (if Replay then "ok" else "FAIL"));
    end Play_Lines;
 
+   --  Start rules (v0.24.1): the host founds the player's first base from the
+   --  settler pod with the ordinary Act_Found right after Land. One scout is
+   --  left with its normal move, the base is on the pod's tile, the call is
+   --  the first log entry, and a replay gives the same hash. The other sides
+   --  keep their pods until the first end of turn.
+   procedure Start_Lines is
+      type Int_Array is array (Positive range <>) of Integer;
+      Seeds  : constant Int_Array := [7919, 1, 4242, -5, 99991];
+      Counts : constant Int_Array := [2, 3];
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, Scout, PX, PY, Alive : Integer;
+      Replay : Boolean;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for Sd of Seeds loop
+         for Cnt of Counts loop
+            AC.Map.Generate (Map_A, Rules, Sd, 2, 1, 1, 1, 1, Res);
+            pragma Assert (Res = AC.Map.Map_OK and then Map_A.Count > 0);
+            for K in 0 .. Cnt - 1 loop
+               Ids (K) := K;
+            end loop;
+            AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
+            AC.Game.Land (G1, Map_A, 0, Ids, Cnt, R);
+            pragma Assert (R = AC.OK);
+            Pod := 0;
+            Scout := 0;
+            for I in 1 .. AC.Game.Units (G1) loop
+               if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 then
+                  if AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+                     Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+                  else
+                     Scout := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+                  end if;
+               end if;
+            end loop;
+            pragma Assert (Pod > 0 and then Scout > 0);
+            PX := AC.Game.Unit_Value (G1, Pod, AC.Game.U_X);
+            PY := AC.Game.Unit_Value (G1, Pod, AC.Game.U_Y);
+            pragma Assert (AC.Game.Bases (G1) = 0 and then AC.Game.Actions (G1) = 0);
+            AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            pragma Assert (AC.Game.Bases (G1) = 1 and then AC.Game.Actions (G1) = 1);
+            pragma Assert (AC.Game.Base_Value (G1, 1, AC.Game.B_X) = PX
+                           and then AC.Game.Base_Value (G1, 1, AC.Game.B_Y) = PY
+                           and then AC.Game.Base_Value (G1, 1, AC.Game.B_Faction) = 0);
+            pragma Assert (AC.Game.Log_Value (G1, 1, AC.Game.Field_Code) = AC.Act_Found
+                           and then AC.Game.Log_Value (G1, 1, AC.Game.Field_Result) = AC.OK
+                           and then AC.Game.Turn (G1) = 1);
+            --  the player's side: the pod is used up, exactly one scout, full move
+            Alive := 0;
+            for I in 1 .. AC.Game.Units (G1) loop
+               if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0
+                 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1
+               then
+                  Alive := Alive + 1;
+                  pragma Assert (AC.Game.Unit_Value (G1, I, AC.Game.U_Id) = Scout
+                                 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Scout
+                                 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Moves)
+                                          = AC.Game.Unit_Value (G1, I, AC.Game.U_Max)
+                                 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Moves) >= 1);
+               elsif AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) /= 0 then
+                  pragma Assert (AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1);
+               end if;
+            end loop;
+            pragma Assert (Alive = 1);
+            --  a second found on the same pod is refused and changes nothing
+            AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+            pragma Assert (R = AC.Err_No_Unit and then AC.Game.Bases (G1) = 1);
+            --  the scout still moves; the other sides found on the first end of turn
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            pragma Assert (R = AC.OK and then AC.Game.Bases (G1) = Cnt);
+            pragma Assert (AC.Game.Unit_Value (G1, Scout, AC.Game.U_Alive) = 1
+                           and then AC.Game.Unit_Value (G1, Scout, AC.Game.U_Moves) >= 1);
+            AC.Game.Start (G2, Sd, AC.Setup.Standard_Rules);
+            AC.Game.Land (G2, Map_A, 0, Ids, Cnt, R);
+            pragma Assert (R = AC.OK);
+            for I in 1 .. AC.Game.Actions (G1) loop
+               AC.Game.Act
+                 (G2,
+                  AC.Game.Log_Value (G1, I, AC.Game.Field_Code),
+                  AC.Game.Log_Value (G1, I, AC.Game.Field_A),
+                  AC.Game.Log_Value (G1, I, AC.Game.Field_B),
+                  AC.Game.Log_Value (G1, I, AC.Game.Field_C), R);
+               pragma Assert (R = AC.Game.Log_Value (G1, I, AC.Game.Field_Result));
+            end loop;
+            Replay := AC.Game.Hash (G1) = AC.Game.Hash (G2);
+            pragma Assert (Replay);
+            Put_Line ("S seed=" & Img (Sd) & " factions=" & Img (Cnt)
+                      & " pod=" & Img (PX) & "," & Img (PY)
+                      & " units=" & Img (AC.Game.Units (G1))
+                      & " bases=" & Img (AC.Game.Bases (G1))
+                      & " actions=" & Img (AC.Game.Actions (G1))
+                      & " hash=" & Hex (AC.Game.Hash (G1))
+                      & " replay=" & (if Replay then "ok" else "FAIL"));
+         end loop;
+      end loop;
+   end Start_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "intro"
@@ -786,6 +884,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "play"
    then
       Play_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "start"
+   then
+      Start_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"
    then

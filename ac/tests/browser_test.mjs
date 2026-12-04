@@ -834,14 +834,13 @@ for (const name of names) {
         if (q.errs && q.errs.length) throw new Error("engine errors " + JSON.stringify(q.errs));
         await page.click("#pfOk"); await inGame(page);
         const play = await page.evaluate(() => acPlay());
-        if (!play.landed || play.units.filter((u) => u.alive && u.kind === 0).length < 2)
+        // v0.24.1: the first base founds itself from the settler pod; one scout is left, the other side still has its pod
+        if (!play.landed || play.units.filter((u) => u.alive && u.kind === 0).length < 1)
           throw new Error("not on the map " + JSON.stringify(play));
         if (await page.isHidden("#console") || !/^1$/.test((await page.textContent("#conYear")).trim()))
           throw new Error("console " + await page.textContent("#console"));
-        const pods = play.units.filter((u) => u.alive && u.kind === 0 && u.faction === play.player);
-        if (!pods.length) throw new Error("no player pod");
-        await page.evaluate((id) => { selUnit = id; foundBase(); }, pods[0].id);
-        if (await page.evaluate(() => acPlay().bases.length) < 1) throw new Error("did not found a base");
+        const mineU = play.units.filter((u) => u.alive && u.faction === play.player);
+        if (mineU.length !== 1 || mineU[0].kind !== 1 || play.bases.filter((b) => b.faction === play.player).length !== 1) throw new Error("start rules: auto-found " + JSON.stringify([mineU, play.bases]));
         const h1 = await page.evaluate(() => acPlay().hash);
         await page.click("#endTurnBtn");
         const after = await page.evaluate(() => acPlay());
@@ -995,9 +994,10 @@ for (const name of names) {
     // map controls move, zoom and pick; a drag selects no console text; unverified interface.pcx
     // regions are not used; leader portraits are not the logo or the base view.
     const ctx = await newCtx(browser, { viewport: { width: 2400, height: 1191 } });
-    // Robert's saved setup: map from a file (map 3), as his Quick Start used it
+    // Robert's saved setup: map from a file (map 3), as his Quick Start used it. v0.24.1: started with "found the first base by hand"
+    // on, so the scout is not the selected unit (a click would turn it to face a tried step and it would no longer draw the sheet picture) as these art checks expect
     const setup = { map: 3, size: 2, ocean: 1, erosion: 1, life: 1, clouds: 1, difficulty: 5, rules: 2, faction: 3, game_rules: 514, slot_0: 0, slot_1: 1, slot_2: 3, slot_3: 9, slot_4: 4, slot_5: 5, slot_6: 6, renamed: 0, gender: 1, own_name: 0 };
-    await ctx.addInitScript((st) => { try { localStorage.setItem("ac.setup", st); localStorage.removeItem("ac.player"); localStorage.removeItem("ac.facnames"); localStorage.removeItem("ac.artpack"); } catch (e) { /* no storage */ } }, JSON.stringify(setup));
+    await ctx.addInitScript((st) => { try { localStorage.setItem("ac.setup", st); localStorage.setItem("ac.foundhand", "1"); localStorage.removeItem("ac.player"); localStorage.removeItem("ac.facnames"); localStorage.removeItem("ac.artpack"); } catch (e) { /* no storage */ } }, JSON.stringify(setup));
     const page = await ctx.newPage();
     const errs = [];
     page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });
