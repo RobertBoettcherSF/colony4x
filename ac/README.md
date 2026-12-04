@@ -174,6 +174,23 @@ browser loader tests, and the private `C4X_REAL_ZIP=your.zip node
 tests/real_portraits.mjs` (boxes only, kept in `tests/fixtures/portrait-boxes.expect`;
 `build.sh` runs it when `C4X_REAL_ZIP` is set).
 
+v0.23.9: leader portraits, the crop itself (looks only). v0.23.8 cut the
+pictures from fixed numbers: the big one started 8 px left of its frame (a
+strip of the picture beside it showed on its left edge) and stopped 4 px
+short of its right frame, and the small one carried the caption under it;
+the CSS then cover-cropped both pictures to boxes of the wrong shape, which
+cut off the tops of the heads. Now each picture is found from its own frame
+(a 1 px line, 98 x 117 small and 133 x 159 big in every sheet of every art
+pack that we know), and a cut is only used when its edges pass a pixel check
+(left and right edge one frame colour, top and bottom edge frame, the line
+just outside not frame); otherwise the old cell cut is the fallback. The
+page shows the whole picture at its own aspect ratio (no cropping), and our
+emblem has the same shape. F9 says which cut was used. Guards: the synthetic
+`tests/portrait_test.mjs` (framed band, shifted-box negatives) in
+`run-tests.sh`, a pixel check of the cut images in the browser test, and the
+private `tests/real_portraits.mjs`, which now looks at the pixels of every
+cut picture in every pack.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check

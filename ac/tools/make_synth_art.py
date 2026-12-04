@@ -360,27 +360,48 @@ def interface_pcx_realshape() -> bytes:
 
 
 def faction_pcx_realshape() -> bytes:
-    # v0.23.1: a faction atlas laid out like a player's real one (invented
+    # v0.23.9: a faction atlas laid out like a player's real one (invented
     # content): base pictures on top; in the bottom band a tall narrow logo
-    # cell at the far left, the small and the big leader picture joined by
-    # a caption strip (one cell), a small mark (49 x 77), and a wide base view right.
+    # cell at the far left, then two FRAMED windows, a small one (x 87-184, y 456-572,
+    # 98 x 117) and a big one (x 303-435, y 456-614, 133 x 159), each with a 1 px
+    # frame (teal; the top row part of another teal), the big one with a dark line
+    # inside its sides. The side lines of the small window run on into a caption box
+    # under it (to y 602); between the windows there are caption strips and a solid
+    # junk strip (x 295-300). Then a small mark (49 x 77) and a wide base view.
     w, h = 768, 640
     pix = fill(w, h, 255)
     for k in range(4):
         rect(pix, w, 20 + k * 120, 24, 99, 75, 60)
     rect(pix, w, 12, 456, 64, 159, 61)                 # logo / banner
-    for y in range(456, 615):                          # small leader 87-189
-        for x in range(87, 190):
-            pix[y * w + x] = 100 + (x + y) % 20
-    rect(pix, w, 190, 560, 105, 40, 62)                # caption strip joining them
-    for y in range(456, 600):                          # big leader 295-431
-        for x in range(295, 432):
-            pix[y * w + x] = 130 + (x * 2 + y) % 20
+    FR, FR2, DARK = 254, 240, 241
+    def window(x0, y0, ww, hh, base, inner, side_r):
+        for y in range(y0, y0 + hh):
+            for x in range(x0, x0 + ww):
+                pix[y * w + x] = base + (x + y) % 20
+        for x in range(x0, x0 + ww):                   # top row mixed, bottom row solid
+            pix[y0 * w + x] = FR if x % 4 == 0 else FR2
+            pix[(y0 + hh - 1) * w + x] = FR2
+        for y in range(y0, y0 + hh):
+            pix[y * w + x0] = FR
+            pix[y * w + x0 + ww - 1] = side_r
+        if inner:
+            for y in range(y0 + 1, y0 + hh - 1):
+                pix[y * w + x0 + 1] = DARK
+                pix[y * w + x0 + ww - 2] = DARK
+    window(87, 456, 98, 117, 100, False, FR)           # small leader
+    for y in range(573, 603):                          # caption box: the side lines run on
+        pix[y * w + 87] = FR; pix[y * w + 184] = FR
+        for x in range(88, 184):
+            pix[y * w + x] = 62 if (x + y) % 5 == 0 else 255
+    rect(pix, w, 190, 575, 100, 12, 62)                # caption strip between the windows
+    rect(pix, w, 295, 456, 6, 159, 62)                 # solid junk strip left of the big window (x 295-300)
+    window(303, 456, 133, 159, 130, True, FR2)         # big leader (right line another teal)
     # v0.23.8: the mark is 49 x 77 at x 444 (0.64 of its height wide), the shape that
     # v0.23.7 took for the big leader picture; invented content, real-shaped geometry
     rect(pix, w, 444, 456, 49, 77, 63)                 # small mark
     rect(pix, w, 501, 456, 235, 154, 64)               # base view
-    cols = {60: (140, 90, 50), 61: (200, 200, 40), 62: (80, 80, 90), 63: (90, 140, 200), 64: (120, 110, 70)}
+    cols = {60: (140, 90, 50), 61: (200, 200, 40), 62: (80, 80, 90), 63: (90, 140, 200), 64: (120, 110, 70),
+            254: (24, 184, 228), 240: (77, 156, 176), 241: (30, 53, 30)}
     for k in range(20):
         cols[100 + k] = (180 + k, 140 + k, 120 + k)
         cols[130 + k] = (90 + k * 3, 70 + k, 60 + k)

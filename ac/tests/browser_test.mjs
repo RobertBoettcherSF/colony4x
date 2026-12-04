@@ -1009,9 +1009,21 @@ for (const name of names) {
       await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 15000 });
       // portraits from the real-shaped atlas: the two leader pictures, not the logo or the base view
       const por = await page.evaluate(async () => { portraits = {}; await loadPortraits(0); const p = portraits[0]; return p && { small: p.boxes.small, big: p.boxes.big, skipped: (p.boxes.skipped || []).map((k) => k.box.x) }; });
-      if (!por || !por.small || por.small.x < 80 || por.small.x + por.small.w > 190 || !por.big || por.big.x < 295 || por.big.x + por.big.w > 432 || !por.skipped.includes(12) || !por.skipped.includes(501))
+      if (!por || !por.small || !por.big || !por.skipped.includes(12) || !por.skipped.includes(501))
         bad.push("portraits " + JSON.stringify(por));
       if (por && !por.skipped.includes(444)) bad.push("v0.23.8 the 49x77 mark beside the big window must be skipped " + JSON.stringify(por));
+      // v0.23.9: the cut follows the frames of the two windows and its edge pixels are the frame
+      const px9 = await page.evaluate(async () => {
+        resetPortraits(); const p = await loadPortraits(0); if (!p) return null;
+        const look = async (url) => { const im = new Image(); im.src = url; await im.decode(); const c = document.createElement("canvas"); c.width = im.naturalWidth; c.height = im.naturalHeight; const g = c.getContext("2d"); g.drawImage(im, 0, 0); const d = g.getImageData(0, 0, c.width, c.height).data;
+          const at = (x, y) => [d[(y * c.width + x) * 4], d[(y * c.width + x) * 4 + 1], d[(y * c.width + x) * 4 + 2], d[(y * c.width + x) * 4 + 3]].join(",");
+          let l = new Set(), r = new Set(), t = 0, b = 0; for (let y = 0; y < c.height; y++) { l.add(at(0, y)); r.add(at(c.width - 1, y)); }
+          for (let x = 0; x < c.width; x++) { if (/^(24,184,228|77,156,176),255$/.test(at(x, 0))) t++; if (/^(24,184,228|77,156,176),255$/.test(at(x, c.height - 1))) b++; }
+          return { w: c.width, h: c.height, left: [...l].join("|"), right: [...r].join("|"), top: t, bottom: b }; };
+        return { small: await look(p.small), big: await look(p.big), framed: !!p.boxes.framed, edges: JSON.stringify(p.boxes.edges) };
+      });
+      const e9 = (q, w, h) => q && q.w === w && q.h === h && q.left === "24,184,228,255" && /^(24,184,228|77,156,176),255$/.test(q.right) && q.top === w && q.bottom === w;
+      if (!px9 || !px9.framed || !e9(px9.small, 98, 117) || !e9(px9.big, 133, 159)) bad.push("v0.23.9 portrait pixels " + JSON.stringify(px9));
       // v0.23.8: exact boxes and the loader's behaviour (shared load, no latch on early or failed reads,
       // stale results dropped after a new zip, root-pack fallback, latch after 3 failed tries with a reason)
       const rob = await page.evaluate(async () => {
@@ -1025,13 +1037,13 @@ for (const name of names) {
         resetPortraits(); const sp = artPack, zi = zipIndex; artPack = "color-blind"; const own = await loadPortraits(0); o.ownPack = !!own && own.pack === "color-blind";   // the pack's own sheet is used when it has one
         resetPortraits(); zipIndex = zi.filter((e) => !(artPackOf(e.key) === "color-blind" && /firstone\.pcx$/i.test(e.key)));   // a pack without the sheet
         const fbNone = !findZipNamed("firstone.pcx", "color-blind"); const pf = await loadPortraits(0); zipIndex = zi; artPack = sp;
-        o.fallback = fbNone && !!pf && /root pack used/.test(pf.pack) && geo(pf.boxes.big) === "295,456,137,144";
+        o.fallback = fbNone && !!pf && /root pack used/.test(pf.pack) && geo(pf.boxes.big) === "303,456,133,159";
         resetPortraits(); readEntry = async () => { throw new Error("always"); }; await loadPortraits(0); await wait(1400); readEntry = orig;
         o.latch = portraits[0] === null && !!portraitState[0] && portraitState[0].final && /always/.test(portraitState[0].why) && portraitState[0].tries >= 3;
         resetPortraits(); const last = await loadPortraits(0); o.recovered = !!(last && last.big);
         return o;
       });
-      if (rob.boxes !== "87,456,103,159 295,456,137,144") bad.push("v0.23.8 boxes " + JSON.stringify(rob));
+      if (rob.boxes !== "87,456,98,117 303,456,133,159") bad.push("v0.23.9 boxes " + JSON.stringify(rob));
       for (const k of ["shared", "sharedRes", "early", "later", "firstFail", "retried", "stale", "ownPack", "fallback", "latch", "recovered"]) if (!rob[k]) bad.push("v0.23.8 portrait loader " + k + " " + JSON.stringify(rob));
       await pick(page, 1, SCR.LANDING);
       await page.click("#pfOk"); await inGame(page);
