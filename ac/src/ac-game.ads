@@ -22,6 +22,7 @@
 
 with AC.Map;
 with AC.Random;
+with AC.Rules;
 with AC.Setup;
 
 package AC.Game is
@@ -77,7 +78,17 @@ package AC.Game is
    B_Food    : constant := 6;
    B_Prod    : constant := 7;
    B_Build   : constant := 8;
-   subtype Base_Field is Integer range B_Id .. B_Build;
+   --  v0.25.0 yields: what the base gathers a turn from its worked tiles,
+   --  the food a growth needs, the cost of the unit it builds, and which
+   --  tiles it works (bit 0 its own tile, bit D+1 the neighbour in
+   --  direction D as for moves).
+   B_Food_Rate : constant := 9;
+   B_Prod_Rate : constant := 10;
+   B_Grow_At   : constant := 11;
+   B_Cost      : constant := 12;
+   B_Worked    : constant := 13;
+   B_Labs_Rate : constant := 14;
+   subtype Base_Field is Integer range B_Id .. B_Labs_Rate;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -131,11 +142,12 @@ package AC.Game is
    procedure Land
      (G      : in out State;
       M      : AC.Map.Map_State;
+      R      : AC.Rules.Rule_Set;
       Player : Faction_Index;
       Ids    : Faction_Id_Array;
       Count  : Faction_Count;
       Result : out Result_Code)
-   with Pre  => AC.Map.Valid (M) and then not Landed (G)
+   with Pre  => AC.Map.Valid (M) and then AC.Rules.Well_Formed (R) and then not Landed (G)
                 and then Turn (G) = 1 and then Actions (G) = 0,
         Post => (if Result = OK then Landed (G)
                    and then Factions (G) = Count
@@ -262,6 +274,12 @@ private
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 
    type Land_Array is array (AC.Map.Tile_Index) of Boolean;
+   --  v0.25.0: each tile's yields (nutrients, minerals, energy), kept from
+   --  the map at landing
+   type Yield_Rec is record
+      N, M, E : Natural range 0 .. 9 := 0;
+   end record;
+   type Yield_Table is array (AC.Map.Tile_Index) of Yield_Rec;
    type Occ_Array is array (AC.Map.Tile_Index) of Natural range 0 .. Max_Bases;
 
    --  Packed explored bits, one word array per faction.
@@ -285,6 +303,7 @@ private
       Rows      : Natural range 0 .. AC.Map.Max_Rows := 0;
       Tiles     : AC.Map.Tile_Count := 0;
       Is_Land   : Land_Array := [others => False];
+      Yld       : Yield_Table := [others => (0, 0, 0)];
       Fog       : Fog_Sides := [others => [others => 0]];
       Base_At   : Occ_Array := [others => 0];
       Side      : Faction_Array := [others => <>];

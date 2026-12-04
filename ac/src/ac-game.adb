@@ -67,8 +67,7 @@ package body AC.Game is
    --  v0.24.4 base growth and building (our own numbers, rough on purpose).
    Spacing     : constant := 3;   --  pods look for ground this far from any base
    Max_Size    : constant := 12;
-   Food_Turn   : constant := 2;   --  food gathered per base per turn
-   Pod_Cost    : constant := 24;
+   Pod_Cost    : constant := 32;
    Scout_Cost  : constant := 10;
    Rover_Cost  : constant := 14;  --  v0.24.9
 
@@ -106,7 +105,7 @@ package body AC.Game is
       return -1;
    end First_Open;
 
-   function Grow_At (Size : Positive) return Natural is (10 + 5 * Size);
+   function Grow_At (Size : Positive) return Natural is (10 + 8 * Size);
 
    procedure Tile_XY (G : State; I : Integer; X, Y : out Integer) is
       W2 : constant Integer := Integer'Max (1, G.Width / 2);
@@ -171,18 +170,93 @@ package body AC.Game is
       end loop;
    end Refresh_Fog;
 
+   --  v0.25.0 yields. A base works its own tile (which gives at least 1 of
+   --  each kind) and, for each size step, one of the eight neighbours: the
+   --  best by 3 x nutrients + 2 x minerals + energy, the first direction on
+   --  a tie, never a tile with another base on it. Its food, production and
+   --  study a turn are the sums over the worked tiles.
+   function Centre (Y : Yield_Rec) return Yield_Rec is
+     ((N => Natural'Max (1, Y.N), M => Natural'Max (1, Y.M), E => Natural'Max (1, Y.E)));
+
+   function Worked_Mask (G : State; Bi : Base_Index) return Natural is
+      B : constant Base_Rec := G.B (Bi);
+      Mask : Natural := 1;
+      Best, Best_Dir, T, V : Integer;
+   begin
+      for Step in 1 .. Integer'Min (B.Size, 8) loop
+         Best := -1;
+         Best_Dir := -1;
+         for D in 0 .. 7 loop
+            if (Mask / 2 ** (D + 1)) mod 2 = 0 then
+               T := Tile (G, B.X + DX (D), B.Y + DY (D));
+               if T >= 0 and then G.Base_At (T) = 0 then
+                  V := 3 * G.Yld (T).N + 2 * G.Yld (T).M + G.Yld (T).E;
+                  if V > Best then
+                     Best := V;
+                     Best_Dir := D;
+                  end if;
+               end if;
+            end if;
+         end loop;
+         exit when Best_Dir < 0;
+         Mask := Mask + 2 ** (Best_Dir + 1);
+      end loop;
+      return Mask;
+   end Worked_Mask;
+
+   type Sums is record
+      N, M, E : Natural := 0;
+   end record;
+
+   function Gathered (G : State; Bi : Base_Index) return Sums is
+      B : constant Base_Rec := G.B (Bi);
+      Mask : constant Natural := Worked_Mask (G, Bi);
+      T : Integer;
+      C : Yield_Rec;
+      N, M, E : Natural;
+   begin
+      T := Tile (G, B.X, B.Y);
+      C := (if T >= 0 then Centre (G.Yld (T)) else (1, 1, 1));
+      N := C.N;
+      M := C.M;
+      E := C.E;
+      for D in 0 .. 7 loop
+         if (Mask / 2 ** (D + 1)) mod 2 = 1 then
+            T := Tile (G, B.X + DX (D), B.Y + DY (D));
+            if T >= 0 then
+               N := N + G.Yld (T).N;
+               M := M + G.Yld (T).M;
+               E := E + G.Yld (T).E;
+            end if;
+         end if;
+      end loop;
+      return (N => N, M => M, E => E);
+   end Gathered;
+
+   --  each citizen eats 1 nutrient; a base always gains at least 1
+   function Food_Rate (G : State; Bi : Base_Index) return Natural is
+     (Natural'Max (1, Gathered (G, Bi).N - G.B (Bi).Size) + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Food) then 1 else 0));
+   function Prod_Rate (G : State; Bi : Base_Index) return Natural is
+     (Gathered (G, Bi).M + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Prod) then 1 else 0));
+   function Labs_Rate (G : State; Bi : Base_Index) return Natural is
+     (Gathered (G, Bi).E);
+   function Build_Cost (K : Unit_Kind) return Natural is
+     (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost);
+
    procedure Refresh_Yields (G : in out State) is
-      N : Natural;
+      N, L : Natural;
    begin
       for S in 0 .. G.Side_N - 1 loop
          N := 0;
+         L := 0;
          for I in 1 .. G.B_N loop
             if G.B (I).Faction = S then
                N := N + G.B (I).Size;
+               L := L + Labs_Rate (G, I);
             end if;
          end loop;
          G.Side (S).Econ := N;
-         G.Side (S).Labs := N;
+         G.Side (S).Labs := L;
          G.Side (S).Psych := 0;
       end loop;
    end Refresh_Yields;
@@ -322,6 +396,7 @@ package body AC.Game is
    procedure Land
      (G      : in out State;
       M      : AC.Map.Map_State;
+      R      : AC.Rules.Rule_Set;
       Player : Faction_Index;
       Ids    : Faction_Id_Array;
       Count  : Faction_Count;
@@ -350,6 +425,9 @@ package body AC.Game is
       for I in 0 .. Tiles - 1 loop
          G.Is_Land (I) := AC.Map.Is_Land (M.Tiles (I));
          G.Base_At (I) := 0;
+         G.Yld (I) := (N => Natural'Min (9, AC.Map.Yield (M, R, I, 0)),
+                       M => Natural'Min (9, AC.Map.Yield (M, R, I, 1)),
+                       E => Natural'Min (9, AC.Map.Yield (M, R, I, 2)));
       end loop;
       N_Land := Land_Tiles (G);
       if N_Land < Count then
@@ -666,8 +744,7 @@ package body AC.Game is
       Kind : Unit_Kind;
    begin
       for I in 1 .. G.B_N loop
-         G.B (I).Food := G.B (I).Food + Food_Turn
-           + (if Bit_Set (G.Side (G.B (I).Faction).Known, Adv_Food) then 1 else 0);
+         G.B (I).Food := G.B (I).Food + Food_Rate (G, I);
          if G.B (I).Size < Max_Size then
             if G.B (I).Food >= Grow_At (G.B (I).Size) then
                G.B (I).Size := G.B (I).Size + 1;
@@ -678,10 +755,8 @@ package body AC.Game is
             G.B (I).Food := Natural'Min (G.B (I).Food, Grow_At (Max_Size));
          end if;
          Kind := G.B (I).Build;
-         Cost := (case Kind is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost);
-         G.B (I).Prod := Natural'Min
-           (G.B (I).Prod + 1 + G.B (I).Size / 2
-              + (if Bit_Set (G.Side (G.B (I).Faction).Known, Adv_Prod) then 1 else 0), Cost);
+         Cost := Build_Cost (Kind);
+         G.B (I).Prod := Natural'Min (G.B (I).Prod + Prod_Rate (G, I), Cost);
          if G.B (I).Prod = Cost
            and then (Kind /= Kind_Pod or else (G.B (I).Size >= 2 and then G.B_N < Max_Bases))
          then
@@ -976,6 +1051,12 @@ package body AC.Game is
          when B_Food    => return B.Food;
          when B_Prod    => return B.Prod;
          when B_Build   => return B.Build;
+         when B_Food_Rate => return Food_Rate (G, I);
+         when B_Prod_Rate => return Prod_Rate (G, I);
+         when B_Grow_At   => return Grow_At (B.Size);
+         when B_Cost      => return Build_Cost (B.Build);
+         when B_Worked    => return Worked_Mask (G, I);
+         when B_Labs_Rate => return Labs_Rate (G, I);
       end case;
    end Base_Value;
 

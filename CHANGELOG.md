@@ -4,6 +4,39 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.0 - yields (2026-12-04)
+
+- A base's food, production and study now come from the tiles it works: its
+  own tile (at least 1 of each kind) and, for each size step, one of its eight
+  neighbours (the best by 3 x nutrients + 2 x minerals + energy; never a tile
+  with another base). Food a turn is the nutrients less one per citizen (at
+  least 1); production is the minerals; study is the energy. Hydro Culture and
+  Foundry Work still add 1.
+- Pace, tuned so Auto stays easy to follow: a growth step needs 10 + 8 x size
+  food (was 10 + 5 x size) and a settler pod costs 32 (was 24).
+- Raw numbers of the 50-turn test (ac_check auto; player's bases / all bases /
+  player's population / techs player/rival), for retuning:
+
+  | seed | v0.24.9 | yields, old pace | v0.25.0 |
+  |---|---|---|---|
+  | 7919 | 7 / 18 / 12 / 6-6 | 26 / 41 / 47 / 9-6 | 13 / 22 / 23 / 7-4 |
+  | 1 | 5 / 12 / 11 / 6-4 | 16 / 35 / 23 / 9-4 | 9 / 20 / 12 / 5-4 |
+  | 4242 | 5 / 17 / 11 / 6-6 | 5 / 15 / 11 / 5-4 | 5 / 12 / 13 / 5-3 |
+
+  The test now fails when a seed passes twice its v0.24.9 count.
+- Base view: a click on your own base (a second click when one of your units
+  stands on it) shows its size, food, production, study and what it builds,
+  and outlines the tiles it works with their yields. Escape or Close shuts it.
+- Yields switch (side bar button, or the Y key; off by default, remembered):
+  every seen tile shows its nutrients, minerals and energy as three small
+  figures. Hovering a tile still shows its yields in the tile line.
+- F9 has custom.yields (the switch, the open base, the rates of your bases).
+- Core: the game keeps each tile's yields at landing (Land takes the rule set);
+  new base fields 9-14 (food, production and study a turn, food for the next
+  size, build cost, worked tiles). ABI 12, additive. Pinned lines re-pinned.
+- tests/yields_test.mjs (new); ac_check auto works every base's food out
+  again from the map's own yields.
+
 ## ac v0.24.9 - research (2026-12-04)
 
 - Ten advances of our own (Soil Lore, Signal Craft, Tide Reading, Field Optics,

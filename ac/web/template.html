@@ -51,6 +51,14 @@ small { color: #9fb8a8; }
 #autoTurn { font-weight: 700; font-size: 13px; }
 #autoLog { margin: 2px 0 0; padding: 0; list-style: none; }
 #autoLog li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#basePanel { position: absolute; right: 8px; top: 8px; min-width: 15em; max-width: 22em; padding: 6px 8px; background: rgba(8,18,30,0.88); border: 1px solid #5a7fb0; color: #e8eef4; font: 13px system-ui, sans-serif; z-index: 5; }
+#basePanel[hidden] { display: none; }
+#baseHead { font-weight: 700; margin-bottom: 3px; }
+#baseRows div { margin: 1px 0; }
+#baseBuild { margin-top: 4px; }
+#baseBuild button { margin: 2px 4px 0 0; }
+#baseBuild button[aria-pressed="true"] { outline: 2px solid #ffd76a; }
+#baseClose { margin-top: 5px; }
 #resList { list-style: none; padding: 0; margin: 6px 0; max-height: 60vh; overflow: auto; }
 #resList li { margin: 2px 0; }
 #resList button { min-width: 15em; text-align: left; }
@@ -266,6 +274,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="autoBtn" aria-pressed="false"></button>
   <button id="autoEndBtn" aria-pressed="true"></button>
   <button id="researchBtn" hidden></button>
+  <button id="yieldsBtn" aria-pressed="false"></button>
   <button id="introBtn"></button>
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
@@ -389,7 +398,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <small data-i18n="map_help"></small>
     </div>
     <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
-    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div></div>
+    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><button id="baseClose" type="button"></button></div></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
 
@@ -906,7 +915,17 @@ const L14 = {   // v0.24.9 research: our own list of advances and words
     res_needs: "exige {a}", res_known: "connue", res_auto: "Choisir la suivante automatiquement", res_learned: "{a} découvre {b}",
     auto_ev_learned: "{a} découvre {b}", auto_ev_built2: "{a} construit un rover", unit_rover: "Rover", auto_sum_techs_n: "Technologies : {a} ({b})" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k]);
+const L15 = {   // v0.25.0 yields and the base view (our own words)
+  en: { yields_on: "Yields: on", yields_off: "Yields: off", base_title: "{a} · size {b}", base_food: "Food {a}/{b} (+{c} a turn)", base_food_full: "Food {a} (largest size)",
+    base_prod: "Production {a}/{b} (+{c} a turn): {d}", base_labs: "Study +{a} a turn", base_tiles: "Works {a} tiles (outlined on the map)", base_owner: "{a}", base_close: "Close" },
+  de: { yields_on: "Erträge: an", yields_off: "Erträge: aus", base_title: "{a} · Größe {b}", base_food: "Nahrung {a}/{b} (+{c} pro Runde)", base_food_full: "Nahrung {a} (größte Stufe)",
+    base_prod: "Produktion {a}/{b} (+{c} pro Runde): {d}", base_labs: "Studium +{a} pro Runde", base_tiles: "Bearbeitet {a} Felder (auf der Karte umrandet)", base_owner: "{a}", base_close: "Schließen" },
+  es: { yields_on: "Rendimientos: sí", yields_off: "Rendimientos: no", base_title: "{a} · tamaño {b}", base_food: "Comida {a}/{b} (+{c} por turno)", base_food_full: "Comida {a} (tamaño máximo)",
+    base_prod: "Producción {a}/{b} (+{c} por turno): {d}", base_labs: "Estudio +{a} por turno", base_tiles: "Trabaja {a} casillas (marcadas en el mapa)", base_owner: "{a}", base_close: "Cerrar" },
+  fr: { yields_on: "Rendements : oui", yields_off: "Rendements : non", base_title: "{a} · taille {b}", base_food: "Nourriture {a}/{b} (+{c} par tour)", base_food_full: "Nourriture {a} (taille maximale)",
+    base_prod: "Production {a}/{b} (+{c} par tour) : {d}", base_labs: "Étude +{a} par tour", base_tiles: "Exploite {a} cases (entourées sur la carte)", base_owner: "{a}", base_close: "Fermer" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1101,7 +1120,7 @@ function refresh() {
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
-  renderAutoPanel(); renderResearch();
+  renderAutoPanel(); renderResearch(); renderBaseView();
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
@@ -1109,6 +1128,8 @@ function refreshButtons() {
   document.getElementById("autoBtn").setAttribute("aria-pressed", String(autoOn));
   document.getElementById("autoEndBtn").textContent = t(autoEndOn() ? "autoend_on" : "autoend_off");
   document.getElementById("autoEndBtn").setAttribute("aria-pressed", String(autoEndOn()));
+  document.getElementById("yieldsBtn").textContent = t(yieldsOn() ? "yields_on" : "yields_off");
+  document.getElementById("yieldsBtn").setAttribute("aria-pressed", String(yieldsOn()));
   document.getElementById("introBtn").textContent = t(localStorage.getItem("ac.intro") === "off" ? "intro_off" : "intro_on");
   document.getElementById("introBtn").setAttribute("aria-pressed", String(localStorage.getItem("ac.intro") !== "off"));
   document.getElementById("speedBtn").textContent = t("speed") + " " + "▶".repeat(speedIx + 1);
@@ -5669,6 +5690,7 @@ function paint() {
     }
   }
   drawPlaces(g, w, h, vw, vh);
+  drawYields(g, w, h, vw, vh);
   drawPieces(g, w, h, vw, vh);
   if (mapSel >= 0) {
     for (const k of [-1, 0, 1]) {
@@ -6420,6 +6442,10 @@ function handleMapClick(i) {
   const here = unitsAt(x, y);
   const mine = here.find((u) => u.faction === ada.ac_player_slot());
   const sel = unitById(selUnit);
+  // v0.25.0: your own base opens the base view (a second click when one of your units stands on it)
+  const ownBase = listBases().find((b) => b.x === x && b.y === y && b.faction === ada.ac_player_slot());
+  if (ownBase && (!mine || (sel && sel.x === x && sel.y === y && sel.faction === ada.ac_player_slot()))) { openBaseView(ownBase.id); if (mine && !sel) selUnit = mine.id; return; }
+  if (baseView) closeBaseView();
   if (mine && (!sel || sel.id !== mine.id || here.length === 1)) { selUnit = mine.id; hlog("ui", "select unit " + selUnit); return; }
   if (sel && sel.alive) {
     const r = moveUnit(sel, x, y, "click");
@@ -6752,6 +6778,75 @@ function tileLabelZip(i, withXY) {
 }
 
 let baseLook = {};
+// ---------- v0.25.0 yields and the base view ----------
+// Every tile's yields (nutrients, minerals, energy from ac_map_yield) as three small figures, with the Yields switch
+// (localStorage ac.yields = "on", off by default) or the Y key; the tiles the open base works are outlined and
+// always show theirs. A click on your own base (a second click when one of your units stands on it) opens the base
+// view: size, food, production, study and the worked tiles, all read from the core (ac_base fields 9-14).
+const BASE_DIRS = [[2, 0], [-2, 0], [0, 2], [0, -2], [1, 1], [1, -1], [-1, 1], [-1, -1]];   // as the core's moves
+var baseView = 0, yieldsDrawn = 0;   // var: read by refresh() before this line runs
+function yieldsOn() { try { return localStorage.getItem("ac.yields") === "on"; } catch (e) { return false; } }
+function baseIndexById(id) { if (!ada || !ada.ac_base_count) return 0; for (let i = 1; i <= ada.ac_base_count(); i++) if (ada.ac_base(i, 0) === id) return i; return 0; }
+function baseWorkedTiles(bi) {
+  const x = ada.ac_base(bi, 2), y = ada.ac_base(bi, 3), m = ada.ac_base(bi, 13), out = [];
+  if (m & 1) out.push(ada_index(x, y));
+  BASE_DIRS.forEach(([dx, dy], d) => { if ((m >> (d + 1)) & 1) out.push(ada_index(x + dx, y + dy)); });
+  return out.filter((i) => i >= 0);
+}
+function baseInfo(bi) {
+  if (!bi) return null;
+  const f = (k) => ada.ac_base(bi, k), tiles = baseWorkedTiles(bi);
+  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), worked_mask: f(13), labs_rate: f(14),
+    worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => ada.ac_map_yield(i, k)) })) };
+}
+function drawYields(g, w, h, vw, vh) {
+  yieldsDrawn = 0;
+  if (!mapData) return;
+  const all = yieldsOn(), bi = baseView ? baseIndexById(baseView) : 0, worked = bi ? new Set(baseWorkedTiles(bi)) : null;
+  if (!all && !worked) return;
+  const landed = ada && ada.ac_landed && ada.ac_landed(), fs = Math.max(8, Math.min(13, Math.round(w / 7)));
+  g.font = "700 " + fs + "px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.85)";
+  const cols = ["#7fe07a", "#e0a35a", "#f2e35c"];
+  const one = (i) => {
+    const x = mapData.x[i], y = mapData.y[i];
+    for (const k of [-1, 0, 1]) {
+      const sx = (x * w) / 2 - camX + k * worldW(), sy = (y * h) / 2 - camY - tileLift(i, h);
+      if (sx < -w || sx > vw + w || sy < -h || sy > vh + h) continue;
+      if (worked && worked.has(i)) {
+        g.save(); g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy - h / 2 + 1); g.lineTo(sx + w / 2 - 1, sy); g.lineTo(sx, sy + h / 2 - 1); g.lineTo(sx - w / 2 + 1, sy); g.closePath(); g.stroke(); g.restore();
+      }
+      const y3 = [0, 1, 2].map((q) => ada.ac_map_yield(i, q)), step = fs * 0.75;
+      y3.forEach((v, q) => { const tx = sx + (q - 1) * step, ty = sy - h * 0.12; g.strokeText(String(v), tx, ty); g.fillStyle = cols[q]; g.fillText(String(v), tx, ty); });
+      yieldsDrawn++;
+    }
+  };
+  if (worked) for (const i of worked) one(i);
+  if (all) for (let i = 0; i < mapData.n; i++) { if (worked && worked.has(i)) continue; if (landed && fogAt(i) === 0) continue; one(i); }
+}
+function openBaseView(id) { baseView = id; hlog("ui", "base view " + id); renderBaseView(); drawMap(); }
+function closeBaseView() { if (!baseView) return; baseView = 0; renderBaseView(); drawMap(); }
+function renderBaseView() {
+  const p = document.getElementById("basePanel"); if (!p) return;
+  const bi = baseView && ada && ada.ac_landed && ada.ac_landed() ? baseIndexById(baseView) : 0;
+  if (!bi) { baseView = 0; p.hidden = true; return; }
+  const b = baseInfo(bi); p.hidden = false;
+  document.getElementById("baseHead").textContent = t("base_title", { a: b.name, b: b.size }) + " · " + sideName(b.faction);
+  const rows = [b.size >= 12 ? t("base_food_full", { a: b.food }) : t("base_food", { a: b.food, b: b.grow_at, c: b.food_rate }),
+    t("base_prod", { a: b.prod, b: b.cost, c: b.prod_rate, d: kindName(b.build) }), t("base_labs", { a: b.labs_rate }), t("base_tiles", { a: b.worked.length })];
+  const r = document.getElementById("baseRows"); r.textContent = "";
+  for (const line of rows) { const d = document.createElement("div"); d.textContent = line; r.appendChild(d); }
+  document.getElementById("baseClose").textContent = t("base_close");
+}
+document.getElementById("baseClose").onclick = () => closeBaseView();
+document.getElementById("yieldsBtn").onclick = () => { const on = !yieldsOn(); try { if (on) localStorage.setItem("ac.yields", "on"); else localStorage.removeItem("ac.yields"); } catch (e) { /* no storage */ } hlog("ui", "yields " + (on ? "on" : "off")); refreshButtons(); drawMap(); };
+document.addEventListener("keydown", (e) => {
+  if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
+  const tg = e.target; if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.tagName === "SELECT" || tg.isContentEditable)) return;
+  if (document.getElementById("play").hidden || document.querySelector("dialog[open]")) return;
+  if (e.key === "y" || e.key === "Y") { document.getElementById("yieldsBtn").click(); e.preventDefault(); }
+  else if (e.key === "Escape" && baseView && !moveDrag) closeBaseView();
+});
+
 function drawPieces(g, w, h, vw, vh) {
   if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
   baseLook = {};
@@ -6892,7 +6987,7 @@ if (!edgeTimer) edgeTimer = setInterval(edgeTick, 32);
 // (localStorage ac.respick = "on", off by default) the page sends action 5 with -1, the AI's own pick, whenever
 // nothing is chosen. Auto (action 4) and the rival sides pick for themselves in the core.
 const ADV_GIVES = { 4: "adv_gives4", 5: "adv_gives5", 7: "adv_gives7" };
-let resPicks = 0;
+var resPicks = 0;
 function advName(k) { return k >= 0 && k < 10 ? t("adv" + k) : "–"; }
 function advCount() { return ada && ada.ac_advance_count ? ada.ac_advance_count() : 0; }
 function knownAdvances(slot) { const out = []; if (!ada || !ada.ac_research || !ada.ac_landed()) return out; const bits = ada.ac_research(slot, 0); for (let k = 0; k < advCount(); k++) if ((bits >> k) & 1) out.push(k); return out; }
@@ -6934,6 +7029,7 @@ document.getElementById("resAuto").onchange = (e) => { try { if (e.target.checke
 
 window.acPlay = () => ({
   research: researchInfo(),
+  base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, yields: { on: yieldsOn(), drawn: yieldsDrawn },
   landed: !!(ada && ada.ac_landed && ada.ac_landed()),
   units: listUnits(), bases: listBases(), sel: selUnit, player: ada && ada.ac_landed() ? ada.ac_player_slot() : -1,
   stocks: ada && ada.ac_landed() ? { energy: ada.ac_stock(ada.ac_player_slot(), 0), econ: ada.ac_stock(ada.ac_player_slot(), 1), psych: ada.ac_stock(ada.ac_player_slot(), 2), labs: ada.ac_stock(ada.ac_player_slot(), 3) } : null,
@@ -7017,6 +7113,7 @@ function buildReport(exp, reason) {
       auto_end_turn: autoEndReport(),
       autoplay: autoReport(),
       research: researchInfo(),
+      yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],
         live: RULE_KEYS.filter((k, i) => RULE_LIVE.has(i)), dormant: RULE_KEYS.filter((k, i) => !RULE_LIVE.has(i)) },

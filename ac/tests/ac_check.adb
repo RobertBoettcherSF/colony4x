@@ -671,7 +671,7 @@ procedure AC_Check is
       Ids (0) := 0;
       Ids (1) := 1;
       AC.Game.Start (G1, 7919, AC.Setup.Standard_Rules);
-      AC.Game.Land (G1, Map_A, 0, Ids, 2, R);
+      AC.Game.Land (G1, Map_A, Rules, 0, Ids, 2, R);
       pragma Assert (R = AC.OK);
       pragma Assert (AC.Game.Units (G1) = 4);
       pragma Assert (AC.Game.Stock (G1, 0, AC.Game.S_Energy) = 10);
@@ -711,7 +711,7 @@ procedure AC_Check is
       pragma Assert (AC.Game.Turn (G1) = 2);
       pragma Assert (AC.Game.Bases (G1) = 2);
       AC.Game.Start (G2, AC.Game.Seed_Of (G1), AC.Game.Rules_Of (G1));
-      AC.Game.Land (G2, Map_A, 0, Ids, 2, R);
+      AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
       pragma Assert (R = AC.OK);
       for I in 1 .. AC.Game.Actions (G1) loop
          AC.Game.Act
@@ -756,7 +756,7 @@ procedure AC_Check is
                Ids (K) := K;
             end loop;
             AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
-            AC.Game.Land (G1, Map_A, 0, Ids, Cnt, R);
+            AC.Game.Land (G1, Map_A, Rules, 0, Ids, Cnt, R);
             pragma Assert (R = AC.OK);
             Pod := 0;
             Scout := 0;
@@ -811,7 +811,7 @@ procedure AC_Check is
             pragma Assert (AC.Game.Unit_Value (G1, Scout, AC.Game.U_Alive) = 1
                            and then AC.Game.Unit_Value (G1, Scout, AC.Game.U_Moves) >= 1);
             AC.Game.Start (G2, Sd, AC.Setup.Standard_Rules);
-            AC.Game.Land (G2, Map_A, 0, Ids, Cnt, R);
+            AC.Game.Land (G2, Map_A, Rules, 0, Ids, Cnt, R);
             pragma Assert (R = AC.OK);
             for I in 1 .. AC.Game.Actions (G1) loop
                AC.Game.Act
@@ -844,7 +844,32 @@ procedure AC_Check is
       type Int_Array is array (Positive range <>) of Integer;
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
-      R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers : Integer;
+      R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum : Integer;
+      --  v0.25.0: a base's food a turn worked out here from the map's own yields
+      function Food_Check (Bi : Positive) return Integer is
+         DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+         DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+         BX : constant Integer := AC.Game.Base_Value (G1, Bi, AC.Game.B_X);
+         BY : constant Integer := AC.Game.Base_Value (G1, Bi, AC.Game.B_Y);
+         Size : constant Integer := AC.Game.Base_Value (G1, Bi, AC.Game.B_Size);
+         Mask : constant Integer := AC.Game.Base_Value (G1, Bi, AC.Game.B_Worked);
+         N, T, Cnt : Integer;
+         function Ix (X, Y : Integer) return Integer is (AC.Map.Index_Of (Map_A, X mod Map_A.Width, Y));
+      begin
+         pragma Assert (Mask mod 2 = 1);
+         N := Integer'Max (1, AC.Map.Yield (Map_A, Rules, Ix (BX, BY), 0));
+         Cnt := 0;
+         for D in 0 .. 7 loop
+            if (Mask / 2 ** (D + 1)) mod 2 = 1 then
+               T := Ix (BX + DX (D), BY + DY (D));
+               pragma Assert (T >= 0);
+               N := N + Integer'Min (9, AC.Map.Yield (Map_A, Rules, T, 0));
+               Cnt := Cnt + 1;
+            end if;
+         end loop;
+         pragma Assert (Cnt <= Integer'Min (Size, 8));
+         return Integer'Max (1, N - Size) + (if AC.Game.Knows (G1, AC.Game.Base_Value (G1, Bi, AC.Game.B_Faction), AC.Game.Adv_Food) then 1 else 0);
+      end Food_Check;
       Replay : Boolean;
    begin
       AC.Rules.Builtin.Load (Rules);
@@ -855,7 +880,7 @@ procedure AC_Check is
             Ids (J) := J;
          end loop;
          AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
-         AC.Game.Land (G1, Map_A, 0, Ids, 3, R);
+         AC.Game.Land (G1, Map_A, Rules, 0, Ids, 3, R);
          pragma Assert (R = AC.OK);
          Pod := 0;
          for I in 1 .. AC.Game.Units (G1) loop
@@ -909,8 +934,13 @@ procedure AC_Check is
          Mine := 0;
          Pop := 0;
          Max_Size := 0;
+         Food_Sum := 0;
          for I in 1 .. AC.Game.Bases (G1) loop
+            pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Food_Rate) = Food_Check (I));
+            pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Grow_At) = 10 + 8 * AC.Game.Base_Value (G1, I, AC.Game.B_Size));
+            pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Prod_Rate) >= 1 and then AC.Game.Base_Value (G1, I, AC.Game.B_Labs_Rate) >= 1);
             if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = 0 then
+               Food_Sum := Food_Sum + AC.Game.Base_Value (G1, I, AC.Game.B_Food_Rate);
                Mine := Mine + 1;
                Pop := Pop + AC.Game.Base_Value (G1, I, AC.Game.B_Size);
                Max_Size := Integer'Max (Max_Size, AC.Game.Base_Value (G1, I, AC.Game.B_Size));
@@ -930,13 +960,15 @@ procedure AC_Check is
             end if;
          end loop;
          pragma Assert (Mine >= 2 and then Max_Size >= 2 and then Built >= 3 and then Grew >= 3);
+         --  v0.25.0 pace: at most twice the player's bases of v0.24.9 (7, 5, 5 for these seeds)
+         pragma Assert (Mine <= 2 * (if Sd = 7919 then 7 else 5));
          pragma Assert (AC.Game.Fog_Count (G1, 0) > 100);
          --  v0.24.9: Auto researched for the player's side, and the AI sides too
          pragma Assert (AC.Game.Research (G1, 0, AC.Game.R_Count) >= 2
                         and then AC.Game.Research (G1, 1, AC.Game.R_Count) >= 2);
          pragma Assert (Learned >= 4 and then AC.Game.Knows (G1, 0, 0) and then Rovers >= 1);
          AC.Game.Start (G2, Sd, AC.Setup.Standard_Rules);
-         AC.Game.Land (G2, Map_A, 0, Ids, 3, R);
+         AC.Game.Land (G2, Map_A, Rules, 0, Ids, 3, R);
          pragma Assert (R = AC.OK);
          for I in 1 .. AC.Game.Actions (G1) loop
             AC.Game.Act
@@ -954,7 +986,7 @@ procedure AC_Check is
                    & " pop=" & Img (Pop) & " units=" & Img (Mine_U)
                    & " built=" & Img (Built) & " grew=" & Img (Grew) & " met=" & Img (Met)
                    & " fog=" & Img (AC.Game.Fog_Count (G1, 0))
-                   & " techs=" & Img (AC.Game.Research (G1, 0, AC.Game.R_Count)) & "/" & Img (AC.Game.Research (G1, 1, AC.Game.R_Count)) & " rovers=" & Img (Rovers)
+                   & " techs=" & Img (AC.Game.Research (G1, 0, AC.Game.R_Count)) & "/" & Img (AC.Game.Research (G1, 1, AC.Game.R_Count)) & " rovers=" & Img (Rovers) & " food=" & Img (Food_Sum)
                    & " energy=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Energy))
                    & " actions=" & Img (AC.Game.Actions (G1))
                    & " hash=" & Hex (AC.Game.Hash (G1))

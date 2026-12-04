@@ -236,6 +236,10 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_unit";
    function Base_Count return Integer
    with Export, Convention => C, External_Name => "ac_base_count";
+   --  Base fields as AC.Game.B_*: 0-8 as before; v0.25.0 adds 9 food a turn,
+   --  10 production a turn, 11 food for the next size, 12 cost of the unit
+   --  being built, 13 worked tiles (bit 0 its own, bit D+1 direction D),
+   --  14 study a turn.
    function Base (I, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_base";
    --  Research (v0.24.9): per side 0 known bits, 1 current advance (-1 none),

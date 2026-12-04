@@ -570,10 +570,10 @@ package body AC.API is
       then
          return Err_Bad_Argument;
       end if;
-      if AC.Game.Landed (The_Game) then
+      if AC.Game.Landed (The_Game) or else not AC.Rules.Well_Formed (The_Rules) then
          return Err_Not_Ready;
       end if;
-      AC.Game.Land (The_Game, The_Map, Player, Lineup, Count, R);
+      AC.Game.Land (The_Game, The_Map, The_Rules, Player, Lineup, Count, R);
       return R;
    end Land;
 
