@@ -1,6 +1,7 @@
-// v0.24.5 browser check (dev only) for the zip-mode map look: with a data zip the map is one lifted surface (each
+// v0.24.5/v0.24.6 browser check (dev only) for the zip-mode map look: with a data zip the map is one lifted surface (each
 // tile's corners at the height of the ground there, every half tile lit by its own slope) and the shore cells of
-// texture.pcx lie along every coast on the land side; with the built-in art the map keeps its raised diamonds.
+// texture.pcx lie along every coast on the land side; growth tiles take the sheet's growth cell that matches their
+// growth neighbours (v0.24.6); with the built-in art the map keeps its raised diamonds.
 // Uses a SYNTHETIC zip only: tools/make_synth_art.py writes made-up sheets in the expected layout (bright yellow
 // invented sand in the shore cells); no third-party bytes. WebKit (GTK MiniBrowser), Firefox, Chromium.
 // usage: node tests/zip_look_test.mjs [webkit|firefox|chromium ...]
@@ -57,7 +58,23 @@ async function start(page, zip) {
     for (let y = 3; y < H - 3; y++) for (let x = 3; x < W - 3; x++) { const v = lum(x, y); if (v >= 18) { drawn++; continue; }
       if ((lum(x - 3, y) > 200 && lum(x + 3, y) > 200) || (lum(x, y - 3) > 200 && lum(x, y + 3) > 200)) { seam++; if (seam % 40 === 0) (window.__seams = window.__seams || []).push([x, y]); } }
     const dark = drawn ? seam / drawn : 1;
-    return { look: acPlay().look, mode: artMode, sand, dark, picks: texPicks.coast || null, at: window.__seams }; });
+    // growth: which cell (and turn) each growth tile on land took, by its growth neighbours
+    const gr = { tiles: 0, picks: 0, dense: [], lone: [], facing: 0, facing_ok: 0, used: 0 };
+    if (typeof fungusPick === "function" && typeof fungusArt !== "undefined" && fungusArt) {
+      const d = mapData, used = new Set();
+      for (let i = 0; i < d.level.length; i++) {
+        if (!(d.feat[i] & F_FUNGUS) || d.level[i] < 0) continue;
+        gr.tiles++;
+        const p = fungusPick(i); if (!p) continue;
+        gr.picks++; used.add(p.cell + "." + p.rot);
+        const cell = fungusArt.land.cells[p.cell], cov = (s) => cell.side[(s - p.rot + 4) % 4];   // coverage on the tile's side s after the turn
+        if (p.n8 === 8) gr.dense.push(cell.all); else if (p.n8 === 0) gr.lone.push(cell.all);
+        const sides = p.want.reduce((a, b) => a + b, 0);
+        if (sides === 1) { const s = p.want.indexOf(1); gr.facing++; if (cov(s) + 0.05 >= cov((s + 2) % 4)) gr.facing_ok++; }
+      }
+      gr.used = used.size;
+    }
+    return { look: acPlay().look, mode: artMode, sand, dark, picks: texPicks.coast || null, at: window.__seams, gr }; });
 }
 for (const name of names) {
   let checks = 0;
@@ -91,6 +108,14 @@ for (const name of names) {
         need(picks.every((p) => SHORE_X.includes(p.rect[0]) && p.rect[1] === 1 && /checked \(overlay\)/.test(p.why)), "zip: shore cells " + JSON.stringify(picks));
         need(r.sand > 200, "zip: synthetic sand not on screen (" + r.sand + " px)");
         need(r.dark < 0.002, "zip: seams in the surface (" + (r.dark * 100).toFixed(2) + "% of drawn pixels, e.g. " + JSON.stringify(r.at) + ")");
+        const g = r.look.growth || {}, gr = r.gr, avg = (a) => a.reduce((x, y) => x + y, 0) / (a.length || 1);
+        need(g.source === "sheet cells by neighbours" && g.land_cells === 15, "zip: growth cells " + JSON.stringify(g));
+        need(gr.tiles > 0 && gr.picks === gr.tiles, "zip: growth tiles " + gr.picks + " picked of " + gr.tiles);
+        need(gr.used >= 4, "zip: only " + gr.used + " growth cells and turns in use");
+        need(!gr.dense.length || !gr.lone.length || avg(gr.dense) > avg(gr.lone) + 0.2, "zip: growth inside a field is not denser than a lone patch " + JSON.stringify([avg(gr.dense), avg(gr.lone)]));
+        need(gr.dense.length + gr.lone.length > 0, "zip: no growth tile inside a field or alone");
+        need(gr.facing === 0 || gr.facing_ok === gr.facing, "zip: rim growth faces away from its field (" + gr.facing_ok + " of " + gr.facing + ")");
+        console.log(`${name}: growth ${gr.tiles} tiles, ${gr.used} cells and turns, dense ${avg(gr.dense).toFixed(2)} (${gr.dense.length}), lone ${avg(gr.lone).toFixed(2)} (${gr.lone.length}), facing ${gr.facing_ok}/${gr.facing}`);
         console.log(`${name}: zip look ${JSON.stringify(r.look.tris)} triangles, ${r.look.coast_edges} shore sides, ${r.look.coast_corners} shore corners, ${r.sand} sand px, ${(r.dark * 100).toFixed(2)}% seams`);
       }
       await ctx.close();

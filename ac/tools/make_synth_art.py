@@ -75,7 +75,8 @@ def texture_pcx() -> bytes:
     # no line crosses the sheet (gap columns 5 and 11, gap rows 4 and 9).
     # Inside: index 255 (magenta key). Invented noise: land cells get
     # greener further down, cells 6-8 of rows 1-3 are water, row 0 holds
-    # partly see-through rock overlays and row 10 fungus overlays. Two flat
+    # partly see-through rock overlays and rows 10-12 (columns 12-16) a
+    # block of 15 growth overlays, thin to full. Two flat
     # "mask" cells sit on the expected ocean and shelf spots so the content
     # check has to reject them. Rows 5-8, columns 12-15 are a river block:
     # cell k joins the sides in the bits of k (1 right, 2 bottom, 4 left,
@@ -122,8 +123,15 @@ def texture_pcx() -> bytes:
                         v = 230 + n if x > 36 and y < 20 else 255                        # shore corner: sand top right
                     elif r == 0 and c < 4:
                         v = 255 if (x - 28) ** 2 + (y - 28) ** 2 > 380 else 200 + n   # rock
-                    elif r == 10 and c >= 12:
-                        v = 255 if (x + y) % 9 < 4 else 210 + n                         # fungus
+                    elif 10 <= r <= 12 and c >= 12:
+                        # growth: 15 cells from a lone patch (k 0) to a full cover (k 12-14), spreading to the
+                        # top from k 1, the right from k 3, the bottom from k 6 and the left from k 9
+                        k = (r - 10) * 5 + (c - 12)
+                        dx, dy = x - 28, y - 28
+                        on = k >= 12 or dx * dx + dy * dy < (10 + k) ** 2
+                        on = on or (k >= 1 and y <= 28 and abs(dx) < 12) or (k >= 3 and x >= 28 and abs(dy) < 12)
+                        on = on or (k >= 6 and y >= 28 and abs(dx) < 12) or (k >= 9 and x <= 28 and abs(dy) < 12)
+                        v = 210 + n if on and (x * 7 + y * 3) % 5 else 255                # growth
                     elif 1 <= r <= 3 and 6 <= c <= 8:
                         v = 100 + n                                                      # water
                     else:

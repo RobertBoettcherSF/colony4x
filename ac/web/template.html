@@ -4194,7 +4194,7 @@ function cellSprite(sheet, file, cell, role) {
   return { image, rec };
 }
 async function loadAtlas() {
-  atlas = null; atlasSheet = null; texPicks = {}; texCache.clear(); coastCache.clear(); riverArt = null; riverCache.clear(); atlasNote = "not used (original-names mode)";
+  atlas = null; atlasSheet = null; texPicks = {}; texCache.clear(); coastCache.clear(); fungusArt = null; fungusPickCache.clear(); riverArt = null; riverCache.clear(); atlasNote = "not used (original-names mode)";
   if (mode !== "ac" || !zipIndex) return;
   const e = findZipPcx("texture.pcx");
   if (!e) { atlasNote = "texture.pcx not in zip root (art pack " + artPack + ")"; return; }
@@ -4206,6 +4206,7 @@ async function loadAtlas() {
     atlasSheet = { file: e.key, sheet };
     atlas = rawToCanvas(raw, sheet.clear);
     riverArt = findRiverCells(sheet, e.key);
+    fungusArt = findFungusCells(sheet, e.key);
     atlasNote = e.key + " " + raw.w + "x" + raw.h + (sheet.info.grid ? ", grid " + sheet.info.grid.rows + "x" + sheet.info.grid.cols : sheet.info.blocks ? ", " + sheet.info.blocks.cells + " cells in " + sheet.info.blocks.blocks.length + " blocks (no full grid)" : ", no grid found") + "; rivers " + (riverArt ? "block " + riverArt.block + " (" + riverArt.matched + "/16 cells match their joins)" : "not found (own lines)");
     hlog("art", "texture " + atlasNote + ", key " + sheet.info.key.rgb + " (" + sheet.info.key.from + "), transparent " + sheet.info.transparent.join("/") + ", " + sheet.info.palette);
   } catch (err) { atlasNote = "texture.pcx unreadable: " + err; errors.push({ kind: "art", file: "texture.pcx", line: 0, detail: String(err) }); hlog("art", atlasNote); }
@@ -4218,7 +4219,7 @@ async function loadAtlas() {
 // takes the best matching cell of the grid instead. Every pick is in F9.
 const CELL = 56, PITCH = 57;
 let atlasSheet = null, texPicks = {};
-const texCache = new Map(), coastCache = new Map();
+const texCache = new Map(), coastCache = new Map(), fungusPickCache = new Map();
 const cellAt = (x0, y0, c, r) => [x0 + c * PITCH, y0 + r * PITCH];
 function cellStats(sheet, b) {
   const { w, idx } = sheet.raw;
@@ -4297,7 +4298,7 @@ function zipLayers(t) {   // t = { base, rock, fungus, v } with v in 0..15
   else { const [x, y] = cellAt(1, t.base === "rainy" ? 343 : 115, t.v % 4, (t.v >> 2) % 4); L.push(texCell(x, y, t.base, t.v)); }
   if (t.rock === 1) { const [x, y] = cellAt(1, 1, (t.v % 2) * 2, 0); L.push(texCell(x, y, "rock1", t.v % 2)); }
   if (t.rock === 2) { const [x, y] = cellAt(1, 1, (t.v % 2) * 2 + 1, 0); L.push(texCell(x, y, "rock2", t.v % 2)); }
-  if (t.fungus) { const [x, y] = cellAt(water ? 508 : 280, 516, t.v % 3, 3); L.push(texCell(x, y, water ? "fungus_sea" : "fungus_land", t.v % 3)); }
+  if (t.fungus && !t.fpick) { const [x, y] = cellAt(water ? 508 : 280, 516, t.v % 3, 3); L.push(texCell(x, y, water ? "fungus_sea" : "fungus_land", t.v % 3)); }
   if (t.forest && !water) { const [x, y] = cellAt(526, 6, t.v % 4, (t.v >> 2) % 4); L.push(texCell(x, y, "forest", t.v % 16)); }
   return L;
 }
@@ -4373,15 +4374,70 @@ function riverDiamond(mask) {
   riverCache.set(mask, cv);
   return cv;
 }
+// Native growth from the sheet (v0.24.6): texture.pcx keeps a block of growth cells for land and one for the sea,
+// from a lone patch up to a full cover, each spreading towards some of its sides. A growth tile takes the cell (and a
+// quarter turn) whose spread best matches its growth neighbours: dense inside a field, thin and facing the field at
+// its rim, so fields join across tile edges. The sides of each cell are measured here from the sheet.
+let fungusArt = null;
+const FUNGUS_SPOTS = { land: [280, 516], sea: [508, 516] };
+function edgeCover(sheet, b) {
+  const { raw, clear } = sheet, band = 8;
+  const part = (x0, y0, x1, y1) => { let n = 0, t = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { t++; if (!clear.has(raw.idx[y * raw.w + x])) n++; } return t ? n / t : 0; };
+  return [part(b.x, b.y, b.x + b.w, b.y + band), part(b.x + b.w - band, b.y, b.x + b.w, b.y + b.h), part(b.x, b.y + b.h - band, b.x + b.w, b.y + b.h), part(b.x, b.y, b.x + band, b.y + b.h)];   // top, right, bottom, left
+}
+function findFungusCells(sheet, file) {
+  if (!sheet.cells.length) return null;
+  const out = { file };
+  for (const kind of ["land", "sea"]) {
+    const [sx, sy] = FUNGUS_SPOTS[kind], role = "fungus_" + kind;
+    const hit = sheet.cells.find((b) => sx + 1 >= b.x && sx + 1 < b.x + b.w && sy + 1 >= b.y && sy + 1 < b.y + b.h);
+    let cells = [], why = "";
+    if (hit && hit.block >= 0 && texValid(hit.stats, "overlay")) {
+      cells = sheet.cells.filter((b) => b.block === hit.block && b.r >= hit.r && b.r < hit.r + 4 && b.c >= hit.c && b.c < hit.c + 4);
+      why = "4x4 cells from the expected spot (block " + hit.block + ")";
+    } else {
+      const alt = texFallback(role, "overlay", 0);
+      if (alt && alt.block >= 0) { cells = sheet.cells.filter((b) => b.block === alt.block); why = "block " + alt.block + " of the best growth-coloured cell (expected spot " + (hit ? "failed the overlay check" : "is not a cell") + ")"; }
+    }
+    cells = cells.filter((b) => b.stats && b.stats.opaque >= 0.05).map((b) => ({ rect: [b.x, b.y, b.w, b.h], side: edgeCover(sheet, b), all: b.stats.opaque }));
+    out[kind] = cells.length >= 4 ? { why, cells } : null;
+  }
+  if (!out.land && !out.sea) return null;
+  if (!out.sea) out.sea = out.land; if (!out.land) out.land = out.sea;
+  hlog("art", "growth: " + file + " land " + out.land.cells.length + " cells (" + out.land.why + "), sea " + out.sea.cells.length + " cells (" + out.sea.why + ")");
+  return out;
+}
+function tileXY(i) { const d = mapData, half = d.w / 2, y = Math.floor(i / half); return [2 * (i % half) + (y & 1), y]; }
+function fungusPick(i) {
+  const d = mapData;
+  if (!fungusArt || !(d.feat[i] & F_FUNGUS)) return null;
+  if (fungusPickCache.has(i)) return fungusPickCache.get(i);
+  const set = d.level[i] < 0 ? fungusArt.sea : fungusArt.land, [x, y] = tileXY(i);
+  const f = (dx, dy) => { const j = ada_index(x + dx, y + dy); return j >= 0 && (d.feat[j] & F_FUNGUS) !== 0; };
+  const want = [f(1, -1), f(1, 1), f(-1, 1), f(-1, -1)];   // the square's top, right, bottom, left = NE, SE, SW, NW
+  const n8 = want.filter(Boolean).length + [f(2, 0), f(0, 2), f(-2, 0), f(0, -2)].filter(Boolean).length;
+  const target = 0.3 + (0.7 * n8) / 8, scored = [];
+  set.cells.forEach((c, k) => { for (let r = 0; r < 4; r++) {   // turned r quarters clockwise: side j lands on side (j + r) % 4
+    let sc = 0.5 * (c.all - target) ** 2;
+    for (let j = 0; j < 4; j++) sc += (c.side[j] - (want[(j + r) % 4] ? 0.9 : 0.1)) ** 2;
+    scored.push([sc, k, r]);
+  } });
+  scored.sort((a, b) => a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
+  const near = scored.filter((q) => q[0] <= scored[0][0] + 0.01), q = near[d.vari[i] % near.length];
+  const pick = { cell: q[1], rot: q[2], n8, want: want.map(Number) };
+  fungusPickCache.set(i, pick);
+  return pick;
+}
 // A diamond image (2:1) per terrain kind and variant, from one square cell.
 const diamondCache = new Map();
 function diamondLook(i) {
   const d = mapData;
-  return { base: d.level[i] < 0 ? ["trench", "ocean", "shelf"][d.level[i] + 3] : ["arid", "moist", "rainy"][d.rain[i]], rock: d.level[i] < 0 ? 0 : d.rock[i], fungus: (d.feat[i] & F_FUNGUS) !== 0, v: d.vari[i], dunes: d.level[i] >= 0 && (d.lm[i] & 64) !== 0, forest: (d.feat[i] & F_FOREST) !== 0 };
+  const fungus = (d.feat[i] & F_FUNGUS) !== 0, fp = fungus && artMode === "zip" && atlas ? fungusPick(i) : null;
+  return { base: d.level[i] < 0 ? ["trench", "ocean", "shelf"][d.level[i] + 3] : ["arid", "moist", "rainy"][d.rain[i]], rock: d.level[i] < 0 ? 0 : d.rock[i], fungus, fpick: fp, v: d.vari[i], dunes: d.level[i] >= 0 && (d.lm[i] & 64) !== 0, forest: (d.feat[i] & F_FOREST) !== 0 };
 }
 function diamondKey(i) {
   const d = mapData, lt = diamondLook(i);
-  return artMode === "zip" && atlas ? "s:" + lt.base + ":" + lt.rock + ":" + lt.fungus + ":" + lt.dunes + ":" + lt.forest + ":" + lt.v : "d:" + d.kind[i] + ":" + (d.vari[i] % 4);
+  return artMode === "zip" && atlas ? "s:" + lt.base + ":" + lt.rock + ":" + lt.fungus + ":" + lt.dunes + ":" + lt.forest + ":" + lt.v + (lt.fpick ? ":g" + lt.fpick.cell + "." + lt.fpick.rot : "") : "d:" + d.kind[i] + ":" + (d.vari[i] % 4);
 }
 // Terrain family for edge blending: neighbours of another family get a
 // soft fringe of this tile's texture across the shared edge.
@@ -4428,6 +4484,11 @@ function diamond(i) {
     g.imageSmoothingEnabled = false;   // crisp texels, as the sheet draws them
     for (const [sx, sy, sw, sh] of zipLayers(lt)) g.drawImage(atlas, sx, sy, sw, sh, 0, 0, CELL, CELL);
     if (lt.base === "shelf" || lt.base === "ocean" || lt.base === "trench") waterDetail(g, v, lt.base);
+    if (lt.fpick) {
+      const set = d.level[i] < 0 ? fungusArt.sea : fungusArt.land, [sx, sy, sw, sh] = set.cells[lt.fpick.cell].rect;
+      g.save(); g.translate(CELL / 2, CELL / 2); g.rotate((lt.fpick.rot * Math.PI) / 2); g.translate(-CELL / 2, -CELL / 2);
+      g.drawImage(atlas, sx, sy, sw, sh, 0, 0, CELL, CELL); g.restore();
+    }
   }
   else drawnCell(g, kind, v % 4);
   if (lt.base === "trench") { g.fillStyle = "rgba(0,0,30,0.35)"; g.fillRect(0, 0, CELL, CELL); }
@@ -5416,7 +5477,8 @@ function paint() {
   const x0 = Math.floor((camX - w) / (w / 2)), x1 = Math.ceil((camX + vw + w) / (w / 2));
   const rivers = [], marks = [], mesh = meshOn();
   let meshEdges = 0;
-  lookInfo = { relief: mesh ? "surface" : "raised diamonds", tris: 0, coast_edges: 0, coast_corners: 0, coast_cells: mesh ? texPicks.coast || null : null };
+  lookInfo = { relief: mesh ? "surface" : "raised diamonds", tris: 0, coast_edges: 0, coast_corners: 0, coast_cells: mesh ? texPicks.coast || null : null,
+    growth: artMode === "zip" && atlas ? (fungusArt ? { source: "sheet cells by neighbours", land_cells: fungusArt.land.cells.length, sea_cells: fungusArt.sea.cells.length, land: fungusArt.land.why, sea: fungusArt.sea.why } : { source: "one cell per tile" }) : null, growth_tiles: 0 };
   for (let y = y0; y <= y1; y++) {
     for (let x = x0 + ((x0 + y) & 1); x <= x1; x += 2) {
       const i = ada_index(x, y);
@@ -5440,6 +5502,7 @@ function paint() {
           });
           lookInfo.tris++;
         }
+        if (d.feat[i] & F_FUNGUS) lookInfo.growth_tiles++;
         if (d.feat[i] & F_RIVER) rivers.push([i, x, y, cx, cy, L, cy0]);
       } else {
         g.drawImage(diamond(i), cx - w / 2 - 0.5, cy - h / 2 - 0.5, w + 1, h + 1);
@@ -5669,7 +5732,7 @@ async function loadMapFile(key) {
 }
 async function enterMap(st, playSeed) {
   await loadAtlas();
-  artMode = atlas ? "zip" : "drawn"; diamondCache.clear(); fringeCache.clear(); coastCache.clear();
+  artMode = atlas ? "zip" : "drawn"; diamondCache.clear(); fringeCache.clear(); coastCache.clear(); fungusPickCache.clear();
   document.getElementById("mapCard").hidden = false;
   mapReady = true;
   mapSettings = { ocean: st.ocean, erosion: st.erosion, life: st.life, clouds: st.clouds };

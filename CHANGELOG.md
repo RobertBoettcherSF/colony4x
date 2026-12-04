@@ -4,6 +4,20 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.24.6 - zip mode: native growth fields (2026-12-04)
+
+- With your own data zip, native growth now uses the whole growth block of your
+  texture.pcx (land and sea): each growth tile takes the cell, turned a quarter
+  at a time if needed, whose spread best matches its growth neighbours. Inside a
+  field the cover is dense; at the rim it thins out and leans towards the field,
+  and a lone patch stays small, so fields join across tile edges instead of
+  showing one square per tile. The sides of each cell are measured from the
+  sheet when it is loaded.
+- F9 lists the growth cells under map.look.growth.
+- The built-in art is unchanged; portraits are unchanged.
+- tests/zip_look_test.mjs checks the picks on an invented, layout-only block of
+  15 growth cells (dense inside a field, thin alone, rims facing the field).
+
 ## ac v0.24.5 - zip mode: relief and coasts (2026-12-04)
 
 - With your own data zip the map is now one lifted surface instead of raised
