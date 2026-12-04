@@ -130,6 +130,14 @@ until a model is confirmed. On the map the render is 0.7 of a tile wide with
 its feet on the tile centre. F9 "unit_survey.models.gallery" renders every
 model small, grouped by source family, with a decode check per part.
 
+v0.23.5: units only. The voxel reader now also reads parts where a stop code
+sits inside a run (counted, not drawn, the run goes on); before, such parts
+(flags 10) were refused and every model holding one was left out. A part
+takes the first reading whose counts match its header. The scout uses its
+confirmed model only when one placement gives a coherent standing figure
+(parts apart, joined, taller than wide). F9 gives one "UNITS" summary line,
+a plain verdict per unit, and the true gallery counts with every failure.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check

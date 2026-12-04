@@ -1056,7 +1056,7 @@ for (const name of names) {
       // with a capsule-named model in the zip, and the F9 gallery lists every model by family with a decode check
       await page.waitForFunction(() => { const sv = artReport().unit_survey; return sv && sv.models && sv.models.gallery && sv.models.gallery.done; }, null, { timeout: 30000 });
       const un = await page.evaluate(() => {
-        const zc = zipUnitCell(1), ms = acReport("", "v0.23.4").custom.media_source, el = (n) => ms.elements.find((e) => e.element === n) || {};
+        const zc = zipUnitCell(1), ms = acReport("", "v0.23.5").custom.media_source, el = (n) => ms.elements.find((e) => e.element === n) || {};
         const sv = artReport().unit_survey || {}, im = zc && zc.image; const drew = [];
         const orig = CanvasRenderingContext2D.prototype.drawImage;
         CanvasRenderingContext2D.prototype.drawImage = function (i) { if (im && i === im && arguments.length >= 5) drew.push([arguments[3], arguments[4]]); return orig.apply(this, arguments); };
@@ -1064,25 +1064,29 @@ for (const name of names) {
         const g = sv.models && sv.models.gallery, rs = sv.models && sv.models.render_scout;
         return { pod: el("unit settler pod"), scout: el("unit scout"), zc: zc ? [zc.image.width, zc.image.height, !!zc.fit] : null, podZip: !!zipUnitCell(0), drew,
           stills: (sv.stills || []).map((x) => x.file.split("/").pop() + ":" + x.verdict), kinds: sv.kinds && sv.kinds.cvr, mapping: sv.models && sv.models.mapping,
-          rs: rs && { ok: rs.ok, parts: rs.parts, way: rs.way, unique: rs.unique, box: rs.box_xyz, ways: (rs.ways || []).map((w) => [w.way, w.unique, !!w.preview]), voxels: rs.voxels, expected: rs.expected },
-          fam: g && Object.fromEntries(Object.entries(g.families).map(([k, v]) => [k, v.map((x) => [x.file, !!x.ok, !!x.preview, x.way])])), gdec: g && [g.decode_ok, g.decode_bad, g.rendered, g.failed.length],
+          rs: rs && { ok: rs.ok, parts: rs.parts, way: rs.way, unique: rs.unique, box: rs.box_xyz, ways: (rs.ways || []).map((w) => [w.way, w.unique, !!w.preview, w.coherent, w.fits]), voxels: rs.voxels, stops: rs.stops, expected: rs.expected, skip: rs.decode && rs.decode.read_skip, flags: rs.decode && rs.decode.flags },
+          verdict: sv.models && sv.models.verdict, units: (acReport("", "v0.23.5").custom.summary || []).find((l) => /^UNITS /.test(l)) || "",
+          fam: g && Object.fromEntries(Object.entries(g.families).map(([k, v]) => [k, v.map((x) => [x.file, !!x.ok, !!x.preview, x.way])])), gdec: g && [g.decode_ok, g.decode_bad, g.rendered, g.failed_count, g.with_voxels, g.read_skip_files, g.failed.length],
           proof: sv.models && sv.models.proof && [sv.models.proof.file.split("/").pop(), sv.models.proof.ok, sv.models.proof.voxels, sv.models.proof.expected],
           mod: el("unit models (.cvr)") };
       });
       if (!un.zc || !un.zc[2] || un.scout.source !== "zip" || !/vi\.cvr$/i.test(un.scout.file || "") || !/3 part\(s\)/.test(un.scout.detail || "") || !/hand weapon part not added/.test(un.scout.detail || "")) bad.push("scout not from the composed model " + JSON.stringify([un.scout, un.zc]));
       if (!un.drew.length) bad.push("the scout render was not drawn on the map");
-      if (!un.rs || !un.rs.ok || un.rs.parts !== 3 || un.rs.way === "raw" || !(un.rs.unique >= 0.99) || !(un.rs.box[1] >= 26) || un.rs.voxels !== un.rs.expected) bad.push("composition " + JSON.stringify(un.rs));
+      // v0.23.5: two of the three parts are flags 10 with a stop inside each longer run (v0.23.4 refused them)
+      if (!un.rs || !un.rs.ok || un.rs.parts !== 3 || un.rs.way === "raw" || !(un.rs.unique >= 0.99) || !(un.rs.box[1] >= 26) || !(un.rs.stops > 0) || un.rs.voxels + un.rs.stops !== un.rs.expected
+        || un.rs.skip !== 2 || !un.rs.flags.includes(10)) bad.push("composition " + JSON.stringify(un.rs));
+      if (!un.verdict || !/^MODEL: drawn from vi\.cvr \(3 parts/.test(un.verdict.scout) || !/^OURS: no model is confirmed/.test(un.verdict.pod) || !/^UNITS scout=MODEL/.test(un.units) || !/4 rendered, 0 failed to decode/.test(un.units)) bad.push("F9 verdict " + JSON.stringify([un.verdict, un.units]));
       const raw = un.rs && un.rs.ways.find((w) => w[0] === "raw");
-      if (!raw || !(raw[1] < 0.8) || un.rs.ways.length !== 6 || !un.rs.ways.every((w) => w[2])) bad.push("placement ways " + JSON.stringify(un.rs && un.rs.ways));
+      if (!raw || !(raw[1] < 0.8) || raw[3] || raw[4] || un.rs.ways.length !== 6 || !un.rs.ways.every((w) => w[2]) || !un.rs.ways.some((w) => w[4])) bad.push("placement ways " + JSON.stringify(un.rs && un.rs.ways));
       if (un.podZip || un.pod.source !== "own" || !/no model is confirmed as the settler pod/.test(un.pod.detail || "") || !un.mapping || un.mapping.pod.file !== null) bad.push("pod must stay ours " + JSON.stringify([un.pod, un.mapping]));
       if (!un.mapping || !/vi\.cvr$/.test(un.mapping.scout.file || "") || /vpt/.test(JSON.stringify(un.scout))) bad.push("decoy or mapping " + JSON.stringify(un.mapping));
       if (!un.stills.includes("unit_sm.pcx:full picture (a popup illustration, not a map sprite)")) bad.push("still verdicts " + JSON.stringify(un.stills));
       if (!un.fam || !un.fam["INFANTRY.MAX"] || !un.fam["PROBE.MAX"] || !un.fam["COLONY_CAPSULE.MAX"] || !Object.values(un.fam).flat().filter((x) => x[0] !== "infantry.cvr").every((x) => x[1] && x[2])
-        || !un.gdec || un.gdec[0] !== 4 || un.gdec[1].length || un.gdec[2] !== 4 || !un.kinds || un.kinds[0] !== 5) bad.push("gallery " + JSON.stringify([un.fam, un.gdec, un.kinds]));
+        || !un.gdec || un.gdec[0] !== 4 || un.gdec[1].length || un.gdec[2] !== 4 || un.gdec[3] !== 0 || un.gdec[4] !== 4 || JSON.stringify(un.gdec[5]) !== '["vi.cvr"]' || un.gdec[6] !== 0 || !un.kinds || un.kinds[0] !== 5) bad.push("gallery " + JSON.stringify([un.fam, un.gdec, un.kinds]));
       if (!un.proof || un.proof[0] !== "acolpod.cvr" || !un.proof[1] || un.proof[2] !== un.proof[3] || un.mod.source !== "zip") bad.push("proof render " + JSON.stringify([un.proof, un.mod]));
       if (errs.length) bad.push("page errors " + errs.join("; "));
       if (bad.length) throw new Error(bad.join(" | "));
-      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.4 units: scout composed from the confirmed three-part model, probe decoy refused, pod stays ours, F9 gallery by family with decode check, popup picture and structure cell rejected): ok`);
+      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.4 units: scout composed from the confirmed three-part model with flags-10 stop parts, F9 UNITS verdict, probe decoy refused, pod stays ours, F9 gallery by family with decode check, popup picture and structure cell rejected): ok`);
     } catch (e) { failed++; console.error(`${name} v0.23.1 real-shaped zip: FAIL ${(bad.length && !e.message.startsWith(bad[0]) ? bad.join(" | ") + " | " : "") + e.message}`); }
     await ctx.close();
   }

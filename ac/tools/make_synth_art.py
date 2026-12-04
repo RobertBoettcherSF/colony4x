@@ -500,7 +500,11 @@ def cvr_multi(db: str, parts: list) -> bytes:
     pal_at = whole.index(struct.pack("<I", 0x03000000))
     pal = whole[pal_at:pal_at + struct.unpack("<I", whole[pal_at + 4:pal_at + 8])[0]]
     objs = b""
-    for (name, cells, loc) in parts:
+    for part in parts:
+        # v0.23.5: a part may carry stops=True: flags 10 (jump headers plus the
+        # bit the notes leave open) and a stop code inside each longer run,
+        # counted in the run but not drawn and not moving (fails in v0.23.4)
+        (name, cells, loc), stops = part[:3], (len(part) > 3 and part[3])
         cells = sorted(set(cells), key=lambda c: (c[1], c[2], c[0]))
         stream, count, rows = bytearray(), 0, {}
         for (x, y, z, col) in cells:
@@ -516,11 +520,15 @@ def cvr_multi(db: str, parts: list) -> bytes:
                     cur = [b]
             runs.append(cur)
             for r in runs:
-                stream += struct.pack("<hhh", z, r[0][0], y) + bytes(18) + struct.pack("<II", len(r), 0)
-                for (_, col) in r:
-                    stream += bytes((0x0F << 3, 0, col))
-                count += len(r)
-        head = struct.pack("<IIfII", 2, 42 + len(stream), 1.0, 42 + len(stream), 42 + len(stream) - 1)
+                body = bytearray()
+                for i, (_, col) in enumerate(r):
+                    body += bytes((0x0F << 3, 0, col))
+                    if stops and len(r) >= 4 and i == 1:
+                        body += bytes((0x1A << 3, 0, 0))
+                n = len(body) // 3
+                stream += struct.pack("<hhh", z, r[0][0], y) + bytes(18) + struct.pack("<II", n, 0) + bytes(body)
+                count += n
+        head = struct.pack("<IIfII", 10 if stops else 2, 42 + len(stream), 1.0, 42 + len(stream), 42 + len(stream) - 1)
         head += struct.pack("<hhh", 8, 8, 12) + struct.pack("<hhh", 0, 0, 0) + struct.pack("<hhh", 0, 0, 0) + struct.pack("<I", count)
         anim = ch(0x04040301, b"\x01") + ch(0x04040302, struct.pack("<fff", *loc)) + ch(0x04040303, struct.pack("<9f", 1, 0, 0, 0, 1, 0, 0, 0, 1))
         objs += ch(0x04040000, ch(0x04040100, name.encode()) + ch(0x04040200, ch(0x04040201, head + bytes(stream))) + ch(0x04040300, anim))
@@ -533,7 +541,7 @@ def test_figure() -> bytes:
     legs = [(x, y, z, 16) for x in range(-3, 4) for z in range(-2, 3) for y in range(0, 10) if abs(x) >= 1]
     body = [(x, y, z, 32) for x in range(-4, 5) for z in range(-2, 3) for y in range(0, 10)]
     head = [(x, y, z, 48) for x in range(-3, 4) for z in range(-3, 4) for y in range(0, 7) if x * x + z * z + (y - 3) ** 2 <= 10]
-    return cvr_multi("INFANTRY.MAX", [("LEGS", legs, (0.0, 0.0, 0.0)), ("BODY", body, (0.0, 0.0, 10.0)), ("HEAD", head, (0.0, 0.0, 20.0))])
+    return cvr_multi("INFANTRY.MAX", [("LEGS", legs, (0.0, 0.0, 0.0)), ("BODY", body, (0.0, 0.0, 10.0), True), ("HEAD", head, (0.0, 0.0, 20.0), True)])
 
 
 def test_probe() -> bytes:
