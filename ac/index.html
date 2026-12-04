@@ -42,6 +42,8 @@ small { color: #9fb8a8; }
 #rulesTable th, #rulesTable td { padding: .15rem .45rem; border-bottom: 1px solid #1f3328; white-space: nowrap; }
 #rulesTable td:nth-child(2) { font-family: system-ui, sans-serif; }
 #mapWrap { position: relative; }
+#moveNote { position: absolute; z-index: 5; pointer-events: none; transform: translate(-50%, -100%); background: rgba(40, 8, 8, 0.92); color: #ffd6d6; border: 1px solid #ff7b7b; border-radius: 4px; padding: 3px 8px; font: 600 13px system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }   /* v0.24.0: why a move was refused */
+#moveNote[hidden] { display: none; }
 #mapCanvas { display: block; width: 100%; height: 62vh; min-height: 320px; background: #05090a; border: 1px solid #284235; border-radius: 6px; touch-action: none; cursor: grab; }
 #mapCanvas:focus { outline: 2px solid #8fd3a8; }
 #tileInfo { font: 13px ui-monospace, monospace; background: #0b120f; padding: .4rem .6rem; border-radius: 6px; margin-top: .4rem; min-height: 1.6rem; }
@@ -253,7 +255,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.23.9 b20261204-1507 f662cfa</span>
+  <span id="stamp">v0.24.0 b20261204-1825 ee2a9fd</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -371,7 +373,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <small data-i18n="map_help"></small>
     </div>
     <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
-    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas></div>
+    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
 
@@ -441,7 +443,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "f662cfa850f3e6076772024f298a70e2bb10b41d";
+const COMMIT = "ee2a9fd0069afbaa487b3eaff3ce349fe7913c47";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -828,7 +830,13 @@ const L11 = {
     base_named: "Base {a}", comm_none: "Aucune transmission entrante.",
     item1_note: "Étape 11 : après l'atterrissage, la carte s'ouvre près de vos unités, avec brouillard, relief, libellés, et en mode zip la console et l'ambiance d'origine." },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k]);
+const L12 = {   // v0.24.0: why a move was refused (our own words), shown briefly at the unit
+  en: { mv_no_moves: "No moves left this turn", mv_far: "Too far: one tile per move", mv_sea: "Not land: cannot go there", mv_edge: "Edge of the map", mv_base: "A rival base is there", mv_no_unit: "No unit to move", mv_not_ready: "Not ready yet", mv_other: "Move refused (reason {a})" },
+  de: { mv_no_moves: "Keine Bewegung mehr in dieser Runde", mv_far: "Zu weit: ein Feld pro Zug", mv_sea: "Kein Land: dorthin geht es nicht", mv_edge: "Kartenrand", mv_base: "Dort steht eine fremde Basis", mv_no_unit: "Keine Einheit zu bewegen", mv_not_ready: "Noch nicht bereit", mv_other: "Zug abgelehnt (Grund {a})" },
+  es: { mv_no_moves: "Sin movimientos este turno", mv_far: "Demasiado lejos: una casilla por movimiento", mv_sea: "No es tierra: no se puede ir", mv_edge: "Borde del mapa", mv_base: "Hay una base rival", mv_no_unit: "No hay unidad que mover", mv_not_ready: "Aún no está listo", mv_other: "Movimiento rechazado (motivo {a})" },
+  fr: { mv_no_moves: "Plus de mouvement ce tour", mv_far: "Trop loin : une case par mouvement", mv_sea: "Pas de terre : impossible d'y aller", mv_edge: "Bord de la carte", mv_base: "Une base rivale est là", mv_no_unit: "Aucune unité à déplacer", mv_not_ready: "Pas encore prêt", mv_other: "Déplacement refusé (raison {a})" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -921,7 +929,7 @@ function unitFacing(u) {
 }
 function unitPicture(u, zc) { return zc && zc.facings ? zc.facings[(unitFacing(u) + (zc.front || 0)) % 8] : zc ? zc.image : null; }
 function newGame(s) {
-  unitFace.clear(); unitSeen.clear();
+  unitFace.clear(); unitSeen.clear(); inputMoves.length = 0; moveDrag = null; moveNote = null;
   seed = s | 0; ada.ac_start(seed, gameRules); eventLines = []; turnSummaries = []; refusedCount = 0; autoTurns = 0;
   hlog("game", "new seed " + seed + " mode " + mode); drainEvents(); refresh();
 }
@@ -4363,10 +4371,37 @@ function clampCam() {
   else camY = Math.max(-tileH(), Math.min(camY, H - vis + tileH()));
 }
 function pick(px, py) {
-  const u = (px + camX) / (tileW() / 2), v = (py + camY) / (tileH() / 2);
+  const w = tileW(), h = tileH(), u = (px + camX) / (w / 2), v = (py + camY) / (h / 2);
   const P = Math.round((u + v) / 2), Q = Math.round((v - u) / 2);
   const x = P - Q, y = P + Q;
+  // v0.24.0: raised and sunken tiles are drawn higher or lower than their flat place (tileLift), so the tile
+  // under the pointer is the one whose DRAWN diamond holds it (the one painted last wins); flat ground gives
+  // the same answer as before
+  if (mapData) for (let ty = y + 10; ty >= y - 6; ty--) {
+    if (ty < 0 || ty >= mapData.rows) continue;
+    for (let tx = Math.floor(u) - 1; tx <= Math.ceil(u) + 1; tx++) {
+      if (((tx + ty) & 1) !== 0) continue;
+      const i = ada.ac_map_index(tx, ty); if (i < 0) continue;
+      const cx = (tx * w) / 2 - camX, cy = (ty * h) / 2 - camY - tileLift(i, h);
+      if (Math.abs(px - cx) / (w / 2) + Math.abs(py - cy) / (h / 2) <= 1) return i;
+    }
+  }
   return ada.ac_map_index(x, y);
+}
+// The own unit under the pointer: on the tile picked, or else on its drawn figure (it stands taller than its tile).
+function ownUnitAt(px, py) {
+  if (!ada || !ada.ac_landed || !ada.ac_landed() || !mapData) return null;
+  const slot = ada.ac_player_slot(), i = pick(px, py);
+  if (i >= 0) { const mine = unitsAt(mapData.x[i], mapData.y[i]).filter((q) => q.faction === slot); const pk = mine.find((q) => q.id === selUnit) || mine[0]; if (pk) return pk; }
+  const w = tileW(), h = tileH(); let best = null, bd = 1e9;
+  for (const q of listUnits()) if (q.alive && q.faction === slot) {
+    const qi = ada_index(q.x, q.y), sy = (q.y * h) / 2 - camY - (qi >= 0 ? tileLift(qi, h) : 0), wx = worldW();
+    for (const k of [-1, 0, 1]) {
+      const sx = (q.x * w) / 2 - camX + k * wx;
+      if (Math.abs(px - sx) <= w * 0.4 && py >= sy - h * 1.1 && py <= sy + h * 0.3) { const dd = Math.abs(px - sx) + Math.abs(py - sy); if (dd < bd) { bd = dd; best = q; } }
+    }
+  }
+  return best;
 }
 const RIVER_DIRS = [[0, -2], [0, 2], [2, 0], [-2, 0], [1, -1], [-1, -1], [1, 1], [-1, 1]];
 let drawQueued = false;
@@ -5263,6 +5298,8 @@ function paint() {
       g.beginPath(); g.arc(sx, sy, Math.max(8, w * 0.28), 0, 7); g.stroke(); g.setLineDash([]);
     }
   }
+  drawMoveDrag(g, w, h);
+  placeMoveNote();
 }
 // Relief: each tile is four triangles (centre and two corners), lit by a
 // sun in the north-west; deeper sea is darker, higher land a little paler.
@@ -5432,7 +5469,12 @@ document.getElementById("zoomIn").onclick = () => zoomAt(1);
 document.getElementById("zoomOut").onclick = () => zoomAt(-1);
 mapCanvas.addEventListener("wheel", (e) => { e.preventDefault(); const r = mapCanvas.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 let drag = null;
-mapCanvas.addEventListener("pointerdown", (e) => { if (e.button === 0) { e.preventDefault(); if (mapCanvas.focus) mapCanvas.focus({ preventScroll: true }); } drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false }; mapCanvas.setPointerCapture && mapCanvas.setPointerCapture(e.pointerId); });
+mapCanvas.addEventListener("pointerdown", (e) => { if (e.button === 0) { e.preventDefault(); if (mapCanvas.focus) mapCanvas.focus({ preventScroll: true }); } drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false, unit: 0, mode: "" };
+  // v0.24.0: a press on one of your units can become a drag of that unit; anywhere else the map is dragged as before
+  if (e.button === 0 && mapData && ada && ada.ac_landed && ada.ac_landed()) {
+    const r0 = mapCanvas.getBoundingClientRect(), pk = ownUnitAt(e.clientX - r0.left, e.clientY - r0.top);
+    if (pk) drag.unit = pk.id;
+  } mapCanvas.setPointerCapture && mapCanvas.setPointerCapture(e.pointerId); });
 mapCanvas.addEventListener("pointermove", (e) => {
   const r = mapCanvas.getBoundingClientRect();
   hoverTile = mapData ? pick(e.clientX - r.left, e.clientY - r.top) : -1;
@@ -5446,12 +5488,24 @@ mapCanvas.addEventListener("pointermove", (e) => {
   if (!drag) return;
   const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
   if (Math.abs(dx) + Math.abs(dy) > 4) drag.moved = true;
+  if (drag.moved && drag.unit && !drag.mode) {   // a unit is picked up
+    drag.mode = "unit"; selUnit = drag.unit; moveDrag = { id: drag.unit, tile: -1, px: 0, py: 0, refusal: null, own: false };
+    hlog("ui", "drag of unit " + drag.unit + " started"); mapCanvas.style.cursor = "crosshair"; refreshConsole();
+  }
+  if (drag.mode === "unit") { updateMoveDrag(e); return; }
+  if (drag.mode === "cancelled") return;
   if (drag.moved) { camX = drag.cx - dx; camY = drag.cy - dy; clampCam(); drawMap(); }
 });
+mapCanvas.addEventListener("pointercancel", () => { if (drag && drag.mode === "unit") cancelMoveDrag("pointer cancelled"); drag = null; });
+// Escape puts a dragged unit back (and does not also leave the screen)
+window.addEventListener("keydown", (e) => { if (moveDrag && (e.key === "Escape" || e.code === "Escape")) { e.preventDefault(); e.stopImmediatePropagation(); if (drag) drag.mode = "cancelled"; cancelMoveDrag("Escape"); } }, true);
 mapCanvas.addEventListener("pointerup", (e) => {
+  if (drag && drag.mode === "unit") { finishMoveDrag(e); drag = null; return; }
+  if (drag && drag.mode === "cancelled") { drag = null; return; }
   if (drag && !drag.moved && mapData) {
     const r = mapCanvas.getBoundingClientRect();
     mapSel = pick(e.clientX - r.left, e.clientY - r.top);
+    { const fu = ownUnitAt(e.clientX - r.left, e.clientY - r.top); if (fu && fu.id !== selUnit && (mapSel < 0 || !unitsAt(mapData.x[mapSel], mapData.y[mapSel]).some((q) => q.faction === fu.faction))) { const fi = ada.ac_map_index(fu.x, fu.y); if (fi >= 0) mapSel = fi; } }   // the click hit a unit's figure, not its tile
     hlog("ui", "tile " + mapSel);
     if (ada && ada.ac_landed && ada.ac_landed()) handleMapClick(mapSel);
     showTile(); refreshConsole(); drawMap();
@@ -5459,6 +5513,7 @@ mapCanvas.addEventListener("pointerup", (e) => {
   drag = null;
 });
 mapCanvas.addEventListener("keydown", (e) => {
+  if (e.code in NUMPAD_STEPS || e.code === "Numpad5") return;   // v0.24.0: with Num Lock off these arrive as arrow keys; they move the unit, not the view
   const step = 3 * tileW(), k = e.key;
   if (k === "ArrowLeft") camX -= step; else if (k === "ArrowRight") camX += step; else if (k === "ArrowUp") camY -= step; else if (k === "ArrowDown") camY += step;
   else if (k === "+" || k === "=") zoomAt(1); else if (k === "-") zoomAt(-1);
@@ -5472,13 +5527,33 @@ document.addEventListener("keydown", (e) => {
   if (e.key === "b" || e.key === "B") { foundBase(); e.preventDefault(); }
   if ((e.key === "h" || e.key === "H") && selUnit && ada && ada.ac_landed && ada.ac_landed()) { toggleHold(selUnit); e.preventDefault(); }
 });
+// v0.24.0: numpad 1-9 move the selected unit one tile (8 N, 9 NE, 6 E, 3 SE, 2 S, 1 SW, 4 W, 7 NW; 5 does nothing yet).
+// e.code is used, so Num Lock on or off is the same key; typing in a field, a dialog, a held key and Ctrl/Alt/Meta are ignored.
+document.addEventListener("keydown", (e) => {
+  const step = NUMPAD_STEPS[e.code]; if (!step) return;
+  if (e.ctrlKey || e.altKey || e.metaKey) return;
+  const tg = e.target;
+  if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.tagName === "SELECT" || tg.isContentEditable)) return;
+  if (document.getElementById("play").hidden || document.querySelector("dialog[open]")) return;
+  if (!ada || !mapData || !ada.ac_landed || !ada.ac_landed() || ada.ac_flow_screen() !== SCR.GAME) return;
+  e.preventDefault();   // with Num Lock off these are the arrow keys: no page scroll
+  if (e.repeat || moveDrag) return;
+  const u = unitById(selUnit);
+  if (!u || u.faction !== ada.ac_player_slot()) return;
+  const [tx, ty] = moveTarget(u.x, u.y, step, mapData.w);
+  hlog("ui", "numpad " + NUMPAD_NAMES[e.code] + " for unit " + u.id);
+  if (moveUnit(u, tx, ty, "numpad") === 0) { const v = unitById(u.id); if (v) keepInView(v); }
+  showTile(); refreshConsole(); drawMap();
+});
 function toggleHold(id) {
   if (unitHold.has(id)) unitHold.delete(id); else unitHold.add(id);
   hlog("ui", "unit " + id + (unitHold.has(id) ? " on hold (Zzz)" : " off hold"));
   refreshConsole(); drawMap();
 }
 window.addEventListener("resize", () => { if (mapData) { clampCam(); drawMap(); } });
-window.acMap = () => ({ info: mapInfo, sel: mapSel, pickAt: (px, py) => pick(px, py), cam: [camX, camY], zoom: ZOOMS[zoomIx] });   // for the browser test
+window.acMap = () => ({ info: mapInfo, sel: mapSel, pickAt: (px, py) => pick(px, py), cam: [camX, camY], zoom: ZOOMS[zoomIx],
+  tileScreen: (x, y) => { const w = tileW(), h = tileH(), i = ada_index(x, y), wx = worldW(); let sx = (x * w) / 2 - camX; sx = ((sx % wx) + wx) % wx; return [sx, (y * h) / 2 - camY - (i >= 0 ? tileLift(i, h) : 0)]; },
+  drag: moveDrag && { id: moveDrag.id, tile: moveDrag.tile, refusal: moveDrag.refusal, own: moveDrag.own } });   // for the browser test   // for the browser test
 
 
 
@@ -5929,14 +6004,154 @@ function handleMapClick(i) {
   const mine = here.find((u) => u.faction === ada.ac_player_slot());
   const sel = unitById(selUnit);
   if (mine && (!sel || sel.id !== mine.id || here.length === 1)) { selUnit = mine.id; hlog("ui", "select unit " + selUnit); return; }
-  if (sel && sel.alive && sel.moves > 0) {
-    noteFacing(sel, x, y);   // it turns that way even when the move is refused
-    const r = act(2, sel.id, x, y);
-    if (r === 0) unitHold.delete(sel.id);   // an order wakes it
-    hlog("act", "move unit " + sel.id + " to " + x + "," + y + " -> " + r);
+  if (sel && sel.alive) {
+    const r = moveUnit(sel, x, y, "click");
     if (r === 0) return;
   }
   if (mine) selUnit = mine.id;
+}
+
+// ---------- v0.24.0: moving a unit by click, by drag and drop, and by the numpad ----------
+// v0.24.0 moves: pure helpers (tested in node by tests/moves_test.mjs; no page state in here)
+// Numpad keys by e.code (so Num Lock on or off makes no difference): one tile, the
+// eight directions of the game's own grid (x grows east, y south; a step is [dx, dy]).
+const NUMPAD_STEPS = { Numpad8: [0, -2], Numpad9: [1, -1], Numpad6: [2, 0], Numpad3: [1, 1], Numpad2: [0, 2], Numpad1: [-1, 1], Numpad4: [-2, 0], Numpad7: [-1, -1] };
+const NUMPAD_NAMES = { Numpad8: "N", Numpad9: "NE", Numpad6: "E", Numpad3: "SE", Numpad2: "S", Numpad1: "SW", Numpad4: "W", Numpad7: "NW" };
+// The target of a step: x wraps round the planet (width w), y does not (the game refuses beyond the edge).
+function moveTarget(x, y, step, w) { return [(((x + step[0]) % w) + w) % w, y + step[1]]; }
+// Distance in steps, as the game counts it (x wraps).
+function moveDist(x1, y1, x2, y2, w) {
+  const ax = ((x1 % w) + w) % w, bx = ((x2 % w) + w) % w; let dx = Math.abs(ax - bx); if (dx > w - dx) dx = w - dx;
+  return Math.floor((dx + Math.abs(y1 - y2)) / 2);
+}
+// Words for the game's refusal numbers (AC.Err_*): the text key to show.
+function moveRefusalKey(r, ty, rows) {
+  if (r === 6) return "mv_no_moves";
+  if (r === 7) return "mv_far";
+  if (r === 8) return ty < 0 || ty >= rows ? "mv_edge" : "mv_sea";
+  if (r === 10) return "mv_base";
+  if (r === 5) return "mv_no_unit";
+  if (r === 11) return "mv_not_ready";
+  return "mv_other";
+}
+// What the game will say to a step, worked out before it is asked (only for colouring the drag; the
+// game's own answer is what counts). land: true / false / null (no such tile); rival: a rival base there.
+function predictRefusal(u, tx, ty, w, rows, land, rival) {
+  if (!u || !u.alive) return "mv_no_unit";
+  if (u.moves <= 0) return "mv_no_moves";
+  if (moveDist(u.x, u.y, tx, ty, w) !== 1) return "mv_far";
+  if (land !== true) return ty < 0 || ty >= rows ? "mv_edge" : "mv_sea";
+  if (rival) return "mv_base";
+  return null;
+}
+// v0.24.0 moves: end of pure helpers
+const inputMoves = [];            // page only: every move asked for, with where the order came from
+let moveDrag = null, moveNote = null, moveNoteTimer = 0;
+// One place for every way of moving a unit (source: "click", "drag" or "numpad"). Returns the game's
+// result number (0 = moved), or -1 when the page itself refused (the unit has no moves left, so the game is not asked).
+function moveUnit(u, x, y, source) {
+  const from = [u.x, u.y], rows = mapData ? mapData.rows : 0;
+  let r, n = 0;
+  if (!u.alive || u.moves <= 0) r = -1;
+  else {
+    noteFacing(u, x, y);   // it turns that way even when the move is refused
+    r = act(2, u.id, x, y);
+    n = ada.ac_log_count();
+    if (r === 0) unitHold.delete(u.id);   // an order wakes it
+  }
+  const key = r === 0 ? null : r === -1 ? "mv_no_moves" : moveRefusalKey(r, y, rows);
+  inputMoves.push({ action: n || null, turn: ada.ac_turn(), unit: u.id, from, to: [x, y], source, result: r, ok: r === 0, reason: key });
+  if (inputMoves.length > 400) inputMoves.shift();
+  hlog("act", "move unit " + u.id + " " + from.join(",") + " -> " + x + "," + y + " by " + source + " -> " + r + (key ? " (" + key + ")" : ""));
+  if (r !== 0) showMoveNote(u.id, key, r);
+  return r;
+}
+// The reason, shown at the unit for a moment (a status line over the map; same words in en, de, es, fr).
+function showMoveNote(id, key, r) {
+  moveNote = { id, key, text: t(key, { a: r }), until: performance.now() + 2200 };
+  clearTimeout(moveNoteTimer); moveNoteTimer = setTimeout(() => { placeMoveNote(); drawMap(); }, 2260);
+  placeMoveNote(); drawMap();
+}
+function placeMoveNote() {
+  const el = document.getElementById("moveNote"); if (!el) return;
+  if (!moveNote || performance.now() > moveNote.until || !mapData) { el.hidden = true; if (moveNote && performance.now() > moveNote.until) moveNote = null; return; }
+  const u = unitById(moveNote.id); if (!u) { el.hidden = true; return; }
+  const [vw] = viewSize(), w = tileW(), h = tileH(), ui = ada_index(u.x, u.y);
+  let sx = (u.x * w) / 2 - camX; const sy = (u.y * h) / 2 - camY - (ui >= 0 ? tileLift(ui, h) : 0);
+  for (const k of [0, -1, 1]) { const c = sx + k * worldW(); if (c >= 0 && c <= vw) { sx = c; break; } }
+  el.textContent = moveNote.text; el.dataset.key = moveNote.key; el.hidden = false;
+  const half = el.offsetWidth / 2 + 4;
+  el.style.left = Math.round(mapCanvas.offsetLeft + Math.max(half, Math.min(vw - half, sx))) + "px";
+  el.style.top = Math.round(mapCanvas.offsetTop + Math.max(el.offsetHeight + 4, sy - h * 0.7)) + "px";
+}
+// The drag: starts on one of your units, shows the target tile and a line to it, and on release asks the game (Act_Move).
+function updateMoveDrag(e) {
+  const m = moveDrag, u = m && unitById(m.id); if (!u || !mapData) return;
+  const r = mapCanvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const inside = px >= 0 && py >= 0 && px < r.width && py < r.height, i = inside ? pick(px, py) : -1;
+  m.px = px; m.py = py; m.tile = i;
+  if (i < 0) m.refusal = inside ? "mv_edge" : null;
+  else {
+    const x = mapData.x[i], y = mapData.y[i], own = x === u.x && y === u.y;
+    const rival = listBases().some((b) => b.x === x && b.y === y && b.faction !== u.faction);
+    m.own = own; m.refusal = own ? null : predictRefusal(u, x, y, mapData.w, mapData.rows, mapData.level[i] >= 0, rival);
+  }
+  drawMap();
+}
+function cancelMoveDrag(why) {
+  if (!moveDrag) return;
+  hlog("ui", "drag of unit " + moveDrag.id + " cancelled (" + why + ")");
+  moveDrag = null; mapCanvas.style.cursor = ""; drawMap();
+}
+function finishMoveDrag(e) {
+  const m = moveDrag; moveDrag = null; mapCanvas.style.cursor = "";
+  const u = m && unitById(m.id), r = mapCanvas.getBoundingClientRect(), px = e.clientX - r.left, py = e.clientY - r.top;
+  const inside = px >= 0 && py >= 0 && px < r.width && py < r.height, i = inside && mapData ? pick(px, py) : -1;
+  if (!u || i < 0) { hlog("ui", "drag of unit " + (m ? m.id : 0) + " ended off the map: nothing done"); drawMap(); return; }
+  const x = mapData.x[i], y = mapData.y[i];
+  if (x === u.x && y === u.y) { hlog("ui", "drag of unit " + u.id + " ended on its own tile: nothing done"); drawMap(); return; }
+  selUnit = u.id; mapSel = i;
+  moveUnit(u, x, y, "drag");
+  showTile(); refreshConsole(); drawMap();
+}
+function drawMoveDrag(g, w, h) {
+  const m = moveDrag; if (!m || !mapData) return;
+  const u = unitById(m.id); if (!u) return;
+  const d = mapData, ui = ada_index(u.x, u.y), ul = ui >= 0 ? tileLift(ui, h) : 0, ti = m.tile;
+  const bad = !!m.refusal, col = m.own || ti < 0 && !m.refusal ? "#cfcfcf" : bad ? "#ff7b7b" : "#7dff9b";
+  let ddx = 0, ddy = 0, tl = 0;
+  if (ti >= 0) { ddx = d.x[ti] - u.x; if (ddx > d.w / 2) ddx -= d.w; else if (ddx < -d.w / 2) ddx += d.w; ddy = d.y[ti] - u.y; tl = tileLift(ti, h); }
+  for (const k of [-1, 0, 1]) {
+    const ux = (u.x * w) / 2 - camX + k * worldW(), uy = (u.y * h) / 2 - camY - ul;
+    const ex = ti >= 0 ? ux + (ddx * w) / 2 : m.px, ey = ti >= 0 ? uy + ul + (ddy * h) / 2 - tl : m.py;
+    if (ti < 0 && k !== 0) continue;
+    if (ti >= 0 && !m.own) {   // the target tile: tinted, outlined
+      g.fillStyle = bad ? "rgba(255,90,90,0.30)" : "rgba(125,255,155,0.30)"; diamondPath(g, ex, ey, w, h); g.fill();
+      g.strokeStyle = col; g.lineWidth = 2.5; g.stroke();
+    }
+    if (m.own) continue;
+    g.lineCap = "round";   // the path: from the unit to the target, dark underlay, dashed colour, arrow head
+    g.strokeStyle = "rgba(0,0,0,0.7)"; g.lineWidth = 5; g.setLineDash([]); g.beginPath(); g.moveTo(ux, uy); g.lineTo(ex, ey); g.stroke();
+    g.strokeStyle = col; g.lineWidth = 3; g.setLineDash([7, 5]); g.beginPath(); g.moveTo(ux, uy); g.lineTo(ex, ey); g.stroke(); g.setLineDash([]);
+    const a = Math.atan2(ey - uy, ex - ux), ah = Math.max(8, w * 0.2);
+    g.fillStyle = col; g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - ah * Math.cos(a - 0.5), ey - ah * Math.sin(a - 0.5)); g.lineTo(ex - ah * Math.cos(a + 0.5), ey - ah * Math.sin(a + 0.5)); g.closePath(); g.fill();
+    if (bad && ti >= 0 && k === 0) {   // what the game would refuse, next to the target
+      g.font = "600 12px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "bottom"; g.lineJoin = "round";
+      const txt = t(m.refusal, { a: 0 }); g.strokeStyle = "rgba(0,0,0,0.85)"; g.lineWidth = 4; g.strokeText(txt, ex, ey - h * 0.6); g.fillStyle = "#ffd6d6"; g.fillText(txt, ex, ey - h * 0.6);
+    }
+  }
+  g.lineCap = "butt";
+}
+// Keep a unit that moved by a key in sight: nudge the view just enough.
+function keepInView(u) {
+  if (!mapData) return;
+  const [vw, vh] = viewSize(), vis = Math.max(120, vh - viewInsetBottom()), w = tileW(), h = tileH(), m = Math.max(40, w);
+  const sx = (u.x * w) / 2 - camX, sy = (u.y * h) / 2 - camY, wx = worldW();
+  let dx = 0, dy = 0;
+  const c0 = ((sx % wx) + wx) % wx, c = Math.abs(c0 - wx - vw / 2) < Math.abs(c0 - vw / 2) ? c0 - wx : c0;   // the copy of the planet nearest the middle of the view
+  dx = c < m ? c - m : c > vw - m ? c - (vw - m) : 0;
+  if (sy < m) dy = sy - m; else if (sy > vis - m) dy = sy - (vis - m);
+  if (dx || dy) { camX += dx; camY += dy; clampCam(); }
 }
 
 function foundBase() {
@@ -6275,6 +6490,13 @@ document.getElementById("conI").onclick = () => hlog("ui", "console I");
 window.addEventListener("resize", () => { if (consoleArt && consoleArt.bar) paintConsoleArt(); });
 document.getElementById("reportCancel").onclick = closeReport;
 document.getElementById("reportGo").onclick = () => { downloadReport(expected.value.trim(), "manual"); closeReport(); };
+// v0.24.0: where each move order came from. "action" is the number of the entry in action_log (null: the page
+// refused it itself because the unit had no moves left, so the game was not asked).
+function moveReport() {
+  const by = { click: 0, drag: 0, numpad: 0 }; let refused = 0;
+  for (const m of inputMoves) { by[m.source] = (by[m.source] || 0) + 1; if (!m.ok) refused++; }
+  return { note: "source is click, drag or numpad; action is the action_log entry (1-based)", count: inputMoves.length, by_source: by, refused, moves: inputMoves.slice(-200) };
+}
 function buildReport(exp, reason) {
   const actions = [];
   if (ada) for (let i = 1; i <= ada.ac_log_count(); i++) actions.push({ turn: ada.ac_log(i, 0), code: ada.ac_log(i, 1), a: ada.ac_log(i, 2), b: ada.ac_log(i, 3), c: ada.ac_log(i, 4), result: ada.ac_log(i, 5) });
@@ -6293,6 +6515,7 @@ function buildReport(exp, reason) {
     + (rulesInfo ? " rules=" + rulesInfo.source + ":" + rulesInfo.hash + " rows=" + rulesInfo.rows_total + " warnings=" + rulesInfo.warnings.length : "")
     + (sumSetup ? " setup=" + SETUP_FIELDS.map((f) => sumSetup[f]).join(",") + ":" + (inGame ? setupInfo.setup_hash : setupHash) + (inGame ? " year=" + ada.ac_year() : " screen=" + ada.ac_flow_screen()) + " game_rules=" + ruleBits : "")
     + (mapInfo ? " map=" + (mapInfo.file || mapInfo.size) + ":" + mapInfo.seed + ":" + mapInfo.hash + " tiles=" + mapInfo.tiles + " art=" + mapInfo.art + " places=" + mapInfo.places.length : "")];
+  { const mr = moveReport(); if (mr.count) summary.push("MOVES click=" + mr.by_source.click + " drag=" + mr.by_source.drag + " numpad=" + mr.by_source.numpad + " refused=" + mr.refused); }
   { const sv = spriteArt && spriteArt.survey, m = sv && sv.models, g = m && m.gallery;
     if (m && m.verdict) summary.push("UNITS scout=" + m.verdict.scout + " | pod=" + m.verdict.pod + (g ? " | models: " + (g.done ? g.summary : "gallery still being built") : "")); }
   return {
@@ -6303,6 +6526,7 @@ function buildReport(exp, reason) {
       col_feedback: { format: "col-feedback", version: "ac-" + STAMP.split(" ")[0], seed, turn, reason, exportedAt: new Date().toISOString(),
         summary: { mode: repMode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode: repMode, autoplay: params.get("autoplay") === "1" },
         errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
+      input_moves: moveReport(),
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],
         live: RULE_KEYS.filter((k, i) => RULE_LIVE.has(i)), dormant: RULE_KEYS.filter((k, i) => !RULE_LIVE.has(i)) },
