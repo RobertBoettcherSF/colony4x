@@ -4,6 +4,25 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.4 - planet events (2026-12-05)
+
+- Planet events of our own. At the end of each turn the game's dice give a
+  one-in-ten chance of one event at one base, picked by the dice among all
+  bases: an ore seam (+8 stored production, up to the item's cost), a spore
+  bloom (half the stored food is lost) or a sky glow (+5 study for the
+  base's side). Never more than one a turn.
+- The event log and the Auto log name each event and its base or side
+  (4 languages); F9 has `custom.planet` (counts by kind this game).
+- Core: event 14 (A = kind 0 seam, 1 bloom, 2 glow; B = base id). ABI 12,
+  additive. The extra dice rolls change the games after landing, so the
+  pinned hashes were renewed.
+- Each side keeps a tally of planet events at its bases (`ac_war` field 12).
+- Raw numbers (`ac_check auto`), 50 Auto turns, then 60 more (W lines):
+  seed 7919: 21 bases (mine 12), W fights 79, raids 11, planet events 13;
+  seed 1: 20 bases (mine 8), W fights 0, planet events 7;
+  seed 4242: 13 bases (mine 7), W fights 0, planet events 6.
+  The 50-turn pace guard still holds.
+
 ## ac v0.25.3 - contact and conflict (2026-12-05)
 
 - Our own rules for sides that meet. A meeting starts a truce of 10 turns

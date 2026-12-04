@@ -129,12 +129,19 @@ package AC.Game is
    --  v0.25.3 conflict, per side: 0 fights won, 1 fights lost, 2 raids made,
    --  3 sides met (bits), 4 + K the turns left of the truce with side K
    --  (0 = they may fight, -1 = not met).
+   --  v0.25.4 planet events, our own: about one turn in ten something
+   --  happens at one base picked by the dice
+   Pl_Seam  : constant := 0;   --  an ore seam: +8 stored production
+   Pl_Bloom : constant := 1;   --  a spore bloom: half the stored food is lost
+   Pl_Glow  : constant := 2;   --  a sky glow: +5 study for the base's side
+   Planet_Chance : constant := 10;   --  one turn in ten
    W_Won   : constant := 0;
    W_Lost  : constant := 1;
    W_Raids : constant := 2;
    W_Met   : constant := 3;
    W_Truce : constant := 4;
-   subtype War_Field is Integer range W_Won .. W_Truce + Max_Factions - 1;
+   W_Planet : constant := W_Truce + Max_Factions;   --  v0.25.4: planet events at this side's bases
+   subtype War_Field is Integer range W_Won .. W_Planet;
    Truce_Turns : constant := 10;
 
    type State is limited private;
@@ -289,6 +296,7 @@ private
       Met    : Natural range 0 .. 2 ** Max_Factions - 1 := 0;
       Met_At : Met_Turns := [others => 0];   --  v0.25.3: the turn each side was met
       Won, Lost, Raids : Natural := 0;      --  v0.25.3: fights won and lost, raids made
+      Planets : Natural := 0;               --  v0.25.4: planet events at its bases
       Known  : Natural range 0 .. 2 ** Advance_Count - 1 := 0;
       Current : Integer range -1 .. Advance_Count - 1 := -1;
       Progress : Natural := 0;

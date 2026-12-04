@@ -937,7 +937,13 @@ const L16 = {   // v0.25.3 contact and conflict (our own words)
   es: { fight: "El bando {a} atacó al bando {b}", lost: "El bando {a} perdió una unidad (tipo {b})", raid: "El bando {a} asaltó la base {b}", auto_ev_fight: "{a} atacó a {b}", auto_ev_lost: "{a} perdió: {b}", auto_ev_raid: "{a} asaltó una base de {b}", auto_sum_war: "Combates ganados {a}, perdidos {b}; asaltos {c}", comms_title: "Radio", comms_none: "Aún no has encontrado otro bando.", comms_side: "{a}: encontrado; {b}", comms_truce: "tregua, quedan {a} turnos", comms_war: "tregua terminada: las unidades pueden luchar y asaltar", comms_tally: "Tus combates: ganados {a}, perdidos {b}; asaltos {c}" },
   fr: { fight: "Le camp {a} a attaqué le camp {b}", lost: "Le camp {a} a perdu une unité (type {b})", raid: "Le camp {a} a attaqué la base {b}", auto_ev_fight: "{a} attaque {b}", auto_ev_lost: "{a} perd : {b}", auto_ev_raid: "{a} pille une base de {b}", auto_sum_war: "Combats gagnés {a}, perdus {b} ; raids {c}", comms_title: "Radio", comms_none: "Aucun autre camp rencontré.", comms_side: "{a} : rencontré ; {b}", comms_truce: "trêve, encore {a} tours", comms_war: "trêve finie : les unités peuvent combattre et piller", comms_tally: "Vos combats : gagnés {a}, perdus {b} ; raids {c}" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k]);
+const L17 = {   // v0.25.4 planet events (our own words)
+  en: { planet0: "Ore seam at base {a} ({b}): +8 production", planet1: "Spore bloom at base {a} ({b}): half the stored food lost", planet2: "Sky glow over base {a} ({b}): +5 study", auto_ev_planet0: "{a}: an ore seam at a base", auto_ev_planet1: "{a}: a spore bloom eats stored food", auto_ev_planet2: "{a}: a sky glow helps study" },
+  de: { planet0: "Erzader bei Basis {a} ({b}): +8 Produktion", planet1: "Sporenblüte bei Basis {a} ({b}): halbe Nahrungsreserve verloren", planet2: "Himmelsleuchten über Basis {a} ({b}): +5 Forschung", auto_ev_planet0: "{a}: Erzader bei einer Basis", auto_ev_planet1: "{a}: Sporenblüte frisst Vorräte", auto_ev_planet2: "{a}: Himmelsleuchten hilft der Forschung" },
+  es: { planet0: "Veta de mineral en la base {a} ({b}): +8 producción", planet1: "Floración de esporas en la base {a} ({b}): se pierde la mitad de la comida guardada", planet2: "Resplandor celeste sobre la base {a} ({b}): +5 estudio", auto_ev_planet0: "{a}: una veta de mineral en una base", auto_ev_planet1: "{a}: una floración de esporas come provisiones", auto_ev_planet2: "{a}: un resplandor celeste ayuda al estudio" },
+  fr: { planet0: "Filon de minerai à la base {a} ({b}) : +8 production", planet1: "Floraison de spores à la base {a} ({b}) : la moitié des vivres perdue", planet2: "Lueur céleste sur la base {a} ({b}) : +5 étude", auto_ev_planet0: "{a} : un filon de minerai dans une base", auto_ev_planet1: "{a} : une floraison de spores mange les vivres", auto_ev_planet2: "{a} : une lueur céleste aide l'étude" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1007,6 +1013,7 @@ async function startEngine() {
 // ---------- game loop ----------
 const params = new URLSearchParams(location.search);
 let autoRun = null;                  // v0.24.4: the current or last Auto run (see autoStep)
+let planetCount = [0, 0, 0];   // v0.25.4 planet events this game, by kind
 let mode = "clean", seed = 0, autoTimer = null, speedIx = 0, eventLines = [], turnSummaries = [], refusedCount = 0, autoTurns = 0;
 // Zip PCX pack: "root" (default) is the top folder's main files. "color-blind"
 // and "alternative" are a setting hook for a later option (ac.artpack).
@@ -1032,15 +1039,16 @@ function unitFacing(u) {
 function unitPicture(u, zc) { return zc && zc.facings ? zc.facings[(unitFacing(u) + (zc.front || 0)) % 8] : zc ? zc.image : null; }
 function newGame(s) {
   unitFace.clear(); unitSeen.clear(); inputMoves.length = 0; moveDrag = null; moveNote = null;
-  seed = s | 0; ada.ac_start(seed, gameRules); eventLines = []; turnSummaries = []; refusedCount = 0; autoTurns = 0; autoRun = null;
+  seed = s | 0; ada.ac_start(seed, gameRules); eventLines = []; planetCount = [0, 0, 0]; turnSummaries = []; refusedCount = 0; autoTurns = 0; autoRun = null;
   hlog("game", "new seed " + seed + " mode " + mode); drainEvents(); refresh();
 }
 function drainEvents() {
   const n = ada.ac_event_count();
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : "refused";
     eventLines.push({ turn, kind, a, b, key });
+    if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
   }
   if (eventLines.length > 500) eventLines.splice(0, eventLines.length - 500);
@@ -1128,7 +1136,7 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
@@ -1165,6 +1173,7 @@ function autoNote(turn, kind, a, b) {
   else if (kind === 10) { key = "auto_ev_learned"; slot = a; }
   else if (kind === 11) { key = "auto_ev_fight"; slot = a; other = b; }
   else if (kind === 12) { key = "auto_ev_lost"; slot = a; }
+  else if (kind === 14) { if (b < 1 || b > ada.ac_base_count() || a < 0 || a > 2) return; key = "auto_ev_planet" + a; slot = ada.ac_base(b, 1); x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
   else if (kind === 13) { if (b < 1 || b > ada.ac_base_count()) return; key = "auto_ev_raid"; slot = a; other = ada.ac_base(b, 1); x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
   else return;
   autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
@@ -7161,6 +7170,7 @@ function buildReport(exp, reason) {
       autoplay: autoReport(),
       research: researchInfo(),
       conflict: conflictInfo(),
+      planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],

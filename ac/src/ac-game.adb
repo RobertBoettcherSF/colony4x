@@ -513,7 +513,7 @@ package body AC.Game is
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
             Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
-            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0);
+            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -1032,6 +1032,35 @@ package body AC.Game is
       end loop;
    end Check_Met;
 
+   --  v0.25.4: at most one planet event per turn, our own rule
+   procedure Planet_Turn (G : in out State) is
+      Roll, Kind, Pick : Natural;
+   begin
+      if G.B_N = 0 then
+         return;
+      end if;
+      AC.Random.Below (G.Rng, Planet_Chance, Roll);
+      if Roll /= 0 then
+         return;
+      end if;
+      AC.Random.Below (G.Rng, 3, Kind);
+      AC.Random.Below (G.Rng, G.B_N, Pick);
+      declare
+         B : Base_Rec renames G.B (Pick + 1);
+      begin
+         case Kind is
+            when Pl_Seam =>
+               B.Prod := Natural'Min (B.Prod + 8, Build_Cost (B.Build));
+            when Pl_Bloom =>
+               B.Food := B.Food / 2;
+            when others =>
+               G.Side (B.Faction).Progress := G.Side (B.Faction).Progress + 5;
+         end case;
+         G.Side (B.Faction).Planets := G.Side (B.Faction).Planets + 1;
+         Push_Event (G, Ev_Planet, Kind, B.Id);
+      end;
+   end Planet_Turn;
+
    procedure Do_End_Turn (G : in out State; Result : out Result_Code) is
       S : Faction_Index;
    begin
@@ -1048,6 +1077,7 @@ package body AC.Game is
          end loop;
          Base_Turn (G);
          Research_Turn (G);
+         Planet_Turn (G);
          Refresh_Fog (G);
          Check_Met (G);
          for S2 in 0 .. G.Side_N - 1 loop
@@ -1254,6 +1284,7 @@ package body AC.Game is
          when W_Lost  => return S.Lost;
          when W_Raids => return S.Raids;
          when W_Met   => return S.Met;
+         when W_Planet => return S.Planets;
          when others =>
             K := F - W_Truce;
             if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
@@ -1400,6 +1431,7 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.Side (S).Lost);
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Raids);
+         AC.Hash.Add_Int (H, G.Side (S).Planets);
          for K in 0 .. G.Side_N - 1 loop
             AC.Hash.Add_Char (H, ',');
             AC.Hash.Add_Int (H, G.Side (S).Met_At (K));

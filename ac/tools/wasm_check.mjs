@@ -292,16 +292,17 @@ if (mode === "oracle") {
     if (x.ac_land(0, 3) !== 0) throw new Error("replay land");
     for (const [c, a, b, cc, rr] of log) if (x.ac_act(c, a, b, cc) !== rr) throw new Error("replay result differs");
     out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
-    // v0.25.3: 60 more turns of Auto, as ac_check (the W line)
+    // v0.25.3: 60 more turns of Auto, as ac_check (the W line); v0.25.4 counts planet events
+    let planets = 0;
     for (let t = 1; t <= 60; t++) {
       if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused late");
       if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn late");
       x.ac_events_clear();
     }
     let won = 0, lost = 0, raided = 0;
-    for (let s = 0; s < 3; s++) { won += x.ac_war(s, 0); lost += x.ac_war(s, 1); raided += x.ac_war(s, 2); }
+    for (let s = 0; s < 3; s++) { planets += x.ac_war(s, 12); won += x.ac_war(s, 0); lost += x.ac_war(s, 1); raided += x.ac_war(s, 2); }
     if (won !== lost) throw new Error("won and lost differ");
-    out.push(`W seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} met=${x.ac_war(0, 3)} fights=${won} raids=${raided} won0=${x.ac_war(0, 0)} lost0=${x.ac_war(0, 1)} hash=${hex(x.ac_hash())}`);
+    out.push(`W seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} met=${x.ac_war(0, 3)} fights=${won} raids=${raided} planet=${planets} won0=${x.ac_war(0, 0)} lost0=${x.ac_war(0, 1)} hash=${hex(x.ac_hash())}`);
   }
 } else {
   const runs = seeds.map((s) => [s, x.ac_rules_standard_bits()]).concat([[7919, 0], [7919, 2 ** x.ac_rules_option_count() - 1]]);
