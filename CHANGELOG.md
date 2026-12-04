@@ -4,6 +4,22 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.24.3 - a playable first turn (2026-12-04)
+
+- The first base is now founded exactly once. Pressing B while a new game was
+  still loading used to send the order twice (the second was refused); the key
+  now waits until the start has finished.
+- A unit with moves left is always selected, and the view is centred on it: at
+  the start of a game, after each move that uses up a unit's moves, and at each
+  new turn.
+- The player now sees two steps around each unit and base (it was one), so a new
+  game no longer starts in a black screen. This is a core change (sight 1 to 2):
+  the checked game fingerprints are new; the ABI stays 12.
+- A one-line hint over the map for the first turns (English, German, Spanish,
+  French): select a unit, click a tile to move, END TURN or Auto to continue.
+- The browser's own right-click menu (save or copy image) no longer opens on the
+  map or the console; a right-click does nothing for now.
+
 ## ac v0.24.2 - automatic end of turn (2026-12-04)
 
 - Once none of your units has a move left, the turn now ends by itself after

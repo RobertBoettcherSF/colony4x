@@ -21,6 +21,8 @@ const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", 
 const pageNoise = /raw\.githubusercontent|jsdelivr|Failed to load resource|ERR_|NS_ERROR|network|access control|Not allowed to request resource|loadMusic|assets\/music|Cannot load blob:/i;
 // Written out here, not read from the page
 const LABEL = { en: "Found the first base by hand", de: "Erste Basis von Hand gründen", es: "Fundar la primera base a mano", fr: "Fonder la première base à la main" };
+const HINT = { en: "Select a unit and click a tile to move. END TURN or Auto to continue.", de: "Wähle eine Einheit und klicke ein Feld, um zu ziehen. ZUG BEENDEN oder Auto zum Weiterspielen.",
+  es: "Selecciona una unidad y haz clic en una casilla para mover. FIN DE TURNO o Auto para continuar.", fr: "Sélectionnez une unité et cliquez sur une case pour la déplacer. FIN DU TOUR ou Auto pour continuer." };
 const SC = { LANDING: 10, GAME: 11 };
 const SEEDS = [7919, 1, 4242, 99991];
 let failed = 0, checks = 0;
@@ -49,6 +51,10 @@ for (const name of names) {
   }
   const mine = () => page.evaluate(() => { const p = acPlay(); return { turn: p.turn, sel: p.sel, player: p.player, actions: ada.ac_log_count(), log: Array.from({ length: ada.ac_log_count() }, (_, i) => [1, 2, 3, 4, 5].map((f) => ada.ac_log(i + 1, f))),
     units: p.units.filter((u) => u.alive && u.faction === p.player), others: p.units.filter((u) => u.alive && u.faction !== p.player), bases: p.bases.filter((b) => b.faction === p.player), allBases: p.bases, hash: p.hash }; });
+  // is this tile near the middle of the visible map (above the console)?
+  const centred = (x, y) => page.evaluate(([x, y]) => { const [sx, sy] = acMap().tileScreen(x, y), r = mapCanvas.getBoundingClientRect(), vis = r.height - viewInsetBottom(); return Math.abs(sx - r.width / 2) < r.width * 0.2 && Math.abs(sy - vis / 2) < vis * 0.25; }, [x, y]);
+  const fogInfo = () => page.evaluate(() => { const p = acPlay(), b = p.bases.find((q) => q.faction === p.player), sl = p.player; const at = (dx, dy) => { const i = ada_index(b.x + dx, b.y + dy); return i < 0 ? 2 : ada.ac_fog(sl, i); };
+    return { n: ada.ac_fog_count(sl), ring2: [at(4, 0), at(-4, 0), at(0, 4), at(0, -4), at(2, 2), at(-2, -2)] }; });
   try {
     // ---------- the box on the landing screen: present, unticked by default, four languages ----------
     await toLanding(7919, null);
@@ -103,7 +109,36 @@ for (const name of names) {
       }
       const r = await page.evaluate(() => acReport("", "start").custom.start_rules);
       need(r && r.mode === "auto" && r.result === 0 && r.pod_unit > 0 && r.units_left === 1 && r.bases === 1, seed + ": F9 start_rules " + JSON.stringify(r));
+      // v0.24.3: sent once (no refused second order), the scout is selected and centred, the start is not a black screen, a hint line says what to do
+      need(a.log.filter((l) => l[0] === 3).length === 1 && await page.evaluate(() => eventLines.filter((e) => e.key === "refused").length) === 0, seed + ": the found order was sent twice or refused");
+      await page.keyboard.press("b"); await page.keyboard.press("B");
+      need((await mine()).actions === 1, seed + ": B after the start sent another order");
+      need(a.sel === (scouts[0] || {}).id && scouts[0].moves > 0, seed + ": no scout selected with moves left (sel " + a.sel + ")");
+      need(scouts[0] && await centred(scouts[0].x, scouts[0].y), seed + ": the view is not centred on the selected scout");
+      { const fg = await fogInfo(); need(fg.n >= 30 && fg.ring2.every((v) => v === 2), seed + ": sight too small " + JSON.stringify(fg)); }
+      need(await page.evaluate(() => { const h = document.getElementById("hintLine"); return !!h && !h.hidden && h.textContent.trim().length > 20; }), seed + ": no hint line");
     }
+
+    // ---------- B pressed while the game is still loading (Robert's F9): the first base is founded once ----------
+    await toLanding(7919, false);
+    await page.evaluate(async () => {
+      document.getElementById("pfOk").click();
+      for (let i = 0; i < 4000 && !(ada.ac_landed && ada.ac_landed() && listUnits().some((u) => u.kind === 0 && u.alive)); i++) await new Promise((r) => setTimeout(r, 0));
+      foundBase(); foundBase();   // the key, twice, in the middle of loading
+    });
+    await page.waitForFunction(() => !entering && ada.ac_flow_screen() === 11 && startRules && startRules.units_left !== null, null, { timeout: 20000 });
+    { const rc = await mine();
+      need(rc.log.filter((l) => l[0] === 3).length === 1, "race: the found order was sent " + rc.log.filter((l) => l[0] === 3).length + " times: " + JSON.stringify(rc.log));
+      need(await page.evaluate(() => eventLines.filter((e) => e.key === "refused").length) === 0, "race: a refused order in the event list");
+      need(rc.sel > 0 && rc.units.find((u) => u.id === rc.sel).kind === 1, "race: the scout is not the selected unit " + rc.sel); }
+
+    // ---------- the hint line in four languages ----------
+    await toLanding(7919, false); await begin();
+    for (const code of ["en", "de", "es", "fr"]) {
+      await page.evaluate((c) => { lang = c; applyLang(); refresh(); }, code);
+      need((await page.textContent("#hintLine")).trim() === HINT[code], "hint " + code + ": " + (await page.textContent("#hintLine")).trim());
+    }
+    await page.evaluate(() => { lang = "en"; applyLang(); refresh(); });
 
     // ---------- the scout moves normally (numpad 6 east, or any step the land allows), no turn change ----------
     await toLanding(7919, false);
@@ -121,6 +156,23 @@ for (const name of names) {
     await page.waitForFunction(() => acPlay().turn === 2, null, { timeout: 8000 });
     const after = await mine();
     need(after.allBases.length === 2 && after.units.length === 1 && after.units[0].moves === after.units[0].max, "after end of turn " + JSON.stringify([after.allBases.length, after.units]));
+    need(after.sel === after.units[0].id && await centred(after.units[0].x, after.units[0].y), "after the turn the unit with moves is not selected and centred");
+    need(await page.evaluate(() => document.getElementById("hintLine").hidden) === false, "hint gone after one turn");
+
+    // ---------- by hand: after the scout's move the pod (still with its move) is selected next and centred; after the found, the new turn selects the scout ----------
+    await toLanding(7919, true); await begin();
+    { const h2 = await mine(), pod2 = h2.units.find((u) => u.kind === 0), sc2 = h2.units.find((u) => u.kind === 1);
+      await page.evaluate((id) => { selUnit = id; }, sc2.id);
+      let moved2 = false;
+      for (const code of ["Numpad6", "Numpad4", "Numpad8", "Numpad2", "Numpad9", "Numpad3", "Numpad1", "Numpad7"]) { await page.keyboard.press(code); const n = await mine(); if (n.units.find((u) => u.kind === 1).x !== sc2.x) { moved2 = true; break; } }
+      const m2 = await mine();
+      need(moved2 && m2.sel === pod2.id && await centred(pod2.x, pod2.y), "after the scout's last move the pod is not selected and centred " + JSON.stringify([m2.sel, pod2.id]));
+      await page.evaluate(() => foundBase());
+      await page.click("#endTurnBtn");
+      await page.waitForFunction(() => acPlay().turn === 2, null, { timeout: 8000 });
+      const m3 = await mine(), s3 = m3.units.find((u) => u.kind === 1);
+      need(m3.sel === s3.id && await centred(s3.x, s3.y), "new turn: the scout is not selected and centred " + JSON.stringify([m3.sel, s3.id]));
+    }
     need(errs.length === 0, "page errors " + errs.join("; "));
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} start rules: FAIL\n  ${bad.join("\n  ")}`); }

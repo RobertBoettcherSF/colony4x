@@ -58,6 +58,8 @@ for (const name of names) {
   const lastMove = async () => { const m = await moves(); return m.moves[m.moves.length - 1]; };
   const noteGone = () => page.waitForFunction(() => document.getElementById("moveNote").hidden, null, { timeout: 5000 });
   const pressOff = (code) => page.evaluate(([code, key]) => { const t = document.activeElement || document.body; return !t.dispatchEvent(new KeyboardEvent("keydown", { code, key, bubbles: true, cancelable: true })); }, [code, OFF[code]]);   // true: the page called preventDefault
+  // v0.24.3: after a move the next unit with moves is selected by itself; these tests steer one unit, so they select it again
+  const pick = (id) => page.evaluate((id) => { selUnit = id; }, id);
   async function dragTo(from, to, hold) {
     const [fx, fy] = await centreOf(...from), [tx, ty] = await centreOf(...to);
     await page.mouse.move(fx, fy); await page.mouse.down(); await page.mouse.move((fx + tx) / 2, (fy + ty) / 2, { steps: 6 }); await page.mouse.move(tx, ty, { steps: 6 });
@@ -78,18 +80,18 @@ for (const name of names) {
     // --- every numpad direction: out with the real key (Num Lock on), back with the opposite key as Num Lock off sends it
     let n = 0;
     for (const [code, dx, dy, , back] of KEYS) {
-      const u0 = await unit(sc0.id);
+      const u0 = await unit(sc0.id); await pick(sc0.id);
       await page.keyboard.press(code);
       const u1 = await unit(sc0.id);
       need(u1 && u1.x === u0.x + dx && u1.y === u0.y + dy && u1.moves === 0, `${code} (Num Lock on): ${JSON.stringify(u0)} -> ${JSON.stringify(u1)}, want step ${dx},${dy}`);
       if (n === 0) {   // a second order in the same turn: the page says there are no moves left and moves nothing
-        await page.keyboard.press("Numpad8"); const u1b = await unit(sc0.id), nt = await note(), lm = await lastMove();
+        await pick(sc0.id); await page.keyboard.press("Numpad8"); const u1b = await unit(sc0.id), nt = await note(), lm = await lastMove();
         need(u1b.x === u1.x && u1b.y === u1.y, "a second numpad step in the same turn moved the unit");
         need(nt && nt.key === "mv_no_moves" && nt.text === WORDS.en[2], "no-moves note " + JSON.stringify(nt));
         need(lm && lm.source === "numpad" && lm.ok === false && lm.action === null && lm.reason === "mv_no_moves", "no-moves entry " + JSON.stringify(lm));
       }
       await endTurn();
-      const prevented = await pressOff(back);   // Num Lock off: the key arrives as ArrowDown, End, ...
+      await pick(sc0.id); const prevented = await pressOff(back);   // Num Lock off: the key arrives as ArrowDown, End, ...
       const u2 = await unit(sc0.id);
       need(prevented, `${back} (Num Lock off, key ${OFF[back]}) was not taken by the page`);
       need(u2.x === u0.x && u2.y === u0.y, `${back} (Num Lock off): ${JSON.stringify(u1)} -> ${JSON.stringify(u2)}, want back at ${u0.x},${u0.y}`);

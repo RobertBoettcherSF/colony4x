@@ -834,6 +834,9 @@ for (const name of names) {
         if (q.errs && q.errs.length) throw new Error("engine errors " + JSON.stringify(q.errs));
         await page.click("#pfOk"); await inGame(page);
         const play = await page.evaluate(() => acPlay());
+        // v0.24.3: the browser's own context menu (Save image / Copy image) must not come up on the map or the console
+        const ctxm = await page.evaluate(() => ["mapCanvas", "console"].map((id) => { const ev = new MouseEvent("contextmenu", { bubbles: true, cancelable: true, button: 2 }); document.getElementById(id).dispatchEvent(ev); return ev.defaultPrevented; }));
+        if (!ctxm.every(Boolean)) throw new Error("context menu not suppressed on the map and console " + JSON.stringify(ctxm));
         // v0.24.1: the first base founds itself from the settler pod; one scout is left, the other side still has its pod
         if (!play.landed || play.units.filter((u) => u.alive && u.kind === 0).length < 1)
           throw new Error("not on the map " + JSON.stringify(play));

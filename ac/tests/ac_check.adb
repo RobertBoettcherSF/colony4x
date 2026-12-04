@@ -799,6 +799,9 @@ procedure AC_Check is
                end if;
             end loop;
             pragma Assert (Alive = 1);
+            --  v0.24.3: what the player sees at the start is wider than the single
+            --  ring of v0.24.1 (the base and the scout each see two steps around)
+            pragma Assert (AC.Game.Fog_Count (G1, 0) >= 30);
             --  a second found on the same pod is refused and changes nothing
             AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
             pragma Assert (R = AC.Err_No_Unit and then AC.Game.Bases (G1) = 1);
@@ -826,6 +829,7 @@ procedure AC_Check is
                       & " units=" & Img (AC.Game.Units (G1))
                       & " bases=" & Img (AC.Game.Bases (G1))
                       & " actions=" & Img (AC.Game.Actions (G1))
+                      & " fog=" & Img (AC.Game.Fog_Count (G1, 0))
                       & " hash=" & Hex (AC.Game.Hash (G1))
                       & " replay=" & (if Replay then "ok" else "FAIL"));
          end loop;

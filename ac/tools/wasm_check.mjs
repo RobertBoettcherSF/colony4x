@@ -245,7 +245,7 @@ if (mode === "oracle") {
     if (x.ac_act(1, 0, 0, 0) !== 0 || x.ac_base_count() !== cnt) throw new Error("end turn");
     const log = [];
     for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
-    const line = `S seed=${sd} factions=${cnt} pod=${px},${py} units=${x.ac_unit_count()} bases=${x.ac_base_count()} actions=${x.ac_log_count()} hash=${hex(x.ac_hash())}`;
+    const line = `S seed=${sd} factions=${cnt} pod=${px},${py} units=${x.ac_unit_count()} bases=${x.ac_base_count()} actions=${x.ac_log_count()} fog=${x.ac_fog_count(0)} hash=${hex(x.ac_hash())}`;
     const h = x.ac_hash() >>> 0;
     x.ac_start(sd, x.ac_game_rules());
     for (let k = 0; k < cnt; k++) x.ac_land_set(k, k);

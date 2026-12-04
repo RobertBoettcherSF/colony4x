@@ -61,8 +61,8 @@ package body AC.Game is
    end Adjacent;
 
 
-   Sight_Unit : constant := 1;
-   Sight_Base : constant := 1;
+   Sight_Unit : constant := 2;
+   Sight_Base : constant := 2;
 
    procedure Tile_XY (G : State; I : Integer; X, Y : out Integer) is
       W2 : constant Integer := Integer'Max (1, G.Width / 2);

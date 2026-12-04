@@ -44,6 +44,8 @@ small { color: #9fb8a8; }
 #mapWrap { position: relative; }
 #moveNote { position: absolute; z-index: 5; pointer-events: none; transform: translate(-50%, -100%); background: rgba(40, 8, 8, 0.92); color: #ffd6d6; border: 1px solid #ff7b7b; border-radius: 4px; padding: 3px 8px; font: 600 13px system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }   /* v0.24.0: why a move was refused */
 #moveNote[hidden] { display: none; }
+#hintLine { position: absolute; z-index: 4; left: 50%; top: 8px; transform: translateX(-50%); max-width: 92%; pointer-events: none; text-align: center; background: rgba(10, 18, 30, 0.82); color: #e6f0ff; border: 1px solid #5a7fb0; border-radius: 4px; padding: 3px 10px; font: 600 13px system-ui, sans-serif; }
+#hintLine[hidden] { display: none; }
 #mapCanvas { display: block; width: 100%; height: 62vh; min-height: 320px; background: #05090a; border: 1px solid #284235; border-radius: 6px; touch-action: none; cursor: grab; }
 #mapCanvas:focus { outline: 2px solid #8fd3a8; }
 #tileInfo { font: 13px ui-monospace, monospace; background: #0b120f; padding: .4rem .6rem; border-radius: 6px; margin-top: .4rem; min-height: 1.6rem; }
@@ -375,7 +377,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <small data-i18n="map_help"></small>
     </div>
     <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
-    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div></div>
+    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
 
@@ -460,7 +462,7 @@ hlog("open", location.href);
 
 // ---------- i18n (D-025): our own UI text only ----------
 const L = {
-  en: { title: "Colony4X", debug: "Debug", sound_on: "Sound: on", sound_off: "Sound: off", autoend_on: "End turn auto: on", autoend_off: "End turn auto: off",
+  en: { title: "Colony4X", debug: "Debug", hint_play: "Select a unit and click a tile to move. END TURN or Auto to continue.", sound_on: "Sound: on", sound_off: "Sound: off", autoend_on: "End turn auto: on", autoend_off: "End turn auto: off",
     start_title: "Start", start_help: "Optional: pick ONE zip of a game data folder you own (in the Files app: right-click the folder, Compress…, .zip). It is checked here, kept in this browser only, and never uploaded. Or play with the built-in data.",
     pick_zip: "Load game data zip…", play_clean: "Play with built-in data", continue_ac: "Continue with my data zip", forget_zip: "Forget data zip",
     privacy: "Your files stay on this computer. The page reads them in the browser and stores them in this browser's own storage.",
@@ -471,7 +473,7 @@ const L = {
     item1_note: "Item 1: the Ada engine, turns, logging and your data zip. Map, units and rules arrive in the next items.",
     report_title: "Feedback report", expected_help: "What did you expect?", download_report: "Download report", cancel: "Cancel",
     newer: "A newer build is on GitHub:", turn_ended: "Turn {a} begins", refused: "Action {a} refused (reason {b})", started: "New game, seed {a}" },
-  de: { title: "Colony4X", debug: "Debug", sound_on: "Ton: an", sound_off: "Ton: aus", autoend_on: "Zug automatisch: an", autoend_off: "Zug automatisch: aus",
+  de: { title: "Colony4X", debug: "Debug", hint_play: "Wähle eine Einheit und klicke ein Feld, um zu ziehen. ZUG BEENDEN oder Auto zum Weiterspielen.", sound_on: "Ton: an", sound_off: "Ton: aus", autoend_on: "Zug automatisch: an", autoend_off: "Zug automatisch: aus",
     start_title: "Start", start_help: "Optional: Wähle EINE ZIP-Datei eines Spieldaten-Ordners, den du besitzt (im Dateimanager: Rechtsklick auf den Ordner, Komprimieren…, .zip). Sie wird hier geprüft, nur in diesem Browser gespeichert und nie hochgeladen. Oder spiele mit den eingebauten Daten.",
     pick_zip: "Spieldaten-ZIP laden…", play_clean: "Mit eingebauten Daten spielen", continue_ac: "Mit meiner Daten-ZIP weiter", forget_zip: "Daten-ZIP vergessen",
     privacy: "Deine Dateien bleiben auf diesem Rechner. Die Seite liest sie im Browser und speichert sie im Speicher dieses Browsers.",
@@ -482,7 +484,7 @@ const L = {
     item1_note: "Punkt 1: Ada-Engine, Runden, Protokoll und deine Daten-ZIP. Karte, Einheiten und Regeln folgen.",
     report_title: "Feedback-Bericht", expected_help: "Was hattest du erwartet?", download_report: "Bericht herunterladen", cancel: "Abbrechen",
     newer: "Auf GitHub gibt es einen neueren Build:", turn_ended: "Runde {a} beginnt", refused: "Aktion {a} abgelehnt (Grund {b})", started: "Neues Spiel, Startwert {a}" },
-  es: { title: "Colony4X", debug: "Depurar", sound_on: "Sonido: sí", sound_off: "Sonido: no", autoend_on: "Fin de turno auto: sí", autoend_off: "Fin de turno auto: no",
+  es: { title: "Colony4X", debug: "Depurar", hint_play: "Selecciona una unidad y haz clic en una casilla para mover. FIN DE TURNO o Auto para continuar.", sound_on: "Sonido: sí", sound_off: "Sonido: no", autoend_on: "Fin de turno auto: sí", autoend_off: "Fin de turno auto: no",
     start_title: "Inicio", start_help: "Opcional: elige UN zip de una carpeta de datos de juego que poseas (en Archivos: clic derecho en la carpeta, Comprimir…, .zip). Se comprueba aquí, se guarda solo en este navegador y nunca se sube. O juega con los datos integrados.",
     pick_zip: "Cargar zip de datos…", play_clean: "Jugar con datos integrados", continue_ac: "Continuar con mi zip de datos", forget_zip: "Olvidar zip de datos",
     privacy: "Tus archivos se quedan en este ordenador. La página los lee en el navegador y los guarda en su almacenamiento.",
@@ -493,7 +495,7 @@ const L = {
     item1_note: "Punto 1: motor Ada, turnos, registro y tu zip de datos. Mapa, unidades y reglas llegan después.",
     report_title: "Informe", expected_help: "¿Qué esperabas?", download_report: "Descargar informe", cancel: "Cancelar",
     newer: "Hay una versión más nueva en GitHub:", turn_ended: "Empieza el turno {a}", refused: "Acción {a} rechazada (motivo {b})", started: "Partida nueva, semilla {a}" },
-  fr: { title: "Colony4X", debug: "Débogage", sound_on: "Son : oui", sound_off: "Son : non", autoend_on: "Fin de tour auto : oui", autoend_off: "Fin de tour auto : non",
+  fr: { title: "Colony4X", debug: "Débogage", hint_play: "Sélectionnez une unité et cliquez sur une case pour la déplacer. FIN DU TOUR ou Auto pour continuer.", sound_on: "Son : oui", sound_off: "Son : non", autoend_on: "Fin de tour auto : oui", autoend_off: "Fin de tour auto : non",
     start_title: "Départ", start_help: "Facultatif : choisissez UN zip d'un dossier de données de jeu que vous possédez (dans Fichiers : clic droit sur le dossier, Compresser…, .zip). Il est vérifié ici, gardé dans ce navigateur seulement et jamais envoyé. Ou jouez avec les données intégrées.",
     pick_zip: "Charger un zip de données…", play_clean: "Jouer avec les données intégrées", continue_ac: "Continuer avec mon zip de données", forget_zip: "Oublier le zip de données",
     privacy: "Vos fichiers restent sur cet ordinateur. La page les lit dans le navigateur et les garde dans son stockage.",
@@ -953,6 +955,17 @@ const AUTO_END_DELAY_MS = 500;       // our own value
 const AUTO_END_RECHECK_MS = 200;     // how often a blocked end is looked at again
 let autoEndTimer = 0, autoEndCount = 0, autoEndLast = null, autoEndBlocked = 0;
 function autoEndOn() { try { return localStorage.getItem("ac.autoend") !== "off"; } catch (e) { return true; } }
+// v0.24.3: after a move, a found or a new turn the next of your units that still has moves is selected and the
+// view is centred on it, so there is always something to click. The selection stays when that unit can still move
+// (unless it is a new turn, then the first one is chosen); units on hold are taken last; nothing to select keeps it.
+function autoSelect(newTurn) {
+  if (!ada || !ada.ac_landed || !ada.ac_landed() || !mapData) return;
+  const sl = ada.ac_player_slot(), mine = listUnits().filter((u) => u.alive && u.faction === sl), cur = mine.find((u) => u.id === selUnit);
+  if (!newTurn && cur && cur.moves > 0) return;
+  const next = mine.find((u) => u.moves > 0 && !unitHold.has(u.id)) || mine.find((u) => u.moves > 0);
+  if (!next) { if (!cur && mine.length) selUnit = mine[0].id; return; }
+  if (next.id !== selUnit || newTurn) { selUnit = next.id; centreOn(next.x, next.y); hlog("ui", "auto select unit " + next.id); }
+}
 function playerHasMoves() { const sl = ada.ac_player_slot(); return listUnits().some((u) => u.alive && u.faction === sl && u.moves > 0); }
 function autoEndBlocker() {
   if (autoTimer || autoOn) return "autoplay";
@@ -998,6 +1011,7 @@ function act(code, a = 0, b = 0, c = 0, who = "player") {
     if (tv) playEntry(tv, "turn voice", { maxSec: 4, why: "end turn" }); else blip(mine ? 520 : 380);
   }
   hlog("act", who + " code " + code + " -> " + r);
+  if (r === 0 && (who === "player" || who === "auto-end") && (code === 1 || code === 2 || code === 3)) autoSelect(code === 1);
   drainEvents(); refresh();
   if (r === 0 && who === "player" && (code === 2 || code === 3)) scheduleAutoEnd(code === 2 ? "move" : "found");
   else if (code === 1 && r === 0) { clearTimeout(autoEndTimer); autoEndTimer = 0; }
@@ -5520,7 +5534,8 @@ document.getElementById("zoomIn").onclick = () => zoomAt(1);
 document.getElementById("zoomOut").onclick = () => zoomAt(-1);
 mapCanvas.addEventListener("wheel", (e) => { e.preventDefault(); const r = mapCanvas.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1 : -1, e.clientX - r.left, e.clientY - r.top); }, { passive: false });
 let drag = null;
-mapCanvas.addEventListener("pointerdown", (e) => { if (e.button === 0) { e.preventDefault(); if (mapCanvas.focus) mapCanvas.focus({ preventScroll: true }); } drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false, unit: 0, mode: "" };
+mapCanvas.addEventListener("pointerdown", (e) => { if (e.button === 2) return;   // right button: nothing for now
+  if (e.button === 0) { e.preventDefault(); if (mapCanvas.focus) mapCanvas.focus({ preventScroll: true }); } drag = { x: e.clientX, y: e.clientY, cx: camX, cy: camY, moved: false, unit: 0, mode: "" };
   // v0.24.0: a press on one of your units can become a drag of that unit; anywhere else the map is dragged as before
   if (e.button === 0 && mapData && ada && ada.ac_landed && ada.ac_landed()) {
     const r0 = mapCanvas.getBoundingClientRect(), pk = ownUnitAt(e.clientX - r0.left, e.clientY - r0.top);
@@ -5593,7 +5608,7 @@ document.addEventListener("keydown", (e) => {
   if (!u || u.faction !== ada.ac_player_slot()) return;
   const [tx, ty] = moveTarget(u.x, u.y, step, mapData.w);
   hlog("ui", "numpad " + NUMPAD_NAMES[e.code] + " for unit " + u.id);
-  if (moveUnit(u, tx, ty, "numpad") === 0) { const v = unitById(u.id); if (v) keepInView(v); }
+  if (moveUnit(u, tx, ty, "numpad") === 0) { const v = unitById(u.id); if (v && selUnit === v.id) keepInView(v); }
   showTile(); refreshConsole(); drawMap();
 });
 function toggleHold(id) {
@@ -5602,6 +5617,8 @@ function toggleHold(id) {
   refreshConsole(); drawMap();
 }
 window.addEventListener("resize", () => { if (mapData) { clampCam(); drawMap(); } });
+// v0.24.3: no browser menu (Save image / Copy image) on the map or the console; right-click does nothing for now
+for (const id of ["mapCanvas", "console"]) document.getElementById(id).addEventListener("contextmenu", (e) => e.preventDefault());
 window.acMap = () => ({ info: mapInfo, sel: mapSel, pickAt: (px, py) => pick(px, py), cam: [camX, camY], zoom: ZOOMS[zoomIx],
   tileScreen: (x, y) => { const w = tileW(), h = tileH(), i = ada_index(x, y), wx = worldW(); let sx = (x * w) / 2 - camX; sx = ((sx % wx) + wx) % wx; return [sx, (y * h) / 2 - camY - (i >= 0 ? tileLift(i, h) : 0)]; },
   drag: moveDrag && { id: moveDrag.id, tile: moveDrag.tile, refusal: moveDrag.refusal, own: moveDrag.own } });   // for the browser test   // for the browser test
@@ -5637,6 +5654,7 @@ function factionKind(slot) { return ada && ada.ac_landed() ? ada.ac_faction_kind
 // v0.24.1 start rules: by default the first base founds itself from the settler pod on the start tile (one scout
 // is left); the new-game setting "found the first base by hand" (localStorage ac.foundhand = 1) keeps the old start.
 let startRules = null;               // for F9: how the last game started
+let startPending = false;            // true while an automatic start is still loading: the found key does nothing then
 function foundByHand() { try { return localStorage.getItem("ac.foundhand") === "1"; } catch (e) { return false; } }
 document.getElementById("pfHand").onchange = (e) => {
   try { if (e.target.checked) localStorage.setItem("ac.foundhand", "1"); else localStorage.removeItem("ac.foundhand"); } catch (err) { /* no storage */ }
@@ -5661,25 +5679,26 @@ async function beginPlay(st) {
   const byHand = foundByHand();
   startRules = { mode: byHand ? "hand" : "auto", result: null, pod_unit: pod ? pod.id : 0, tile: pod ? [pod.x, pod.y] : null, units_left: null, bases: 0 };
   if (pod) { centreOn(pod.x, pod.y); selUnit = pod.id; }
+  startPending = !!pod && !byHand;
   readFog();
+  try {
   await loadSpriteArt();
   if (!clean) for (const b of listBases()) await loadBaseArt(factionKind(b.faction));
   await loadConsoleArt();
-  if (pod && !byHand) {
+  if (pod && !byHand && unitById(pod.id)) {
     // the first base founds itself with the ordinary found order, logged as the first action of the game;
     // done once the art is loaded, so that nothing is drawn from half-loaded art by the refresh this order makes
     startRules.result = act(3, pod.id, 0, 0, "start");
     hlog("act", "start rules: first base founded from pod " + pod.id + " -> " + startRules.result);
-    const left = listUnits().filter((u) => u.faction === player && u.alive);
-    const scout = left.find((u) => u.kind === 1);
-    if (startRules.result === 0 && scout) selUnit = scout.id;
-    else if (startRules.result !== 0) selUnit = pod.id;   // refused (cannot happen on land): the pod stays, found it by hand
+    if (startRules.result !== 0) selUnit = pod.id;   // refused (cannot happen on land): the pod stays, found it by hand
     if (!clean) for (const b of listBases()) await loadBaseArt(factionKind(b.faction));
   }
+  } finally { startPending = false; }
   { const left = listUnits().filter((u) => u.faction === player && u.alive); startRules.units_left = left.length; startRules.bases = listBases().filter((b) => b.faction === player).length; }
   // again now that the zip console lies over the map's lower edge: the
   // landing site must sit in the part of the map above it
-  if (pod) centreOn(pod.x, pod.y); else clampCam();
+  selUnit = 0; autoSelect(true);                       // v0.24.3: a unit with moves left is selected, view on it
+  if (!unitById(selUnit)) { if (pod && unitById(pod.id)) { selUnit = pod.id; centreOn(pod.x, pod.y); } else clampCam(); }
   turnVoiceEntry();
   refreshConsole();
   drawMap();
@@ -6229,13 +6248,14 @@ function keepInView(u) {
 
 function foundBase() {
   if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
+  if (startPending) return;   // v0.24.3: the start founds the first base itself (the key was sent a second order, F9 of v0.24.1)
   let u = unitById(selUnit);
   if (!u || u.kind !== 0) u = listUnits().find((x) => x.alive && x.kind === 0 && x.faction === ada.ac_player_slot());
   if (!u) return;
   selUnit = u.id;
   const r = act(3, u.id);
   hlog("act", "found with unit " + u.id + " -> " + r);
-  if (r === 0) { selUnit = (listUnits().find((x) => x.alive && x.faction === ada.ac_player_slot()) || {}).id || 0; }
+  if (r === 0 && !unitById(selUnit)) selUnit = (listUnits().find((x) => x.alive && x.faction === ada.ac_player_slot()) || {}).id || 0;
 }
 
 function tileLabel(i) {
@@ -6251,7 +6271,14 @@ function tileLabel(i) {
   return bits.join(" · ");
 }
 
+// v0.24.3: one line that says what to do, over the top of the map for the first turns of a game
+function updateHint() {
+  const h = document.getElementById("hintLine"); if (!h) return;
+  const on = !!ada && !!ada.ac_landed && ada.ac_landed() && ada.ac_flow_screen() === 11 && ada.ac_turn() <= 3;
+  h.hidden = !on;
+}
 function refreshConsole() {
+  updateHint();
   const con = document.getElementById("console");
   if (!con || con.hidden || !ada) return;
   const zipUI = con.classList.contains("ac-art");

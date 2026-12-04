@@ -8,9 +8,10 @@
 --  the year. The map itself stays in AC.Map; Land copies the land/sea mask.
 --
 --  Item 11 / v0.21 adds fog of war: each faction explores tiles within
---  sight of its units and bases. Sight is 1 (the unit's tile and its
---  neighbours), the default when a unit has no wide-sight ability. Explored
---  tiles stay revealed; the bitmaps are part of the state hash.
+--  sight of its units and bases. Since v0.24.3 sight is 2 for both (the
+--  tile and everything within two steps; it was 1), so a new game does not
+--  start in a black screen. Explored tiles stay revealed; the bitmaps are
+--  part of the state hash.
 
 with AC.Map;
 with AC.Random;
@@ -147,7 +148,7 @@ package AC.Game is
    with Pre => I <= Bases (G);
 
    --  Fog of war (v0.21). Explored tiles stay revealed. Visible is the
-   --  current sight of that faction's living units and bases (radius 1).
+   --  current sight of that faction's living units and bases (radius 2).
    --  Fog returns 0 unexplored, 1 explored, 2 visible.
    function Fog (G : State; Slot : Faction_Index; Tile : Integer) return Integer
      with Pre => Slot < Factions (G) and then Landed (G);
