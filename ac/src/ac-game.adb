@@ -235,13 +235,26 @@ package body AC.Game is
 
    --  each citizen eats 1 nutrient; a base always gains at least 1
    function Food_Rate (G : State; Bi : Base_Index) return Natural is
-     (Natural'Max (1, Gathered (G, Bi).N - G.B (Bi).Size) + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Food) then 1 else 0));
+     (Natural'Max (1, Gathered (G, Bi).N - G.B (Bi).Size) + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Food) then 1 else 0)
+      + (if G.B (Bi).Facs mod 2 = 1 then 2 else 0));
    function Prod_Rate (G : State; Bi : Base_Index) return Natural is
      (Gathered (G, Bi).M + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Prod) then 1 else 0));
    function Labs_Rate (G : State; Bi : Base_Index) return Natural is
-     (Gathered (G, Bi).E);
-   function Build_Cost (K : Unit_Kind) return Natural is
-     (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost);
+     (Gathered (G, Bi).E + (if G.B (Bi).Facs / 2 = 1 then 2 else 0));
+   Facility_Cost : constant := 30;   --  v0.25.2
+   function Build_Cost (K : Build_Kind) return Natural is
+     (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost,
+                when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost);
+   function Fac_Bit (K : Build_Kind) return Natural is (if K = Fac_Greenhouse then 1 else 2)
+   with Pre => K >= Fac_Greenhouse;
+   function Has_Fac (B : Base_Rec; K : Build_Kind) return Boolean is ((B.Facs / Fac_Bit (K)) mod 2 = 1)
+   with Pre => K >= Fac_Greenhouse;
+   function Fac_Adv (K : Build_Kind) return Advance is (if K = Fac_Greenhouse then Adv_Greenhouse else Adv_Study_Hall)
+   with Pre => K >= Fac_Greenhouse;
+   --  a facility this base can start: known by its side and not built yet
+   function Can_Fac (G : State; Bi : Base_Index; K : Build_Kind) return Boolean is
+     (Bit_Set (G.Side (G.B (Bi).Faction).Known, Fac_Adv (K)) and then not Has_Fac (G.B (Bi), K))
+   with Pre => K >= Fac_Greenhouse;
 
    procedure Refresh_Yields (G : in out State) is
       N, L : Natural;
@@ -511,8 +524,10 @@ package body AC.Game is
    end Land;
 
    --  What a base builds next: a scout (a rover once the side knows advance 4)
-   --  while the side has few of them for its bases, otherwise a settler pod.
-   function Pick_Build (G : State; Slot : Faction_Index) return Unit_Kind is
+   --  while the side has few of them for its bases; from size 3 a facility
+   --  its side knows and it lacks (v0.25.2); otherwise a settler pod.
+   function Pick_Build (G : State; Bi : Base_Index) return Build_Kind is
+      Slot : constant Faction_Index := G.B (Bi).Faction;
       Scouts, Own : Natural := 0;
    begin
       for I in 1 .. G.U_N loop
@@ -527,6 +542,13 @@ package body AC.Game is
       end loop;
       if Scouts < 1 + Own / 3 or else G.B_N = Max_Bases then
          return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
+      end if;
+      if G.B (Bi).Size >= 3 then
+         for K in Fac_Greenhouse .. Fac_Study_Hall loop
+            if Can_Fac (G, Bi, K) then
+               return K;
+            end if;
+         end loop;
       end if;
       return Kind_Pod;
    end Pick_Build;
@@ -563,11 +585,11 @@ package body AC.Game is
       G.B (G.B_N) :=
         (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
          Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
-         Build => Kind_Pod, Chosen => False);
+         Build => Kind_Pod, Chosen => False, Facs => 0);
       G.Base_At (I) := G.B_N;
       U.Alive := False;
       U.Moves := 0;
-      G.B (G.B_N).Build := Pick_Build (G, Slot);
+      G.B (G.B_N).Build := Pick_Build (G, G.B_N);
       if G.Side (Slot).Energy <= Natural'Last - 2 then
          G.Side (Slot).Energy := G.Side (Slot).Energy + 2;
       end if;
@@ -741,7 +763,7 @@ package body AC.Game is
    procedure Base_Turn (G : in out State) is
       Cost : Natural;
       Placed : Boolean;
-      Kind : Unit_Kind;
+      Kind : Build_Kind;
    begin
       for I in 1 .. G.B_N loop
          G.B (I).Food := G.B (I).Food + Food_Rate (G, I);
@@ -757,7 +779,16 @@ package body AC.Game is
          Kind := G.B (I).Build;
          Cost := Build_Cost (Kind);
          G.B (I).Prod := Natural'Min (G.B (I).Prod + Prod_Rate (G, I), Cost);
-         if G.B (I).Prod = Cost
+         if G.B (I).Prod = Cost and then Kind >= Fac_Greenhouse then
+            --  v0.25.2: a facility is built into the base once; then the next build
+            G.B (I).Prod := 0;
+            if not Has_Fac (G.B (I), Kind) then
+               G.B (I).Facs := G.B (I).Facs + Fac_Bit (Kind);
+            end if;
+            Push_Event (G, Ev_Built, G.B (I).Id, Kind);
+            G.B (I).Chosen := False;
+            G.B (I).Build := Pick_Build (G, I);
+         elsif G.B (I).Prod = Cost
            and then (Kind /= Kind_Pod or else (G.B (I).Size >= 2 and then G.B_N < Max_Bases))
          then
             Place_Unit (G, G.B (I).Faction, Kind, G.B (I).X, G.B (I).Y, Placed);
@@ -768,7 +799,7 @@ package body AC.Game is
                end if;
                Push_Event (G, Ev_Built, G.B (I).Id, Kind);
                if not G.B (I).Chosen then
-                  G.B (I).Build := Pick_Build (G, G.B (I).Faction);
+                  G.B (I).Build := Pick_Build (G, I);
                end if;
             end if;
          end if;
@@ -910,7 +941,7 @@ package body AC.Game is
                for I in 1 .. G.B_N loop
                   if G.B (I).Faction = G.Player and then G.B (I).Chosen then
                      G.B (I).Chosen := False;
-                     G.B (I).Build := Pick_Build (G, G.Player);
+                     G.B (I).Build := Pick_Build (G, I);
                   end if;
                end loop;
                AI_Side (G, G.Player);
@@ -930,13 +961,14 @@ package body AC.Game is
                if not G.Ready then
                   Result := Err_Not_Ready;
                elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
-                 or else B < -1 or else B > Kind_Rover
+                 or else B < -1 or else B > Fac_Study_Hall
                  or else (B = Kind_Rover and then not Bit_Set (G.Side (G.Player).Known, Adv_Rover))
+                 or else (B >= Fac_Greenhouse and then not Can_Fac (G, Bi, B))
                then
                   Result := Err_Bad_Argument;
                elsif B = -1 then
                   G.B (Bi).Chosen := False;
-                  G.B (Bi).Build := Pick_Build (G, G.Player);
+                  G.B (Bi).Build := Pick_Build (G, Bi);
                   Result := OK;
                else
                   --  the stored production is kept (up to the new cost)
@@ -1097,6 +1129,7 @@ package body AC.Game is
          when B_Worked    => return Worked_Mask (G, I);
          when B_Labs_Rate => return Labs_Rate (G, I);
          when B_Chosen    => return Boolean'Pos (B.Chosen);
+         when B_Facs      => return B.Facs;
       end case;
    end Base_Value;
 
@@ -1219,6 +1252,7 @@ package body AC.Game is
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.B (I).Build);
          AC.Hash.Add_Char (H, (if G.B (I).Chosen then 'c' else 'a'));
+         AC.Hash.Add_Int (H, G.B (I).Facs);
       end loop;
       if G.Ready then
          AC.Hash.Add_Char (H, ',');

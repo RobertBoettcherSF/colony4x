@@ -4,6 +4,25 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.2 - facilities (2026-12-05)
+
+- Two facilities of our own, built once per base like a unit (cost 30) and
+  then kept: the Greenhouse Ring (after Tide Reading, +2 food in its base) and
+  the Study Hall (after Field Optics, +2 study in its base).
+- The base view offers a facility once its advance is known and it is not
+  built yet, and lists what the base has. On the map a small green (Greenhouse
+  Ring) or blue (Study Hall) mark sits beside the size box.
+- After a facility is finished the base goes back to the AI's choice (it
+  cannot be built twice). AI bases build them from size 3.
+- The research window now says what Tide Reading and Field Optics give; the
+  event log and the Auto log name the finished facility; F9 lists facs.
+- Core: build kinds 3 and 4; base field 16 (facilities); action 6 refuses a
+  facility before its advance or when it is built. ABI 12, additive. Pinned
+  lines re-pinned (the auto lines now count facilities; the pace stays as in
+  v0.25.0: player's bases 13 / 9 / 5).
+- tests/facility_test.mjs (new); ac_check auto mode researches Soil Lore and
+  Tide Reading, builds a Greenhouse Ring once and checks the +2 food.
+
 ## ac v0.25.1 - production choice (2026-12-04)
 
 - The base view now has a Build row: one button for each unit kind the base can

@@ -43,7 +43,9 @@ for (const name of names) {
     const id = await page.evaluate(() => { const b = listBases().find((q) => q.faction === ada.ac_player_slot()); openBaseView(b.id); return b.id; });
     let s = await view();
     const rover = await page.evaluate(() => ((ada.ac_research(ada.ac_player_slot(), 0) >> 4) & 1) === 1);
-    need(s.v && s.v.id === id && s.buttons.map((b) => b.k).join() === (rover ? "0,1,2,-1" : "0,1,-1"), "build buttons: " + JSON.stringify(s.buttons));
+    const kn = await page.evaluate(() => ada.ac_research(ada.ac_player_slot(), 0));
+    const want = [0, 1].concat(rover ? [2] : [], (kn >> 2) & 1 && !(s.v.facs & 1) ? [3] : [], (kn >> 3) & 1 && !(s.v.facs & 2) ? [4] : [], [-1]);
+    need(s.v && s.v.id === id && s.buttons.map((b) => b.k).join() === want.join(), "build buttons: " + JSON.stringify([s.buttons, want]));
     need(s.buttons.find((b) => b.k === -1).on && !s.v.chosen, "Auto is not the starting choice: " + JSON.stringify(s.buttons));
     // refusals of the core: another side's base, an unknown base, a kind out of range
     const other = await page.evaluate(() => (listBases().find((q) => q.faction !== ada.ac_player_slot()) || {}).id || 0);

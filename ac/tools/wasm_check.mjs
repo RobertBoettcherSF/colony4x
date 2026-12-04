@@ -277,14 +277,15 @@ if (mode === "oracle") {
       x.ac_events_clear();
     }
     let mine = 0, pop = 0, units = 0;
-    let food = 0;
+    let food = 0, facs = 0;
+    for (let i = 1; i <= x.ac_base_count(); i++) { const f = x.ac_base(i, 16); facs += (f & 1) + ((f >> 1) & 1); }
     for (let i = 1; i <= x.ac_base_count(); i++) if (x.ac_base(i, 1) === 0) { mine++; pop += x.ac_base(i, 5); food += x.ac_base(i, 9); }
     for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 7) === 1) units++;
     let rovers = 0;
     for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 2) === 2) { rovers++; if (x.ac_unit(i, 6) !== 2) throw new Error("rover moves"); }
     const log = [];
     for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
-    const line = `A seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} pop=${pop} units=${units} built=${built} grew=${grew} met=${met} fog=${x.ac_fog_count(0)} techs=${x.ac_research(0, 4)}/${x.ac_research(1, 4)} rovers=${rovers} food=${food} energy=${x.ac_stock(0, 0)} actions=${x.ac_log_count()} hash=${hex(x.ac_hash())}`;
+    const line = `A seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} pop=${pop} units=${units} built=${built} grew=${grew} met=${met} fog=${x.ac_fog_count(0)} techs=${x.ac_research(0, 4)}/${x.ac_research(1, 4)} rovers=${rovers} food=${food} facs=${facs} energy=${x.ac_stock(0, 0)} actions=${x.ac_log_count()} hash=${hex(x.ac_hash())}`;
     const h = x.ac_hash() >>> 0;
     x.ac_start(sd, x.ac_game_rules());
     for (let k = 0; k < 3; k++) x.ac_land_set(k, k);

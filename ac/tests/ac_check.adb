@@ -846,7 +846,9 @@ procedure AC_Check is
    --  unknown base, a kind out of range, a rover before Light Frames.
    procedure Build_Checks is
       Ids : AC.Game.Faction_Id_Array := [others => 0];
-      R, Res, Pod, Mine, Scouts : Integer;
+      R, Res, Pod, Mine, Scouts, Food : Integer;
+      type Adv_List is array (1 .. 2) of Integer;
+      Advs : constant Adv_List := [0, AC.Game.Adv_Greenhouse];
    begin
       AC.Rules.Builtin.Load (Rules);
       AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
@@ -882,6 +884,10 @@ procedure AC_Check is
       pragma Assert (R = AC.Err_Bad_Argument);
       AC.Game.Act (G2, AC.Act_Build, Mine, AC.Kind_Rover, 0, R);
       pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Fac_Greenhouse, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Build, Mine, 5, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
       AC.Game.Act (G2, AC.Act_Build, Mine, AC.Kind_Scout, 0, R);
       pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Build) = AC.Kind_Scout
                      and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 1
@@ -901,6 +907,30 @@ procedure AC_Check is
          AC.Game.Clear_Events (G2);
       end loop;
       pragma Assert (Scouts >= 2 and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Build) = AC.Kind_Scout);
+      --  v0.25.2: Soil Lore, then Tide Reading, then a Greenhouse Ring built once
+      for Adv of Advs loop
+         AC.Game.Act (G2, AC.Act_Research, Adv, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         for T in 1 .. 60 loop
+            exit when AC.Game.Knows (G2, 0, Adv);
+            AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         end loop;
+         pragma Assert (AC.Game.Knows (G2, 0, Adv));
+      end loop;
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Fac_Greenhouse, 0, R);
+      pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Cost) = 30);
+      Food := AC.Game.Base_Value (G2, Mine, AC.Game.B_Food_Rate);
+      for T in 1 .. 60 loop
+         exit when AC.Game.Base_Value (G2, Mine, AC.Game.B_Facs) = 1;
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+      end loop;
+      pragma Assert (AC.Game.Base_Value (G2, Mine, AC.Game.B_Facs) = 1
+                     and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 0
+                     and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Build) /= AC.Fac_Greenhouse);
+      pragma Assert (AC.Game.Base_Value (G2, Mine, AC.Game.B_Food_Rate) >= 3);
+      pragma Assert (Food >= 1);
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Fac_Greenhouse, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
       --  -1: the AI chooses again; a choice, then Auto: the AI chooses again
       AC.Game.Act (G2, AC.Act_Build, Mine, -1, 0, R);
       pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 0);
@@ -915,7 +945,7 @@ procedure AC_Check is
       type Int_Array is array (Positive range <>) of Integer;
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
-      R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum : Integer;
+      R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -939,7 +969,8 @@ procedure AC_Check is
             end if;
          end loop;
          pragma Assert (Cnt <= Integer'Min (Size, 8));
-         return Integer'Max (1, N - Size) + (if AC.Game.Knows (G1, AC.Game.Base_Value (G1, Bi, AC.Game.B_Faction), AC.Game.Adv_Food) then 1 else 0);
+         return Integer'Max (1, N - Size) + (if AC.Game.Knows (G1, AC.Game.Base_Value (G1, Bi, AC.Game.B_Faction), AC.Game.Adv_Food) then 1 else 0)
+           + (if AC.Game.Base_Value (G1, Bi, AC.Game.B_Facs) mod 2 = 1 then 2 else 0);
       end Food_Check;
       Replay : Boolean;
    begin
@@ -1006,7 +1037,13 @@ procedure AC_Check is
          Pop := 0;
          Max_Size := 0;
          Food_Sum := 0;
+         Facs := 0;
          for I in 1 .. AC.Game.Bases (G1) loop
+            --  v0.25.2: facilities only where the side knows their advance
+            K := AC.Game.Base_Value (G1, I, AC.Game.B_Facs);
+            pragma Assert (K mod 2 = 0 or else AC.Game.Knows (G1, AC.Game.Base_Value (G1, I, AC.Game.B_Faction), AC.Game.Adv_Greenhouse));
+            pragma Assert (K / 2 = 0 or else AC.Game.Knows (G1, AC.Game.Base_Value (G1, I, AC.Game.B_Faction), AC.Game.Adv_Study_Hall));
+            Facs := Facs + K mod 2 + K / 2;
             pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Food_Rate) = Food_Check (I));
             pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Grow_At) = 10 + 8 * AC.Game.Base_Value (G1, I, AC.Game.B_Size));
             pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Prod_Rate) >= 1 and then AC.Game.Base_Value (G1, I, AC.Game.B_Labs_Rate) >= 1);
@@ -1057,7 +1094,7 @@ procedure AC_Check is
                    & " pop=" & Img (Pop) & " units=" & Img (Mine_U)
                    & " built=" & Img (Built) & " grew=" & Img (Grew) & " met=" & Img (Met)
                    & " fog=" & Img (AC.Game.Fog_Count (G1, 0))
-                   & " techs=" & Img (AC.Game.Research (G1, 0, AC.Game.R_Count)) & "/" & Img (AC.Game.Research (G1, 1, AC.Game.R_Count)) & " rovers=" & Img (Rovers) & " food=" & Img (Food_Sum)
+                   & " techs=" & Img (AC.Game.Research (G1, 0, AC.Game.R_Count)) & "/" & Img (AC.Game.Research (G1, 1, AC.Game.R_Count)) & " rovers=" & Img (Rovers) & " food=" & Img (Food_Sum) & " facs=" & Img (Facs)
                    & " energy=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Energy))
                    & " actions=" & Img (AC.Game.Actions (G1))
                    & " hash=" & Hex (AC.Game.Hash (G1))

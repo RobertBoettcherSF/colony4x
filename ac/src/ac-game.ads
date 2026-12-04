@@ -89,7 +89,8 @@ package AC.Game is
    B_Worked    : constant := 13;
    B_Labs_Rate : constant := 14;
    B_Chosen    : constant := 15;  --  v0.25.1: 1 when the player chose the build
-   subtype Base_Field is Integer range B_Id .. B_Chosen;
+   B_Facs      : constant := 16;  --  v0.25.2: facilities built (bit 0 Greenhouse Ring, bit 1 Study Hall)
+   subtype Base_Field is Integer range B_Id .. B_Facs;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -115,6 +116,8 @@ package AC.Game is
    Adv_Rover : constant := 4;
    Adv_Food  : constant := 5;
    Adv_Prod  : constant := 7;
+   Adv_Greenhouse : constant := 2;   --  v0.25.2: Tide Reading
+   Adv_Study_Hall : constant := 3;   --  v0.25.2: Field Optics
    --  Research fields: known bits, current advance (-1 none), points stored,
    --  cost of the next advance, advances known.
    R_Known    : constant := 0;
@@ -256,8 +259,9 @@ private
       Size    : Positive := 1;
       Food    : Natural := 0;
       Prod    : Natural := 0;
-      Build   : Unit_Kind := Kind_Pod;
+      Build   : Build_Kind := Kind_Pod;
       Chosen  : Boolean := False;   --  v0.25.1: the player's choice, kept after each unit
+      Facs    : Natural range 0 .. 3 := 0;   --  v0.25.2
    end record;
    type Base_Array is array (Base_Index) of Base_Rec;
 

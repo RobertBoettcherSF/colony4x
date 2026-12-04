@@ -42,7 +42,7 @@ package AC with Pure is
    Act_Found    : constant := 3;  --  A = colony-pod unit id
    Act_Auto_Side : constant := 4;  --  v0.24.4: the AI plays the player's own side once (no arguments)
    Act_Research  : constant := 5;  --  v0.24.9: A = advance to study (0 .. 9), or -1 to let the AI pick
-   Act_Build     : constant := 6;  --  v0.25.1: A = base id, B = unit kind to build (kept), or -1 to let the AI choose
+   Act_Build     : constant := 6;  --  v0.25.1: A = base id, B = unit kind (0-2, kept) or facility (3-4), or -1 to let the AI choose
    subtype Action_Code is Integer;
 
    --  Event kinds (numeric, D-004). The host maps them to words.
@@ -63,5 +63,9 @@ package AC with Pure is
    Kind_Scout : constant := 1;
    Kind_Rover : constant := 2;  --  v0.24.9: a fast scout (two moves), after advance 4
    subtype Unit_Kind is Integer range Kind_Pod .. Kind_Rover;
+   --  v0.25.2 facilities: built once per base like a unit, then kept
+   Fac_Greenhouse : constant := 3;  --  +2 food in its base, after advance 2 (Tide Reading)
+   Fac_Study_Hall : constant := 4;  --  +2 study in its base, after advance 3 (Field Optics)
+   subtype Build_Kind is Integer range Kind_Pod .. Fac_Study_Hall;
 
 end AC;
