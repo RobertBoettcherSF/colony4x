@@ -264,7 +264,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.24.6 b20261204-2258 0b4433c</span>
+  <span id="stamp">v0.24.7 b20261204-2313 daae759</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -453,7 +453,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "0b4433c1fa11ba1305e64b123e71c98de51443c2";
+const COMMIT = "daae75989f24dc77aaa9f705f762cb267615e983";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -4655,7 +4655,7 @@ function surfaceTri(g, cx, cy0, w, h, L, side, fn, flat) {
   // light from the upper left: a face that rises towards the viewer or to the right faces it
   const dzdy = (hB - hT) / h, dzdx = side === 0 ? (L[1] - (hT + hB) / 2) / (w / 2) : ((hT + hB) / 2 - L[3]) / (w / 2);
   const sh = Math.max(-0.42, Math.min(0.42, (dzdx * 0.6 + dzdy) * 1.6));
-  if (Math.abs(sh) >= 0.02) { g.fillStyle = sh > 0 ? "rgba(255,246,215," + (sh * 0.55).toFixed(3) + ")" : "rgba(0,0,0," + (-sh * 0.8).toFixed(3) + ")"; g.fill(); }
+  if (Math.abs(sh) >= 0.02) { g.fillStyle = sh > 0 ? "rgba(255,246,215," + (sh * 0.33).toFixed(3) + ")" : "rgba(0,0,0," + (-sh * 0.8).toFixed(3) + ")"; g.fill(); }
   g.restore();
 }
 // Shoreline pieces: texture.pcx keeps a block of beach cells (sand along one side, and a corner one); turned a
@@ -5346,6 +5346,40 @@ async function loadSpriteArt() {
   for (const r of spriteArt.picks) hlog("art", "pick " + r.role + ": " + (r.cell ? r.sheet + " cell r" + r.cell.row + " c" + r.cell.col + " " + r.cell.x + "," + r.cell.y + " " + r.cell.w + "x" + r.cell.h + " -> rect " + r.rect.x + "," + r.rect.y + " " + r.rect.w + "x" + r.rect.h + ", transparent " + r.transparent.join("/") : r.sheet + " (" + r.why + ")"));
   for (const r of spriteArt.rows || []) hlog("art", "unit sheet " + r.role + ": r" + r.cell.row + " c" + r.cell.col + " rect " + r.rect.x + "," + r.rect.y + " " + r.rect.w + "x" + r.rect.h + ", " + r.drawn_in_row + " drawn in the row");
 }
+// v0.24.7: a faction file keeps its base pictures in a framed grid at the top left: one column per size step
+// (small to large) and rows for land and, further down, for the sea. The frame is one colour (the top left
+// pixel); the cells lie between frame lines that run on for most of the grid (counted, as crossings may differ). Each picture is the bounding box of
+// what is neither frame nor see-through in its cell.
+function baseGrid(img) {
+  const w = img.width, h = img.height, d = img.data, hu = Math.floor(h * 0.62);
+  const at = (x, y) => (y * w + x) * 4, L = [d[0], d[1], d[2], d[3]];
+  if (L[3] === 0) return null;
+  const isLine = (x, y) => { const o = at(x, y); return d[o + 3] !== 0 && Math.abs(d[o] - L[0]) + Math.abs(d[o + 1] - L[1]) + Math.abs(d[o + 2] - L[2]) < 12; };
+  const clear = (x, y) => { const o = at(x, y); return d[o + 3] === 0 || (d[o] === 255 && d[o + 1] === 0 && d[o + 2] === 255); };
+  const run = (n, f) => { let c = 0; for (let k = 0; k < n; k++) if (f(k)) c++; return c; };   // line pixels in the column or row (crossings may differ)
+  const vx = [], hy = [];
+  for (let x = 0; x < Math.min(w, 700); x++) if (run(hu, (y) => isLine(x, y)) >= 140) vx.push(x);
+  for (let y = 0; y < hu; y++) if (run(Math.min(w, 700), (x) => isLine(x, y)) >= 180) hy.push(y);
+  const steps = (a, lo, hi) => { const out = []; for (let k = 0; k + 1 < a.length; k++) { const g = a[k + 1] - a[k] - 1; if (g >= lo && g <= hi) out.push([a[k] + 1, g]); } return out; };
+  const cols = steps(vx, 60, 140), rows = steps(hy, 40, 110);
+  if (cols.length < 2 || !rows.length) return null;
+  // the first run of columns that touch each other (one shared line) from the left
+  const cs = [cols[0]];
+  for (let k = 1; k < cols.length && cs.length < 8; k++) { const p = cs[cs.length - 1]; if (cols[k][0] === p[0] + p[1] + 1) cs.push(cols[k]); else break; }
+  const rs = [rows[0]];
+  for (let k = 1; k < rows.length && rs.length < 8; k++) { const p = rs[rs.length - 1]; if (rows[k][0] === p[0] + p[1] + 1) rs.push(rows[k]); else break; }
+  if (cs.length < 2) return null;
+  const out = rs.map(([y0, ch]) => cs.map(([x0, cw]) => {
+    let minx = 1e9, miny = 1e9, maxx = -1, maxy = -1;
+    for (let y = y0; y < y0 + ch; y++) for (let x = x0; x < x0 + cw; x++) if (!clear(x, y) && !isLine(x, y)) { if (x < minx) minx = x; if (x > maxx) maxx = x; if (y < miny) miny = y; if (y > maxy) maxy = y; }
+    return { cell: { x: x0, y: y0, w: cw, h: ch }, pic: maxx >= 0 && (maxx - minx) >= 8 && (maxy - miny) >= 6 ? { x: minx, y: miny, w: maxx - minx + 1, h: maxy - miny + 1 } : null };
+  }));
+  if (!out[0].every((c) => c.pic)) return null;
+  return { rows: out, line: "rgb(" + L.slice(0, 3).join(",") + ")" };
+}
+// The size steps for a base's picture (our own): sizes 1-2, 3-5, 6-9 and 10 or more on a four-column grid.
+const BASE_STEPS = [3, 6, 10];
+function baseGrade(size, cols) { let k = 0; while (k < BASE_STEPS.length && size >= BASE_STEPS[k]) k++; return Math.min(cols - 1, Math.round((k * (cols - 1)) / BASE_STEPS.length)); }
 function baseBoxes(img) {
   const cells = [];
   const w = img.width, h = img.height, d = img.data;
@@ -5388,10 +5422,17 @@ async function loadBaseArt(kindId) {
   try {
     const cv = decodePcx(await readEntry(await sourceFor(e), e));
     const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
-    const boxes = baseBoxes(img);
+    const boxes = baseBoxes(img), grid = baseGrid(img);
     if (boxes.length) {
       spriteArt.bases[kindId] = { file: e.key, image: cropCanvas(cv, boxes[0]), box: boxes[0] };
       hlog("art", e.key + " base at " + boxes[0].x + "," + boxes[0].y + " " + boxes[0].w + "x" + boxes[0].h);
+    }
+    if (grid) {
+      const cut = (row) => row.map((c) => ({ cell: c.cell, pic: c.pic, image: c.pic ? cropCanvas(cv, c.pic) : null }));
+      const land = cut(grid.rows[0]), sea = grid.rows.length >= 4 && grid.rows[3].length === grid.rows[0].length ? cut(grid.rows[3]) : land;
+      const big = land[land.length - 1];
+      spriteArt.bases[kindId] = Object.assign(spriteArt.bases[kindId] || { file: e.key, image: big.image, box: big.pic }, { grades: { land, sea, rows: grid.rows.length, cols: land.length, line: grid.line } });
+      hlog("art", e.key + " base grid " + grid.rows.length + "x" + land.length + " (cells " + land.map((c) => c.cell.w + "x" + c.cell.h).join(" ") + "), pictures by base size");
     }
   } catch (err) { hlog("art", "base " + e.key + ": " + err); }
   return spriteArt.bases[kindId];
@@ -5875,7 +5916,7 @@ function listUnits() {
 function listBases() {
   if (!ada || !ada.ac_base_count) return [];
   const out = [];
-  for (let i = 1; i <= ada.ac_base_count(); i++) out.push({ id: ada.ac_base(i, 0), faction: ada.ac_base(i, 1), x: ada.ac_base(i, 2), y: ada.ac_base(i, 3), name: ada.ac_base(i, 4) });
+  for (let i = 1; i <= ada.ac_base_count(); i++) out.push({ id: ada.ac_base(i, 0), faction: ada.ac_base(i, 1), x: ada.ac_base(i, 2), y: ada.ac_base(i, 3), name: ada.ac_base(i, 4), size: ada.ac_base(i, 5) });
   return out;
 }
 function unitById(id) { return listUnits().find((u) => u.id === id && u.alive) || null; }
@@ -6630,7 +6671,7 @@ function drawStackFlag(g, fl, col, fx, fy, fw, fh, hp, n) {
   g.font = "700 " + Math.max(8, Math.round(fh * 0.62)) + "px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000";
   g.fillText(String(Math.min(9, Math.max(1, n || 1))), fx + fw * 0.62, fy + fh * 0.48);
 }   // the engine has no unit damage yet: full health
-function basePop(b) { return 1; }      // the engine has no base population yet: a new base is size 1
+function basePop(b) { return Math.max(1, b.size || 1); }   // v0.24.4 core: bases grow
 function baseArtFor(kind) { return spriteArt.baseSheet || spriteArt.bases[kind] || null; }
 function unitAdm(u) { return (u.kind === 0 ? 0 : 1) + "-1-" + Math.max(1, u.max || 1); }
 // Right panel emblems (our own drawings): the faction mark on light blue,
@@ -6663,8 +6704,10 @@ function tileLabelZip(i, withXY) {
   return bits.join("\n");
 }
 
+let baseLook = {};
 function drawPieces(g, w, h, vw, vh) {
   if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
+  baseLook = {};
   const player = ada.ac_player_slot();
   const fs = Math.max(11, Math.min(16, Math.round(w / 5)));
   for (const b of listBases()) {
@@ -6674,8 +6717,18 @@ function drawPieces(g, w, h, vw, vh) {
       const sx = (b.x * w) / 2 - camX + k * worldW(), sy = (b.y * h) / 2 - camY - (bi >= 0 ? tileLift(bi, h) : 0);
       if (sx < -40 || sx > vw + 40 || sy < -40 || sy > vh + 40) continue;
       const kind = factionKind(b.faction), art = baseArtFor(kind), col = playColor(b.faction, kind);
-      const bw = Math.max(28, w * 0.8), bh = art && art.image ? bw * (art.image.height / Math.max(1, art.image.width)) : bw * 0.75;
-      if (art && art.image) { g.imageSmoothingEnabled = false; g.drawImage(art.image, sx - bw / 2, sy + h * 0.25 - bh, bw, bh); }
+      let bw = Math.max(28, w * 0.8), bh = art && art.image ? bw * (art.image.height / Math.max(1, art.image.width)) : bw * 0.75;
+      const gr = art && art.grades, set = gr ? (bi >= 0 && mapData.level[bi] < 0 ? gr.sea : gr.land) : null;
+      if (set) {   // v0.24.7: the picture for the base's size, all steps at one scale (the largest as wide as before)
+        const big = set[set.length - 1], k = bw / big.pic.w, ix = baseGrade(basePop(b), set.length), c = set[ix];
+        const foot = sy + h * 0.25, refB = big.pic.y + big.pic.h - big.cell.y;   // the largest picture's foot stands where it stood
+        const dx = (c.pic.x - c.cell.x - c.cell.w / 2) * k, dy = (c.pic.y - c.cell.y - refB) * k;
+        bw = c.pic.w * k; bh = c.pic.h * k;
+        g.imageSmoothingEnabled = false; g.drawImage(c.image, sx + dx, foot + dy, bw, bh);
+        bh = Math.max(bh, -dy);
+        baseLook[b.id] = { size: basePop(b), step: ix, of: set.length, sea: set === gr.sea && gr.sea !== gr.land, w: Math.round(bw) };
+      }
+      else if (art && art.image) { g.imageSmoothingEnabled = false; g.drawImage(art.image, sx - bw / 2, sy + h * 0.25 - bh, bw, bh); }
       else {
         // our own building cluster: three blocks and a dome in the faction colour
         g.strokeStyle = "#111"; g.lineWidth = 1;
@@ -6795,6 +6848,7 @@ window.acPlay = () => ({
   music: playMusic.role, land: lastTurnLog,
   fog: ada && ada.ac_fog_count && ada.ac_landed && ada.ac_landed() ? { player: ada.ac_fog_count(ada.ac_player_slot()), tiles: mapData ? mapData.n : 0 } : null,
   look: lookInfo,
+  base_look: baseLook,
   zoom: ZOOMS[zoomIx], console_art: !!(consoleArt && consoleArt.bar), sprites: spriteArt.note, ambience: ambienceInfo,
   tools: document.getElementById("play").classList.contains("debug-map"),
   art_pack: artPack || "root",
