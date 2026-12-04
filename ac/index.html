@@ -264,7 +264,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.24.4 b20261204-2225 9467c04</span>
+  <span id="stamp">v0.24.5 b20261204-2242 b3e1e03</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -453,7 +453,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "9467c0423aeedcc6b1d3781559320ca13c53c453";
+const COMMIT = "b3e1e031aee74392e139af617e5ba14bf0825cac";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -4194,7 +4194,7 @@ function cellSprite(sheet, file, cell, role) {
   return { image, rec };
 }
 async function loadAtlas() {
-  atlas = null; atlasSheet = null; texPicks = {}; texCache.clear(); riverArt = null; riverCache.clear(); atlasNote = "not used (original-names mode)";
+  atlas = null; atlasSheet = null; texPicks = {}; texCache.clear(); coastCache.clear(); riverArt = null; riverCache.clear(); atlasNote = "not used (original-names mode)";
   if (mode !== "ac" || !zipIndex) return;
   const e = findZipPcx("texture.pcx");
   if (!e) { atlasNote = "texture.pcx not in zip root (art pack " + artPack + ")"; return; }
@@ -4218,7 +4218,7 @@ async function loadAtlas() {
 // takes the best matching cell of the grid instead. Every pick is in F9.
 const CELL = 56, PITCH = 57;
 let atlasSheet = null, texPicks = {};
-const texCache = new Map();
+const texCache = new Map(), coastCache = new Map();
 const cellAt = (x0, y0, c, r) => [x0 + c * PITCH, y0 + r * PITCH];
 function cellStats(sheet, b) {
   const { w, idx } = sheet.raw;
@@ -4236,7 +4236,7 @@ function cellStats(sheet, b) {
 }
 function texRole(role) {
   if (role === "shelf" || role === "ocean") return "water";
-  if (role === "rock1" || role === "rock2" || role === "fungus_land" || role === "fungus_sea" || role === "forest") return "overlay";
+  if (role === "rock1" || role === "rock2" || role === "fungus_land" || role === "fungus_sea" || role === "forest" || role === "coast") return "overlay";
   return "land";
 }
 function texValid(st, kind) {
@@ -4564,9 +4564,67 @@ const RIVER_DIRS = [[0, -2], [0, 2], [2, 0], [-2, 0], [1, -1], [-1, -1], [1, 1],
 let drawQueued = false;
 function drawMap() { if (!drawQueued) { drawQueued = true; requestAnimationFrame(() => { drawQueued = false; paint(); }); } }
 let fogBuf = null, spriteArt = { units: null, flags: null, bases: {}, note: "not loaded", picks: [], sheets: {} };
+// v0.24.5 zip look, step 1 (relief and coasts): in zip mode the ground is one continuous surface. Each tile is drawn
+// as two triangles whose corners sit at the height of the tiles that meet there (the sea stays at sea level), each
+// triangle lit by its own slope, and the shoreline cells of your texture.pcx lie on the land side of every coast.
+// Built-in mode keeps its raised diamonds.
+const LIFT_K = 0.55;
+function meshOn() { return artMode === "zip" && !!atlas; }
+function cornerLift(i, c, h) { return (Math.max(0, mapData.corner[c][i]) / 1000) * h * LIFT_K; }
 function tileLift(i, h) {
   if (!mapData || i < 0 || i >= mapData.n) return 0;
+  if (meshOn()) return (cornerLift(i, 0, h) + cornerLift(i, 1, h) + cornerLift(i, 2, h) + cornerLift(i, 3, h)) / 4;
   return (mapData.elev[i] / 1000) * h * 0.55;
+}
+let lookInfo = { relief: "raised diamonds", tris: 0, coast_edges: 0, coast_corners: 0, coast_cells: null };
+// One half of a tile (side 0 = right, 1 = left of the top-bottom line) mapped onto its lifted corners; fn draws in
+// the flat diamond's own coordinates (centre 0,0) and is clipped to that half.
+function surfaceTri(g, cx, cy0, w, h, L, side, fn, flat) {
+  const dpr = window.devicePixelRatio || 1, hT = L[0], hB = L[2], c = -(hT + hB) / 2, b = (hT - hB) / h;
+  const a = side === 0 ? ((-L[1] - c) * 2) / w : ((L[3] + c) * 2) / w;
+  g.save();
+  g.setTransform(dpr, dpr * a, 0, dpr * (1 + b), dpr * cx, dpr * (cy0 + c));
+  const e = 0.6;   // a little overlap hides the seams
+  g.beginPath();
+  if (side === 0) { g.moveTo(-e, -h / 2 - e); g.lineTo(w / 2 + e, 0); g.lineTo(-e, h / 2 + e); }
+  else { g.moveTo(e, -h / 2 - e); g.lineTo(e, h / 2 + e); g.lineTo(-w / 2 - e, 0); }
+  g.closePath(); g.clip();
+  fn(g);
+  if (flat) { g.restore(); return; }   // an overlay (a river) takes the light of the ground below it
+  // light from the upper left: a face that rises towards the viewer or to the right faces it
+  const dzdy = (hB - hT) / h, dzdx = side === 0 ? (L[1] - (hT + hB) / 2) / (w / 2) : ((hT + hB) / 2 - L[3]) / (w / 2);
+  const sh = Math.max(-0.42, Math.min(0.42, (dzdx * 0.6 + dzdy) * 1.6));
+  if (Math.abs(sh) >= 0.02) { g.fillStyle = sh > 0 ? "rgba(255,246,215," + (sh * 0.55).toFixed(3) + ")" : "rgba(0,0,0," + (-sh * 0.8).toFixed(3) + ")"; g.fill(); }
+  g.restore();
+}
+// Shoreline pieces: texture.pcx keeps a block of beach cells (sand along one side, and a corner one); turned a
+// quarter at a time they lie along each side and corner of a land tile that touches water.
+const COAST_X = 768, COAST_Y = 15;
+function coastPiece(corner, rot, v) {
+  const key = (corner ? "c" : "e") + rot + ":" + v;
+  let cv = coastCache.get(key);
+  if (cv) return cv;
+  const [sx, sy, sw, sh] = texCell(COAST_X + (corner ? 3 : v % 3) * PITCH, COAST_Y, "coast", corner ? 3 : v % 3);
+  cv = document.createElement("canvas"); cv.width = 2 * CELL; cv.height = CELL;
+  const g = cv.getContext("2d");
+  g.beginPath(); g.moveTo(CELL, 0); g.lineTo(2 * CELL, CELL / 2); g.lineTo(CELL, CELL); g.lineTo(0, CELL / 2); g.closePath(); g.clip();
+  g.setTransform(1, 0.5, -1, 0.5, CELL, 0);
+  g.translate(CELL / 2, CELL / 2); g.rotate((rot * Math.PI) / 2); g.translate(-CELL / 2, -CELL / 2);
+  g.imageSmoothingEnabled = false;
+  g.drawImage(atlas, sx, sy, sw, sh, 0, 0, CELL, CELL);
+  coastCache.set(key, cv);
+  return cv;
+}
+const COAST_EDGES = [[-1, -1], [1, -1], [1, 1], [-1, 1]];      // NW, NE, SE, SW sides (cell turned 0..3 quarters)
+const COAST_CORNERS = [[[2, 0], 1, 2], [[0, 2], 2, 3], [[-2, 0], 3, 0], [[0, -2], 0, 1]];   // E, S, W, N corners and their two sides
+function coastFor(x, y, i) {
+  const d = mapData, out = [];
+  if (d.level[i] < 0) return out;
+  const water = (dx, dy) => { const j = ada_index(x + dx, y + dy); return j >= 0 && d.level[j] < 0; };
+  const side = COAST_EDGES.map(([dx, dy]) => water(dx, dy));
+  side.forEach((on, k) => { if (on) { out.push(coastPiece(false, k, d.vari[i] + k)); lookInfo.coast_edges++; } });
+  COAST_CORNERS.forEach(([[dx, dy], a, b], k) => { if (!side[a] && !side[b] && water(dx, dy)) { out.push(coastPiece(true, k, 0)); lookInfo.coast_corners++; } });
+  return out;
 }
 function fogAt(i) {
   if (!fogBuf || i < 0 || i >= fogBuf.length) return 2;
@@ -5356,7 +5414,9 @@ function paint() {
   drawFogGrid(g, w, h, vw, vh);
   const y0 = Math.max(0, Math.floor((camY - h * 2) / (h / 2))), y1 = Math.min(d.rows - 1, Math.ceil((camY + vh + h * 2) / (h / 2)));
   const x0 = Math.floor((camX - w) / (w / 2)), x1 = Math.ceil((camX + vw + w) / (w / 2));
-  const rivers = [], marks = [];
+  const rivers = [], marks = [], mesh = meshOn();
+  let meshEdges = 0;
+  lookInfo = { relief: mesh ? "surface" : "raised diamonds", tris: 0, coast_edges: 0, coast_corners: 0, coast_cells: mesh ? texPicks.coast || null : null };
   for (let y = y0; y <= y1; y++) {
     for (let x = x0 + ((x0 + y) & 1); x <= x1; x += 2) {
       const i = ada_index(x, y);
@@ -5364,17 +5424,36 @@ function paint() {
       const fog = fogAt(i);
       if (fog === 0) continue;
       const cx = (x * w) / 2 - camX, cy = (y * h) / 2 - camY - tileLift(i, h);
-      g.drawImage(diamond(i), cx - w / 2 - 0.5, cy - h / 2 - 0.5, w + 1, h + 1);
-      relief(g, d, i, cx, cy, w, h);
-      if (fog === 1) { g.fillStyle = "rgba(0,0,0,0.45)"; diamondPath(g, cx, cy, w, h); g.fill(); }
-      if (d.feat[i] & F_RIVER) rivers.push([i, x, y, cx, cy]);
+      if (mesh) {
+        const cy0 = (y * h) / 2 - camY, L = [cornerLift(i, 0, h), cornerLift(i, 1, h), cornerLift(i, 2, h), cornerLift(i, 3, h)];
+        const img = diamond(i), fr = [], co = coastFor(x, y, i);
+        if (fog === 2) {
+          const fam = blendFamily(i);
+          for (let k = 0; k < 4; k++) { const [ex, ey] = FRINGE_DIRS[k], j = ada_index(x + ex, y + ey); if (j >= 0 && fogAt(j) === 2 && blendFamily(j) !== fam) { fr.push(fringe(j, k, w + 1, h + 1)); meshEdges++; } }
+        }
+        for (let side = 0; side < 2; side++) {
+          surfaceTri(g, cx, cy0, w, h, L, side, (g2) => {
+            g2.drawImage(img, -w / 2 - 0.5, -h / 2 - 0.5, w + 1, h + 1);
+            for (const f of fr) g2.drawImage(f, -w / 2 - 0.5, -h / 2 - 0.5);
+            for (const c of co) g2.drawImage(c, -w / 2 - 0.5, -h / 2 - 0.5, w + 1, h + 1);
+            if (fog === 1) { g2.fillStyle = "rgba(0,0,0,0.45)"; g2.fillRect(-w, -h, 2 * w, 2 * h); }
+          });
+          lookInfo.tris++;
+        }
+        if (d.feat[i] & F_RIVER) rivers.push([i, x, y, cx, cy, L, cy0]);
+      } else {
+        g.drawImage(diamond(i), cx - w / 2 - 0.5, cy - h / 2 - 0.5, w + 1, h + 1);
+        relief(g, d, i, cx, cy, w, h);
+        if (fog === 1) { g.fillStyle = "rgba(0,0,0,0.45)"; diamondPath(g, cx, cy, w, h); g.fill(); }
+        if (d.feat[i] & F_RIVER) rivers.push([i, x, y, cx, cy]);
+      }
       if (d.feat[i] & (F_MONOLITH | F_BN | F_BM | F_BE)) marks.push([i, cx, cy, fog]);
     }
   }
   // Blended edges: where two terrain families meet, each side gets a soft
   // fringe of the other's texture (fully seen tiles only).
-  let edges = 0;
-  for (let y = y0; y <= y1; y++) {
+  let edges = meshEdges;
+  if (!mesh) for (let y = y0; y <= y1; y++) {
     for (let x = x0 + ((x0 + y) & 1); x <= x1; x += 2) {
       const j = ada_index(x, y);
       if (j < 0) continue;
@@ -5395,11 +5474,14 @@ function paint() {
   // E, W, NE, NW, SE, SW order); half a line into the sea.
   let riverTiles = 0;
   if (artMode === "zip" && atlas && riverArt) {
-    for (const [i, x, y, cx, cy] of rivers) {
+    for (const rv of rivers) {
+      const [i, x, y, cx, cy] = rv;
       let mask = 0, mouth = 0;
       for (const [dx, dy, bit] of RIVER_BITS) { const j = ada_index(x + dx, y + dy); if (j < 0) continue; if (d.feat[j] & F_RIVER) mask |= bit; else if (d.level[j] < 0 && !mouth) mouth = bit; }
       mask |= mouth;
-      g.drawImage(riverDiamond(mask), cx - w / 2 - 0.5, cy - h / 2 - 0.5, w + 1, h + 1);
+      const rimg = riverDiamond(mask);
+      if (rv[5]) for (let side = 0; side < 2; side++) surfaceTri(g, cx, rv[6], w, h, rv[5], side, (g2) => g2.drawImage(rimg, -w / 2 - 0.5, -h / 2 - 0.5, w + 1, h + 1), true);
+      else g.drawImage(rimg, cx - w / 2 - 0.5, cy - h / 2 - 0.5, w + 1, h + 1);
       riverTiles++;
     }
     rivers.length = 0;
@@ -5587,7 +5669,7 @@ async function loadMapFile(key) {
 }
 async function enterMap(st, playSeed) {
   await loadAtlas();
-  artMode = atlas ? "zip" : "drawn"; diamondCache.clear(); fringeCache.clear();
+  artMode = atlas ? "zip" : "drawn"; diamondCache.clear(); fringeCache.clear(); coastCache.clear();
   document.getElementById("mapCard").hidden = false;
   mapReady = true;
   mapSettings = { ocean: st.ocean, erosion: st.erosion, life: st.life, clouds: st.clouds };
@@ -6649,6 +6731,7 @@ window.acPlay = () => ({
   teams: CLEAN_TEAMS.map((x) => ({ name: x.name, leader: x.leader, quotes: x.quotes })),
   music: playMusic.role, land: lastTurnLog,
   fog: ada && ada.ac_fog_count && ada.ac_landed && ada.ac_landed() ? { player: ada.ac_fog_count(ada.ac_player_slot()), tiles: mapData ? mapData.n : 0 } : null,
+  look: lookInfo,
   zoom: ZOOMS[zoomIx], console_art: !!(consoleArt && consoleArt.bar), sprites: spriteArt.note, ambience: ambienceInfo,
   tools: document.getElementById("play").classList.contains("debug-map"),
   art_pack: artPack || "root",
@@ -6746,7 +6829,7 @@ function artReport() {
     mode: curMode(), art_pack: artPack || "root",
     texture: atlasSheet ? { file: atlasSheet.file, sheet: atlasSheet.sheet.info, picks: texPicks, rivers: riverArt ? { block: riverArt.block, matched: riverArt.matched, masks: riverArt.masks } : null, note: atlasNote } : { note: atlasNote },
     sheets: spriteArt.sheets || {}, sprites: spriteArt.picks || [], unit_sheet_rows: spriteArt.rows || [], unit_survey: spriteArt.survey || null, bases,
-    map: { blend: blendInfo, rivers: riverInfo, zoom: ZOOMS[zoomIx], tile_px: tileW(), crisp_texels: artMode === "zip", water_detail: artMode === "zip" ? "own ripples on the sea cells" : "drawn tiles" },
+    map: { blend: blendInfo, rivers: riverInfo, look: lookInfo, zoom: ZOOMS[zoomIx], tile_px: tileW(), crisp_texels: artMode === "zip", water_detail: artMode === "zip" ? "own ripples on the sea cells" : "drawn tiles" },
     console: consoleArt ? { bar: consoleArt.bar ? consoleArt.bar.key : null, key: consoleArt.keyInfo || null, pieces: consoleArt.pieces || [], rects: consoleArt.rects || [],
       panels: consoleArt.panels || [], body: consoleArt.body || null, files: consoleArt.fileLooks || [] } : null
   };
