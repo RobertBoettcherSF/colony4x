@@ -78,3 +78,7 @@ fi
 echo "native = wasm: $(wc -l < obj/wasm-game.txt) game hashes, play $(cat obj/wasm-play.txt | tr -d \"\n\"), $(wc -l < obj/wasm-oracle.txt) oracle lines, $RULES_LINES"
 python3 tools/embed.py obj/wasm/ac.wasm web/template.html index.html version.txt
 node tools/check_clean.mjs
+# v0.23.8: private portrait guard, only with your own zip (nothing of it is copied)
+if [ -n "${C4X_REAL_ZIP:-}" ] && [ -f "$C4X_REAL_ZIP" ]; then
+  node tests/real_portraits.mjs
+fi

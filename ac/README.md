@@ -158,6 +158,22 @@ console portrait and unit strip show each unit in its turn. A tracks + hull
 pod candidate is composed and shown in F9, but not drawn: by eye it does not
 match, so the map keeps our own pod.
 
+v0.23.8: leader portraits on the faction screen, looks only (game rules and
+replay unchanged). In some atlases a small mark beside the big picture was
+49-53 px wide and 77 high, wide enough to pass the "tall narrow cell" test,
+and the last cell was taken as the big picture, so four factions showed a
+logo crop. The big picture is now the largest cell right of the small one,
+and a cell under 64 px either way is never a portrait. The loader was also
+made steady: one shared load per faction, a generation number so a result
+from an older zip is dropped, a read that fails or comes too early is
+retried (3 tries) instead of being remembered as "no portrait", and a
+chosen art pack that lacks a sheet uses the root pack's. F9 says which pack,
+file and boxes were used, or why our emblem is shown. Guards: `node
+tests/portrait_test.mjs` (in `run-tests.sh`, invented atlases), the
+browser loader tests, and the private `C4X_REAL_ZIP=your.zip node
+tests/real_portraits.mjs` (boxes only, kept in `tests/fixtures/portrait-boxes.expect`;
+`build.sh` runs it when `C4X_REAL_ZIP` is set).
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check

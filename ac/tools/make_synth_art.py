@@ -363,7 +363,7 @@ def faction_pcx_realshape() -> bytes:
     # v0.23.1: a faction atlas laid out like a player's real one (invented
     # content): base pictures on top; in the bottom band a tall narrow logo
     # cell at the far left, the small and the big leader picture joined by
-    # a caption strip (one cell), a small mark, and a wide base view right.
+    # a caption strip (one cell), a small mark (49 x 77), and a wide base view right.
     w, h = 768, 640
     pix = fill(w, h, 255)
     for k in range(4):
@@ -376,7 +376,9 @@ def faction_pcx_realshape() -> bytes:
     for y in range(456, 600):                          # big leader 295-431
         for x in range(295, 432):
             pix[y * w + x] = 130 + (x * 2 + y) % 20
-    rect(pix, w, 452, 456, 32, 77, 63)                 # small mark
+    # v0.23.8: the mark is 49 x 77 at x 444 (0.64 of its height wide), the shape that
+    # v0.23.7 took for the big leader picture; invented content, real-shaped geometry
+    rect(pix, w, 444, 456, 49, 77, 63)                 # small mark
     rect(pix, w, 501, 456, 235, 154, 64)               # base view
     cols = {60: (140, 90, 50), 61: (200, 200, 40), 62: (80, 80, 90), 63: (90, 140, 200), 64: (120, 110, 70)}
     for k in range(20):

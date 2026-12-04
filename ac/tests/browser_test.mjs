@@ -1011,6 +1011,28 @@ for (const name of names) {
       const por = await page.evaluate(async () => { portraits = {}; await loadPortraits(0); const p = portraits[0]; return p && { small: p.boxes.small, big: p.boxes.big, skipped: (p.boxes.skipped || []).map((k) => k.box.x) }; });
       if (!por || !por.small || por.small.x < 80 || por.small.x + por.small.w > 190 || !por.big || por.big.x < 295 || por.big.x + por.big.w > 432 || !por.skipped.includes(12) || !por.skipped.includes(501))
         bad.push("portraits " + JSON.stringify(por));
+      if (por && !por.skipped.includes(444)) bad.push("v0.23.8 the 49x77 mark beside the big window must be skipped " + JSON.stringify(por));
+      // v0.23.8: exact boxes and the loader's behaviour (shared load, no latch on early or failed reads,
+      // stale results dropped after a new zip, root-pack fallback, latch after 3 failed tries with a reason)
+      const rob = await page.evaluate(async () => {
+        const o = {}, geo = (b) => b && [b.x, b.y, b.w, b.h].join(","), wait = (ms) => new Promise((r) => setTimeout(r, ms));
+        resetPortraits(); const p = await loadPortraits(0); o.boxes = p && [geo(p.boxes.small), geo(p.boxes.big)].join(" ");
+        resetPortraits(); const a1 = loadPortraits(0), b1 = loadPortraits(0); o.shared = a1 === b1; const [ra, rb] = await Promise.all([a1, b1]); o.sharedRes = !!ra && ra === rb;
+        resetPortraits(); const sn = zipNames; zipNames = null; const early = await loadPortraits(0); zipNames = sn; o.early = early === null && portraits[0] === undefined; const later = await loadPortraits(0); o.later = !!(later && later.big);
+        resetPortraits(); const orig = readEntry; let n = 0; readEntry = async (...a) => { if (n++ < 1) throw new Error("boom"); return orig(...a); };
+        const first = await loadPortraits(0); o.firstFail = first === null && portraits[0] === undefined; await wait(700); readEntry = orig; o.retried = !!(portraits[0] && portraits[0].big);
+        resetPortraits(); const st = loadPortraits(0); resetPortraits(); const sv = await st; o.stale = sv === undefined && portraits[0] === undefined;
+        resetPortraits(); const sp = artPack, zi = zipIndex; artPack = "color-blind"; const own = await loadPortraits(0); o.ownPack = !!own && own.pack === "color-blind";   // the pack's own sheet is used when it has one
+        resetPortraits(); zipIndex = zi.filter((e) => !(artPackOf(e.key) === "color-blind" && /firstone\.pcx$/i.test(e.key)));   // a pack without the sheet
+        const fbNone = !findZipNamed("firstone.pcx", "color-blind"); const pf = await loadPortraits(0); zipIndex = zi; artPack = sp;
+        o.fallback = fbNone && !!pf && /root pack used/.test(pf.pack) && geo(pf.boxes.big) === "295,456,137,144";
+        resetPortraits(); readEntry = async () => { throw new Error("always"); }; await loadPortraits(0); await wait(1400); readEntry = orig;
+        o.latch = portraits[0] === null && !!portraitState[0] && portraitState[0].final && /always/.test(portraitState[0].why) && portraitState[0].tries >= 3;
+        resetPortraits(); const last = await loadPortraits(0); o.recovered = !!(last && last.big);
+        return o;
+      });
+      if (rob.boxes !== "87,456,103,159 295,456,137,144") bad.push("v0.23.8 boxes " + JSON.stringify(rob));
+      for (const k of ["shared", "sharedRes", "early", "later", "firstFail", "retried", "stale", "ownPack", "fallback", "latch", "recovered"]) if (!rob[k]) bad.push("v0.23.8 portrait loader " + k + " " + JSON.stringify(rob));
       await pick(page, 1, SCR.LANDING);
       await page.click("#pfOk"); await inGame(page);
       await page.waitForTimeout(300);
@@ -1112,7 +1134,7 @@ for (const name of names) {
       if (!un.proof || un.proof[0] !== "acolpod.cvr" || !un.proof[1] || un.proof[2] !== un.proof[3] || un.mod.source !== "zip") bad.push("proof render " + JSON.stringify([un.proof, un.mod]));
       if (errs.length) bad.push("page errors " + errs.join("; "));
       if (bad.length) throw new Error(bad.join(" | "));
-      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.4 units: scout composed from the confirmed three-part model with flags-10 closing-stop parts at its joined animation frame, F9 UNITS verdict, probe decoy refused, pod stays ours, v0.23.7 8 facings from the last step, tile-sized scout, pod candidate in F9 only, slot colour, F9 gallery by family with decode check, popup picture and structure cell rejected): ok`);
+      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.4 units: scout composed from the confirmed three-part model with flags-10 closing-stop parts at its joined animation frame, F9 UNITS verdict, probe decoy refused, pod stays ours, v0.23.7 8 facings from the last step, tile-sized scout, pod candidate in F9 only, slot colour, F9 gallery by family with decode check, popup picture and structure cell rejected, v0.23.8 portrait boxes exact with the 49x77 mark skipped, shared load, no latch on early or failed reads, stale drop, root-pack fallback, latch after 3 tries): ok`);
     } catch (e) { failed++; console.error(`${name} v0.23.1 real-shaped zip: FAIL ${(bad.length && !e.message.startsWith(bad[0]) ? bad.join(" | ") + " | " : "") + e.message}`); }
     await ctx.close();
   }

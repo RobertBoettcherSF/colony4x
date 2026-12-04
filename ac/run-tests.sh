@@ -39,6 +39,7 @@ else
   echo "node not found: oracle comparison skipped" >&2
 fi
 node tests/inflate_test.mjs
+node tests/portrait_test.mjs
 
 # Rule tables (item 2). A made-up file in the rules file format: row
 # counts, values and the three warnings it is built to trigger.
