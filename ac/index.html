@@ -253,7 +253,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.23.6 b20261204-1116 e5fadaf</span>
+  <span id="stamp">v0.23.7 b20261204-1218 1478894</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -441,7 +441,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "e5fadafec4eed3d85fa336a686082a431ada0a1d";
+const COMMIT = "1478894079c7d4cb2e55a38a57bf5d805e1f18c9";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -905,7 +905,23 @@ try { const v = localStorage.getItem("ac.artpack"); if (v === "root" || v === "c
 const SPEEDS = [600, 150, 30];
 const MAX_AUTO_TURN = 300;
 const hex = (v) => (v >>> 0).toString(16);
+// v0.23.7: each unit faces the way it last tried to move (page only: shown,
+// not part of the game state or its replay); a new unit faces down-right.
+const unitFace = new Map(), unitSeen = new Map();
+function noteFacing(u, tx, ty) {
+  if (!u || !mapData) return;
+  let dx = tx - u.x; const span = mapData.w; if (dx > span / 2) dx -= span; else if (dx < -span / 2) dx += span;
+  const f = faceFromStep(dx, ty - u.y); if (f >= 0) unitFace.set(u.id, f);
+}
+function unitFacing(u) {
+  const was = unitSeen.get(u.id);
+  if (was && (was[0] !== u.x || was[1] !== u.y)) noteFacing({ id: u.id, x: was[0], y: was[1] }, u.x, u.y);
+  if (!was || was[0] !== u.x || was[1] !== u.y) unitSeen.set(u.id, [u.x, u.y]);
+  return unitFace.has(u.id) ? unitFace.get(u.id) : 0;
+}
+function unitPicture(u, zc) { return zc && zc.facings ? zc.facings[(unitFacing(u) + (zc.front || 0)) % 8] : zc ? zc.image : null; }
 function newGame(s) {
+  unitFace.clear(); unitSeen.clear();
   seed = s | 0; ada.ac_start(seed, gameRules); eventLines = []; turnSummaries = []; refusedCount = 0; autoTurns = 0;
   hlog("game", "new seed " + seed + " mode " + mode); drainEvents(); refresh();
 }
@@ -3405,8 +3421,12 @@ const CLEAN_TEAMS = [
     quotes: ["Chart the coast, then claim the high ground.", "Patience is a kind of fire. Keep it banked.", "Blue water, clear signals, no wasted steps."] },
 ];
 function teamOf(slot) { return CLEAN_TEAMS[slot] || CLEAN_TEAMS[0]; }
+// v0.23.7: in data mode the first seven faction slots wear the colours the
+// original view shows for them (the fourth, yellow, checked on screenshots).
+const DATA_SLOT_COLOR = ["#30c030", "#3050e0", "#e8e8f0", "#ffff00", "#a0a0a0", "#f08030", "#5080c0"];
 function playColor(slot, kindId) {
   if (curMode() === "clean") return teamOf(slot).color;
+  if (DATA_SLOT_COLOR[kindId]) return DATA_SLOT_COLOR[kindId];
   return (ORIGINAL_FAC[kindId] && ORIGINAL_FAC[kindId].color) || "#8aa";
 }
 function playName(slot, kindId) {
@@ -4299,6 +4319,15 @@ const CVR_CONTAINERS = new Set([CVR.FILE, CVR.PAL, CVR.SCENE, CVR.OBJ, CVR.GEOM,
 // source family), never from object names. The settler pod has no confirmed
 // model yet; the hand weapon part is not paired (not verified by look).
 const UNIT_MODEL = { 1: { file: /(^|\/)vi\.cvr$/i, family: /^infantry\.max$/i, what: "the infantry figure model" } };
+// v0.23.7 looks: size on the map (share of the tile width: the scout's
+// height, the pod's width, as measured on the original view), the calmest
+// joined walking frame, the light floor and target brightness, and which
+// turn of the model faces down-right.
+const UNIT_LOOK = { 1: { tile: 0.47, by: "height", frame: 14, floor: 3, target: 145, front: 0 }, 0: { tile: 0.65, by: "width", frame: 0, floor: 10, target: 141, front: 4 } };
+// The settler pod candidate (checked by eye against the original at the same
+// size and brightness: not confirmed, so the map keeps our own pod).
+const POD_CANDIDATE = { files: [/(^|\/)vgmt\.cvr$/i, /(^|\/)vwntt\.cvr$/i], vs: 0.75, floor: 10, target: 141, confirmed: false,
+  why: "not drawn: checked by eye against the original at the same size and brightness, the hull top is flat with a hatch where the original shows three rounded ribs and the tracks are too short" };
 const CVR_STEP = (() => { const t = []; for (let dz = -1; dz <= 1; dz++) for (let dx = -1; dx <= 1; dx++) for (let dy = -1; dy <= 1; dy++) if (dz || dx || dy) t.push([dz, dx, dy]); return t; })();
 function cvrParse(d) {
   const dv = new DataView(d.buffer, d.byteOffset, d.byteLength), u32 = (o) => dv.getUint32(o, true);
@@ -4540,6 +4569,76 @@ function cvrRender(d, m, maxPx, withWays, need) {
     return { big: ra.big, small: ra.small, stats };
   } catch (err) { stats.why = String(err && err.message || err); stats.ms = Math.round(performance.now() - t0); return { big: null, small: null, stats }; }
 }
+// v0.23.7 facings: a unit model drawn in 8 turns about its upright axis
+// (45 degrees apart), lit by one fixed light with an ambient floor, then
+// evened to a target brightness. models: [{ d, m, cp, dy: number | "top" }]
+// (cp in voxels, y up); several models stack (a hull "top" sits on the one
+// before). vs squeezes the upright axis. Returns 8 tight small canvases.
+const CVR_SPIN_LIGHT = [-0.45, 0.8, 0.4];
+function cvrSpin(models, opt) {
+  const o = Object.assign({ maxPx: 128, floor: 10, vs: 1, target: 0 }, opt || {});
+  const L = CVR_SPIN_LIGHT.slice(), ln = Math.hypot(...L); for (let i = 0; i < 3; i++) L[i] /= ln;
+  const um = Math.min(...models.map((q) => { const v = q.m.objects.find((x) => x.voxel); return v && v.voxel.units > 0 ? v.voxel.units : 1; }));
+  const vox = []; let prevTop = 0;
+  for (const q of models) {
+    const { d, m, cp } = q, pal = m.palette;
+    const v0 = m.objects.find((x) => x.voxel), sc = q.raw ? (v0 && v0.voxel.units > 0 ? v0.voxel.units : 1) / um : 1;
+    let mx = 0; for (let i = 0; i < 768; i++) mx = Math.max(mx, d[pal.rgb + i]);
+    const k6 = mx <= 63 ? 4 : 1;
+    const lum = (row) => { let s2 = 0; for (let c = 0; c < 256; c++) { const p = d[pal.shade + row * 256 + c]; s2 += d[pal.rgb + p * 3] + d[pal.rgb + p * 3 + 1] + d[pal.rgb + p * 3 + 2]; } return s2; };
+    const hi = lum(23) >= lum(0);
+    const cx = (cp.lo[0] * 2 + cp.box[0] - 1) / 2, cz = (cp.lo[2] * 2 + cp.box[2] - 1) / 2, dy = q.dy === "top" ? prevTop : +q.dy || 0;
+    let top = -1e9;
+    for (let i = 0; i < cp.n; i++) {
+      const nn = cp.N[i] + 88, a1 = (88 - nn % 89) / 88 * 2 * Math.PI, a2 = Math.floor(nn / 89) / 23 * Math.PI / 2, y = (cp.Y[i] - cp.lo[1]) * sc + dy;
+      if (y > top) top = y;
+      vox.push([(cp.X[i] - cx) * sc, y, (cp.Z[i] - cz) * sc, Math.cos(a1) * Math.sin(a2), Math.cos(a2), Math.sin(a1) * Math.sin(a2), cp.C[i], d, pal, k6, hi]);
+    }
+    prevTop = top;
+  }
+  const out = [], bigs = []; let ysum = 0, ycount = 0;
+  for (let k = 0; k < 8; k++) {
+    const th = k * Math.PI / 4, cs = Math.cos(th), sn = Math.sin(th), pr = new Float32Array(vox.length * 3);
+    let minx = 1e9, maxx = -1e9, miny = 1e9, maxy = -1e9;
+    vox.forEach((v, i) => { const rx = v[0] * cs - v[2] * sn, rz = v[0] * sn + v[2] * cs, sx = rx - rz, sy = (rx + rz) / 2 - v[1] * o.vs; pr[i * 3] = sx; pr[i * 3 + 1] = sy; pr[i * 3 + 2] = rx + rz + v[1];
+      if (sx < minx) minx = sx; if (sx > maxx) maxx = sx; if (sy < miny) miny = sy; if (sy > maxy) maxy = sy; });
+    const W = Math.ceil(maxx - minx) + 5, H = Math.ceil(maxy - miny) + 5;
+    if (W * H > 4e6) throw new Error("render too large " + W + "x" + H);
+    const img = new ImageData(W, H), px = img.data, dep = new Float32Array(W * H).fill(-1e9);
+    vox.forEach((v, i) => {
+      const rnx = v[3] * cs - v[5] * sn, rnz = v[3] * sn + v[5] * cs, dot = Math.max(0, rnx * L[0] + v[4] * L[1] + rnz * L[2]);
+      let lv = Math.round(o.floor + dot * (23 - o.floor)); if (!v[10]) lv = 23 - lv;
+      const d = v[7], pal = v[8], p = d[pal.shade + lv * 256 + v[6]], R = Math.min(255, d[pal.rgb + p * 3] * v[9]), G = Math.min(255, d[pal.rgb + p * 3 + 1] * v[9]), B = Math.min(255, d[pal.rgb + p * 3 + 2] * v[9]);
+      const X0 = Math.round(pr[i * 3] - minx) + 2, Y0 = Math.round(pr[i * 3 + 1] - miny) + 2, dp = pr[i * 3 + 2];
+      for (let a = -1; a <= 1; a++) for (let e = -1; e <= 1; e++) { const j = (Y0 + e) * W + X0 + a; if (j >= 0 && j < W * H && dp >= dep[j]) { dep[j] = dp; px[j * 4] = R; px[j * 4 + 1] = G; px[j * 4 + 2] = B; px[j * 4 + 3] = 255; } }
+    });
+    if (k === 0) for (let j = 0; j < W * H; j++) if (px[j * 4 + 3]) { ysum += 0.299 * px[j * 4] + 0.587 * px[j * 4 + 1] + 0.114 * px[j * 4 + 2]; ycount++; }
+    bigs.push(img);
+  }
+  const mean = ycount ? ysum / ycount : 0, gain = o.target && mean ? Math.max(0.5, Math.min(2, o.target / mean)) : 1;
+  const kk = Math.min(1, o.maxPx / Math.max(...bigs.map((b) => Math.max(b.width, b.height))));   // one scale for all turns
+  for (const img of bigs) {
+    const px = img.data;
+    if (gain !== 1) for (let j = 0; j < px.length; j += 4) if (px[j + 3]) { px[j] = Math.min(255, px[j] * gain); px[j + 1] = Math.min(255, px[j + 1] * gain); px[j + 2] = Math.min(255, px[j + 2] * gain); }
+    const big = document.createElement("canvas"); big.width = img.width; big.height = img.height; big.getContext("2d").putImageData(img, 0, 0);
+    const small = document.createElement("canvas");
+    small.width = Math.max(4, Math.round(img.width * kk)); small.height = Math.max(4, Math.round(img.height * kk));
+    const g = small.getContext("2d"); g.imageSmoothingEnabled = true; g.imageSmoothingQuality = "high"; g.drawImage(big, 0, 0, small.width, small.height);
+    // crisp, solid edges as a map sprite: each pixel either drawn or clear
+    const si = g.getImageData(0, 0, small.width, small.height), sp = si.data;
+    for (let j = 3; j < sp.length; j += 4) { const a = sp[j]; if (a >= 110) { if (a < 255) { const f = 255 / a; sp[j - 3] = Math.min(255, sp[j - 3] * f); sp[j - 2] = Math.min(255, sp[j - 2] * f); sp[j - 1] = Math.min(255, sp[j - 1] * f); } sp[j] = 255; } else sp[j] = 0; }
+    g.putImageData(si, 0, 0);
+    out.push(small);
+  }
+  return { images: out, mean_before: Math.round(mean), gain: Math.round(gain * 100) / 100, mean_after: Math.round(Math.min(255, mean * gain)), floor: o.floor, vs: o.vs, voxels: vox.length };
+}
+// Facing from a move: the map step (dx, dy) seen on screen picks the turn
+// (0..7) whose front points that way (turn 0 faces down-right).
+function faceFromStep(dx, dy) {
+  const sdx = dx, sdy = dy * tileH() / tileW(), rx = (sdx + 2 * sdy) / 2, rz = (2 * sdy - sdx) / 2;
+  if (!rx && !rz) return -1;
+  return ((Math.round(Math.atan2(rz, rx) / (Math.PI / 4)) % 8) + 8) % 8;
+}
 // F9 gallery (v0.23.4): every model with voxels, grouped by its source family,
 // with a full decode check per part; built after load so the map is not held up.
 async function cvrGallery(sv, parsed) {
@@ -4621,10 +4720,22 @@ async function surveyUnitArt(notes) {
   }
   sv.modelWhy = {};
   sv.models.mapping = {};
+  // v0.23.7: the settler pod candidate (a pair of tracks with a transport
+  // hull on top) is composed and shown in F9, but drawn only once confirmed.
+  const podFiles = POD_CANDIDATE.files.map((rx) => cvr.find((x) => rx.test(x.key)));
+  if (podFiles.every((e) => e && parsed[e.key])) {
+    try {
+      const ms = podFiles.map((e, i) => { const { d, m } = parsed[e.key], parts = cvrParts(d, m); return { d, m, cp: cvrCompose(parts, "raw", 0), raw: true, dy: i ? "top" : 0, n: parts.length }; });
+      const sp = cvrSpin(ms, { maxPx: 128, floor: POD_CANDIDATE.floor, vs: POD_CANDIDATE.vs, target: POD_CANDIDATE.target });
+      sv.models.pod_candidate = { files: podFiles.map((e) => e.key), parts: ms.reduce((a, q) => a + q.n, 0), voxels: sp.voxels, vs: sp.vs, floor: sp.floor, mean_before: sp.mean_before, gain: sp.gain, mean_after: sp.mean_after,
+        confirmed: POD_CANDIDATE.confirmed, why: POD_CANDIDATE.why, previews: sp.images.map((c) => cellPreview(c, 96)) };
+      if (POD_CANDIDATE.confirmed) spriteArt.unitCells[0] = { image: sp.images[0], facings: sp.images, front: UNIT_LOOK[0].front, cellW: sp.images[0].width, cellH: sp.images[0].height, fit: true, smooth: true };
+    } catch (err) { sv.models.pod_candidate = { files: podFiles.map((e) => e.key), error: String(err && err.message || err) }; }
+  } else sv.models.pod_candidate = { files: podFiles.map((e) => e && e.key), missing: true };
   for (const [kind, k] of [[0, "pod"], [1, "scout"]]) {
     const role = UNIT_ROLE[kind], want = UNIT_MODEL[kind];
     if (spriteArt.unitCells[kind]) continue;
-    if (!want) { sv.modelWhy[kind] = "no model is confirmed as the " + (kind ? "scout" : "settler pod") + " yet (none of the " + cvr.length + " .cvr files is named for it; the F9 gallery shows every model to choose from), so it is not guessed"; sv.models.mapping[k] = { file: null, why: sv.modelWhy[kind] }; continue; }
+    if (!want) { const pc = kind === 0 && sv.models.pod_candidate; sv.modelWhy[kind] = "no model is confirmed as the " + (kind ? "scout" : "settler pod") + " yet (none of the " + cvr.length + " .cvr files is named for it; the F9 gallery shows every model to choose from)" + (pc && pc.previews ? "; the tracks + hull candidate (" + pc.files.map((f) => f.split("/").pop()).join(" + ") + ") is shown in F9 but " + pc.why : "") + ", so it is not guessed"; sv.models.mapping[k] = { file: null, why: sv.modelWhy[kind] }; continue; }
     const e = cvr.find((x) => want.file.test(x.key)), f = e && sv.models.files.find((x) => x.file === e.key);
     let why = "";
     if (!e) why = "the confirmed model file is not in the zip";
@@ -4635,6 +4746,16 @@ async function surveyUnitArt(notes) {
       sv.models["render_" + k] = Object.assign({ file: e.key }, r.stats, { preview: r.small ? cellPreview(r.small, 160) : null });
       if (r.small) {
         spriteArt.unitCells[kind] = { image: r.small, cellW: Math.round(r.small.width / 0.7), cellH: Math.round(r.small.height / 0.7), fit: true, smooth: true };
+        // v0.23.7: 8 facings from the calmest joined frame, evened to the original's brightness
+        try {
+          const { d, m } = parsed[e.key], parts = cvrParts(d, m), want2 = UNIT_LOOK[kind];
+          let fr = Math.min(want2.frame, Math.max(0, r.stats.frames - 1)), cp = cvrCompose(parts, r.stats.way, fr);
+          const ok = (c) => c.sane && c.unique >= 0.8 && c.cluster >= 0.95 && cvrTouch(c) >= 0.9;
+          if (!ok(cp)) { fr = r.stats.frame || 0; cp = cvrCompose(parts, r.stats.way, fr); }
+          const sp = cvrSpin([{ d, m, cp }], { maxPx: 128, floor: want2.floor, target: want2.target });
+          Object.assign(spriteArt.unitCells[kind], { facings: sp.images, front: want2.front, image: sp.images[0] });
+          sv.models["facings_" + k] = { frame: fr, calm_frame: want2.frame, turns: 8, floor: sp.floor, mean_before: sp.mean_before, gain: sp.gain, mean_after: sp.mean_after, target: want2.target, previews: sp.images.map((c) => cellPreview(c, 80)) };
+        } catch (err) { sv.models["facings_" + k] = { error: String(err && err.message || err) }; }
         const rec = { role, sheet: e.key, rect: { x: 0, y: 0, w: r.small.width, h: r.small.height }, why: "rendered once from .cvr, " + want.what + ": " + r.stats.parts + " part(s), " + r.stats.voxels + " voxels (" + r.stats.decode.read_skip + " part(s) read with the v0.23.5 stop reading), placed " + r.stats.way + (r.stats.frame ? " at animation frame " + r.stats.frame : "") + " (" + Math.round(r.stats.unique * 100) + "% own cells, " + Math.round(r.stats.cluster * 100) + "% joined, " + Math.round(r.stats.touch * 100) + "% touching, coherent standing figure), " + r.stats.size + " -> " + r.stats.small + "; drawn with the parts the file holds, no other model added" };
         const old = spriteArt.picks.findIndex((x) => x.role === role);
         if (old >= 0) spriteArt.picks[old] = rec; else spriteArt.picks.push(rec);
@@ -4846,9 +4967,10 @@ function flagImage(kindId, col) {
 const ownSpriteCache = new Map();
 function zipUnitCell(kind) { return curMode() === "ac" && spriteArt.unitCells ? spriteArt.unitCells[kind === 0 ? 0 : 1] || null : null; }
 // A unit picture fitted into a box (console): the zip's cell if it has one, else ours.
-function drawUnitIn(g, kind, col, x, y, bw, bh) {
-  const zc = zipUnitCell(kind);
-  if (zc) { const k = Math.min(bw / zc.image.width, bh / zc.image.height, 2); const ww = zc.image.width * k, hh = zc.image.height * k; g.imageSmoothingEnabled = !!zc.smooth; g.drawImage(zc.image, x + (bw - ww) / 2, y + bh - hh, ww, hh); g.imageSmoothingEnabled = true; }
+// v0.23.7: with a unit given, its model is shown in the turn it faces on the map.
+function drawUnitIn(g, kind, col, x, y, bw, bh, u) {
+  const zc = zipUnitCell(kind), im = zc ? (u ? unitPicture(u, zc) : zc.image) : null;
+  if (zc) { const k = Math.min(bw / im.width, bh / im.height, 2); const ww = im.width * k, hh = im.height * k; g.imageSmoothingEnabled = !!zc.smooth; g.drawImage(im, x + (bw - ww) / 2, y + bh - hh, ww, hh); g.imageSmoothingEnabled = true; }
   else g.drawImage(unitImage(kind, col), x, y, bw, bh);
 }
 function unitImage(kind, col) {
@@ -5661,6 +5783,7 @@ function handleMapClick(i) {
   const sel = unitById(selUnit);
   if (mine && (!sel || sel.id !== mine.id || here.length === 1)) { selUnit = mine.id; hlog("ui", "select unit " + selUnit); return; }
   if (sel && sel.alive && sel.moves > 0) {
+    noteFacing(sel, x, y);   // it turns that way even when the move is refused
     const r = act(2, sel.id, x, y);
     if (r === 0) unitHold.delete(sel.id);   // an order wakes it
     hlog("act", "move unit " + sel.id + " to " + x + "," + y + " -> " + r);
@@ -5733,7 +5856,7 @@ function refreshConsole() {
     }
     const em = document.getElementById("unitEmblem");
     em.width = 56; em.height = 56;
-    const eg = em.getContext("2d"); eg.clearRect(0, 0, 56, 56); drawUnitIn(eg, u.kind, col, 0, 0, 56, 56);
+    const eg = em.getContext("2d"); eg.clearRect(0, 0, 56, 56); drawUnitIn(eg, u.kind, col, 0, 0, 56, 56, u);
     if (flagCv) {
       const fl = flagImage(kind, col);
       const fg = flagCv.getContext("2d"); fg.clearRect(0, 0, flagCv.width, flagCv.height);
@@ -5777,8 +5900,8 @@ function refreshConsole() {
         const box = document.createElement("div"); box.className = "stk" + (uu.id === selUnit ? " sel" : ""); box.dataset.unit = String(uu.id);
         const c = document.createElement("canvas"); c.width = 80; c.height = 60;
         const g = c.getContext("2d"), fl = flagImage(kd, col);
-        if (fl) g.drawImage(fl, 2, 6, 20, 27); else { g.fillStyle = col; g.fillRect(4, 8, 16, 14); }
-        drawUnitIn(g, uu.kind, col, 22, 2, 56, 56);
+        drawStackFlag(g, fl, col, 2, 6, 20, 26, unitHealth(uu), here.length);
+        drawUnitIn(g, uu.kind, col, 22, 2, 56, 56, uu);
         const lab = document.createElement("div"); lab.textContent = unitAdm(uu);
         box.append(c, lab); stack.appendChild(box);
       }
@@ -5797,7 +5920,17 @@ document.getElementById("conStack").addEventListener("click", (e) => {
 // Hold (Zzz): a unit the player puts on hold (H) until it is ordered again.
 // Host-side only; the engine has no sleep order yet.
 const unitHold = new Set();
-function unitHealth(u) { return 1; }   // the engine has no unit damage yet: full health
+function unitHealth(u) { return 1; }
+// v0.23.7 the data-mode unit flag: the faction-coloured flag, a health bar
+// standing in its left edge, and the number of units on the tile.
+function drawStackFlag(g, fl, col, fx, fy, fw, fh, hp, n) {
+  if (fl) g.drawImage(fl, fx, fy, fw, fh);
+  else { g.fillStyle = col; g.fillRect(fx, fy, fw, fh); g.strokeStyle = "#000"; g.lineWidth = 1; g.strokeRect(fx + 0.5, fy + 0.5, fw - 1, fh - 1); }
+  const bx = fx + fw * 0.1, bw = Math.max(2, fw * 0.2), by = fy + fh * 0.1, bh = fh * 0.8;
+  g.fillStyle = "#000"; g.fillRect(bx - 0.5, by - 0.5, bw + 1, bh + 1); g.fillStyle = hp > 0.66 ? "#2fe02f" : hp > 0.33 ? "#e0d02f" : "#e0402f"; g.fillRect(bx, by + bh * (1 - hp), bw, bh * hp);
+  g.font = "700 " + Math.max(8, Math.round(fh * 0.62)) + "px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillStyle = "#000";
+  g.fillText(String(Math.min(9, Math.max(1, n || 1))), fx + fw * 0.62, fy + fh * 0.48);
+}   // the engine has no unit damage yet: full health
 function basePop(b) { return 1; }      // the engine has no base population yet: a new base is size 1
 function baseArtFor(kind) { return spriteArt.baseSheet || spriteArt.bases[kind] || null; }
 function unitAdm(u) { return (u.kind === 0 ? 0 : 1) + "-1-" + Math.max(1, u.max || 1); }
@@ -5868,8 +6001,9 @@ function drawPieces(g, w, h, vw, vh) {
     const ui = ada_index(u.x, u.y), fog = fogAt(ui);
     if (u.faction !== player && fog < 2) continue;
     const kindId = factionKind(u.faction), col = playColor(u.faction, kindId);
-    const zc = zipUnitCell(u.kind), zipSpr = zc ? zc.image : null;
+    const zc = zipUnitCell(u.kind), zipSpr = zc ? unitPicture(u, zc) : (unitFacing(u), null);
     const spr = zipSpr || unitImage(u.kind, col), fl = flagImage(kindId, col);
+    const look = curMode() === "ac" ? UNIT_LOOK[u.kind === 0 ? 0 : 1] : null, stackN = look ? unitsAt(u.x, u.y).length : 0;
     for (const k of [-1, 0, 1]) {
       const sx = (u.x * w) / 2 - camX + k * worldW(), sy = (u.y * h) / 2 - camY - (ui >= 0 ? tileLift(ui, h) : 0);
       if (sx < -60 || sx > vw + 60 || sy < -60 || sy > vh + 60) continue;
@@ -5878,22 +6012,36 @@ function drawPieces(g, w, h, vw, vh) {
       // the unit's number badge in the faction colour.
       let uh = Math.max(20, h * 0.95), uw = uh;
       const foot = sy + h * 0.18;
-      if (zipSpr && zc.fit) { const k = Math.min(w * 0.7 / zipSpr.width, h * 1.25 / zipSpr.height); uw = zipSpr.width * k; uh = zipSpr.height * k; g.imageSmoothingEnabled = true; }   // a model render: 0.7 of the tile wide, feet on the tile centre
+      if (zipSpr && zc.fit && look) {   // v0.23.7: the size measured on the original view, the same in every turn
+        const ref = zc.facings ? zc.facings[(zc.front || 0) % 8] : zipSpr, k = look.tile * w / Math.max(1, look.by === "height" ? ref.height : ref.width);
+        uw = zipSpr.width * k; uh = zipSpr.height * k; g.imageSmoothingEnabled = true;
+      }
+      else if (zipSpr && zc.fit) { const k = Math.min(w * 0.7 / zipSpr.width, h * 1.25 / zipSpr.height); uw = zipSpr.width * k; uh = zipSpr.height * k; g.imageSmoothingEnabled = true; }   // a model render: 0.7 of the tile wide, feet on the tile centre
       else if (zipSpr) { const k = w / zc.cellW; uw = zipSpr.width * k; uh = zipSpr.height * k; g.imageSmoothingEnabled = false; }   // the sheet's cell spans one tile
-      else g.imageSmoothingEnabled = true;
+      else { if (look) uw = uh = look.tile * w * 64 / (look.by === "height" ? 47 : 44); g.imageSmoothingEnabled = true; }   // our drawing: its figure 47 of 64 high, its pod 44 of 64 wide
       g.drawImage(spr, sx - uw / 2, foot - uh, uw, uh);
       g.imageSmoothingEnabled = true;
       // v0.23.0 as the original view: the flag at the unit's right with a
       // health bar under it, the a-d-m label below, Zzz while on hold
-      const fw = Math.max(7, w * 0.11), fh = Math.max(10, h * 0.34), fx = sx + Math.max(uw * 0.36, w * 0.14), fy = foot - Math.max(uh, h * 0.6) * 0.95;
-      if (fl) g.drawImage(fl, fx, fy, fw, fh);
-      else {
-        g.fillStyle = "#2a2a2a"; g.fillRect(fx, fy, 2, fh);
-        g.fillStyle = col; g.fillRect(fx + 2, fy, fw - 2, fh * 0.55);
+      let fw = Math.max(7, w * 0.11), fh = Math.max(10, h * 0.34), fx = sx + Math.max(uw * 0.36, w * 0.14), fy = foot - Math.max(uh, h * 0.6) * 0.95, hb = Math.max(2, Math.round(h * 0.05));
+      const hp = unitHealth(u), hpCol = hp > 0.66 ? "#2fe02f" : hp > 0.33 ? "#e0d02f" : "#e0402f";
+      if (look) {
+        // v0.23.7 as the original view: the faction-coloured flag at the unit's
+        // upper left, a health bar standing in its left edge, the stack count on it
+        const visH = zipSpr ? uh : uh * (u.kind === 0 ? 0.66 : 0.75), visW = zipSpr ? uw : uw * (u.kind === 0 ? 0.69 : 0.5);   // our drawings leave a margin in their 64x64 cell
+        fw = Math.max(9, w * 0.19); fh = Math.max(11, w * 0.24); fx = sx - visW / 2 - fw * 0.85; fy = foot - Math.max(visH, fh * 1.1);
+        drawStackFlag(g, fl, col, fx, fy, fw, fh, hp, stackN);
+        hb = 0;
+      } else {
+        if (fl) g.drawImage(fl, fx, fy, fw, fh);
+        else {
+          g.fillStyle = "#2a2a2a"; g.fillRect(fx, fy, 2, fh);
+          g.fillStyle = col; g.fillRect(fx + 2, fy, fw - 2, fh * 0.55);
+        }
+        const hw = Math.max(8, fw);
+        g.fillStyle = "#000"; g.fillRect(fx - 0.5, fy + fh + 1, hw + 1, hb + 1);
+        g.fillStyle = hpCol; g.fillRect(fx, fy + fh + 1.5, hw * hp, hb);
       }
-      const hb = Math.max(2, Math.round(h * 0.05)), hw = Math.max(8, fw), hp = unitHealth(u);
-      g.fillStyle = "#000"; g.fillRect(fx - 0.5, fy + fh + 1, hw + 1, hb + 1);
-      g.fillStyle = hp > 0.66 ? "#2fe02f" : hp > 0.33 ? "#e0d02f" : "#e0402f"; g.fillRect(fx, fy + fh + 1.5, hw * hp, hb);
       const lf = Math.max(8, Math.min(12, Math.round(w / 9)));
       g.font = "700 " + lf + "px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "top"; g.lineWidth = 2.5; g.strokeStyle = "rgba(0,0,0,0.85)";
       const adm = unitAdm(u), ax = fx + fw / 2, ay = fy + fh + hb + 3;
