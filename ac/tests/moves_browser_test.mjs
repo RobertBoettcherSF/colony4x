@@ -31,7 +31,7 @@ let failed = 0;
 for (const name of names) {
   const browser = await pw[name].launch(exe[name] ? { executablePath: exe[name] } : {});
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
-  await ctx.addInitScript(() => { try { localStorage.setItem("ac.intro", "off"); localStorage.setItem("ac.foundhand", "1"); localStorage.removeItem("ac.lang"); } catch (e) { /* no storage */ } });
+  await ctx.addInitScript(() => { try { localStorage.setItem("ac.intro", "off"); localStorage.setItem("ac.foundhand", "1"); localStorage.setItem("ac.autoend", "off"); localStorage.removeItem("ac.lang"); } catch (e) { /* no storage */ } });
   const page = await ctx.newPage();
   const errs = [];
   page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });

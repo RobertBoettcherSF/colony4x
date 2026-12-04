@@ -251,6 +251,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 <nav id="side" aria-label="Tools">
   <button id="soundBtn"></button>
   <button id="autoBtn" aria-pressed="false"></button>
+  <button id="autoEndBtn" aria-pressed="true"></button>
   <button id="introBtn"></button>
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
@@ -459,7 +460,7 @@ hlog("open", location.href);
 
 // ---------- i18n (D-025): our own UI text only ----------
 const L = {
-  en: { title: "Colony4X", debug: "Debug", sound_on: "Sound: on", sound_off: "Sound: off",
+  en: { title: "Colony4X", debug: "Debug", sound_on: "Sound: on", sound_off: "Sound: off", autoend_on: "End turn auto: on", autoend_off: "End turn auto: off",
     start_title: "Start", start_help: "Optional: pick ONE zip of a game data folder you own (in the Files app: right-click the folder, Compress…, .zip). It is checked here, kept in this browser only, and never uploaded. Or play with the built-in data.",
     pick_zip: "Load game data zip…", play_clean: "Play with built-in data", continue_ac: "Continue with my data zip", forget_zip: "Forget data zip",
     privacy: "Your files stay on this computer. The page reads them in the browser and stores them in this browser's own storage.",
@@ -470,7 +471,7 @@ const L = {
     item1_note: "Item 1: the Ada engine, turns, logging and your data zip. Map, units and rules arrive in the next items.",
     report_title: "Feedback report", expected_help: "What did you expect?", download_report: "Download report", cancel: "Cancel",
     newer: "A newer build is on GitHub:", turn_ended: "Turn {a} begins", refused: "Action {a} refused (reason {b})", started: "New game, seed {a}" },
-  de: { title: "Colony4X", debug: "Debug", sound_on: "Ton: an", sound_off: "Ton: aus",
+  de: { title: "Colony4X", debug: "Debug", sound_on: "Ton: an", sound_off: "Ton: aus", autoend_on: "Zug automatisch: an", autoend_off: "Zug automatisch: aus",
     start_title: "Start", start_help: "Optional: Wähle EINE ZIP-Datei eines Spieldaten-Ordners, den du besitzt (im Dateimanager: Rechtsklick auf den Ordner, Komprimieren…, .zip). Sie wird hier geprüft, nur in diesem Browser gespeichert und nie hochgeladen. Oder spiele mit den eingebauten Daten.",
     pick_zip: "Spieldaten-ZIP laden…", play_clean: "Mit eingebauten Daten spielen", continue_ac: "Mit meiner Daten-ZIP weiter", forget_zip: "Daten-ZIP vergessen",
     privacy: "Deine Dateien bleiben auf diesem Rechner. Die Seite liest sie im Browser und speichert sie im Speicher dieses Browsers.",
@@ -481,7 +482,7 @@ const L = {
     item1_note: "Punkt 1: Ada-Engine, Runden, Protokoll und deine Daten-ZIP. Karte, Einheiten und Regeln folgen.",
     report_title: "Feedback-Bericht", expected_help: "Was hattest du erwartet?", download_report: "Bericht herunterladen", cancel: "Abbrechen",
     newer: "Auf GitHub gibt es einen neueren Build:", turn_ended: "Runde {a} beginnt", refused: "Aktion {a} abgelehnt (Grund {b})", started: "Neues Spiel, Startwert {a}" },
-  es: { title: "Colony4X", debug: "Depurar", sound_on: "Sonido: sí", sound_off: "Sonido: no",
+  es: { title: "Colony4X", debug: "Depurar", sound_on: "Sonido: sí", sound_off: "Sonido: no", autoend_on: "Fin de turno auto: sí", autoend_off: "Fin de turno auto: no",
     start_title: "Inicio", start_help: "Opcional: elige UN zip de una carpeta de datos de juego que poseas (en Archivos: clic derecho en la carpeta, Comprimir…, .zip). Se comprueba aquí, se guarda solo en este navegador y nunca se sube. O juega con los datos integrados.",
     pick_zip: "Cargar zip de datos…", play_clean: "Jugar con datos integrados", continue_ac: "Continuar con mi zip de datos", forget_zip: "Olvidar zip de datos",
     privacy: "Tus archivos se quedan en este ordenador. La página los lee en el navegador y los guarda en su almacenamiento.",
@@ -492,7 +493,7 @@ const L = {
     item1_note: "Punto 1: motor Ada, turnos, registro y tu zip de datos. Mapa, unidades y reglas llegan después.",
     report_title: "Informe", expected_help: "¿Qué esperabas?", download_report: "Descargar informe", cancel: "Cancelar",
     newer: "Hay una versión más nueva en GitHub:", turn_ended: "Empieza el turno {a}", refused: "Acción {a} rechazada (motivo {b})", started: "Partida nueva, semilla {a}" },
-  fr: { title: "Colony4X", debug: "Débogage", sound_on: "Son : oui", sound_off: "Son : non",
+  fr: { title: "Colony4X", debug: "Débogage", sound_on: "Son : oui", sound_off: "Son : non", autoend_on: "Fin de tour auto : oui", autoend_off: "Fin de tour auto : non",
     start_title: "Départ", start_help: "Facultatif : choisissez UN zip d'un dossier de données de jeu que vous possédez (dans Fichiers : clic droit sur le dossier, Compresser…, .zip). Il est vérifié ici, gardé dans ce navigateur seulement et jamais envoyé. Ou jouez avec les données intégrées.",
     pick_zip: "Charger un zip de données…", play_clean: "Jouer avec les données intégrées", continue_ac: "Continuer avec mon zip de données", forget_zip: "Oublier le zip de données",
     privacy: "Vos fichiers restent sur cet ordinateur. La page les lit dans le navigateur et les garde dans son stockage.",
@@ -944,17 +945,63 @@ function drainEvents() {
   if (eventLines.length > 500) eventLines.splice(0, eventLines.length - 500);
   ada.ac_events_clear();
 }
+// v0.24.2 automatic end of turn: once none of the player's units has a move left, the page sends the ordinary end-turn
+// action after a short delay (so the last move can be seen). Default on; localStorage ac.autoend = "off" turns it off.
+// The game is untouched: this is the same act(1) as the End Turn button. Not while a drag, a refusal note or a dialog is
+// showing, not while Autoplay runs, and only after an order of the player (a move or a found) used the last move up.
+const AUTO_END_DELAY_MS = 500;       // our own value
+const AUTO_END_RECHECK_MS = 200;     // how often a blocked end is looked at again
+let autoEndTimer = 0, autoEndCount = 0, autoEndLast = null, autoEndBlocked = 0;
+function autoEndOn() { try { return localStorage.getItem("ac.autoend") !== "off"; } catch (e) { return true; } }
+function playerHasMoves() { const sl = ada.ac_player_slot(); return listUnits().some((u) => u.alive && u.faction === sl && u.moves > 0); }
+function autoEndBlocker() {
+  if (autoTimer || autoOn) return "autoplay";
+  if (moveDrag) return "drag";
+  if (moveNote && performance.now() <= moveNote.until) return "note";
+  if (document.querySelector("dialog[open]")) return "dialog";
+  const open = (id) => { const e = document.getElementById(id); return !!e && !e.hidden; };
+  if (open("rulesPanel") || open("menuPop") || open("facWrap") || open("nameWin") || open("intro")) return "panel";
+  if (entering || ada.ac_flow_screen() !== 11) return "screen";
+  return null;
+}
+function scheduleAutoEnd(why) {
+  clearTimeout(autoEndTimer); autoEndTimer = 0;
+  if (!autoEndOn() || !ada || !ada.ac_landed || !ada.ac_landed() || playerHasMoves() || autoTimer || autoOn) return;
+  const turn = ada.ac_turn();
+  const fire = () => {
+    autoEndTimer = 0;
+    if (ada.ac_turn() !== turn || !autoEndOn() || playerHasMoves() || !ada.ac_landed()) return;   // something changed: nothing to do
+    const why2 = autoEndBlocker();
+    if (why2 === "autoplay") return;
+    if (why2) { autoEndBlocked++; autoEndTimer = setTimeout(fire, AUTO_END_RECHECK_MS); return; }
+    autoEndCount++; autoEndLast = { turn, after: why };
+    hlog("act", "auto end of turn " + turn + " (last move: " + why + ")");
+    act(1, 0, 0, 0, "auto-end");
+  };
+  autoEndTimer = setTimeout(fire, AUTO_END_DELAY_MS);
+}
+function autoEndReport() { return { setting: autoEndOn() ? "on" : "off", delay_ms: AUTO_END_DELAY_MS, count: autoEndCount, last: autoEndLast, blocked_checks: autoEndBlocked, note: "the ordinary end-turn action after the player's last move; not during a drag, a note, a dialog or Autoplay" }; }
+document.getElementById("autoEndBtn").onclick = () => {
+  const on = !autoEndOn();
+  try { if (on) localStorage.removeItem("ac.autoend"); else localStorage.setItem("ac.autoend", "off"); } catch (e) { /* no storage */ }
+  hlog("ui", "automatic end of turn " + (on ? "on" : "off")); refreshButtons();
+  if (on && ada && ada.ac_landed && ada.ac_landed()) scheduleAutoEnd("setting on"); else { clearTimeout(autoEndTimer); autoEndTimer = 0; }
+};
 function act(code, a = 0, b = 0, c = 0, who = "player") {
   const t1 = performance.now();
   const r = ada.ac_act(code, a, b, c);
   if (r !== 0) refusedCount++;
   if (code === 1 && r === 0) {
     turnSummaries.push({ turn: ada.ac_turn() - 1, hash: hex(ada.ac_hash()), by: who, ms: +(performance.now() - t1).toFixed(2) }); if (turnSummaries.length > 400) turnSummaries.shift();
-    const tv = who === "player" ? turnVoiceEntry() : null;
-    if (tv) playEntry(tv, "turn voice", { maxSec: 4, why: "end turn" }); else blip(who === "player" ? 520 : 380);
+    const mine = who === "player" || who === "auto-end";   // the automatic end sounds like the button
+    const tv = mine ? turnVoiceEntry() : null;
+    if (tv) playEntry(tv, "turn voice", { maxSec: 4, why: "end turn" }); else blip(mine ? 520 : 380);
   }
   hlog("act", who + " code " + code + " -> " + r);
-  drainEvents(); refresh(); return r;
+  drainEvents(); refresh();
+  if (r === 0 && who === "player" && (code === 2 || code === 3)) scheduleAutoEnd(code === 2 ? "move" : "found");
+  else if (code === 1 && r === 0) { clearTimeout(autoEndTimer); autoEndTimer = 0; }
+  return r;
 }
 function refresh() {
   if (!ada) return;
@@ -976,6 +1023,8 @@ function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
   document.getElementById("autoBtn").textContent = t(autoOn ? "auto_on" : "auto_off");
   document.getElementById("autoBtn").setAttribute("aria-pressed", String(autoOn));
+  document.getElementById("autoEndBtn").textContent = t(autoEndOn() ? "autoend_on" : "autoend_off");
+  document.getElementById("autoEndBtn").setAttribute("aria-pressed", String(autoEndOn()));
   document.getElementById("introBtn").textContent = t(localStorage.getItem("ac.intro") === "off" ? "intro_off" : "intro_on");
   document.getElementById("introBtn").setAttribute("aria-pressed", String(localStorage.getItem("ac.intro") !== "off"));
   document.getElementById("speedBtn").textContent = t("speed") + " " + "▶".repeat(speedIx + 1);
@@ -6552,6 +6601,7 @@ function buildReport(exp, reason) {
         errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
       input_moves: moveReport(),
       start_rules: startRules,
+      auto_end_turn: autoEndReport(),
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],
         live: RULE_KEYS.filter((k, i) => RULE_LIVE.has(i)), dormant: RULE_KEYS.filter((k, i) => !RULE_LIVE.has(i)) },
