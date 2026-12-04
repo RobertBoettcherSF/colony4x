@@ -4,6 +4,18 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.24.8 - zip console: M/I beside the status panel (2026-12-04)
+
+- On a window wider than the console bar, the second status panel and the M/I
+  buttons now stay with the bar's centre piece: M/I sit at the right edge of
+  that panel, as on the bar itself, and the stretched rail between the centre
+  and right pieces no longer covers half of the panel and leaves M/I floating in
+  the metal.
+- Coast corner pieces were already drawn since v0.24.5 (26 corners in view on a
+  real map); nothing changed there.
+- tests/zip_look_test.mjs checks the M/I place and that the rail leaves the
+  panels free.
+
 ## ac v0.24.7 - zip mode: bases by size (2026-12-04)
 
 - With your own data zip, a base is drawn with the picture for its size from

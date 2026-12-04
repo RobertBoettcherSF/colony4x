@@ -1,7 +1,8 @@
-// v0.24.5-v0.24.7 browser check (dev only) for the zip-mode map look: with a data zip the map is one lifted surface (each
+// v0.24.5-v0.24.8 browser check (dev only) for the zip-mode map look: with a data zip the map is one lifted surface (each
 // tile's corners at the height of the ground there, every half tile lit by its own slope) and the shore cells of
 // texture.pcx lie along every coast on the land side; growth tiles take the sheet's growth cell that matches their
-// growth neighbours (v0.24.6); bases show the faction file's picture for their size (v0.24.7); with the built-in art the map keeps its raised diamonds.
+// growth neighbours (v0.24.6); bases show the faction file's picture for their size (v0.24.7); on a wide window
+// the console's M/I column sits at the right edge of the second status panel (v0.24.8); with the built-in art the map keeps its raised diamonds.
 // Uses a SYNTHETIC zip only: tools/make_synth_art.py writes made-up sheets in the expected layout (bright yellow
 // invented sand in the shore cells); no third-party bytes. WebKit (GTK MiniBrowser), Firefox, Chromium.
 // usage: node tests/zip_look_test.mjs [webkit|firefox|chromium ...]
@@ -89,7 +90,12 @@ async function start(page, zip) {
     const art = spriteArt.bases[factionKind(me)], bs = { look: mine.map((b) => bl[b.id] || null), sizes: mine.map((b) => b.size),
       grades: art && art.grades ? { rows: art.grades.rows, cols: art.grades.cols } : null, steps: typeof baseGrade === "function" ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((z) => baseGrade(z, 4)) : null,
       px: [[230, 40, 40], [40, 230, 40], [40, 40, 230], [230, 230, 140]].map(colour) };
-    return { look: acPlay().look, mode: artMode, sand, dark, picks: texPicks.coast || null, at: window.__seams, gr, bs }; });
+    // console (v0.24.8): on a wide window M/I sit at the right edge of the second status panel, and the
+    // stretched rail between the bar's centre and right pieces does not cover them
+    const ca = typeof consoleArt !== "undefined" && consoleArt ? consoleArt : {}, pn = (n) => (ca.panels || []).find((q) => q.panel === n);
+    const gap = (ca.pieces || []).find((q) => q.piece === "right gap"), mb = document.getElementById("conM").getBoundingClientRect(), cb = document.getElementById("conArt").getBoundingClientRect();
+    const con = { s2: pn("status 2") || null, mi: pn("M/I") || null, gap: gap ? [gap.dest_x, gap.dest_w] : null, m: Math.round(mb.left - cb.left) };
+    return { look: acPlay().look, mode: artMode, sand, dark, picks: texPicks.coast || null, at: window.__seams, gr, bs, con }; });
 }
 for (const name of names) {
   let checks = 0;
@@ -132,6 +138,14 @@ for (const name of names) {
         need(gr.dense.length + gr.lone.length > 0, "zip: no growth tile inside a field or alone");
         need(gr.facing === 0 || gr.facing_ok === gr.facing, "zip: rim growth faces away from its field (" + gr.facing_ok + " of " + gr.facing + ")");
         console.log(`${name}: growth ${gr.tiles} tiles, ${gr.used} cells and turns, dense ${avg(gr.dense).toFixed(2)} (${gr.dense.length}), lone ${avg(gr.lone).toFixed(2)} (${gr.lone.length}), facing ${gr.facing_ok}/${gr.facing}`);
+        const cn = r.con;
+        need(cn.s2 && cn.mi && cn.gap, "zip: console panels or rail gap missing " + JSON.stringify(cn));
+        if (cn.s2 && cn.mi && cn.gap) {
+          const s2r = cn.s2.x + cn.s2.w;
+          need(cn.mi.x >= s2r && cn.mi.x - s2r <= 8, "zip: M/I not at the right edge of the second status panel " + JSON.stringify(cn));
+          need(cn.gap[0] >= cn.mi.x + cn.mi.w && cn.gap[0] >= s2r, "zip: the stretched rail covers the status panel or M/I " + JSON.stringify(cn));
+          need(cn.m >= cn.mi.x - 2 && cn.m <= cn.mi.x + cn.mi.w, "zip: the M button is not in the M/I column " + JSON.stringify(cn));
+        }
         const bs = r.bs;
         need(bs.grades && bs.grades.rows >= 4 && bs.grades.cols === 4, "zip: base grid " + JSON.stringify(bs.grades));
         need(JSON.stringify(bs.steps) === JSON.stringify([0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3]), "zip: base size steps " + JSON.stringify(bs.steps));

@@ -6036,8 +6036,10 @@ async function loadConsoleArt() {
 // three pieces: left (MENU, unit and tile boxes) at the window's left edge,
 // right (COMMS, end turn) at the right edge, centre (status) in the middle.
 // Each box is [x0, piece0, x1, piece1, y0, y1]: an edge follows the piece
-// it names, so on a wide window the status box, the unit strip and the
-// M/I column stretch across the gaps and nothing floats in empty metal.
+// it names, so on a wide window the status box and the unit strip
+// stretch across the gaps and nothing floats in empty metal. The second status panel and the
+// M/I column lie in the centre piece of the bar (v0.24.8), so M/I sit at that panel's right edge as on the bar
+// itself, and the stretched rail between the centre and right pieces no longer covers them on a wide window.
 // Panel rectangles are the insides of the panels; we paint them (dark
 // scanlines in a double green frame) and the metal body around them, then
 // the zip's bar on top.
@@ -6045,13 +6047,13 @@ const CON_CUT_L = 260, CON_CUT_R = 778;
 const CON_BOXES = {
   menuGameBtn: [10, "left", 128, "left", 8, 36], commsBtn: [886, "right", 1014, "right", 8, 36],
   conUnit: [13, "left", 133, "left", 63, 244], conTile: [145, "left", 238, "left", 63, 186],
-  conStats: [271, "left", 494, "centre", 73, 164], conMI: [726, "right", 752, "right", 73, 164],
+  conStats: [271, "left", 494, "centre", 73, 164], conMI: [726, "centre", 752, "centre", 73, 164],
   conStack: [144, "left", 761, "right", 195, 244], conTurnWrap: [772, "right", 1005, "right", 64, 246]
 };
 const CON_PANELS = [
   ["unit", 13, "left", 133, "left", 63, 244, "scan"], ["tile", 145, "left", 238, "left", 63, 186, "scan"],
-  ["status", 271, "left", 494, "centre", 73, 164, "scan"], ["status 2", 500, "centre", 723, "right", 73, 164, "scan"],
-  ["M/I", 727, "right", 752, "right", 73, 164, "scan"], ["unit strip", 144, "left", 761, "right", 195, 244, "scan"],
+  ["status", 271, "left", 494, "centre", 73, 164, "scan"], ["status 2", 500, "centre", 723, "centre", 73, 164, "scan"],
+  ["M/I", 727, "centre", 752, "centre", 73, 164, "scan"], ["unit strip", 144, "left", 761, "right", 195, 244, "scan"],
   ["turn", 772, "right", 1005, "right", 64, 205, "black"], ["turn info", 787, "right", 900, "right", 215, 246, "scan"],
   ["emblem", 903, "right", 952, "right", 215, 246, "dark"], ["globe", 956, "right", 1005, "right", 215, 246, "dark"]
 ];
