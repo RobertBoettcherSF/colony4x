@@ -7,6 +7,13 @@
 --  orders; End_Turn runs a simple AI for the other factions and advances
 --  the year. The map itself stays in AC.Map; Land copies the land/sea mask.
 --
+--  v0.24.4 (Auto): bases have a size, a food store and a build store. Each
+--  end of turn every base gathers food (it grows by one when the store is
+--  full) and production, and finishes its unit when the build store is full
+--  (a settler pod takes one size). The AI moves pods to free ground and
+--  founds there, and sends scouts towards unexplored tiles. Act_Auto_Side
+--  lets that same AI play the player's side; sides that see each other meet.
+--
 --  Item 11 / v0.21 adds fog of war: each faction explores tiles within
 --  sight of its units and bases. Since v0.24.3 sight is 2 for both (the
 --  tile and everything within two steps; it was 1), so a new game does not
@@ -59,13 +66,18 @@ package AC.Game is
    U_Alive   : constant := 7;
    subtype Unit_Field is Integer range U_Id .. U_Alive;
 
-   --  Base fields: id, faction slot, x, y, name index (1 + slot's found count).
+   --  Base fields: id, faction slot, x, y, name index (1 + slot's found count);
+   --  since v0.24.4 also size, food store, build store and the unit kind being built.
    B_Id      : constant := 0;
    B_Faction : constant := 1;
    B_X       : constant := 2;
    B_Y       : constant := 3;
    B_Name    : constant := 4;
-   subtype Base_Field is Integer range B_Id .. B_Name;
+   B_Size    : constant := 5;
+   B_Food    : constant := 6;
+   B_Prod    : constant := 7;
+   B_Build   : constant := 8;
+   subtype Base_Field is Integer range B_Id .. B_Build;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -157,10 +169,11 @@ package AC.Game is
    function Visible (G : State; Slot : Faction_Index; Tile : Integer) return Boolean
      with Pre => Slot < Factions (G) and then Landed (G);
 
-   --  AC state hash, canonical text v2: FNV-1a of
-   --  "[rs,turn,actions,rules,nf,nu,nb," then each faction, live unit and
-   --  base, then when landed ",f," and each faction's explored tile
-   --  indices, then "]".
+   --  AC state hash, canonical text v3: FNV-1a of
+   --  "[rs,turn,actions,rules,nf,nu,nb," then each faction (with its met
+   --  bits since v0.24.4), live unit and base (with size, food, build store
+   --  and kind since v0.24.4), then when landed ",f," and each faction's
+   --  explored tile indices, then "]". Games that never landed hash as in v2.
    function Hash (G : State) return U32;
 
 private
@@ -196,6 +209,10 @@ private
       Faction : Faction_Index := 0;
       X, Y    : Natural := 0;
       Name    : Natural := 0;
+      Size    : Positive := 1;
+      Food    : Natural := 0;
+      Prod    : Natural := 0;
+      Build   : Unit_Kind := Kind_Pod;
    end record;
    type Base_Array is array (Base_Index) of Base_Rec;
 
@@ -206,6 +223,7 @@ private
       Psych  : Natural := 0;
       Labs   : Natural := 0;
       Found  : Natural := 0;
+      Met    : Natural range 0 .. 2 ** Max_Factions - 1 := 0;
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 
@@ -240,6 +258,7 @@ private
       Player    : Faction_Index := 0;
       U         : Unit_Array := [others => <>];
       U_N       : Unit_Count := 0;
+      Next_Id   : Positive := 1;
       B         : Base_Array := [others => <>];
       B_N       : Base_Count := 0;
    end record;

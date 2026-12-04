@@ -39,6 +39,8 @@ cmp -s obj/native-game.txt obj/wasm-game.txt || { echo "native and wasm game has
 cmp -s obj/native-oracle.txt obj/wasm-oracle.txt || { echo "native and wasm oracle lines differ" >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm start > obj/wasm-start.txt
 cmp -s obj/native-start.txt obj/wasm-start.txt || { echo "native and wasm start rules differ" >&2; diff obj/native-start.txt obj/wasm-start.txt | head -5 >&2; exit 1; }
+node tools/wasm_check.mjs obj/wasm/ac.wasm auto > obj/wasm-auto.txt
+cmp -s obj/native-auto.txt obj/wasm-auto.txt || { echo "native and wasm auto play differ" >&2; diff obj/native-auto.txt obj/wasm-auto.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm builtin > obj/wasm-builtin.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-rules.txt > obj/wasm-sample.txt
 cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm built-in rules differ" >&2; exit 1; }
@@ -77,7 +79,7 @@ if [ -n "${C4X_RULES_FILE:-}" ] && [ -f "$C4X_RULES_FILE" ]; then
   cmp -s obj/native-userrules.txt obj/wasm-userrules.txt || { echo "native and wasm parse of the user rules file differ" >&2; exit 1; }
   RULES_LINES="$RULES_LINES, user rules file"
 fi
-echo "native = wasm: $(wc -l < obj/wasm-game.txt) game hashes, $(grep -c '^S ' obj/wasm-start.txt) start-rule games, play $(cat obj/wasm-play.txt | tr -d \"\n\"), $(wc -l < obj/wasm-oracle.txt) oracle lines, $RULES_LINES"
+echo "native = wasm: $(wc -l < obj/wasm-game.txt) game hashes, $(grep -c '^S ' obj/wasm-start.txt) start-rule games, $(grep -c '^A ' obj/wasm-auto.txt) auto games, play $(tr -d '\n' < obj/wasm-play.txt), $(wc -l < obj/wasm-oracle.txt) oracle lines, $RULES_LINES"
 python3 tools/embed.py obj/wasm/ac.wasm web/template.html index.html version.txt
 node tools/check_clean.mjs
 # v0.23.8: private portrait guard, only with your own zip (nothing of it is copied)

@@ -36,6 +36,13 @@ if ! cmp -s obj/native-start.txt tests/fixtures/start.expect; then
   exit 1
 fi
 echo "start rules ok: $(grep -c '^S ' obj/native-start.txt) games (found at start, one scout left, replay)"
+./obj/native/ac_check auto > obj/native-auto.txt
+if ! cmp -s obj/native-auto.txt tests/fixtures/auto.expect; then
+  echo "auto play differs from tests/fixtures/auto.expect:" >&2
+  diff tests/fixtures/auto.expect obj/native-auto.txt | head -6 >&2
+  exit 1
+fi
+echo "auto ok: $(grep -c '^A ' obj/native-auto.txt) games of 50 turns played by the AI for every side (bases grow and build, pods found, replay)"
 ./obj/native/ac_check oracle > obj/native-oracle.txt
 if command -v node >/dev/null 2>&1; then
   node tools/js_oracle.mjs > obj/js-oracle.txt

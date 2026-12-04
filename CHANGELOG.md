@@ -4,6 +4,25 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.24.4 - Auto plays the game (2026-12-04)
+
+- Press Auto and the game plays itself: your own side is now played by the same
+  simple AI as the rival sides (a new logged action, so a game still replays to
+  the same fingerprint). Pods move to free ground and found bases, scouts head
+  for unexplored land.
+- Bases now grow and build (rough numbers, core change): each base gathers food
+  and grows in size, and gathers production to finish a scout team or a settler
+  pod (a pod costs one size). Sides that come within sight of each other meet.
+- A panel over the map shows the turn and year and the last six events
+  (founded, built, grew, met) in English, German, Spanish and French; the view
+  follows your newest base or unit.
+- Auto stops at the turn limit (300), when the game cannot go on, or when you
+  press Auto again, and then shows a summary (turns, your bases and population,
+  units, techs). F9 has the run as custom.autoplay (per-turn counts and the last
+  events).
+- The checked game fingerprints are new (base size, stores and contacts are
+  part of the state now); the ABI stays 12.
+
 ## ac v0.24.3 - a playable first turn (2026-12-04)
 
 - The first base is now founded exactly once. Pressing B while a new game was

@@ -836,6 +836,106 @@ procedure AC_Check is
       end loop;
    end Start_Lines;
 
+   --  v0.24.4 Auto: the AI plays the player's side too (Act_Auto_Side, then
+   --  the end of turn), 50 turns at three seeds with three sides. The bases
+   --  grow and build, pods found new bases, scouts explore, sides meet. The
+   --  whole run replays from the action log to the same hash.
+   procedure Auto_Lines is
+      type Int_Array is array (Positive range <>) of Integer;
+      Seeds : constant Int_Array := [7919, 1, 4242];
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K : Integer;
+      Replay : Boolean;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for Sd of Seeds loop
+         AC.Map.Generate (Map_A, Rules, Sd, 2, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK and then Map_A.Count > 0);
+         for J in 0 .. 2 loop
+            Ids (J) := J;
+         end loop;
+         AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Land (G1, Map_A, 0, Ids, 3, R);
+         pragma Assert (R = AC.OK);
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0
+              and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod
+            then
+               Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Clear_Events (G1);
+         Built := 0;
+         Grew := 0;
+         Met := 0;
+         for T in 1 .. 50 loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            for E in 1 .. AC.Game.Events (G1) loop
+               K := AC.Game.Event_Value (G1, E, 1);
+               if K = AC.Ev_Built then
+                  Built := Built + 1;
+               elsif K = AC.Ev_Grew then
+                  Grew := Grew + 1;
+               elsif K = AC.Ev_Met then
+                  Met := Met + 1;
+               end if;
+            end loop;
+            AC.Game.Clear_Events (G1);
+         end loop;
+         pragma Assert (AC.Game.Turn (G1) = 51);
+         Mine := 0;
+         Pop := 0;
+         Max_Size := 0;
+         for I in 1 .. AC.Game.Bases (G1) loop
+            if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = 0 then
+               Mine := Mine + 1;
+               Pop := Pop + AC.Game.Base_Value (G1, I, AC.Game.B_Size);
+               Max_Size := Integer'Max (Max_Size, AC.Game.Base_Value (G1, I, AC.Game.B_Size));
+            end if;
+         end loop;
+         Mine_U := 0;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0
+              and then AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1
+            then
+               Mine_U := Mine_U + 1;
+            end if;
+         end loop;
+         pragma Assert (Mine >= 2 and then Max_Size >= 2 and then Built >= 3 and then Grew >= 3);
+         pragma Assert (AC.Game.Fog_Count (G1, 0) > 100);
+         AC.Game.Start (G2, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Land (G2, Map_A, 0, Ids, 3, R);
+         pragma Assert (R = AC.OK);
+         for I in 1 .. AC.Game.Actions (G1) loop
+            AC.Game.Act
+              (G2,
+               AC.Game.Log_Value (G1, I, AC.Game.Field_Code),
+               AC.Game.Log_Value (G1, I, AC.Game.Field_A),
+               AC.Game.Log_Value (G1, I, AC.Game.Field_B),
+               AC.Game.Log_Value (G1, I, AC.Game.Field_C), R);
+            pragma Assert (R = AC.Game.Log_Value (G1, I, AC.Game.Field_Result));
+         end loop;
+         Replay := AC.Game.Hash (G1) = AC.Game.Hash (G2);
+         pragma Assert (Replay);
+         Put_Line ("A seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1))
+                   & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
+                   & " pop=" & Img (Pop) & " units=" & Img (Mine_U)
+                   & " built=" & Img (Built) & " grew=" & Img (Grew) & " met=" & Img (Met)
+                   & " fog=" & Img (AC.Game.Fog_Count (G1, 0))
+                   & " energy=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Energy))
+                   & " actions=" & Img (AC.Game.Actions (G1))
+                   & " hash=" & Hex (AC.Game.Hash (G1))
+                   & " replay=" & (if Replay then "ok" else "FAIL"));
+      end loop;
+   end Auto_Lines;
+
+
 begin
    if Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "intro"
@@ -892,6 +992,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "start"
    then
       Start_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "auto"
+   then
+      Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"
    then

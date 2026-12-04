@@ -46,6 +46,12 @@ small { color: #9fb8a8; }
 #moveNote[hidden] { display: none; }
 #hintLine { position: absolute; z-index: 4; left: 50%; top: 8px; transform: translateX(-50%); max-width: 92%; pointer-events: none; text-align: center; background: rgba(10, 18, 30, 0.82); color: #e6f0ff; border: 1px solid #5a7fb0; border-radius: 4px; padding: 3px 10px; font: 600 13px system-ui, sans-serif; }
 #hintLine[hidden] { display: none; }
+#autoPanel { position: absolute; z-index: 4; left: 8px; top: 8px; max-width: min(46%, 420px); pointer-events: none; background: rgba(8, 14, 24, 0.84); color: #e6f0ff; border: 1px solid #5a7fb0; border-radius: 4px; padding: 4px 8px; font: 12px/1.35 system-ui, sans-serif; }
+#autoPanel[hidden], #autoSummary[hidden] { display: none; }
+#autoTurn { font-weight: 700; font-size: 13px; }
+#autoLog { margin: 2px 0 0; padding: 0; list-style: none; }
+#autoLog li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#autoSummary { margin-top: 4px; padding-top: 3px; border-top: 1px solid #5a7fb0; }
 #mapCanvas { display: block; width: 100%; height: 62vh; min-height: 320px; background: #05090a; border: 1px solid #284235; border-radius: 6px; touch-action: none; cursor: grab; }
 #mapCanvas:focus { outline: 2px solid #8fd3a8; }
 #tileInfo { font: 13px ui-monospace, monospace; background: #0b120f; padding: .4rem .6rem; border-radius: 6px; margin-top: .4rem; min-height: 1.6rem; }
@@ -377,7 +383,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <small data-i18n="map_help"></small>
     </div>
     <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
-    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div></div>
+    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
 
@@ -840,7 +846,25 @@ const L12 = {   // v0.24.0: why a move was refused (our own words), shown briefl
   es: { mv_no_moves: "Sin movimientos este turno", mv_far: "Demasiado lejos: una casilla por movimiento", mv_sea: "No es tierra: no se puede ir", mv_edge: "Borde del mapa", mv_base: "Hay una base rival", mv_no_unit: "No hay unidad que mover", mv_not_ready: "Aún no está listo", mv_other: "Movimiento rechazado (motivo {a})" },
   fr: { mv_no_moves: "Plus de mouvement ce tour", mv_far: "Trop loin : une case par mouvement", mv_sea: "Pas de terre : impossible d'y aller", mv_edge: "Bord de la carte", mv_base: "Une base rivale est là", mv_no_unit: "Aucune unité à déplacer", mv_not_ready: "Pas encore prêt", mv_other: "Déplacement refusé (raison {a})" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k]);
+const L13 = {   // v0.24.4 Auto: the counter, the event log and the summary (our own words)
+  en: { built: "Base {a} finished unit kind {b}", grew: "Base {a} grew to size {b}", met: "Factions {a} and {b} met", auto_turn: "Turn {a}",
+    auto_ev_founded: "{a} founded a base", auto_ev_built0: "{a} built a settler pod", auto_ev_built1: "{a} trained a scout team", auto_ev_grew: "{a}: a base grew to size {b}", auto_ev_met: "{a} met {b}",
+    auto_sum: "Auto stopped after {a} turns", auto_why_user: "you pressed Auto", auto_why_cap: "turn limit reached", auto_why_end: "the game cannot go on",
+    auto_sum_bases: "Your bases: {a}, population {b}", auto_sum_units: "Your units: {a}", auto_sum_techs: "Techs: none yet" },
+  de: { built: "Basis {a} hat Einheitenart {b} fertig", grew: "Basis {a} wächst auf Größe {b}", met: "Fraktionen {a} und {b} treffen sich", auto_turn: "Runde {a}",
+    auto_ev_founded: "{a} gründet eine Basis", auto_ev_built0: "{a} baut eine Siedlerkapsel", auto_ev_built1: "{a} bildet einen Spähtrupp aus", auto_ev_grew: "{a}: eine Basis wächst auf Größe {b}", auto_ev_met: "{a} trifft {b}",
+    auto_sum: "Auto nach {a} Runden angehalten", auto_why_user: "du hast Auto gedrückt", auto_why_cap: "Rundengrenze erreicht", auto_why_end: "das Spiel kann nicht weiter",
+    auto_sum_bases: "Deine Basen: {a}, Bevölkerung {b}", auto_sum_units: "Deine Einheiten: {a}", auto_sum_techs: "Technologien: noch keine" },
+  es: { built: "La base {a} terminó la unidad de tipo {b}", grew: "La base {a} crece a tamaño {b}", met: "Las facciones {a} y {b} se encuentran", auto_turn: "Turno {a}",
+    auto_ev_founded: "{a} funda una base", auto_ev_built0: "{a} construye una cápsula colona", auto_ev_built1: "{a} entrena un equipo explorador", auto_ev_grew: "{a}: una base crece a tamaño {b}", auto_ev_met: "{a} se encuentra con {b}",
+    auto_sum: "Auto detenido tras {a} turnos", auto_why_user: "pulsaste Auto", auto_why_cap: "límite de turnos", auto_why_end: "la partida no puede seguir",
+    auto_sum_bases: "Tus bases: {a}, población {b}", auto_sum_units: "Tus unidades: {a}", auto_sum_techs: "Tecnologías: aún ninguna" },
+  fr: { built: "La base {a} a terminé l'unité de type {b}", grew: "La base {a} passe à la taille {b}", met: "Les factions {a} et {b} se rencontrent", auto_turn: "Tour {a}",
+    auto_ev_founded: "{a} fonde une base", auto_ev_built0: "{a} construit une capsule de colons", auto_ev_built1: "{a} forme une équipe d'éclaireurs", auto_ev_grew: "{a} : une base passe à la taille {b}", auto_ev_met: "{a} rencontre {b}",
+    auto_sum: "Auto arrêté après {a} tours", auto_why_user: "vous avez appuyé sur Auto", auto_why_cap: "limite de tours atteinte", auto_why_end: "la partie ne peut pas continuer",
+    auto_sum_bases: "Vos bases : {a}, population {b}", auto_sum_units: "Vos unités : {a}", auto_sum_techs: "Technologies : aucune pour l'instant" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -909,6 +933,7 @@ async function startEngine() {
 
 // ---------- game loop ----------
 const params = new URLSearchParams(location.search);
+let autoRun = null;                  // v0.24.4: the current or last Auto run (see autoStep)
 let mode = "clean", seed = 0, autoTimer = null, speedIx = 0, eventLines = [], turnSummaries = [], refusedCount = 0, autoTurns = 0;
 // Zip PCX pack: "root" (default) is the top folder's main files. "color-blind"
 // and "alternative" are a setting hook for a later option (ac.artpack).
@@ -934,15 +959,16 @@ function unitFacing(u) {
 function unitPicture(u, zc) { return zc && zc.facings ? zc.facings[(unitFacing(u) + (zc.front || 0)) % 8] : zc ? zc.image : null; }
 function newGame(s) {
   unitFace.clear(); unitSeen.clear(); inputMoves.length = 0; moveDrag = null; moveNote = null;
-  seed = s | 0; ada.ac_start(seed, gameRules); eventLines = []; turnSummaries = []; refusedCount = 0; autoTurns = 0;
+  seed = s | 0; ada.ac_start(seed, gameRules); eventLines = []; turnSummaries = []; refusedCount = 0; autoTurns = 0; autoRun = null;
   hlog("game", "new seed " + seed + " mode " + mode); drainEvents(); refresh();
 }
 function drainEvents() {
   const n = ada.ac_event_count();
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : "refused";
     eventLines.push({ turn, kind, a, b, key });
+    if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
   }
   if (eventLines.length > 500) eventLines.splice(0, eventLines.length - 500);
   ada.ac_events_clear();
@@ -1032,6 +1058,7 @@ function refresh() {
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
+  renderAutoPanel();
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
@@ -1043,7 +1070,72 @@ function refreshButtons() {
   document.getElementById("introBtn").setAttribute("aria-pressed", String(localStorage.getItem("ac.intro") !== "off"));
   document.getElementById("speedBtn").textContent = t("speed") + " " + "▶".repeat(speedIx + 1);
 }
-function autoStep() { if (ada.ac_turn() >= MAX_AUTO_TURN) { stopAuto(); autoOn = false; refreshButtons(); return; } act(1, 0, 0, 0, "autoplay"); autoTurns++; }
+// v0.24.4 Auto: in a landed game each step lets the AI play the player's own side (the ordinary logged action 4,
+// the same AI the rival sides use) and then ends the turn. The panel over the map shows the turn and year and the
+// last six notable events; it stops at the turn cap (?autocap=N for tests), when the game cannot go on, or when Auto
+// is pressed again, and then shows a summary. F9 has the run as custom.autoplay.
+const AUTO_CAP = params.has("autocap") ? Math.max(2, +params.get("autocap") | 0) : MAX_AUTO_TURN;
+const AUTO_LOG_LINES = 6;
+function autoSnapshot() {
+  const me = ada.ac_player_slot(), bases = listBases().filter((b) => b.faction === me), units = listUnits().filter((u) => u.alive && u.faction === me);
+  const pop = bases.reduce((n, b) => n + ada.ac_base(b.id, 5), 0);
+  return { turn: ada.ac_turn(), year: ada.ac_year(), bases: bases.length, pop, units: units.length, fog: ada.ac_fog_count(me), energy: ada.ac_stock(me, 0), all_bases: ada.ac_base_count() };
+}
+function autoNote(turn, kind, a, b) {
+  let key = null, slot = -1, other = -1, x = -1, y = -1;
+  if (kind === 5 || kind === 7 || kind === 8) { if (a < 1 || a > ada.ac_base_count()) return; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3);
+    key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b === 0 ? "0" : "1") : "auto_ev_grew"; }
+  else if (kind === 9) { key = "auto_ev_met"; slot = a; other = b; }
+  else return;
+  autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
+  { const ck = (slot === ada.ac_player_slot() || other === ada.ac_player_slot() ? "mine_" : "all_") + key; autoRun.counts[ck] = (autoRun.counts[ck] || 0) + 1; if (!ck.startsWith("all_")) autoRun.counts["all_" + key] = (autoRun.counts["all_" + key] || 0) + 1; }
+  if (autoRun.events.length > 200) autoRun.events.splice(0, autoRun.events.length - 200);
+}
+function sideName(slot) { try { return displayFaction(factionKind(slot)); } catch (e) { return "#" + slot; } }
+function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" ? sideName(e.other) : e.b }); }
+function renderAutoPanel() {
+  const panel = document.getElementById("autoPanel"); if (!panel) return;
+  const show = !!autoRun && !!ada && ada.ac_landed && ada.ac_landed() && ada.ac_flow_screen() === 11;
+  panel.hidden = !show; if (!show) return;
+  document.getElementById("autoTurn").textContent = t("auto_turn", { a: ada.ac_turn() }) + " · " + t("my", { a: ada.ac_year() });
+  const ul = document.getElementById("autoLog"); ul.textContent = "";
+  for (const e of autoRun.events.slice(-AUTO_LOG_LINES)) { const li = document.createElement("li"); li.textContent = autoEventText(e); if (e.mine) li.style.color = "#ffe9a8"; ul.appendChild(li); }
+  const sum = document.getElementById("autoSummary");
+  if (autoRun.done && autoRun.summary) {
+    const m = autoRun.summary; sum.hidden = false; sum.textContent = "";
+    for (const line of [t("auto_sum", { a: autoRun.turns }) + " (" + t("auto_why_" + autoRun.stop_reason) + ")", t("auto_sum_bases", { a: m.bases, b: m.pop }), t("auto_sum_units", { a: m.units }), t("auto_sum_techs")]) {
+      const d = document.createElement("div"); d.textContent = line; sum.appendChild(d);
+    }
+  } else sum.hidden = true;
+}
+function beginAutoRun() {
+  if (autoRun && !autoRun.done) return;
+  autoRun = { started_turn: ada.ac_turn(), turns: 0, per_turn: [], events: [], counts: {}, stop_reason: null, done: false, summary: null, speed_ms: SPEEDS[speedIx], cap: AUTO_CAP };
+  hlog("auto", "run started at turn " + autoRun.started_turn); renderAutoPanel();
+}
+function endAutoRun(reason) {
+  if (!autoRun || autoRun.done) return;
+  autoRun.done = true; autoRun.stop_reason = reason; autoRun.summary = ada.ac_landed() ? autoSnapshot() : null;
+  hlog("auto", "run stopped (" + reason + ") after " + autoRun.turns + " turns: " + JSON.stringify(autoRun.summary)); renderAutoPanel();
+}
+function autoReport() { return autoRun ? { turns: autoRun.turns, started_turn: autoRun.started_turn, stop_reason: autoRun.stop_reason, running: !autoRun.done, cap: autoRun.cap, speed_ms: autoRun.speed_ms,
+  summary: autoRun.summary, counts: autoRun.counts, per_turn: autoRun.per_turn.slice(-400), events: autoRun.events.slice(-40).map((e) => ({ turn: e.turn, key: e.key, slot: e.slot, other: e.other, b: e.b, mine: e.mine })) } : null; }
+function autoStep() {
+  const landed = ada.ac_landed && ada.ac_landed();
+  if (landed) beginAutoRun();
+  if (ada.ac_turn() >= AUTO_CAP) { stopAuto(); autoOn = false; endAutoRun("cap"); refreshButtons(); return; }
+  if (landed) { const r4 = act(4, 0, 0, 0, "autoplay"); if (r4 !== 0 && r4 !== 11) { stopAuto(); autoOn = false; endAutoRun("end"); refreshButtons(); return; } }
+  const r = act(1, 0, 0, 0, "autoplay");
+  if (r !== 0) { stopAuto(); autoOn = false; endAutoRun("end"); refreshButtons(); return; }
+  autoTurns++;
+  if (landed && autoRun && !autoRun.done) {
+    autoRun.turns++; autoRun.per_turn.push(autoSnapshot()); if (autoRun.per_turn.length > 400) autoRun.per_turn.shift();
+    // the view follows the newest thing of your own side that happened (a new base or unit)
+    const last = autoRun.events.filter((e) => e.mine && e.x >= 0 && e.turn >= ada.ac_turn() - 1).pop();
+    if (last && mapData) { centreOn(last.x, last.y); drawMap(); }
+    renderAutoPanel();
+  }
+}
 function startAuto() { stopAuto(); autoTimer = setInterval(autoStep, SPEEDS[speedIx]); hlog("ui", "autoplay on"); refreshButtons(); }
 function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; hlog("ui", "autoplay off"); } refreshButtons(); }
 document.getElementById("endTurnBtn").onclick = () => act(1);
@@ -3256,7 +3348,7 @@ function flowAutoStep() {
 function setAuto(on) {
   autoOn = !!on; hlog("ui", "auto " + (autoOn ? "on" : "off"));
   clearInterval(flowAutoTimer); flowAutoTimer = null;
-  if (!autoOn) stopAuto();
+  if (!autoOn) { stopAuto(); endAutoRun("user"); }
   else if (ada && ada.ac_flow_screen() === SCR.GAME) startAuto();
   else flowAutoTimer = setInterval(flowAutoStep, MENU_DELAY);
   refreshButtons();
@@ -5674,7 +5766,7 @@ async function beginPlay(st) {
   hlog("game", "land " + JSON.stringify(lastTurnLog));
   if (r !== 0) { errors.push({ kind: "land", file: "", line: 0, detail: "ac_land " + r }); return; }
   const pod = listUnits().find((u) => u.faction === player && u.kind === 0 && u.alive);
-  unitHold.clear(); turnVoiceInfo = null;
+  unitHold.clear(); turnVoiceInfo = null; autoRun = null;
   zoomIx = PLAY_ZOOM_IX;
   const byHand = foundByHand();
   startRules = { mode: byHand ? "hand" : "auto", result: null, pod_unit: pod ? pod.id : 0, tile: pod ? [pod.x, pod.y] : null, units_left: null, bases: 0 };
@@ -6629,6 +6721,7 @@ function buildReport(exp, reason) {
       input_moves: moveReport(),
       start_rules: startRules,
       auto_end_turn: autoEndReport(),
+      autoplay: autoReport(),
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],
         live: RULE_KEYS.filter((k, i) => RULE_LIVE.has(i)), dormant: RULE_KEYS.filter((k, i) => !RULE_LIVE.has(i)) },

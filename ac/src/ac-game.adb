@@ -64,6 +64,15 @@ package body AC.Game is
    Sight_Unit : constant := 2;
    Sight_Base : constant := 2;
 
+   --  v0.24.4 base growth and building (our own numbers, rough on purpose).
+   Spacing     : constant := 3;   --  pods look for ground this far from any base
+   Max_Size    : constant := 12;
+   Food_Turn   : constant := 2;   --  food gathered per base per turn
+   Pod_Cost    : constant := 24;
+   Scout_Cost  : constant := 10;
+
+   function Grow_At (Size : Positive) return Natural is (10 + 5 * Size);
+
    procedure Tile_XY (G : State; I : Integer; X, Y : out Integer) is
       W2 : constant Integer := Integer'Max (1, G.Width / 2);
    begin
@@ -134,7 +143,7 @@ package body AC.Game is
          N := 0;
          for I in 1 .. G.B_N loop
             if G.B (I).Faction = S then
-               N := N + 1;
+               N := N + G.B (I).Size;
             end if;
          end loop;
          G.Side (S).Econ := N;
@@ -189,6 +198,7 @@ package body AC.Game is
       G.Player := 0;
       G.U := [others => <>];
       G.U_N := 0;
+      G.Next_Id := 1;
       G.B := [others => <>];
       G.B_N := 0;
       Push_Event (G, Ev_Game_Started, Seed, 0);
@@ -223,16 +233,39 @@ package body AC.Game is
       end loop;
    end Nth_Land;
 
+   --  A new unit takes the first free slot (one whose unit is gone) or a new
+   --  one at the end; ids keep counting up, so an id is never used twice.
+   procedure Place_Unit (G : in out State; Slot : Faction_Index;
+                         Kind : Unit_Kind; X, Y : Natural; Placed : out Boolean) is
+      Ix : Natural := 0;
+   begin
+      Placed := False;
+      for I in 1 .. G.U_N loop
+         if not G.U (I).Alive then
+            Ix := I;
+            exit;
+         end if;
+      end loop;
+      if Ix = 0 then
+         if G.U_N = Max_Units or else G.Next_Id = Positive'Last then
+            return;
+         end if;
+         G.U_N := G.U_N + 1;
+         Ix := G.U_N;
+      end if;
+      G.U (Ix) :=
+        (Id => G.Next_Id, Faction => Slot, Kind => Kind, X => X, Y => Y,
+         Moves => 1, Max => 1, Alive => True);
+      G.Next_Id := G.Next_Id + 1;
+      Placed := True;
+   end Place_Unit;
+
    procedure Place_Unit (G : in out State; Slot : Faction_Index;
                          Kind : Unit_Kind; X, Y : Natural) is
+      Placed : Boolean;
    begin
-      if G.U_N = Max_Units then
-         return;
-      end if;
-      G.U_N := G.U_N + 1;
-      G.U (G.U_N) :=
-        (Id => G.U_N, Faction => Slot, Kind => Kind, X => X, Y => Y,
-         Moves => 1, Max => 1, Alive => True);
+      Place_Unit (G, Slot, Kind, X, Y, Placed);
+      pragma Unreferenced (Placed);
    end Place_Unit;
 
    procedure Scout_Tile (G : State; PX, PY : Natural; X, Y : out Natural) is
@@ -353,7 +386,7 @@ package body AC.Game is
       for S in 0 .. Count - 1 loop
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
-            Labs => 0, Found => 0);
+            Labs => 0, Found => 0, Met => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -363,6 +396,27 @@ package body AC.Game is
       Refresh_Yields (G);
       Result := OK;
    end Land;
+
+   --  What a base builds next: a scout while the side has few of them for
+   --  its bases, otherwise a settler pod for the next base.
+   function Pick_Build (G : State; Slot : Faction_Index) return Unit_Kind is
+      Scouts, Own : Natural := 0;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Faction = Slot and then G.U (I).Kind = Kind_Scout then
+            Scouts := Scouts + 1;
+         end if;
+      end loop;
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot then
+            Own := Own + 1;
+         end if;
+      end loop;
+      if Scouts < 1 + Own / 3 or else G.B_N = Max_Bases then
+         return Kind_Scout;
+      end if;
+      return Kind_Pod;
+   end Pick_Build;
 
    procedure Do_Found (G : in out State; Uix : Unit_Index; Result : out Result_Code) is
       U : Unit_Rec renames G.U (Uix);
@@ -395,10 +449,12 @@ package body AC.Game is
       G.Side (Slot).Found := G.Side (Slot).Found + 1;
       G.B (G.B_N) :=
         (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
-         Name => G.Side (Slot).Found);
+         Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
+         Build => Kind_Pod);
       G.Base_At (I) := G.B_N;
       U.Alive := False;
       U.Moves := 0;
+      G.B (G.B_N).Build := Pick_Build (G, Slot);
       if G.Side (Slot).Energy <= Natural'Last - 2 then
          G.Side (Slot).Energy := G.Side (Slot).Energy + 2;
       end if;
@@ -409,7 +465,8 @@ package body AC.Game is
    end Do_Found;
 
    procedure Do_Move
-     (G : in out State; Uix : Unit_Index; X, Y : Integer; Result : out Result_Code)
+     (G : in out State; Uix : Unit_Index; X, Y : Integer; Result : out Result_Code;
+      Quiet : Boolean := False)
    is
       U : Unit_Rec renames G.U (Uix);
       I : Integer;
@@ -444,40 +501,197 @@ package body AC.Game is
       U.X := TX;
       U.Y := Natural (TY);
       U.Moves := U.Moves - 1;
-      Push_Event (G, Ev_Moved, U.Id, I);
+      if not Quiet then   --  v0.24.4: AI steps are not listed one by one (they filled the event list)
+         Push_Event (G, Ev_Moved, U.Id, I);
+      end if;
       Refresh_Fog (G);
       Result := OK;
    end Do_Move;
 
+   function Min_Base_Dist (G : State; X, Y : Integer) return Natural is
+      D : Natural := Spacing;
+   begin
+      for I in 1 .. G.B_N loop
+         D := Natural'Min (D, Dist (G, G.B (I).X, G.B (I).Y, X, Y));
+      end loop;
+      return D;
+   end Min_Base_Dist;
+
+   function Unexplored_Near (G : State; Slot : Faction_Index; X, Y : Integer) return Natural is
+      N : Natural := 0;
+      I : Integer;
+   begin
+      for DY0 in -4 .. 4 loop
+         for DX0 in -4 .. 4 loop
+            if Dist (G, X, Y, X + DX0, Y + DY0) <= 2 then
+               I := Tile (G, X + DX0, Y + DY0);
+               if I >= 0 and then not Fog_On (G, Slot, I) then
+                  N := N + 1;
+               end if;
+            end if;
+         end loop;
+      end loop;
+      return N;
+   end Unexplored_Near;
+
+   function Can_Enter (G : State; Slot : Faction_Index; X, Y : Integer) return Boolean is
+      I : constant Integer := Tile (G, X, Y);
+   begin
+      return I >= 0 and then G.Is_Land (I)
+        and then (G.Base_At (I) = 0 or else G.B (G.Base_At (I)).Faction = Slot);
+   end Can_Enter;
+
+   --  The simple AI (v0.24.4): a pod founds once it stands on free ground at
+   --  least Spacing from every base, else it steps to the neighbour farthest
+   --  from the bases (and founds where it stands when no step helps); a
+   --  scout steps towards the most unexplored tiles. One random draw per
+   --  moving unit picks where the look round starts, so ties differ.
    procedure AI_Side (G : in out State; Slot : Faction_Index) is
       R : Result_Code;
       Acts : Natural := 0;
-      Dir, NX, NY, Pick : Integer;
+      Dir, NX, NY, Pick, Best, Best_Dir, Here_D, V, T : Integer;
    begin
       for I in 1 .. G.U_N loop
          if G.U (I).Alive and then G.U (I).Faction = Slot then
+            T := Tile (G, G.U (I).X, G.U (I).Y);
             if G.U (I).Kind = Kind_Pod then
-               Do_Found (G, I, R);
-               if R = OK then
-                  Acts := Acts + 1;
+               Here_D := Min_Base_Dist (G, G.U (I).X, G.U (I).Y);
+               if Here_D >= Spacing and then T >= 0 and then G.Base_At (T) = 0 then
+                  Do_Found (G, I, R);
+                  if R = OK then
+                     Acts := Acts + 1;
+                  end if;
+               elsif G.U (I).Moves > 0 then
+                  AC.Random.Below (G.Rng, 8, Pick);
+                  Best := -1;
+                  Best_Dir := -1;
+                  for S in 0 .. 7 loop
+                     Dir := (Pick + S) mod 8;
+                     NX := G.U (I).X + DX (Dir);
+                     NY := G.U (I).Y + DY (Dir);
+                     if Can_Enter (G, Slot, NX, NY) then
+                        V := Min_Base_Dist (G, NX, NY);
+                        if V > Best then
+                           Best := V;
+                           Best_Dir := Dir;
+                        end if;
+                     end if;
+                  end loop;
+                  if Best_Dir >= 0 and then (Best > Here_D or else Here_D = 0) then
+                     Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
+                     if R = OK then
+                        Acts := Acts + 1;
+                     end if;
+                  elsif T >= 0 and then G.Base_At (T) = 0 then
+                     Do_Found (G, I, R);   --  nowhere better to go: found here
+                     if R = OK then
+                        Acts := Acts + 1;
+                     end if;
+                  end if;
                end if;
             elsif G.U (I).Moves > 0 then
                AC.Random.Below (G.Rng, 8, Pick);
+               Best := -1;
+               Best_Dir := -1;
                for S in 0 .. 7 loop
                   Dir := (Pick + S) mod 8;
                   NX := G.U (I).X + DX (Dir);
                   NY := G.U (I).Y + DY (Dir);
-                  Do_Move (G, I, NX, NY, R);
-                  if R = OK then
-                     Acts := Acts + 1;
-                     exit;
+                  if Can_Enter (G, Slot, NX, NY) then
+                     V := Unexplored_Near (G, Slot, NX, NY);
+                     if V > Best then
+                        Best := V;
+                        Best_Dir := Dir;
+                     end if;
                   end if;
                end loop;
+               if Best_Dir >= 0 then
+                  Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
+                  if R = OK then
+                     Acts := Acts + 1;
+                  end if;
+               end if;
             end if;
          end if;
       end loop;
       Push_Event (G, Ev_AI_Turn, Slot, Acts);
    end AI_Side;
+
+   --  Every base at the end of a turn: food (grow by one when the store is
+   --  full), then production (finish the unit when the build store is full;
+   --  a pod waits for size 2 and takes one size).
+   procedure Base_Turn (G : in out State) is
+      Cost : Natural;
+      Placed : Boolean;
+      Kind : Unit_Kind;
+   begin
+      for I in 1 .. G.B_N loop
+         G.B (I).Food := G.B (I).Food + Food_Turn;
+         if G.B (I).Size < Max_Size then
+            if G.B (I).Food >= Grow_At (G.B (I).Size) then
+               G.B (I).Size := G.B (I).Size + 1;
+               G.B (I).Food := 0;
+               Push_Event (G, Ev_Grew, G.B (I).Id, G.B (I).Size);
+            end if;
+         else
+            G.B (I).Food := Natural'Min (G.B (I).Food, Grow_At (Max_Size));
+         end if;
+         Kind := G.B (I).Build;
+         Cost := (if Kind = Kind_Pod then Pod_Cost else Scout_Cost);
+         G.B (I).Prod := Natural'Min (G.B (I).Prod + 1 + G.B (I).Size / 2, Cost);
+         if G.B (I).Prod = Cost
+           and then (Kind = Kind_Scout or else (G.B (I).Size >= 2 and then G.B_N < Max_Bases))
+         then
+            Place_Unit (G, G.B (I).Faction, Kind, G.B (I).X, G.B (I).Y, Placed);
+            if Placed then
+               G.B (I).Prod := 0;
+               if Kind = Kind_Pod then
+                  G.B (I).Size := G.B (I).Size - 1;
+               end if;
+               Push_Event (G, Ev_Built, G.B (I).Id, Kind);
+               G.B (I).Build := Pick_Build (G, G.B (I).Faction);
+            end if;
+         end if;
+      end loop;
+      Refresh_Yields (G);
+   end Base_Turn;
+
+   --  Two sides meet the first time one of them stands within sight of the
+   --  other (units and bases).
+   procedure Check_Met (G : in out State) is
+      type Spot is record
+         S : Faction_Index := 0;
+         X, Y : Natural := 0;
+      end record;
+      type Spot_Array is array (1 .. Max_Units + Max_Bases) of Spot;
+      P : Spot_Array;
+      N : Natural := 0;
+      A, B : Faction_Index;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive then
+            N := N + 1;
+            P (N) := (G.U (I).Faction, G.U (I).X, G.U (I).Y);
+         end if;
+      end loop;
+      for I in 1 .. G.B_N loop
+         N := N + 1;
+         P (N) := (G.B (I).Faction, G.B (I).X, G.B (I).Y);
+      end loop;
+      for I in 1 .. N loop
+         for J in I + 1 .. N loop
+            A := Faction_Index'Min (P (I).S, P (J).S);
+            B := Faction_Index'Max (P (I).S, P (J).S);
+            if A /= B and then (G.Side (A).Met / 2 ** B) mod 2 = 0
+              and then Dist (G, P (I).X, P (I).Y, P (J).X, P (J).Y) <= Sight_Unit
+            then
+               G.Side (A).Met := G.Side (A).Met + 2 ** B;
+               G.Side (B).Met := G.Side (B).Met + 2 ** A;
+               Push_Event (G, Ev_Met, A, B);
+            end if;
+         end loop;
+      end loop;
+   end Check_Met;
 
    procedure Do_End_Turn (G : in out State; Result : out Result_Code) is
       S : Faction_Index;
@@ -493,6 +707,9 @@ package body AC.Game is
                AI_Side (G, S);
             end if;
          end loop;
+         Base_Turn (G);
+         Refresh_Fog (G);
+         Check_Met (G);
          for S2 in 0 .. G.Side_N - 1 loop
             if G.Side (S2).Energy <= Natural'Last - G.Side (S2).Econ then
                G.Side (S2).Energy := G.Side (S2).Energy + G.Side (S2).Econ;
@@ -534,6 +751,15 @@ package body AC.Game is
                else
                   Do_Move (G, Uix, B, C, Result);
                end if;
+            end if;
+         when Act_Auto_Side =>
+            if not G.Ready then
+               Result := Err_Not_Ready;
+            elsif A /= 0 or else B /= 0 or else C /= 0 then
+               Result := Err_Bad_Argument;
+            else
+               AI_Side (G, G.Player);
+               Result := OK;
             end if;
          when Act_Found =>
             if not G.Ready then
@@ -639,6 +865,10 @@ package body AC.Game is
          when B_X       => return B.X;
          when B_Y       => return B.Y;
          when B_Name    => return B.Name;
+         when B_Size    => return B.Size;
+         when B_Food    => return B.Food;
+         when B_Prod    => return B.Prod;
+         when B_Build   => return B.Build;
       end case;
    end Base_Value;
 
@@ -716,6 +946,8 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.Side (S).Psych);
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Labs);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Met);
       end loop;
       for I in 1 .. G.U_N loop
          if G.U (I).Alive then
@@ -744,6 +976,14 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.B (I).Y);
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.B (I).Name);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.B (I).Size);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.B (I).Food);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.B (I).Prod);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.B (I).Build);
       end loop;
       if G.Ready then
          AC.Hash.Add_Char (H, ',');

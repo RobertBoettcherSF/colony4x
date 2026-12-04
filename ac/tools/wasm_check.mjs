@@ -253,6 +253,38 @@ if (mode === "oracle") {
     for (const [c, a, b, cc, rr] of log) if (x.ac_act(c, a, b, cc) !== rr) throw new Error("replay result differs");
     out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
   }
+} else if (mode === "auto") {
+  // v0.24.4: the same lines as `ac_check auto`: the AI plays the player's side (code 4) and the turn ends, 50 turns
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  for (const sd of [7919, 1, 4242]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    let pod = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+    x.ac_events_clear();
+    let built = 0, grew = 0, met = 0;
+    for (let t = 1; t <= 50; t++) {
+      if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused: " + x.ac_act(4, 0, 0, 0));
+      if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn");
+      for (let e = 1; e <= x.ac_event_count(); e++) { const k = x.ac_event(e, 1); if (k === 7) built++; else if (k === 8) grew++; else if (k === 9) met++; }
+      x.ac_events_clear();
+    }
+    let mine = 0, pop = 0, units = 0;
+    for (let i = 1; i <= x.ac_base_count(); i++) if (x.ac_base(i, 1) === 0) { mine++; pop += x.ac_base(i, 5); }
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 7) === 1) units++;
+    const log = [];
+    for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
+    const line = `A seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} pop=${pop} units=${units} built=${built} grew=${grew} met=${met} fog=${x.ac_fog_count(0)} energy=${x.ac_stock(0, 0)} actions=${x.ac_log_count()} hash=${hex(x.ac_hash())}`;
+    const h = x.ac_hash() >>> 0;
+    x.ac_start(sd, x.ac_game_rules());
+    for (let k = 0; k < 3; k++) x.ac_land_set(k, k);
+    if (x.ac_land(0, 3) !== 0) throw new Error("replay land");
+    for (const [c, a, b, cc, rr] of log) if (x.ac_act(c, a, b, cc) !== rr) throw new Error("replay result differs");
+    out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
+  }
 } else {
   const runs = seeds.map((s) => [s, x.ac_rules_standard_bits()]).concat([[7919, 0], [7919, 2 ** x.ac_rules_option_count() - 1]]);
   for (const [s, bits] of runs) {
