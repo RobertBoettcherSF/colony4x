@@ -654,6 +654,34 @@ def texture_pcx_colorblind() -> bytes:
     return pcx(w, h, pix, pal_rgb({2: (255, 0, 255)}))
 
 
+def faction_pcx_graded() -> bytes:
+    # v0.24.7: a faction atlas with its base pictures in a framed grid at the top left, like a player's file
+    # (invented content): 4 columns x 6 rows of 100x75 cells between 1 px teal lines (index 253, also the top
+    # left pixel). Column c holds a plain block (24 + 16c) x (18 + 12c), feet 9 px above the cell bottom, in its
+    # own colour (indices 160-163 on land rows 0-2, 170-173 on sea rows 3-5). Portraits as in faction_pcx.
+    w, h = 448, 660
+    pix = fill(w, h, 255)
+    LINE = 253
+    for k in range(5):
+        for y in range(0, 457):
+            pix[y * w + k * 101] = LINE
+    for r in range(7):
+        for x in range(0, 405):
+            pix[r * 76 * w + x] = LINE
+    for r in range(6):
+        for c in range(4):
+            bw, bh = 24 + 16 * c, 18 + 12 * c
+            x0, y0 = 1 + 101 * c, 1 + 76 * r
+            rect(pix, w, x0 + 50 - bw // 2, y0 + 66 - bh, bw, bh, (160 if r < 3 else 170) + c)
+    for y in range(470, 560):
+        for x in range(w):
+            if 80 <= x < 189 or 295 <= x < 431:
+                pix[y * w + x] = ((x * 3 + y) % 140) + 1
+    cols = {LINE: (60, 150, 170), 160: (230, 40, 40), 161: (40, 230, 40), 162: (40, 40, 230), 163: (230, 230, 140),
+            170: (200, 90, 20), 171: (20, 200, 90), 172: (90, 20, 200), 173: (200, 200, 200)}
+    return pcx(w, h, pix, pal_rgb(cols))
+
+
 def faction_pcx() -> bytes:
     # 448x660 like the existing portrait fixture, plus a 99x75 base square
     # in the upper band (portraits stay in the lower band).

@@ -4,6 +4,22 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.24.7 - zip mode: bases by size (2026-12-04)
+
+- With your own data zip, a base is drawn with the picture for its size from
+  your faction file's framed grid of base pictures (four size steps; land row,
+  and the sea row for a base on water): sizes 1-2, 3-5, 6-9 and 10 or more. All
+  steps share one scale, so a base visibly grows as it grows. F9 has each drawn
+  base under base_look.
+- The number under a base now shows its real size (it always said 1); this is
+  in both modes.
+- Slopes facing the light are lit about 40% less strongly (steep faces looked
+  washed out).
+- Without a framed grid the single base picture is used as before; the built-in
+  look is unchanged apart from the size number; portraits are unchanged.
+- tests/zip_look_test.mjs adds an invented, layout-only faction grid (plain
+  coloured blocks of four sizes).
+
 ## ac v0.24.6 - zip mode: native growth fields (2026-12-04)
 
 - With your own data zip, native growth now uses the whole growth block of your

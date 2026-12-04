@@ -1,7 +1,7 @@
-// v0.24.5/v0.24.6 browser check (dev only) for the zip-mode map look: with a data zip the map is one lifted surface (each
+// v0.24.5-v0.24.7 browser check (dev only) for the zip-mode map look: with a data zip the map is one lifted surface (each
 // tile's corners at the height of the ground there, every half tile lit by its own slope) and the shore cells of
 // texture.pcx lie along every coast on the land side; growth tiles take the sheet's growth cell that matches their
-// growth neighbours (v0.24.6); with the built-in art the map keeps its raised diamonds.
+// growth neighbours (v0.24.6); bases show the faction file's picture for their size (v0.24.7); with the built-in art the map keeps its raised diamonds.
 // Uses a SYNTHETIC zip only: tools/make_synth_art.py writes made-up sheets in the expected layout (bright yellow
 // invented sand in the shore cells); no third-party bytes. WebKit (GTK MiniBrowser), Firefox, Chromium.
 // usage: node tests/zip_look_test.mjs [webkit|firefox|chromium ...]
@@ -19,11 +19,20 @@ import sys, zipfile
 sys.path.insert(0, ${JSON.stringify(path.join(ac, "tools"))})
 import make_synth_art
 top = "Game Data Folder/"
+import io
+buf = io.BytesIO()
+with zipfile.ZipFile(buf, "w") as t:
+    make_synth_art.add_to_zip(t, top)
 with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z:
     z.writestr(top + "AlphaX.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-rules.txt"))}, "rb").read())
     z.writestr(top + "TERRANX.EXE", b"MZ synthetic stand-in")
     z.writestr(top + "FIRSTONE.TXT", open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-faction.txt"))}, "rb").read())
-    make_synth_art.add_to_zip(z, top)
+    # no base sheet here: bases come from the faction file's framed grid (v0.24.7)
+    with zipfile.ZipFile(buf) as t:
+        for n in t.namelist():
+            if n not in (top + "bases.pcx", top + "firstone.pcx"):
+                z.writestr(n, t.read(n))
+    z.writestr(top + "firstone.pcx", make_synth_art.faction_pcx_graded())
 `]);
 const server = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
@@ -74,7 +83,13 @@ async function start(page, zip) {
       }
       gr.used = used.size;
     }
-    return { look: acPlay().look, mode: artMode, sand, dark, picks: texPicks.coast || null, at: window.__seams, gr }; });
+    // bases: which picture each drawn base took, and its colour on screen (columns 160-163 of the invented grid)
+    const bl = acPlay().base_look || {}, me = ada.ac_player_slot(), mine = listBases().filter((b) => b.faction === me);
+    const colour = (rgb) => { let n = 0; for (let k = 0; k < px.length; k += 4) if (Math.abs(px[k] - rgb[0]) + Math.abs(px[k + 1] - rgb[1]) + Math.abs(px[k + 2] - rgb[2]) < 6) n++; return n; };
+    const art = spriteArt.bases[factionKind(me)], bs = { look: mine.map((b) => bl[b.id] || null), sizes: mine.map((b) => b.size),
+      grades: art && art.grades ? { rows: art.grades.rows, cols: art.grades.cols } : null, steps: typeof baseGrade === "function" ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((z) => baseGrade(z, 4)) : null,
+      px: [[230, 40, 40], [40, 230, 40], [40, 40, 230], [230, 230, 140]].map(colour) };
+    return { look: acPlay().look, mode: artMode, sand, dark, picks: texPicks.coast || null, at: window.__seams, gr, bs }; });
 }
 for (const name of names) {
   let checks = 0;
@@ -98,6 +113,7 @@ for (const name of names) {
         need(r.look.relief === "raised diamonds", "built-in: relief is " + r.look.relief);
         need(r.look.tris === 0 && r.look.coast_edges === 0 && r.look.coast_corners === 0, "built-in: surface or shore pieces drawn " + JSON.stringify(r.look));
         need(r.sand === 0, "built-in: synthetic sand on screen (" + r.sand + " px)");
+        need(r.bs.look.every((x) => x === null) && r.bs.px.every((n) => n === 0), "built-in: graded base pictures " + JSON.stringify(r.bs));
       } else {
         need(r.mode === "zip", "zip: art mode is " + r.mode);
         need(r.look.relief === "surface", "zip: relief is " + r.look.relief);
@@ -116,6 +132,12 @@ for (const name of names) {
         need(gr.dense.length + gr.lone.length > 0, "zip: no growth tile inside a field or alone");
         need(gr.facing === 0 || gr.facing_ok === gr.facing, "zip: rim growth faces away from its field (" + gr.facing_ok + " of " + gr.facing + ")");
         console.log(`${name}: growth ${gr.tiles} tiles, ${gr.used} cells and turns, dense ${avg(gr.dense).toFixed(2)} (${gr.dense.length}), lone ${avg(gr.lone).toFixed(2)} (${gr.lone.length}), facing ${gr.facing_ok}/${gr.facing}`);
+        const bs = r.bs;
+        need(bs.grades && bs.grades.rows >= 4 && bs.grades.cols === 4, "zip: base grid " + JSON.stringify(bs.grades));
+        need(JSON.stringify(bs.steps) === JSON.stringify([0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3]), "zip: base size steps " + JSON.stringify(bs.steps));
+        need(bs.look.length === 1 && bs.look[0] && bs.look[0].step === 0 && bs.look[0].size === 1 && !bs.look[0].sea, "zip: first base picture " + JSON.stringify(bs));
+        need(bs.px[0] > 30 && bs.px[1] + bs.px[2] + bs.px[3] === 0, "zip: the size-1 picture is not the one on screen " + JSON.stringify(bs.px));
+        console.log(`${name}: bases ${JSON.stringify(bs.look)}, on screen ${JSON.stringify(bs.px)}`);
         console.log(`${name}: zip look ${JSON.stringify(r.look.tris)} triangles, ${r.look.coast_edges} shore sides, ${r.look.coast_corners} shore corners, ${r.sand} sand px, ${(r.dark * 100).toFixed(2)}% seams`);
       }
       await ctx.close();
