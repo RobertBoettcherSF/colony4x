@@ -1070,6 +1070,30 @@ for (const name of names) {
           proof: sv.models && sv.models.proof && [sv.models.proof.file.split("/").pop(), sv.models.proof.ok, sv.models.proof.voxels, sv.models.proof.expected],
           mod: el("unit models (.cvr)") };
       });
+      // v0.23.7 looks: 8 turns from the calmest joined frame evened to the target brightness; the unit
+      // faces its last tried step (page only), its size follows the tile; the pod candidate is in F9 only;
+      // the flag wears the slot colour with the stack count; the console strip shows the facing turn
+      const lk = await page.evaluate(() => {
+        const sv = artReport().unit_survey || {}, zc = zipUnitCell(1), fs = sv.models && sv.models.facings_scout, pc = sv.models && sv.models.pod_candidate;
+        const u = listUnits().find((x) => x.alive && x.kind === 1 && x.faction === ada.ac_player_slot());
+        unitFace.delete(u.id); unitSeen.set(u.id, [u.x, u.y]); const before = unitPicture(u, zc) === zc.facings[0];
+        noteFacing(u, u.x - 1, u.y - 1); const upLeft = unitPicture(u, zc) === zc.facings[4];
+        noteFacing(u, u.x, u.y + 2); const down = unitPicture(u, zc) === zc.facings[1];
+        noteFacing(u, u.x + 2, u.y); const right = unitPicture(u, zc) === zc.facings[7];
+        unitFace.delete(u.id);
+        const drew = []; const orig = CanvasRenderingContext2D.prototype.drawImage;
+        CanvasRenderingContext2D.prototype.drawImage = function (i) { if (i === zc.facings[0] && arguments.length >= 5) drew.push(arguments[4]); return orig.apply(this, arguments); };
+        try { paint(); } finally { CanvasRenderingContext2D.prototype.drawImage = orig; }
+        return { n: zc.facings && zc.facings.length, distinct: zc.facings && new Set(zc.facings.map((c) => c.width + "x" + c.height)).size, fs: fs && [fs.frame, fs.calm_frame, fs.turns, fs.target, fs.mean_after, fs.previews.length],
+          before, upLeft, down, right, drewH: drew[0], want: UNIT_LOOK[1].tile * tileW(),
+          pc: pc && [pc.files.map((f) => f.split("/").pop()).join("+"), pc.parts, pc.confirmed, (pc.previews || []).length, pc.mean_after], col: playColor(0, 3), podFace: zipUnitCell(0) };
+      });
+      if (lk.n !== 8 || !lk.fs || lk.fs[0] !== 1 || lk.fs[1] !== 14 || lk.fs[2] !== 8 || lk.fs[5] !== 8 || !(Math.abs(lk.fs[4] - 145) <= 15)) bad.push("scout facings " + JSON.stringify(lk));
+      if (!lk.before || !lk.upLeft || !lk.down || !lk.right) bad.push("facing from the last step " + JSON.stringify(lk));
+      if (!(lk.drewH > 0) || Math.abs(lk.drewH - lk.want) > 1.5) bad.push("scout size on the tile " + JSON.stringify([lk.drewH, lk.want]));
+      if (!lk.pc || lk.pc[0] !== "vgmt.cvr+vwntt.cvr" || lk.pc[1] !== 2 || lk.pc[2] !== false || lk.pc[3] !== 8 || lk.podFace) bad.push("pod candidate " + JSON.stringify(lk.pc));
+      if (lk.col !== "#ffff00") bad.push("slot colour " + lk.col);
+      if (!/tracks \+ hull candidate \(vgmt\.cvr \+ vwntt\.cvr\) is shown in F9 but not drawn/.test(un.pod.detail || "")) bad.push("pod why " + JSON.stringify(un.pod));
       if (!un.zc || !un.zc[2] || un.scout.source !== "zip" || !/vi\.cvr$/i.test(un.scout.file || "") || !/3 part\(s\)/.test(un.scout.detail || "") || !/no other model added/.test(un.scout.detail || "")) bad.push("scout not from the composed model " + JSON.stringify([un.scout, un.zc]));
       if (!un.drew.length) bad.push("the scout render was not drawn on the map");
       // v0.23.6: two of the three parts are flags 10 with every jump group closed by a stop that the group
@@ -1077,18 +1101,18 @@ for (const name of names) {
       // exactly; the legs only join the body in animation frame 1, so frame 1 is chosen and every part touches
       if (!un.rs || !un.rs.ok || un.rs.parts !== 3 || un.rs.way === "raw" || !(un.rs.unique >= 0.99) || !(un.rs.box[1] >= 26) || !(un.rs.stops > 0) || un.rs.voxels !== un.rs.expected
         || un.rs.skip !== 0 || !un.rs.flags.includes(10) || un.rs.frame !== 1 || un.rs.touch !== 1) bad.push("composition " + JSON.stringify(un.rs));
-      if (!un.verdict || !/^MODEL: drawn from vi\.cvr \(3 parts/.test(un.verdict.scout) || !/^OURS: no model is confirmed/.test(un.verdict.pod) || !/^UNITS scout=MODEL/.test(un.units) || !/4 rendered, 0 failed to decode/.test(un.units)) bad.push("F9 verdict " + JSON.stringify([un.verdict, un.units]));
+      if (!un.verdict || !/^MODEL: drawn from vi\.cvr \(3 parts/.test(un.verdict.scout) || !/^OURS: no model is confirmed/.test(un.verdict.pod) || !/^UNITS scout=MODEL/.test(un.units) || !/6 rendered, 0 failed to decode/.test(un.units)) bad.push("F9 verdict " + JSON.stringify([un.verdict, un.units]));
       const raw = un.rs && un.rs.ways.find((w) => w[0] === "raw");
       if (!raw || !(raw[1] < 0.8) || raw[3] || raw[4] || un.rs.ways.length !== 6 || !un.rs.ways.every((w) => w[2]) || !un.rs.ways.some((w) => w[4])) bad.push("placement ways " + JSON.stringify(un.rs && un.rs.ways));
       if (un.podZip || un.pod.source !== "own" || !/no model is confirmed as the settler pod/.test(un.pod.detail || "") || !un.mapping || un.mapping.pod.file !== null) bad.push("pod must stay ours " + JSON.stringify([un.pod, un.mapping]));
       if (!un.mapping || !/vi\.cvr$/.test(un.mapping.scout.file || "") || /vpt/.test(JSON.stringify(un.scout))) bad.push("decoy or mapping " + JSON.stringify(un.mapping));
       if (!un.stills.includes("unit_sm.pcx:full picture (a popup illustration, not a map sprite)")) bad.push("still verdicts " + JSON.stringify(un.stills));
       if (!un.fam || !un.fam["INFANTRY.MAX"] || !un.fam["PROBE.MAX"] || !un.fam["COLONY_CAPSULE.MAX"] || !Object.values(un.fam).flat().filter((x) => x[0] !== "infantry.cvr").every((x) => x[1] && x[2])
-        || !un.gdec || un.gdec[0] !== 4 || un.gdec[1].length || un.gdec[2] !== 4 || un.gdec[3] !== 0 || un.gdec[4] !== 4 || JSON.stringify(un.gdec[5]) !== "[]" || un.gdec[6] !== 0 || !un.kinds || un.kinds[0] !== 5) bad.push("gallery " + JSON.stringify([un.fam, un.gdec, un.kinds]));
+        || !un.gdec || un.gdec[0] !== 6 || un.gdec[1].length || un.gdec[2] !== 6 || un.gdec[3] !== 0 || un.gdec[4] !== 6 || JSON.stringify(un.gdec[5]) !== "[]" || un.gdec[6] !== 0 || !un.kinds || un.kinds[0] !== 7) bad.push("gallery " + JSON.stringify([un.fam, un.gdec, un.kinds]));
       if (!un.proof || un.proof[0] !== "acolpod.cvr" || !un.proof[1] || un.proof[2] !== un.proof[3] || un.mod.source !== "zip") bad.push("proof render " + JSON.stringify([un.proof, un.mod]));
       if (errs.length) bad.push("page errors " + errs.join("; "));
       if (bad.length) throw new Error(bad.join(" | "));
-      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.4 units: scout composed from the confirmed three-part model with flags-10 closing-stop parts at its joined animation frame, F9 UNITS verdict, probe decoy refused, pod stays ours, F9 gallery by family with decode check, popup picture and structure cell rejected): ok`);
+      console.log(`${name} v0.23.1 real-shaped zip (map-file Quick Start above the console, drag/wheel/click, no text selection, unverified interface regions unused, portraits not logo/base, v0.23.4 units: scout composed from the confirmed three-part model with flags-10 closing-stop parts at its joined animation frame, F9 UNITS verdict, probe decoy refused, pod stays ours, v0.23.7 8 facings from the last step, tile-sized scout, pod candidate in F9 only, slot colour, F9 gallery by family with decode check, popup picture and structure cell rejected): ok`);
     } catch (e) { failed++; console.error(`${name} v0.23.1 real-shaped zip: FAIL ${(bad.length && !e.message.startsWith(bad[0]) ? bad.join(" | ") + " | " : "") + e.message}`); }
     await ctx.close();
   }

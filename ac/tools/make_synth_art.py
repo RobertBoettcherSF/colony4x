@@ -566,6 +566,10 @@ def add_realshape(z: zipfile.ZipFile, top: str = "Game Data Folder/") -> None:
     z.writestr(top + "models/infantry.cvr", cvr_like())   # broken on purpose: the scout stays ours
     z.writestr(top + "colcaps.cvr", cvr_model("COLONY_CAPSULE.MAX", "CAPSULE", 20, 10, 8, True))
     z.writestr(top + "acolpod.cvr", cvr_model("MB_ALIEN_TEST.MAX", "ALIENTEST", 12, 8, 6, False))
+    # v0.23.7: invented stand-ins for the pod candidate pair (tracks, hull on top);
+    # the page composes them for F9 only, the map keeps our own pod
+    z.writestr(top + "vgmt.cvr", cvr_model("INFANTRY.MAX", "TRACKS", 10, 6, 2, False))
+    z.writestr(top + "vwntt.cvr", cvr_model("NONCOMB.MAX", "HULL", 9, 5, 6, True))
     z.writestr(top + "interface.pcx", interface_pcx_realshape())
     z.writestr(top + "firstone.pcx", faction_pcx_realshape())
     z.writestr(top + "maps/xplanetx.mp", tall_map_mp())

@@ -147,6 +147,17 @@ join best (a walking figure parts at the joints mid-stride); a new "touching"
 check (every part meets another within two cells) ranks the ways, so a
 matrix read the wrong way round no longer wins on compactness.
 
+v0.23.7: looks only (game rules and replay unchanged). In data mode a unit
+model is drawn in 8 turns about its upright axis and faces the way it last
+tried to step (shown only, not stored in the game). The scout uses the
+calmest joined frame of its walk, stands 0.47 of a tile high, and is lit
+with one fixed light, an ambient floor and an even brightness; the settler
+pod is 0.65 of a tile wide. The flag wears the faction slot's colour, with
+a health bar in its left edge and the number of units on the tile; the
+console portrait and unit strip show each unit in its turn. A tracks + hull
+pod candidate is composed and shown in F9, but not drawn: by eye it does not
+match, so the map keeps our own pod.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check
