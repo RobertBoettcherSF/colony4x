@@ -253,7 +253,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.23.5 b20261204-1040 e0e9bc4</span>
+  <span id="stamp">v0.23.6 b20261204-1116 e5fadaf</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -441,7 +441,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "e0e9bc4fbb956a91116e7f2d1eba23c8df70c7bf";
+const COMMIT = "e5fadafec4eed3d85fa336a686082a431ada0a1d";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -4329,8 +4329,11 @@ function cvrParse(d) {
           obj.voxel = { start: ds, end: de, flags: u32(ds), units: Math.round(dv.getFloat32(ds + 8, true) * 1000) / 1000, scale: v3(ds + 20), pos: v3(ds + 26), rot: v3(ds + 32), count: u32(ds + 38) }; }
         else m.problems.push("short voxel object");
       } else if (tag === 0x04040301 && obj) { obj.anim = Object.assign(obj.anim || {}, { flag0: sz > 8 ? d[ds] : null, frames: sz - 8 }); }
-      else if (tag === 0x04040302 && obj) { if (sz - 8 >= 12) obj.anim = Object.assign(obj.anim || {}, { loc: [0, 4, 8].map((q) => dv.getFloat32(ds + q, true)) }); }
-      else if (tag === 0x04040303 && obj) { if (sz - 8 >= 36) obj.anim = Object.assign(obj.anim || {}, { mat: [0, 1, 2, 3, 4, 5, 6, 7, 8].map((q) => dv.getFloat32(ds + q * 4, true)) }); }
+      // v0.23.6: every frame is kept (locs, mats); loc and mat stay frame 0
+      else if (tag === 0x04040302 && obj) { if (sz - 8 >= 12) { const locs = []; for (let f = 0; f < Math.min(256, Math.floor((sz - 8) / 12)); f++) locs.push([0, 4, 8].map((q) => dv.getFloat32(ds + f * 12 + q, true)));
+          obj.anim = Object.assign(obj.anim || {}, { loc: locs[0], locs }); } }
+      else if (tag === 0x04040303 && obj) { if (sz - 8 >= 36) { const mats = []; for (let f = 0; f < Math.min(256, Math.floor((sz - 8) / 36)); f++) mats.push([0, 1, 2, 3, 4, 5, 6, 7, 8].map((q) => dv.getFloat32(ds + f * 36 + q * 4, true)));
+          obj.anim = Object.assign(obj.anim || {}, { mat: mats[0], mats }); } }
       else if (tag !== CVR.ANIM && m.unknown.length < 8) m.unknown.push("0x" + tag.toString(16));
       o = de;
     }
@@ -4351,14 +4354,15 @@ function cvrMeta(file, m) {
 function cvrVoxels(d, v, mode) {
   const dv = new DataView(d.buffer, d.byteOffset, d.byteLength), u32 = (o) => dv.getUint32(o, true), v3 = (q) => [dv.getInt16(q, true), dv.getInt16(q + 2, true), dv.getInt16(q + 4, true)];
   const pts = []; let bad = 0, stops = 0, groups = 0, expect = 0, h = v.start, guard = 0;
+  let drawn = 0, hit = false;
   const run = (p, n, cur, end) => {
-    let k = 0;
+    let k = 0; drawn = 0; hit = false;
     for (; k < n && p + 3 <= end; k++) {
       const b0 = d[p], b1 = d[p + 1], c = d[p + 2]; p += 3;
       const dir = b0 >> 3;
-      if (dir === 0x1a) { stops++; if (mode === "skip") continue; break; }
+      if (dir === 0x1a) { stops++; if (mode === "skip") continue; hit = true; break; }
       if (dir > 25) { bad++; break; }
-      pts.push(cur[1], cur[2], cur[0], c, ((b0 & 7) << 8) | b1);   // x, y, z, colour, normal
+      pts.push(cur[1], cur[2], cur[0], c, ((b0 & 7) << 8) | b1); drawn++;   // x, y, z, colour, normal
       const st = CVR_STEP[dir]; cur[0] += st[0]; cur[1] += st[1]; cur[2] += st[2];
     }
     return [p, k];
@@ -4371,9 +4375,11 @@ function cvrVoxels(d, v, mode) {
       let left = count, g2 = 0;
       while (left > 0 && p + 32 <= blockEnd && g2++ < 1 << 20) {
         const jp = v3(p), off = v3(p + 18), n = u32(p + 24), jf = u32(p + 28); p += 32 + ((jf & 1) ? 4 : 0);
-        if (!n || n > left) { bad++; break; }
-        const r = run(p, n, [jp[0] + off[0], jp[1] + off[1], jp[2] + off[2]], blockEnd); p = r[0]; left -= n;
-        if (r[1] < n && !stops) { bad++; break; }
+        // v0.23.6: a group's count includes its closing stop code, the
+        // header's total does not; so a group may hold one more than is left
+        if (!n || n > left + 1) { bad++; break; }
+        const r = run(p, n, [jp[0] + off[0], jp[1] + off[1], jp[2] + off[2]], blockEnd); p = r[0]; left -= drawn;
+        if (hit ? r[1] < n - 1 : r[1] < n) { bad++; break; }   // a stop may only close the group
       }
     } else run(p, count, pos.slice(), blockEnd);
     if (!(flags & 1) || toNext <= 42) break;
@@ -4392,7 +4398,8 @@ function cvrParts(d, m) {
   const parts = [];
   for (const o of m.objects) {
     if (!o.voxel || !o.voxel.count) continue;
-    const fits = (r) => { const n = r.pts.length / 5; return !r.bad && n > 0 && Math.abs(n + r.stops - r.expect) <= Math.max(2, r.expect / 100); };
+    // v0.23.6: drawn voxels must equal the header count exactly
+    const fits = (r) => { const n = r.pts.length / 5; return !r.bad && n > 0 && (n === r.expect || n + r.stops === r.expect); };
     let r = cvrVoxels(d, o.voxel, "end");
     if (!fits(r)) { const r2 = cvrVoxels(d, o.voxel, "skip"); if (fits(r2) || r2.pts.length > r.pts.length) r = r2; }
     const n = r.pts.length / 5;
@@ -4400,14 +4407,15 @@ function cvrParts(d, m) {
   }
   return parts;
 }
-function cvrCompose(parts, way) {
+function cvrCompose(parts, way, frame) {
+  const fr = frame || 0;
   let n = 0; for (const p of parts) n += p.n;
   const X = new Int32Array(n), Y = new Int32Array(n), Z = new Int32Array(n), C = new Uint8Array(n), N = new Uint16Array(n);
   const um = Math.min(...parts.map((p) => p.o.voxel.units > 0 ? p.o.voxel.units : 1));
   let k = 0; const pb = [];
   for (const p of parts) {
     const k0 = k;
-    const u = p.o.voxel.units > 0 ? p.o.voxel.units : 1, an = p.o.anim || {}, L = an.loc || [0, 0, 0], M = an.mat || [1, 0, 0, 0, 1, 0, 0, 0, 1], rc = p.o.voxel.rot;
+    const u = p.o.voxel.units > 0 ? p.o.voxel.units : 1, an = p.o.anim || {}, L = (an.locs && an.locs[Math.min(fr, an.locs.length - 1)]) || an.loc || [0, 0, 0], M = (an.mats && an.mats[Math.min(fr, an.mats.length - 1)]) || an.mat || [1, 0, 0, 0, 1, 0, 0, 0, 1], rc = p.o.voxel.rot;
     const T = way === "mat_t" || way === "mat_t_rc", useM = way !== "raw" && way !== "loc", useRc = way === "mat_rc" || way === "mat_t_rc";
     const pts = p.r.pts;
     for (let i = 0; i < pts.length; i += 5) {
@@ -4445,8 +4453,26 @@ function cvrCompose(parts, way) {
     seen.add(((x + 8192) * 16384 + (y + 8192)) * 16384 + (z + 8192));
   }
   const box = [x1 - x0 + 1, y1 - y0 + 1, z1 - z0 + 1];
-  return { X, Y, Z, C, N, n, box, lo: [x0, y0, z0], cluster, clusters, unique: n ? Math.round(seen.size / n * 1000) / 1000 : 0, volume: box[0] * box[1] * box[2],
+  return { X, Y, Z, C, N, n, pb, box, lo: [x0, y0, z0], cluster, clusters, unique: n ? Math.round(seen.size / n * 1000) / 1000 : 0, volume: box[0] * box[1] * box[2],
     sane: n > 0 && box.every((b) => Number.isFinite(b) && b > 0 && b <= 2048) };
+}
+// v0.23.6 touch: the share of voxels in parts that really meet another part
+// (a voxel of it within 2 cells of a voxel of another part, up to 150 voxels
+// sampled per part); boxes alone let a part cross the figure without meeting it.
+function cvrTouch(cp) {
+  if (cp.pb.length < 2) return 1;
+  const key = (x, y, z) => ((x + 4096) * 8192 + (y + 4096)) * 8192 + (z + 4096), owner = new Map();
+  let k = 0; cp.pb.forEach((b, i) => { for (let j = 0; j < b.n; j++, k++) { const q = key(cp.X[k], cp.Y[k], cp.Z[k]), o = owner.get(q); owner.set(q, o === undefined ? i : o === i ? i : -1); } });
+  let touch = 0; k = 0;
+  cp.pb.forEach((b, i) => {
+    const step = Math.max(1, Math.floor(b.n / 150)); let ok = false;
+    for (let j = 0; j < b.n && !ok; j += step) {
+      const x = cp.X[k + j], y = cp.Y[k + j], z = cp.Z[k + j];
+      for (let a = -2; a <= 2 && !ok; a++) for (let c = -2; c <= 2 && !ok; c++) for (let e = -2; e <= 2 && !ok; e++) { const o = owner.get(key(x + a, y + c, z + e)); if (o !== undefined && o !== i) ok = true; }
+    }
+    if (ok) touch += b.n; k += b.n;
+  });
+  return Math.round(touch / Math.max(1, cp.n) * 1000) / 1000;
 }
 // Isometric plot: 2x1 pixels per voxel, depth buffer, one light picking a shade
 // row (the bright end found from the palette), then a smoothed small copy.
@@ -4490,19 +4516,27 @@ function cvrRender(d, m, maxPx, withWays, need) {
     if (badParts.length) throw new Error(badParts.length + " of " + parts.length + " part(s) did not decode: " + stats.decode.bad.slice(0, 6).join("; "));
     const ways = parts.length === 1 ? ["raw"] : CVR_WAYS, tried = [];
     let best = null;
+    // v0.23.6: a walking figure's joints part in some animation frames, so
+    // each placement that uses the animation takes its most joined frame
+    const nFrames = Math.max(1, ...parts.map((p) => Math.min(p.o.anim && p.o.anim.locs ? p.o.anim.locs.length : 1, p.o.anim && p.o.anim.mats ? p.o.anim.mats.length : 1)));
+    stats.frames = nFrames;
     for (const w of ways) {
-      const cp = cvrCompose(parts, w), tall = Math.round(cp.box[1] / Math.max(1, cp.box[0], cp.box[2]) * 100) / 100;
-      const coherent = cp.sane && (parts.length === 1 || (cp.unique >= 0.8 && cp.cluster >= 0.95));
+      let cp = cvrCompose(parts, w, 0), frame = 0;
+      if (w !== "raw" && cp.cluster < 1) for (let f = 1; f < Math.min(nFrames, 64); f++) { const c2 = cvrCompose(parts, w, f); if (c2.sane && c2.cluster > cp.cluster) { cp = c2; frame = f; } if (cp.cluster >= 1) break; }
+      cp.touch = cp.sane ? cvrTouch(cp) : 0;
+      const tall = Math.round(cp.box[1] / Math.max(1, cp.box[0], cp.box[2]) * 100) / 100;
+      const coherent = cp.sane && (parts.length === 1 || (cp.unique >= 0.8 && cp.cluster >= 0.95 && cp.touch >= 0.9));
       const fits = need === "loose" ? cp.sane && (parts.length === 1 || cp.unique >= 0.8) : coherent && (need !== "standing" || tall >= 1.2);
-      const rec = { way: w, unique: cp.unique, cluster: cp.cluster, clusters: cp.clusters, tall, box_xyz: cp.box, volume: cp.volume, sane: cp.sane, coherent, fits };
+      const rec = { way: w, frame, unique: cp.unique, cluster: cp.cluster, touch: cp.touch, clusters: cp.clusters, tall, box_xyz: cp.box, volume: cp.volume, sane: cp.sane, coherent, fits };
       if (withWays && cp.sane) { try { rec.preview = cellPreview(cvrRaster(d, m.palette, cp, 96).small, 96); } catch (e) { rec.preview = null; } }
       tried.push(rec);
-      if (fits && (!best || cp.volume < best.cp.volume)) best = { w, cp };
+      // the most touching placement wins, then the most compact
+      if (fits && (!best || cp.touch > best.cp.touch + 0.01 || (Math.abs(cp.touch - best.cp.touch) <= 0.01 && cp.volume < best.cp.volume))) best = { w, cp, frame };
     }
     stats.ways = tried;
-    if (!best) throw new Error("no placement gives a coherent " + (need === "standing" ? "standing figure" : "model") + " (" + tried.map((t) => t.way + ": own cells " + t.unique + ", joined " + t.cluster + ", tall " + t.tall).join("; ") + ")");
+    if (!best) throw new Error("no placement gives a coherent " + (need === "standing" ? "standing figure" : "model") + " (" + tried.map((t) => t.way + (t.frame ? " frame " + t.frame : "") + ": own cells " + t.unique + ", joined " + t.cluster + ", touching " + t.touch + ", tall " + t.tall).join("; ") + ")");
     const ra = cvrRaster(d, m.palette, best.cp, maxPx || 112);
-    Object.assign(stats, { ok: true, way: best.w, coherent: tried.find((t) => t.way === best.w).coherent, unique: best.cp.unique, cluster: best.cp.cluster, box_xyz: best.cp.box, size: ra.size, small: ra.small.width + "x" + ra.small.height, light: ra.light, palette: { six_bit: ra.six_bit, bright_row: ra.bright_row }, ms: Math.round(performance.now() - t0) });
+    Object.assign(stats, { ok: true, way: best.w, frame: best.frame, coherent: tried.find((t) => t.way === best.w).coherent, unique: best.cp.unique, cluster: best.cp.cluster, touch: best.cp.touch, box_xyz: best.cp.box, size: ra.size, small: ra.small.width + "x" + ra.small.height, light: ra.light, palette: { six_bit: ra.six_bit, bright_row: ra.bright_row }, ms: Math.round(performance.now() - t0) });
     return { big: ra.big, small: ra.small, stats };
   } catch (err) { stats.why = String(err && err.message || err); stats.ms = Math.round(performance.now() - t0); return { big: null, small: null, stats }; }
 }
@@ -4518,7 +4552,7 @@ async function cvrGallery(sv, parsed) {
     else {
       const r = cvrRender(d, m, 72, false, "loose"), dc = r.stats.decode;
       f.decode = { ok: !!(dc && dc.parts_ok === r.stats.parts), parts: r.stats.parts, parts_ok: dc ? dc.parts_ok : 0, read_skip: dc ? dc.read_skip : 0, decoded: r.stats.voxels, stops: r.stats.stops || 0, header: r.stats.expected, flags: dc ? dc.flags : [], bad: dc ? dc.bad : [] };
-      Object.assign(rec, { voxels: r.stats.voxels, header: r.stats.expected, decode_ok: f.decode.ok, read_skip: f.decode.read_skip, flags: f.decode.flags, ok: r.stats.ok, way: r.stats.way || null, coherent: r.stats.ok ? !!r.stats.coherent : null, unique: r.stats.unique || null, why: r.stats.why || "", size: r.stats.size || null, preview: r.small ? cellPreview(r.small, 72) : null });
+      Object.assign(rec, { voxels: r.stats.voxels, header: r.stats.expected, decode_ok: f.decode.ok, read_skip: f.decode.read_skip, flags: f.decode.flags, ok: r.stats.ok, way: r.stats.way || null, frame: r.stats.frame || 0, coherent: r.stats.ok ? !!r.stats.coherent : null, unique: r.stats.unique || null, why: r.stats.why || "", size: r.stats.size || null, preview: r.small ? cellPreview(r.small, 72) : null });
     }
     (g.families[fam] = g.families[fam] || []).push(rec); g.files++;
     if (g.files % 6 === 0) await new Promise((res) => setTimeout(res, 0));
@@ -4601,11 +4635,11 @@ async function surveyUnitArt(notes) {
       sv.models["render_" + k] = Object.assign({ file: e.key }, r.stats, { preview: r.small ? cellPreview(r.small, 160) : null });
       if (r.small) {
         spriteArt.unitCells[kind] = { image: r.small, cellW: Math.round(r.small.width / 0.7), cellH: Math.round(r.small.height / 0.7), fit: true, smooth: true };
-        const rec = { role, sheet: e.key, rect: { x: 0, y: 0, w: r.small.width, h: r.small.height }, why: "rendered once from .cvr, " + want.what + ": " + r.stats.parts + " part(s), " + r.stats.voxels + " voxels (" + r.stats.decode.read_skip + " part(s) read with the v0.23.5 stop reading), placed " + r.stats.way + " (" + Math.round(r.stats.unique * 100) + "% own cells, " + Math.round(r.stats.cluster * 100) + "% joined, coherent standing figure), " + r.stats.size + " -> " + r.stats.small + "; hand weapon part not added (not verified)" };
+        const rec = { role, sheet: e.key, rect: { x: 0, y: 0, w: r.small.width, h: r.small.height }, why: "rendered once from .cvr, " + want.what + ": " + r.stats.parts + " part(s), " + r.stats.voxels + " voxels (" + r.stats.decode.read_skip + " part(s) read with the v0.23.5 stop reading), placed " + r.stats.way + (r.stats.frame ? " at animation frame " + r.stats.frame : "") + " (" + Math.round(r.stats.unique * 100) + "% own cells, " + Math.round(r.stats.cluster * 100) + "% joined, " + Math.round(r.stats.touch * 100) + "% touching, coherent standing figure), " + r.stats.size + " -> " + r.stats.small + "; drawn with the parts the file holds, no other model added" };
         const old = spriteArt.picks.findIndex((x) => x.role === role);
         if (old >= 0) spriteArt.picks[old] = rec; else spriteArt.picks.push(rec);
         spriteArt.units && spriteArt.units.used_for.push(role + " " + e.key);
-        sv.models.mapping[k] = { file: e.key, way: r.stats.way, parts: r.stats.parts };
+        sv.models.mapping[k] = { file: e.key, way: r.stats.way, frame: r.stats.frame || 0, parts: r.stats.parts };
         continue;
       }
       why = r.stats.why;
@@ -4617,7 +4651,7 @@ async function surveyUnitArt(notes) {
   sv.models.verdict = {};
   for (const [kind, k] of [[0, "pod"], [1, "scout"]]) {
     const mp = sv.models.mapping[k] || {}, cell = spriteArt.unitCells[kind];
-    sv.models.verdict[k] = cell && cell.fit ? "MODEL: drawn from " + String(mp.file).split("/").pop() + " (" + mp.parts + " parts, placed " + mp.way + ")" : cell ? "ZIP STILL" : "OURS: " + (sv.modelWhy[kind] || "no model");
+    sv.models.verdict[k] = cell && cell.fit ? "MODEL: drawn from " + String(mp.file).split("/").pop() + " (" + mp.parts + " parts, placed " + mp.way + (mp.frame ? ", frame " + mp.frame : "") + ")" : cell ? "ZIP STILL" : "OURS: " + (sv.modelWhy[kind] || "no model");
   }
   if (cvr.length && cachedCvr) setTimeout(() => { cvrGallery(sv, parsed).catch((err) => { sv.models.gallery = { done: true, error: String(err) }; }); }, 0);
   sv.note = cvr.length ? cvr.length + " .cvr unit model file(s) in the zip" + (cachedCvr ? ", " + sv.models.files.filter((f) => !f.error).length + " parsed" + (sv.models.proof ? "; proof render " + sv.models.proof.file.split("/").pop() + ": " + (sv.models.proof.ok ? sv.models.proof.voxels + " voxels" : sv.models.proof.why) : "") : " (not in the saved copy)")
