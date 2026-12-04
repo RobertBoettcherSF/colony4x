@@ -216,3 +216,28 @@ Title planet: drawn by `tools/make_planet.py` from "Earth Eastern
 Hemisphere" (Blue Marble), NASA Visible Earth / MODIS, public domain,
 reworked into an alien planet (new colours, cloud streaks, lighting).
 Music: Robert Boettcher's own tracks (see [`assets/ASSETS.md`](assets/ASSETS.md)).
+
+v0.24.0: moving a unit by drag and drop and by the numpad (host only: the
+game, its rules, the replay and the ABI (12) are unchanged; a move is still
+`Act_Move`, one tile). Drag: a press on one of your units and a move of more
+than 4 px picks the unit up (a press anywhere else still pans the map). While
+it is held the target tile is tinted (green: the game will take it, red: it
+will refuse, with the reason) and a path line runs to it; on release the page
+asks the game (`act(2, unit, x, y)`). A release on the unit's own tile, off the
+map, Escape or a cancelled pointer does nothing. The tile under the pointer is
+now the tile whose drawn diamond holds it, so raised and sunken ground (drawn
+higher or lower than its flat place) and a unit's standing figure pick the
+right tile. Numpad 1-9 (by `e.code`, so Num Lock on or off is the same key)
+move the selected unit one tile: 8 N, 9 NE, 6 E, 3 SE, 2 S, 1 SW, 4 W, 7 NW;
+5 does nothing yet. x wraps round the planet and y ends at the edge, as the
+game says; keys typed into a field, in a dialog, with Ctrl/Alt/Meta or held
+down are ignored. A refused move (no moves left, too far, not land, edge of the
+map, a rival base, ...) shows its reason for about two seconds at the unit,
+in en, de, es and fr; there are no partial moves. F9 (`custom.input_moves`
+and the `MOVES` summary line) records where every move order came from
+(click, drag or numpad), the unit, from and to, the game's result and the
+entry in `action_log`. Guards: `node tests/moves_test.mjs` (in
+`run-tests.sh`: the eight steps, wrap and edges, refusal words, four
+languages) and `node tests/moves_browser_test.mjs [webkit|firefox|chromium]`
+(every numpad direction with Num Lock on and off, a drag, refused drags,
+a refused numpad step, Escape, click-to-move).
