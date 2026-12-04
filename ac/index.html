@@ -177,9 +177,9 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #facWin, #facInfo { background: rgba(6,14,10,.95); border: 1px solid #4f8a5f; box-shadow: 0 0 30px rgba(0,0,0,.8); font: 13px system-ui, sans-serif; }
 #facHead { font: 700 12px system-ui, sans-serif; letter-spacing: .14em; text-transform: uppercase; color: #cfe9d5; text-align: center; padding: .4rem; border-bottom: 1px solid #2d5a3c; background: #0c2016; }
 #facPortraits { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; padding: .45rem; }
-#facPortraits button { padding: 0; border: 1px solid #23402f; background: #050a08; border-radius: 0; aspect-ratio: 109 / 90; overflow: hidden; }
+#facPortraits button { padding: 0; border: 1px solid #23402f; background: #050a08; border-radius: 0; aspect-ratio: 98 / 117; overflow: hidden; }
 #facPortraits button.sel { border-color: #b7f0c4; box-shadow: 0 0 0 1px #b7f0c4; }
-#facPortraits img, #facPortraits canvas, #facBig img, #facBig canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+#facPortraits img, #facPortraits canvas, #facBig img, #facBig canvas { width: 100%; height: 100%; object-fit: contain; display: block; }   /* v0.23.9: the whole picture, never cover-cropped */
 #facBody { display: grid; grid-template-columns: 12rem 1fr; gap: .5rem; padding: 0 .45rem .45rem; }
 #facModes { display: flex; flex-direction: column; gap: .4rem; }
 #facModes .mi[aria-pressed="true"], #facButtons .mi[aria-pressed="true"] { border-color: #b7f0c4; background: #1d4a31; color: #e3ffe7; }
@@ -194,7 +194,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #facList select:focus-visible { outline: 2px solid #8fd3a8; }
 #facButtons { display: grid; grid-template-columns: repeat(4, 1fr); gap: .4rem; padding: .45rem; border-top: 1px solid #2d5a3c; }
 #facInfo { display: flex; gap: .8rem; padding: .6rem; align-items: flex-start; }
-#facBig { flex: 0 0 9.5rem; aspect-ratio: 136 / 120; border: 1px solid #2d5a3c; background: #050a08; overflow: hidden; }
+#facBig { flex: 0 0 9.5rem; aspect-ratio: 133 / 159; border: 1px solid #2d5a3c; background: #050a08; overflow: hidden; }
 #facText { flex: 1; min-width: 0; }
 #facText h3 { margin: 0 0 .3rem; font: 700 13px system-ui, sans-serif; color: #cfe9d5; }
 #facQuote { font: italic 14px/1.45 Georgia, "DejaVu Serif", serif; color: #dfe7e1; white-space: pre-line; }
@@ -253,7 +253,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.23.8 b20261204-1318 331afae</span>
+  <span id="stamp">v0.23.9 b20261204-1507 f662cfa</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -441,7 +441,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "331afaeca167ff3d899860e61bbd5ae0e27b7252";
+const COMMIT = "f662cfa850f3e6076772024f298a70e2bb10b41d";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -1231,6 +1231,91 @@ function isClearPx(d, o) {
 }
 // Find portrait cells in an ImageData. Public for the structural test.
 const PORTRAIT_MIN = 64;
+// v0.23.9: the pictures sit in framed windows (a 1 px line, often with a dark line
+// inside it). The window is found from its own frame, not from fixed numbers:
+// 1-3 px wide vertical lines (one colour on most rows of the band) are paired left to
+// right; the frame's own rows give the top and bottom, and the rows above and below
+// are checked to be background. The caption under the small window is outside it.
+function portraitFrameWindows(img, y0, y1) {
+  const w = img.width, d = img.data, hh = y1 - y0;
+  const dist = (a, b) => Math.abs((a >> 16) - (b >> 16)) + Math.abs(((a >> 8) & 255) - ((b >> 8) & 255)) + Math.abs((a & 255) - (b & 255));
+  const px = (x, y) => { const o = (y * w + x) * 4; return (d[o] << 16) | (d[o + 1] << 8) | d[o + 2]; };
+  const clear = (x, y) => isClearPx(d, (y * w + x) * 4);
+  const cols = [];
+  for (let x = 60; x < Math.min(w, 480); x++) {
+    const cnt = new Map();
+    for (let y = y0; y < y1; y++) if (!clear(x, y)) { const k = px(x, y); cnt.set(k, (cnt.get(k) || 0) + 1); }
+    let bk = -1, bn = 0; for (const [k, n] of cnt) if (n > bn) { bn = n; bk = k; }
+    if (bn >= hh * 0.6) cols.push({ x, k: bk });
+  }
+  const groups = [];
+  for (const c of cols) { const g = groups[groups.length - 1]; if (g && g.x1 === c.x - 1) { g.x1 = c.x; g.kr = c.k; } else groups.push({ x0: c.x, x1: c.x, kl: c.k, kr: c.k }); }
+  const lines = groups.filter((g) => g.x1 - g.x0 < 3);   // a line, not a block of one colour
+  function runOf(x, k) {   // longest run of the frame colour down this column (gaps up to 3 rows: corner pixels)
+    let best = null, st = -1, last = -1;
+    for (let y = y0; y <= y1; y++) {
+      const ok = y < y1 && !clear(x, y) && dist(px(x, y), k) <= 160;
+      if (ok) { if (st < 0) st = y; last = y; }
+      else if (st >= 0 && (y >= y1 || y - last > 3)) { if (!best || last - st > best[1] - best[0]) best = [st, last]; st = -1; }
+    }
+    return best;
+  }
+  const out = [];
+  for (let i = 0; i + 1 < lines.length; ) {
+    const L = lines[i], R = lines[i + 1], wd = R.x1 - L.x0 + 1;
+    const rl = runOf(L.x0, L.kl), rr = runOf(R.x1, R.kr);
+    if (wd >= 60 && dist(L.kl, R.kr) <= 160 && rl && rr) {
+      let ty = Math.min(rl[0], rr[0]), by = Math.max(rl[1], rr[1]);
+      const rowNon = (y) => { let n = 0; for (let x = L.x0; x <= R.x1; x++) if (!clear(x, y)) n++; return n / wd; };
+      while (ty - 1 >= y0 && rowNon(ty - 1) >= 0.6) ty--;
+      // The side lines may run on into the caption box under the picture; the picture's own
+      // bottom is the first solid row of the frame colour below the minimum height.
+      const solid = (y) => {   // the row is (almost) one colour, a teal like the side lines
+        const cnt = new Map(); for (let x = L.x0; x <= R.x1; x++) if (!clear(x, y)) { const k = px(x, y); cnt.set(k, (cnt.get(k) || 0) + 1); }
+        let bk = -1, bn = 0; for (const [k, n] of cnt) if (n > bn) { bn = n; bk = k; }
+        if (bk < 0 || dist(bk, L.kl) > 160) return false;
+        let n = 0; for (let x = L.x0; x <= R.x1; x++) if (!clear(x, y) && dist(px(x, y), bk) <= 40) n++;
+        return n / wd >= 0.9;
+      };
+      let hit = -1; for (let y = ty + PORTRAIT_MIN - 1; y <= by; y++) if (solid(y)) { hit = y; break; }
+      if (hit >= 0) by = hit; else while (by + 1 < y1 && rowNon(by + 1) >= 0.6) by++;
+      if (by - ty + 1 >= PORTRAIT_MIN) out.push({ x: L.x0, y: ty, w: wd, h: by - ty + 1, split: "frame" });
+      i += 2;
+    } else i++;
+  }
+  return out;
+}
+// Pixel check of a cut: the left and right edge are one frame colour on nearly every row,
+// the top and bottom edge are mostly that colour, and the line just outside each edge is
+// not (background, gap or caption). Returns the reasons it failed ([] = the edges are right).
+function portraitEdgeCheck(img, b) {
+  const w = img.width, h = img.height, d = img.data, why = [];
+  if (!b) return ["no box"];
+  const px = (x, y) => { const o = (y * w + x) * 4; return (d[o] << 16) | (d[o + 1] << 8) | d[o + 2]; };
+  const clear = (x, y) => isClearPx(d, (y * w + x) * 4);
+  const dist = (p, q) => Math.abs((p >> 16) - (q >> 16)) + Math.abs(((p >> 8) & 255) - ((q >> 8) & 255)) + Math.abs((p & 255) - (q & 255));
+  const inside = (x, y) => x >= 0 && y >= 0 && x < w && y < h;
+  const line = (side, off) => {   // pixel coordinates of one edge line, off = 0 on the edge, -1 just outside it
+    const pts = [];
+    if (side === "L" || side === "R") { const x = side === "L" ? b.x - (off ? 1 : 0) : b.x + b.w - 1 + (off ? 1 : 0); for (let y = b.y; y < b.y + b.h; y++) pts.push([x, y]); }
+    else { const y = side === "T" ? b.y - (off ? 1 : 0) : b.y + b.h - 1 + (off ? 1 : 0); for (let x = b.x; x < b.x + b.w; x++) pts.push([x, y]); }
+    return pts;
+  };
+  const modeOf = (pts) => { const cnt = new Map(); for (const [x, y] of pts) if (inside(x, y) && !clear(x, y)) { const k = px(x, y); cnt.set(k, (cnt.get(k) || 0) + 1); } let bk = -1, bn = 0; for (const [k, n] of cnt) if (n > bn) { bn = n; bk = k; } return bk; };
+  const share = (pts, k) => { let n = 0, t = 0; for (const [x, y] of pts) { if (!inside(x, y)) continue; t++; if (!clear(x, y) && dist(px(x, y), k) <= 40) n++; } return t ? n / t : 0; };
+  const need = { L: 0.85, R: 0.85, T: 0.4, B: 0.85 }, name = { L: "left", R: "right", T: "top", B: "bottom" };
+  const F = {};
+  for (const sd of ["L", "R", "T", "B"]) {
+    const pts = line(sd, 0); F[sd] = modeOf(pts);
+    if (F[sd] < 0 || share(pts, F[sd]) < need[sd]) why.push(name[sd] + " edge is not a frame line");
+  }
+  if (!why.length) {
+    for (const sd of ["R", "T", "B"]) if (dist(F.L, F[sd]) > 160) why.push(name[sd] + " edge colour differs from the left frame");
+    const out = { L: [b.x - 1 >= 0, 0.5], R: [b.x + b.w < w, 0.5], T: [b.y - 1 >= 0, 0.4], B: [b.y + b.h < h, 0.4] };
+    for (const sd of ["L", "R", "T", "B"]) if (out[sd][0] && share(line(sd, 1), F[sd]) > out[sd][1]) why.push("frame line continues " + name[sd] + " of the cut");
+  }
+  return why;
+}
 function portraitBoxes(img) {
   const w = img.width, h = img.height, d = img.data;
   const rowFill = new Float64Array(h);
@@ -1320,7 +1405,18 @@ function portraitBoxes(img) {
     const all = cellsIn(Math.floor(h * 0.35), h), cells = portraitCells(all);
     if (cells.length > best.length) { best = cells; raw = all; }
   }
-  const out = { small: null, big: null, cells: best, band_cells: raw, skipped };
+  const out = { small: null, big: null, cells: best, band_cells: raw, skipped, framed: false, edges: null };
+  // v0.23.9: when the band has framed windows (checked pixel by pixel), they are the cut
+  if (best.length) {
+    const by0 = Math.min(...best.map((c) => c.y)), by1 = Math.max(...best.map((c) => c.y + c.h));
+    const fw = portraitFrameWindows(img, by0, by1);
+    if (fw.length >= 2) {
+      const small = fw[0], big = fw.slice(1).reduce((a, c) => (c.w * c.h >= a.w * a.h ? c : a));
+      const es = portraitEdgeCheck(img, small), eb = portraitEdgeCheck(img, big);
+      out.edges = { small: es, big: eb, found: fw.length };
+      if (!es.length && !eb.length) { out.small = small; out.big = big; out.cells = fw; out.framed = true; return out; }
+    }
+  }
   // v0.23.8: the big picture is the largest cell after the small one, not the last cell
   if (best.length >= 2) { out.small = best[0]; out.big = best.slice(1).reduce((a, c) => (c.w * c.h >= a.w * a.h ? c : a)); }
   else if (best.length === 1) out.small = out.big = best[0];
@@ -1409,7 +1505,7 @@ function portraitEl(i, big) {
   const p = curMode() === "ac" ? portraits[i] : null;
   if (p && (big ? p.big : p.small)) { const im = document.createElement("img"); im.src = big ? p.big : p.small; im.alt = displayLeader(i); im.dataset.portrait = String(i); return im; }
   if (curMode() === "ac" && portraits[i] === undefined && zipIndex) loadPortraits(i);
-  return emblem(i, big ? 136 : 109, big ? 120 : 90);
+  return emblem(i, big ? 133 : 98, big ? 159 : 117);
 }
 const lineupNow = () => [0, 1, 2, 3, 4, 5, 6].map((k) => ada.ac_setup_get(10 + k));
 function facButton(label, item, pressed) {
@@ -1462,8 +1558,8 @@ function renderFactions() {
   }
 }
 function emblemRandom() {
-  const c = document.createElement("canvas"); c.width = 136; c.height = 120; const g = c.getContext("2d");
-  g.fillStyle = "#06100b"; g.fillRect(0, 0, 136, 120); g.fillStyle = "#8fd3a8"; g.font = "700 64px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", 68, 62);
+  const c = document.createElement("canvas"); c.width = 133; c.height = 159; const g = c.getContext("2d");
+  g.fillStyle = "#06100b"; g.fillRect(0, 0, 133, 159); g.fillStyle = "#8fd3a8"; g.font = "700 64px system-ui, sans-serif"; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("?", 66, 82);
   return c;
 }
 function swapFaction(slot, f, who) {
@@ -2702,7 +2798,7 @@ async function runScan(opts) {
     if (mode === "ac") {
       const ff = (zipNames && zipNames.facFiles) || [];
       add("factions", "faction files", ff.filter(Boolean).length === 14, ff.filter(Boolean).length + " of 14 read" + (ff.some((f) => f && f.warnings) ? ", warnings in " + ff.filter((f) => f && f.warnings).map((f) => f.file).join(", ") : ", 0 warnings"));
-      for (const i of lineup) { const p = await loadPortraits(i); const ps = portraitState[i]; add("factions", "portrait", !!p, p ? (p.file + ", pack " + p.pack + ", " + (p.big ? "big and small" : "small only") + ", small " + (p.boxes.small ? p.boxes.small.x + "," + p.boxes.small.y + " " + p.boxes.small.w + "x" + p.boxes.small.h : "-") + ", big " + (p.boxes.big ? p.boxes.big.x + "," + p.boxes.big.y + " " + p.boxes.big.w + "x" + p.boxes.big.h : "-")) : "our emblem shown: " + (ps && ps.why || "no portrait rows found") + (ps ? ", " + ps.tries + " failed read(s)" : ""), { faction: i }); }
+      for (const i of lineup) { const p = await loadPortraits(i); const ps = portraitState[i]; add("factions", "portrait", !!p, p ? (p.file + ", pack " + p.pack + ", " + (p.big ? "big and small" : "small only") + ", small " + (p.boxes.small ? p.boxes.small.x + "," + p.boxes.small.y + " " + p.boxes.small.w + "x" + p.boxes.small.h : "-") + ", big " + (p.boxes.big ? p.boxes.big.x + "," + p.boxes.big.y + " " + p.boxes.big.w + "x" + p.boxes.big.h : "-") + (p.boxes.framed ? ", cut from the frames, edges checked" : ", cell cut (no frames found" + (p.boxes.edges ? ": " + [].concat(p.boxes.edges.small, p.boxes.edges.big).join("; ") : "") + ")")) : "our emblem shown: " + (ps && ps.why || "no portrait rows found") + (ps ? ", " + ps.tries + " failed read(s)" : ""), { faction: i }); }
     } else add("factions", "portraits", true, "drawn emblems (no files needed)");
     // Saved setup.
     let saved = null; try { saved = JSON.parse(localStorage.getItem("ac.setup") || "null"); } catch (e) { saved = "unreadable"; }
@@ -6286,7 +6382,7 @@ function mediaSource() {
     add("globe icon", "own", null, "our drawing");
   } else add("console", "own", null, "no console bar in the zip: our console");
   for (const [k, ps] of Object.entries(portraitState)) if (!ps.ok) add("leader portrait (faction " + k + ")", "own", null, "our emblem: " + (ps.why || "no portrait") + (ps.final ? "" : " (not final)") + ", " + ps.tries + " failed read(s)");
-  for (const [k, p] of Object.entries(portraits)) if (p) add("leader portrait (faction " + k + ")", "zip", p.file, (p.pack ? "pack " + p.pack + "; " : "") + "small " + (p.boxes.small ? p.boxes.small.x + "," + p.boxes.small.y + " " + p.boxes.small.w + "x" + p.boxes.small.h : "-") + ", big " + (p.boxes.big ? p.boxes.big.x + "," + p.boxes.big.y + " " + p.boxes.big.w + "x" + p.boxes.big.h : "-") + (p.boxes.skipped && p.boxes.skipped.length ? "; not portraits: " + p.boxes.skipped.map((q) => q.box.x + "," + q.box.y + " " + q.why).join(" / ") : ""));
+  for (const [k, p] of Object.entries(portraits)) if (p) add("leader portrait (faction " + k + ")", "zip", p.file, (p.pack ? "pack " + p.pack + "; " : "") + (p.boxes.framed ? "frame-following cut; " : "cell cut (no frames); ") + "small " + (p.boxes.small ? p.boxes.small.x + "," + p.boxes.small.y + " " + p.boxes.small.w + "x" + p.boxes.small.h : "-") + ", big " + (p.boxes.big ? p.boxes.big.x + "," + p.boxes.big.y + " " + p.boxes.big.w + "x" + p.boxes.big.h : "-") + (p.boxes.skipped && p.boxes.skipped.length ? "; not portraits: " + p.boxes.skipped.map((q) => q.box.x + "," + q.box.y + " " + q.why).join(" / ") : ""));
   const tv = turnVoiceInfo;
   add("end turn voice", tv && tv.entry ? "zip" : "own", tv && tv.entry ? tv.entry.key : null, tv ? tv.how : "not looked up yet (first End Turn)");
   add("ui text", "own", null, "our own wording in every label");
