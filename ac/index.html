@@ -253,7 +253,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.23.7 b20261204-1218 1478894</span>
+  <span id="stamp">v0.23.8 b20261204-1318 331afae</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -441,7 +441,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "1478894079c7d4cb2e55a38a57bf5d805e1f18c9";
+const COMMIT = "331afaeca167ff3d899860e61bbd5ae0e27b7252";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -1060,8 +1060,9 @@ async function zipReady() {
     names.facFiles.push(info);
     names.factions.push((info && info.formal) || (key ? titleCase(key) : ""));
   }
-  portraits = {}; audioLog.matched_voices = {}; audioLog.sound_map = null; audioLog.opening = {}; audioLog.faction_click = null; decoded = {}; shortClick = null;
+  resetPortraits(); audioLog.matched_voices = {}; audioLog.sound_map = null; audioLog.opening = {}; audioLog.faction_click = null; decoded = {}; shortClick = null;
   zipNames = names;
+  if (ada && (ada.ac_flow_screen() === SCR.FACTIONS || ada.ac_flow_screen() === SCR.NAME)) renderFactions();   // v0.23.8: portraits load now that the names are known
   // Customize Rules labels from your own script.txt, if it has them.
   scriptRuleLabels = null;
   const se = zipIndex.find((x) => x.key === "script.txt");
@@ -1229,6 +1230,7 @@ function isClearPx(d, o) {
   return a === 0 || (r === 255 && g === 0 && b === 255) || (r === 0 && g === 255 && (b === 255 || b === 0));
 }
 // Find portrait cells in an ImageData. Public for the structural test.
+const PORTRAIT_MIN = 64;
 function portraitBoxes(img) {
   const w = img.width, h = img.height, d = img.data;
   const rowFill = new Float64Array(h);
@@ -1295,6 +1297,10 @@ function portraitBoxes(img) {
     for (const c of cells) {
       const mid = c.x + c.w / 2;
       if (c.w < c.h * 0.6) { skipped.push({ box: c, why: "tall narrow cell (logo or banner)" }); continue; }
+      // v0.23.8: a leader picture is at least 64 px each way; the small mark
+      // beside the big window (49 x 77 in some atlases, 0.64 of its height, so
+      // the ratio test above let it through) is never a portrait.
+      if (c.w < PORTRAIT_MIN || c.h < PORTRAIT_MIN) { skipped.push({ box: c, why: "too small for a leader picture (mark or logo)" }); continue; }
       if (mid < 60 || mid > 480) { skipped.push({ box: c, why: "outside the portrait zone x 60-480 (base view)" }); continue; }
       if (c.x <= 189 - 40 && c.x + c.w >= 295 + 40) {
         const a = tight(Math.max(c.x, 80), 190, c.y, c.y + c.h), b = tight(295, Math.min(c.x + c.w, 432), c.y, c.y + c.h);
@@ -1315,31 +1321,76 @@ function portraitBoxes(img) {
     if (cells.length > best.length) { best = cells; raw = all; }
   }
   const out = { small: null, big: null, cells: best, band_cells: raw, skipped };
-  if (best.length >= 2) { out.small = best[0]; out.big = best[best.length - 1]; }
+  // v0.23.8: the big picture is the largest cell after the small one, not the last cell
+  if (best.length >= 2) { out.small = best[0]; out.big = best.slice(1).reduce((a, c) => (c.w * c.h >= a.w * a.h ? c : a)); }
   else if (best.length === 1) out.small = out.big = best[0];
   return out;
 }
-async function loadPortraits(i) {
-  if (portraits[i] !== undefined) return portraits[i];
-  portraits[i] = null;
-  const key = zipNames && zipNames.keys && zipNames.keys[i], e = key && findZipPcx(key + ".pcx");
-  if (!e) return null;
-  try {
-    const cv = decodePcx(await readEntry(await sourceFor(e), e));
-    const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
-    const lay = portraitBoxes(img);
-    const crop = (box) => {
-      if (!box) return null;
-      const c = document.createElement("canvas"); c.width = box.w; c.height = box.h;
-      c.getContext("2d").drawImage(cv, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
-      return c.toDataURL();
-    };
-    const big = crop(lay.big), small = crop(lay.small) || big;
-    portraits[i] = big || small ? { big: big || small, small, file: e.key, boxes: lay } : null;
-    hlog("art", e.key + (portraits[i] ? " portraits at " + (lay.cells || []).map((b) => b.x + "," + b.y + " " + b.w + "x" + b.h + (b.split ? " (" + b.split + ")" : "")).join(" / ") : " no portrait cells found") + (lay.skipped.length ? "; not portraits: " + lay.skipped.map((k) => k.box.x + "," + k.box.y + " " + k.box.w + "x" + k.box.h + " " + k.why).join(" / ") : ""));
-  } catch (err) { hlog("art", e.key + ": " + err); errors.push({ kind: "art", file: e.key, line: 0, detail: String(err) }); }
-  if (ada && (ada.ac_flow_screen() === SCR.FACTIONS || ada.ac_flow_screen() === SCR.NAME)) renderFactions();
-  return portraits[i];
+// v0.23.8 loader. Why portraits used to come and go:
+//  - a failed or too-early load was remembered as "no portrait" until the zip was
+//    picked again (zip names not read yet, one unreadable cache entry);
+//  - the placeholder null returned to a second caller (the F9 scan) while the first
+//    load was still running, so the scan could report "no portrait rows";
+//  - a load that ended after a new zip was read wrote the OLD sheet's result into
+//    the new cache;
+//  - a chosen art pack without the faction's sheet gave no portrait at all.
+// Now: one shared promise per faction, a generation number that drops stale results,
+// not-ready and read errors retry (3 tries, then stay "failed" with the reason in F9),
+// only "no sheet" and "no cells" are final, and a missing sheet in a chosen pack falls
+// back to the root pack's. portraitState holds the last outcome per faction for F9.
+let portraitJobs = {}, portraitTries = {}, portraitGen = 0;
+const portraitState = {};
+const PORTRAIT_TRIES = 3;
+function resetPortraits() { portraits = {}; portraitJobs = {}; portraitTries = {}; portraitGen++; for (const k of Object.keys(portraitState)) delete portraitState[k]; }
+function portraitSheet(key) {
+  const want = artPack || "root";
+  const e = findZipNamed(key + ".pcx", want) || (want !== "root" ? findZipNamed(key + ".pcx", "root") : null);
+  return e ? { e, pack: artPackOf(e.key), fallback: artPackOf(e.key) !== want } : null;
+}
+function loadPortraits(i) {
+  if (portraits[i] !== undefined) return Promise.resolve(portraits[i]);
+  if (portraitJobs[i]) return portraitJobs[i];
+  const gen = portraitGen;
+  const job = (async () => {
+    let res = null, final = true, why = "", pack = null;
+    const key = zipNames && zipNames.keys && zipNames.keys[i];
+    if (!zipIndex || !zipNames) { final = false; why = "zip names not read yet"; }
+    else if (!key) why = "no faction file key";
+    else {
+      const sh = portraitSheet(key);
+      if (!sh) why = "no " + key + ".pcx in the " + (artPack || "root") + " pack or the root pack";
+      else {
+        pack = sh.pack + (sh.fallback ? " (root pack used: the " + (artPack || "root") + " pack has no such sheet)" : "");
+        try {
+          const cv = decodePcx(await readEntry(await sourceFor(sh.e), sh.e));
+          const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
+          const lay = portraitBoxes(img);
+          const crop = (box) => {
+            if (!box) return null;
+            const c = document.createElement("canvas"); c.width = box.w; c.height = box.h;
+            c.getContext("2d").drawImage(cv, box.x, box.y, box.w, box.h, 0, 0, box.w, box.h);
+            return c.toDataURL();
+          };
+          const big = crop(lay.big), small = crop(lay.small) || big;
+          if (big || small) res = { big: big || small, small, file: sh.e.key, pack, boxes: lay };
+          else why = "no portrait cells found";
+          hlog("art", sh.e.key + (res ? " portraits at " + (lay.cells || []).map((b) => b.x + "," + b.y + " " + b.w + "x" + b.h + (b.split ? " (" + b.split + ")" : "")).join(" / ") : " no portrait cells found") + (lay.skipped.length ? "; not portraits: " + lay.skipped.map((k) => k.box.x + "," + k.box.y + " " + k.box.w + "x" + k.box.h + " " + k.why).join(" / ") : ""));
+        } catch (err) { final = false; why = String(err && err.message || err); hlog("art", sh.e.key + ": " + why); errors.push({ kind: "art", file: sh.e.key, line: 0, detail: why }); }
+      }
+    }
+    if (gen !== portraitGen) return undefined;   // a newer zip was read meanwhile: this result is stale
+    let retry = false;
+    if (final) portraits[i] = res;
+    else if (zipNames && zipIndex) { const n = portraitTries[i] = (portraitTries[i] || 0) + 1; if (n >= PORTRAIT_TRIES) portraits[i] = null; else retry = true; }
+    portraitState[i] = { ok: !!res, final: portraits[i] !== undefined, tries: portraitTries[i] || 0, why: res ? "" : why, pack };
+    if (!retry && (final || portraits[i] === null) && ada && (ada.ac_flow_screen() === SCR.FACTIONS || ada.ac_flow_screen() === SCR.NAME)) renderFactions();
+    else if (retry) setTimeout(() => { if (gen === portraitGen && portraits[i] === undefined) loadPortraits(i).catch(() => {}); }, 150 * portraitTries[i]);
+    return portraits[i] === undefined ? null : portraits[i];
+  })();
+  portraitJobs[i] = job;
+  // cleared after it ends (an async body that never awaits ends before this line, so not from inside it)
+  job.then(() => { if (portraitJobs[i] === job) delete portraitJobs[i]; }, () => { if (portraitJobs[i] === job) delete portraitJobs[i]; });
+  return job;
 }
 // Our own emblem: a diamond in the faction's colour with its initials.
 function emblem(i, w, h) {
@@ -2651,7 +2702,7 @@ async function runScan(opts) {
     if (mode === "ac") {
       const ff = (zipNames && zipNames.facFiles) || [];
       add("factions", "faction files", ff.filter(Boolean).length === 14, ff.filter(Boolean).length + " of 14 read" + (ff.some((f) => f && f.warnings) ? ", warnings in " + ff.filter((f) => f && f.warnings).map((f) => f.file).join(", ") : ", 0 warnings"));
-      for (const i of lineup) { const p = await loadPortraits(i); add("factions", "portrait", !!p, p ? (p.file + (p.big ? ", big and small" : ", small only")) : "no portrait rows found", { faction: i }); }
+      for (const i of lineup) { const p = await loadPortraits(i); const ps = portraitState[i]; add("factions", "portrait", !!p, p ? (p.file + ", pack " + p.pack + ", " + (p.big ? "big and small" : "small only") + ", small " + (p.boxes.small ? p.boxes.small.x + "," + p.boxes.small.y + " " + p.boxes.small.w + "x" + p.boxes.small.h : "-") + ", big " + (p.boxes.big ? p.boxes.big.x + "," + p.boxes.big.y + " " + p.boxes.big.w + "x" + p.boxes.big.h : "-")) : "our emblem shown: " + (ps && ps.why || "no portrait rows found") + (ps ? ", " + ps.tries + " failed read(s)" : ""), { faction: i }); }
     } else add("factions", "portraits", true, "drawn emblems (no files needed)");
     // Saved setup.
     let saved = null; try { saved = JSON.parse(localStorage.getItem("ac.setup") || "null"); } catch (e) { saved = "unreadable"; }
@@ -6234,7 +6285,8 @@ function mediaSource() {
     add("faction emblem", "own", null, "our drawing (the faction emblem art is not cut yet)");
     add("globe icon", "own", null, "our drawing");
   } else add("console", "own", null, "no console bar in the zip: our console");
-  for (const [k, p] of Object.entries(portraits)) if (p) add("leader portrait (faction " + k + ")", "zip", p.file, "small " + (p.boxes.small ? p.boxes.small.x + "," + p.boxes.small.y + " " + p.boxes.small.w + "x" + p.boxes.small.h : "-") + ", big " + (p.boxes.big ? p.boxes.big.x + "," + p.boxes.big.y + " " + p.boxes.big.w + "x" + p.boxes.big.h : "-") + (p.boxes.skipped && p.boxes.skipped.length ? "; not portraits: " + p.boxes.skipped.map((q) => q.box.x + "," + q.box.y + " " + q.why).join(" / ") : ""));
+  for (const [k, ps] of Object.entries(portraitState)) if (!ps.ok) add("leader portrait (faction " + k + ")", "own", null, "our emblem: " + (ps.why || "no portrait") + (ps.final ? "" : " (not final)") + ", " + ps.tries + " failed read(s)");
+  for (const [k, p] of Object.entries(portraits)) if (p) add("leader portrait (faction " + k + ")", "zip", p.file, (p.pack ? "pack " + p.pack + "; " : "") + "small " + (p.boxes.small ? p.boxes.small.x + "," + p.boxes.small.y + " " + p.boxes.small.w + "x" + p.boxes.small.h : "-") + ", big " + (p.boxes.big ? p.boxes.big.x + "," + p.boxes.big.y + " " + p.boxes.big.w + "x" + p.boxes.big.h : "-") + (p.boxes.skipped && p.boxes.skipped.length ? "; not portraits: " + p.boxes.skipped.map((q) => q.box.x + "," + q.box.y + " " + q.why).join(" / ") : ""));
   const tv = turnVoiceInfo;
   add("end turn voice", tv && tv.entry ? "zip" : "own", tv && tv.entry ? tv.entry.key : null, tv ? tv.how : "not looked up yet (first End Turn)");
   add("ui text", "own", null, "our own wording in every label");
