@@ -636,6 +636,16 @@ package body AC.API is
 
    function Advance_Count return Integer is (AC.Game.Advance_Count);
 
+   function War (Slot, Fld : Integer) return Integer is
+   begin
+      if not AC.Game.Landed (The_Game) or else Slot < 0 or else Slot >= AC.Game.Factions (The_Game)
+        or else Fld not in AC.Game.War_Field
+      then
+         return -2;
+      end if;
+      return AC.Game.War (The_Game, Slot, Fld);
+   end War;
+
    function Advance (K, Fld : Integer) return Integer is
    begin
       if K not in AC.Game.Advance then

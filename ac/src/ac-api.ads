@@ -248,6 +248,11 @@ package AC.API is
    --  player (1/0); -2 when out of range.
    function Research (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_research";
+   --  v0.25.3 conflict, per side (AC.Game.W_*): 0 fights won, 1 lost, 2 raids,
+   --  3 sides met (bits), 4 + K truce turns left with side K (0 = may
+   --  fight, -1 = not met); -2 when out of range.
+   function War (Slot, Fld : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_war";
    function Advance_Count return Integer
    with Export, Convention => C, External_Name => "ac_advance_count";
    function Advance (K, Fld : Integer) return Integer

@@ -56,7 +56,13 @@ package AC with Pure is
    Ev_Grew           : constant := 8;  --  A = base id, B = new size (v0.24.4)
    Ev_Met            : constant := 9;  --  A, B = the two faction slots (v0.24.4)
    Ev_Learned        : constant := 10; --  A = faction slot, B = advance (v0.24.9)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Learned;
+   --  v0.25.3 conflict (our own rules): after a truce of 10 turns from their
+   --  meeting, a scout or rover that moves onto a rival unit fights it, and
+   --  onto an undefended rival base raids it.
+   Ev_Fight          : constant := 11; --  A = attacking slot, B = defending slot
+   Ev_Lost           : constant := 12; --  A = slot that lost a unit, B = its kind
+   Ev_Raid           : constant := 13; --  A = raiding slot, B = base id
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Raid;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;

@@ -4,6 +4,30 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.3 - contact and conflict (2026-12-05)
+
+- Our own rules for sides that meet. A meeting starts a truce of 10 turns
+  for both sides; after it, a scout or rover that steps onto a rival unit
+  fights it. Strength: rover 2, scout 1, settler pod 1; a defender on its own
+  base gets +1. The attacker wins with chance attack/(attack+defence) from
+  the game's own dice; the loser's unit is gone. A unit that steps onto an
+  undefended rival base raids it: the base shrinks by one (never below 1),
+  loses half its stored production, the raider's side gains 5 energy, and
+  the same base cannot be raided again for 5 turns (size 2 and up only).
+- The AI attacks a rival unit next to it once the truce is over, and rovers
+  head for the nearest rival base at war within 24 steps.
+- Comms button now works: it lists the sides you have met, each truce's
+  turns left (or that it is over), and your fights won, lost and raids.
+- The event log, the Auto log and the Auto summary report fights, lost
+  units and raids (4 languages). F9 has `custom.conflict`.
+- Core: events 11 fight, 12 lost unit, 13 raid; new export `ac_war(slot,
+  field)` (0 won, 1 lost, 2 raids, 3 sides met, 4+K truce with side K).
+  ABI 12, additive.
+- Raw numbers, 50 Auto turns plus 60 more (`ac_check auto`, W lines):
+  seed 7919: met 2, fights 36, raids 43, side 0 won 19 lost 17;
+  seed 1: fights 0, raids 0; seed 4242: never met, fights 0.
+  Bases at turn 111 reach the 128 cap on all three seeds.
+
 ## ac v0.25.2 - facilities (2026-12-05)
 
 - Two facilities of our own, built once per base like a unit (cost 30) and

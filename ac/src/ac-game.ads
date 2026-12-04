@@ -126,6 +126,16 @@ package AC.Game is
    R_Cost     : constant := 3;
    R_Count    : constant := 4;
    subtype Research_Field is Integer range R_Known .. R_Count;
+   --  v0.25.3 conflict, per side: 0 fights won, 1 fights lost, 2 raids made,
+   --  3 sides met (bits), 4 + K the turns left of the truce with side K
+   --  (0 = they may fight, -1 = not met).
+   W_Won   : constant := 0;
+   W_Lost  : constant := 1;
+   W_Raids : constant := 2;
+   W_Met   : constant := 3;
+   W_Truce : constant := 4;
+   subtype War_Field is Integer range W_Won .. W_Truce + Max_Factions - 1;
+   Truce_Turns : constant := 10;
 
    type State is limited private;
 
@@ -192,6 +202,8 @@ package AC.Game is
    with Pre => Slot < Factions (G);
    --  Research (v0.24.9). Open: not known yet and its prerequisites are known.
    function Research (G : State; Slot : Faction_Index; F : Research_Field) return Integer
+   with Pre => Slot < Factions (G);
+   function War (G : State; Slot : Faction_Index; F : War_Field) return Integer
    with Pre => Slot < Factions (G);
    function Knows (G : State; Slot : Faction_Index; A : Advance) return Boolean
    with Pre => Slot < Factions (G);
@@ -262,9 +274,11 @@ private
       Build   : Build_Kind := Kind_Pod;
       Chosen  : Boolean := False;   --  v0.25.1: the player's choice, kept after each unit
       Facs    : Natural range 0 .. 3 := 0;   --  v0.25.2
+      Raided  : Natural := 0;   --  v0.25.3: the turn of the last raid (0 = never)
    end record;
    type Base_Array is array (Base_Index) of Base_Rec;
 
+   type Met_Turns is array (Faction_Index) of Natural;
    type Faction_Rec is record
       Kind   : Faction_Id := 0;
       Energy : Natural := 0;
@@ -273,6 +287,8 @@ private
       Labs   : Natural := 0;
       Found  : Natural := 0;
       Met    : Natural range 0 .. 2 ** Max_Factions - 1 := 0;
+      Met_At : Met_Turns := [others => 0];   --  v0.25.3: the turn each side was met
+      Won, Lost, Raids : Natural := 0;      --  v0.25.3: fights won and lost, raids made
       Known  : Natural range 0 .. 2 ** Advance_Count - 1 := 0;
       Current : Integer range -1 .. Advance_Count - 1 := -1;
       Progress : Natural := 0;

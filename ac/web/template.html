@@ -407,7 +407,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     <div id="conStage">
     <div id="conLeft">
       <button id="menuGameBtn" class="conBtn" data-i18n="con_menu"></button>
-      <button id="commsBtn" class="conBtn" data-i18n="con_comms" disabled></button>
+      <button id="commsBtn" class="conBtn" data-i18n="con_comms"></button>
     </div>
     <div id="conUnit" class="conBox"><div id="unitPics"><canvas id="unitFlag" width="24" height="32"></canvas><canvas id="unitEmblem" width="56" height="56"></canvas></div><div id="unitText"></div></div>
     <div id="conTile" class="conBox"><canvas id="tilePic" width="84" height="42"></canvas><div id="tileBox"></div><div id="tileXY"></div></div>
@@ -447,6 +447,12 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     <button id="reportGo" class="main" data-i18n="download_report"></button>
     <button id="reportCancel" data-i18n="cancel"></button>
   </div>
+</dialog>
+
+<dialog id="commsDlg">
+  <h3 data-i18n="comms_title"></h3>
+  <ul id="commsList"></ul>
+  <div class="row"><button id="commsClose" data-i18n="close"></button></div>
 </dialog>
 
 <dialog id="resDlg">
@@ -925,7 +931,13 @@ const L15 = {   // v0.25.0 yields and the base view (our own words)
   fr: { yields_on: "Rendements : oui", yields_off: "Rendements : non", base_title: "{a} · taille {b}", base_food: "Nourriture {a}/{b} (+{c} par tour)", base_food_full: "Nourriture {a} (taille maximale)",
     base_prod: "Production {a}/{b} (+{c} par tour) : {d}", base_labs: "Étude +{a} par tour", base_tiles: "Exploite {a} cases (entourées sur la carte)", base_owner: "{a}", base_close: "Fermer", base_build: "Construire :", base_auto: "Auto (choix de l'IA)", fac3: "Anneau de serres", fac4: "Salle d'étude", adv_gives2: "les bases construisent un anneau de serres (+2 nourriture)", adv_gives3: "les bases construisent une salle d'étude (+2 étude)", auto_ev_built3: "{a} construit un anneau de serres", auto_ev_built4: "{a} construit une salle d'étude", base_facs: "Installations : {a}", base_facs_none: "aucune" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k]);
+const L16 = {   // v0.25.3 contact and conflict (our own words)
+  en: { fight: "Side {a} attacked side {b}", lost: "Side {a} lost a unit (kind {b})", raid: "Side {a} raided base {b}", auto_ev_fight: "{a} attacked {b}", auto_ev_lost: "{a} lost a {b}", auto_ev_raid: "{a} raided a base of {b}", auto_sum_war: "Fights won {a}, lost {b}; raids {c}", comms_title: "Comms", comms_none: "No other side met yet.", comms_side: "{a}: met; {b}", comms_truce: "truce, {a} turns left", comms_war: "truce over: units may fight and raid", comms_tally: "Your fights: won {a}, lost {b}; raids {c}" },
+  de: { fight: "Seite {a} greift Seite {b} an", lost: "Seite {a} verliert eine Einheit (Art {b})", raid: "Seite {a} überfällt Basis {b}", auto_ev_fight: "{a} greift {b} an", auto_ev_lost: "{a} verliert: {b}", auto_ev_raid: "{a} überfällt eine Basis von {b}", auto_sum_war: "Kämpfe gewonnen {a}, verloren {b}; Überfälle {c}", comms_title: "Funk", comms_none: "Noch keine andere Seite getroffen.", comms_side: "{a}: getroffen; {b}", comms_truce: "Waffenruhe, noch {a} Runden", comms_war: "Waffenruhe vorbei: Einheiten können kämpfen und überfallen", comms_tally: "Deine Kämpfe: gewonnen {a}, verloren {b}; Überfälle {c}" },
+  es: { fight: "El bando {a} atacó al bando {b}", lost: "El bando {a} perdió una unidad (tipo {b})", raid: "El bando {a} asaltó la base {b}", auto_ev_fight: "{a} atacó a {b}", auto_ev_lost: "{a} perdió: {b}", auto_ev_raid: "{a} asaltó una base de {b}", auto_sum_war: "Combates ganados {a}, perdidos {b}; asaltos {c}", comms_title: "Radio", comms_none: "Aún no has encontrado otro bando.", comms_side: "{a}: encontrado; {b}", comms_truce: "tregua, quedan {a} turnos", comms_war: "tregua terminada: las unidades pueden luchar y asaltar", comms_tally: "Tus combates: ganados {a}, perdidos {b}; asaltos {c}" },
+  fr: { fight: "Le camp {a} a attaqué le camp {b}", lost: "Le camp {a} a perdu une unité (type {b})", raid: "Le camp {a} a attaqué la base {b}", auto_ev_fight: "{a} attaque {b}", auto_ev_lost: "{a} perd : {b}", auto_ev_raid: "{a} pille une base de {b}", auto_sum_war: "Combats gagnés {a}, perdus {b} ; raids {c}", comms_title: "Radio", comms_none: "Aucun autre camp rencontré.", comms_side: "{a} : rencontré ; {b}", comms_truce: "trêve, encore {a} tours", comms_war: "trêve finie : les unités peuvent combattre et piller", comms_tally: "Vos combats : gagnés {a}, perdus {b} ; raids {c}" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1027,7 +1039,7 @@ function drainEvents() {
   const n = ada.ac_event_count();
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
   }
@@ -1116,11 +1128,11 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
-  renderAutoPanel(); renderResearch(); renderBaseView();
+  renderAutoPanel(); renderResearch(); renderBaseView(); renderComms();
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
@@ -1143,7 +1155,7 @@ const AUTO_LOG_LINES = 6;
 function autoSnapshot() {
   const me = ada.ac_player_slot(), bases = listBases().filter((b) => b.faction === me), units = listUnits().filter((u) => u.alive && u.faction === me);
   const pop = bases.reduce((n, b) => n + ada.ac_base(b.id, 5), 0);
-  return { turn: ada.ac_turn(), year: ada.ac_year(), bases: bases.length, pop, units: units.length, fog: ada.ac_fog_count(me), energy: ada.ac_stock(me, 0), all_bases: ada.ac_base_count(), techs: knownAdvances(me) };
+  return { turn: ada.ac_turn(), year: ada.ac_year(), bases: bases.length, pop, units: units.length, fog: ada.ac_fog_count(me), energy: ada.ac_stock(me, 0), all_bases: ada.ac_base_count(), techs: knownAdvances(me), won: ada.ac_war(me, 0), lost: ada.ac_war(me, 1), raids: ada.ac_war(me, 2) };
 }
 function autoNote(turn, kind, a, b) {
   let key = null, slot = -1, other = -1, x = -1, y = -1;
@@ -1151,13 +1163,16 @@ function autoNote(turn, kind, a, b) {
     key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b >= 0 && b <= 4 ? b : 1) : "auto_ev_grew"; }
   else if (kind === 9) { key = "auto_ev_met"; slot = a; other = b; }
   else if (kind === 10) { key = "auto_ev_learned"; slot = a; }
+  else if (kind === 11) { key = "auto_ev_fight"; slot = a; other = b; }
+  else if (kind === 12) { key = "auto_ev_lost"; slot = a; }
+  else if (kind === 13) { if (b < 1 || b > ada.ac_base_count()) return; key = "auto_ev_raid"; slot = a; other = ada.ac_base(b, 1); x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
   else return;
   autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
   { const ck = (slot === ada.ac_player_slot() || other === ada.ac_player_slot() ? "mine_" : "all_") + key; autoRun.counts[ck] = (autoRun.counts[ck] || 0) + 1; if (!ck.startsWith("all_")) autoRun.counts["all_" + key] = (autoRun.counts["all_" + key] || 0) + 1; }
   if (autoRun.events.length > 200) autoRun.events.splice(0, autoRun.events.length - 200);
 }
 function sideName(slot) { try { return displayFaction(factionKind(slot)); } catch (e) { return "#" + slot; } }
-function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" ? sideName(e.other) : e.key === "auto_ev_learned" ? advName(e.b) : e.b }); }
+function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" || e.key === "auto_ev_fight" || e.key === "auto_ev_raid" ? sideName(e.other) : e.key === "auto_ev_learned" ? advName(e.b) : e.key === "auto_ev_lost" ? kindName(e.b) : e.b }); }
 function renderAutoPanel() {
   const panel = document.getElementById("autoPanel"); if (!panel) return;
   const show = !!autoRun && !!ada && ada.ac_landed && ada.ac_landed() && ada.ac_flow_screen() === 11;
@@ -1168,7 +1183,7 @@ function renderAutoPanel() {
   const sum = document.getElementById("autoSummary");
   if (autoRun.done && autoRun.summary) {
     const m = autoRun.summary; sum.hidden = false; sum.textContent = "";
-    for (const line of [t("auto_sum", { a: autoRun.turns }) + " (" + t("auto_why_" + autoRun.stop_reason) + ")", t("auto_sum_bases", { a: m.bases, b: m.pop }), t("auto_sum_units", { a: m.units }), m.techs && m.techs.length ? t("auto_sum_techs_n", { a: m.techs.length, b: m.techs.map(advName).join(", ") }) : t("auto_sum_techs")]) {
+    for (const line of [t("auto_sum", { a: autoRun.turns }) + " (" + t("auto_why_" + autoRun.stop_reason) + ")", t("auto_sum_bases", { a: m.bases, b: m.pop }), t("auto_sum_units", { a: m.units }), t("auto_sum_war", { a: m.won || 0, b: m.lost || 0, c: m.raids || 0 }), m.techs && m.techs.length ? t("auto_sum_techs_n", { a: m.techs.length, b: m.techs.map(advName).join(", ") }) : t("auto_sum_techs")]) {
       const d = document.createElement("div"); d.textContent = line; sum.appendChild(d);
     }
   } else sum.hidden = true;
@@ -6988,7 +7003,23 @@ document.getElementById("menuGameBtn").onclick = () => {
 };
 document.getElementById("menuPopBack").onclick = () => { document.getElementById("menuPop").hidden = true; document.getElementById("backBtn").click(); };
 document.getElementById("menuPopRules").onclick = () => { document.getElementById("menuPop").hidden = true; document.getElementById("rulesBtn").click(); };
-document.getElementById("commsBtn").onclick = () => { hlog("ui", "comms"); document.getElementById("tileBox").textContent = t("comm_none"); };
+// v0.25.3 Comms: the sides you have met, each truce's turns left (our own rule: 10 turns from the meeting), your tallies
+function conflictInfo() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_war) return null;
+  const me = ada.ac_player_slot(), sides = [];
+  for (let s = 0; s < ada.ac_faction_count(); s++) if (s !== me) sides.push({ slot: s, name: sideName(s), truce: ada.ac_war(me, 4 + s) });
+  return { won: ada.ac_war(me, 0), lost: ada.ac_war(me, 1), raids: ada.ac_war(me, 2), sides, all: Array.from({ length: ada.ac_faction_count() }, (_, s) => ({ slot: s, won: ada.ac_war(s, 0), lost: ada.ac_war(s, 1), raids: ada.ac_war(s, 2) })) };
+}
+function renderComms() {
+  const d = document.getElementById("commsDlg"); if (!d || !d.open) return;
+  const c = conflictInfo(), ul = document.getElementById("commsList"); ul.textContent = "";
+  const met = c ? c.sides.filter((x) => x.truce >= 0) : [];
+  const lines = !met.length ? [t("comms_none")] : met.map((x) => t("comms_side", { a: x.name, b: x.truce > 0 ? t("comms_truce", { a: x.truce }) : t("comms_war") }));
+  if (c) lines.push(t("comms_tally", { a: c.won, b: c.lost, c: c.raids }));
+  for (const l of lines) { const li = document.createElement("li"); li.textContent = l; ul.appendChild(li); }
+}
+document.getElementById("commsBtn").onclick = () => { hlog("ui", "comms"); const d = document.getElementById("commsDlg"); if (!d.open) d.showModal(); renderComms(); };
+document.getElementById("commsClose").onclick = () => { document.getElementById("commsDlg").close(); scheduleAutoEnd("comms"); };
 
 function edgeTick() {
   if (!edgeDir || !mapData || document.getElementById("mapCard").hidden) return;
@@ -7044,7 +7075,7 @@ document.getElementById("resClose").onclick = () => { document.getElementById("r
 document.getElementById("resAuto").onchange = (e) => { try { if (e.target.checked) localStorage.setItem("ac.respick", "on"); else localStorage.removeItem("ac.respick"); } catch (x) { /* no storage */ } hlog("ui", "research auto-pick " + (e.target.checked ? "on" : "off")); autoPickResearch(); renderResearch(); };
 
 window.acPlay = () => ({
-  research: researchInfo(),
+  research: researchInfo(), conflict: conflictInfo(),
   base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, yields: { on: yieldsOn(), drawn: yieldsDrawn },
   landed: !!(ada && ada.ac_landed && ada.ac_landed()),
   units: listUnits(), bases: listBases(), sel: selUnit, player: ada && ada.ac_landed() ? ada.ac_player_slot() : -1,
@@ -7129,6 +7160,7 @@ function buildReport(exp, reason) {
       auto_end_turn: autoEndReport(),
       autoplay: autoReport(),
       research: researchInfo(),
+      conflict: conflictInfo(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],

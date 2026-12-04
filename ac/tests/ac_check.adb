@@ -946,6 +946,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
+      Fights, Raids, Won, Lost, Raided : Integer;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -1099,6 +1100,43 @@ procedure AC_Check is
                    & " actions=" & Img (AC.Game.Actions (G1))
                    & " hash=" & Hex (AC.Game.Hash (G1))
                    & " replay=" & (if Replay then "ok" else "FAIL"));
+         --  v0.25.3: 60 more turns of Auto: the sides meet, the truce ends and
+         --  they fight and raid (the W line); counts from the events agree with
+         --  the sides' own tallies
+         Fights := 0;
+         Raids := 0;
+         for T in 1 .. 60 loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            for E in 1 .. AC.Game.Events (G1) loop
+               K := AC.Game.Event_Value (G1, E, 1);
+               if K = AC.Ev_Fight then
+                  Fights := Fights + 1;
+                  pragma Assert (AC.Game.War (G1, AC.Game.Event_Value (G1, E, 2), AC.Game.W_Truce + AC.Game.Event_Value (G1, E, 3)) = 0);
+               elsif K = AC.Ev_Raid then
+                  Raids := Raids + 1;
+               end if;
+            end loop;
+            AC.Game.Clear_Events (G1);
+         end loop;
+         Won := 0;
+         Lost := 0;
+         Raided := 0;
+         for S in 0 .. 2 loop
+            Won := Won + AC.Game.War (G1, S, AC.Game.W_Won);
+            Lost := Lost + AC.Game.War (G1, S, AC.Game.W_Lost);
+            Raided := Raided + AC.Game.War (G1, S, AC.Game.W_Raids);
+         end loop;
+         pragma Assert (Won = Fights and then Lost = Fights);
+         pragma Assert (Raided >= Raids);
+         Put_Line ("W seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1))
+                   & " bases=" & Img (AC.Game.Bases (G1))
+                   & " met=" & Img (AC.Game.War (G1, 0, AC.Game.W_Met))
+                   & " fights=" & Img (Won) & " raids=" & Img (Raided)
+                   & " won0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Won)) & " lost0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Lost))
+                   & " hash=" & Hex (AC.Game.Hash (G1)));
       end loop;
    end Auto_Lines;
 

@@ -512,7 +512,8 @@ package body AC.Game is
       for S in 0 .. Count - 1 loop
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
-            Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0);
+            Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
+            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -585,7 +586,7 @@ package body AC.Game is
       G.B (G.B_N) :=
         (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
          Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
-         Build => Kind_Pod, Chosen => False, Facs => 0);
+         Build => Kind_Pod, Chosen => False, Facs => 0, Raided => 0);
       G.Base_At (I) := G.B_N;
       U.Alive := False;
       U.Moves := 0;
@@ -598,6 +599,87 @@ package body AC.Game is
       Refresh_Fog (G);
       Result := OK;
    end Do_Found;
+
+   --  v0.25.3 conflict (our own rules). Two sides may fight once Truce_Turns
+   --  have passed since they met. Strength: scout 1, rover 2; a pod defends
+   --  with 1 and never attacks; a defender on its own base adds 1. The
+   --  attacker wins with odds attack / (attack + defence); the loser is gone.
+   function At_War (G : State; A, B : Faction_Index) return Boolean is
+     (A /= B and then (G.Side (A).Met / 2 ** B) mod 2 = 1
+      and then G.Turn >= G.Side (A).Met_At (B) + Truce_Turns);
+
+   function Strength (K : Unit_Kind) return Natural is (if K = Kind_Rover then 2 else 1);
+
+   --  the strongest rival unit at war with Slot on a tile, 0 when none
+   function Rival_At (G : State; Slot : Faction_Index; X, Y : Integer) return Natural is
+      XW : constant Natural := Wrap_X (G, X);
+      Found : Natural := 0;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).X = XW and then G.U (I).Y = Y
+           and then At_War (G, Slot, G.U (I).Faction)
+           and then (Found = 0 or else Strength (G.U (I).Kind) > Strength (G.U (Found).Kind))
+         then
+            Found := I;
+         end if;
+      end loop;
+      return Found;
+   end Rival_At;
+
+   function Defence (G : State; D : Unit_Index) return Natural is
+      T : constant Integer := Tile (G, G.U (D).X, G.U (D).Y);
+   begin
+      return Strength (G.U (D).Kind)
+        + (if T >= 0 and then G.Base_At (T) /= 0 and then G.B (G.Base_At (T)).Faction = G.U (D).Faction then 1 else 0);
+   end Defence;
+
+   procedure Fight (G : in out State; Att, Def : Unit_Index) is
+      A : constant Natural := Strength (G.U (Att).Kind);
+      D : constant Natural := Defence (G, Def);
+      P : Natural;
+      SA : constant Faction_Index := G.U (Att).Faction;
+      SD : constant Faction_Index := G.U (Def).Faction;
+   begin
+      AC.Random.Below (G.Rng, A + D, P);
+      Push_Event (G, Ev_Fight, SA, SD);
+      if P < A then
+         G.U (Def).Alive := False;
+         G.U (Def).Moves := 0;
+         G.Side (SA).Won := G.Side (SA).Won + 1;
+         G.Side (SD).Lost := G.Side (SD).Lost + 1;
+         Push_Event (G, Ev_Lost, SD, G.U (Def).Kind);
+         G.U (Att).Moves := G.U (Att).Moves - 1;
+      else
+         G.U (Att).Alive := False;
+         G.U (Att).Moves := 0;
+         G.Side (SD).Won := G.Side (SD).Won + 1;
+         G.Side (SA).Lost := G.Side (SA).Lost + 1;
+         Push_Event (G, Ev_Lost, SA, G.U (Att).Kind);
+      end if;
+   end Fight;
+
+   --  an undefended rival base: it loses one size step (not below 1) and half
+   --  its stored production; the raider's side gains 5 energy; the raider
+   --  stays where it is and has no move left
+   --  a base can be raided from size 2, once in Raid_Gap turns
+   Raid_Gap : constant := 5;
+   function Raidable (G : State; Slot : Faction_Index; Bi : Base_Index) return Boolean is
+     (At_War (G, Slot, G.B (Bi).Faction) and then G.B (Bi).Size >= 2
+      and then (G.B (Bi).Raided = 0 or else G.Turn >= G.B (Bi).Raided + Raid_Gap));
+
+   procedure Raid (G : in out State; Att : Unit_Index; Bi : Base_Index) is
+      SA : constant Faction_Index := G.U (Att).Faction;
+   begin
+      G.B (Bi).Size := Positive'Max (1, G.B (Bi).Size - 1);
+      G.B (Bi).Prod := G.B (Bi).Prod / 2;
+      G.B (Bi).Raided := G.Turn;
+      if G.Side (SA).Energy <= Natural'Last - 5 then
+         G.Side (SA).Energy := G.Side (SA).Energy + 5;
+      end if;
+      G.Side (SA).Raids := G.Side (SA).Raids + 1;
+      G.U (Att).Moves := 0;
+      Push_Event (G, Ev_Raid, SA, G.B (Bi).Id);
+   end Raid;
 
    procedure Do_Move
      (G : in out State; Uix : Unit_Index; X, Y : Integer; Result : out Result_Code;
@@ -626,6 +708,26 @@ package body AC.Game is
          return;
       end if;
       I := Tile (G, X, TY);
+      --  v0.25.3: onto a rival at war, a scout or rover fights or raids
+      if U.Kind /= Kind_Pod then
+         declare
+            Def : constant Natural := Rival_At (G, U.Faction, X, TY);
+         begin
+            if Def /= 0 then
+               Fight (G, Uix, Def);
+               Refresh_Yields (G);
+               Result := OK;
+               return;
+            elsif I >= 0 and then G.Base_At (I) /= 0
+              and then Raidable (G, U.Faction, G.Base_At (I))
+            then
+               Raid (G, Uix, G.Base_At (I));
+               Refresh_Yields (G);
+               Result := OK;
+               return;
+            end if;
+         end;
+      end if;
       if I >= 0 and then G.Base_At (I) /= 0
         and then G.B (G.Base_At (I)).Faction /= U.Faction
       then
@@ -730,7 +832,32 @@ package body AC.Game is
             else
                --  a scout steps once, a rover (v0.24.9) up to twice
                for Step in 1 .. G.U (I).Max loop
-                  exit when G.U (I).Moves = 0;
+                  exit when G.U (I).Moves = 0 or else not G.U (I).Alive;
+                  --  v0.25.3: a rival unit at war next to it that is no stronger, or an
+                  --  undefended rival base at war next to it, is attacked first
+                  Best_Dir := -1;
+                  for D in 0 .. 7 loop
+                     NX := G.U (I).X + DX (D);
+                     NY := G.U (I).Y + DY (D);
+                     T := Rival_At (G, Slot, NX, NY);
+                     if T /= 0 and then Defence (G, T) <= Strength (G.U (I).Kind) then
+                        Best_Dir := D;
+                        exit;
+                     end if;
+                     V := Tile (G, NX, NY);
+                     if T = 0 and then V >= 0 and then G.Base_At (V) /= 0
+                       and then Raidable (G, Slot, G.Base_At (V))
+                     then
+                        Best_Dir := D;
+                        exit;
+                     end if;
+                  end loop;
+                  if Best_Dir >= 0 then
+                     Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
+                     exit when R /= OK;
+                     Acts := Acts + 1;
+                     goto Next_Step;
+                  end if;
                   AC.Random.Below (G.Rng, 8, Pick);
                   Best := -1;
                   Best_Dir := -1;
@@ -746,10 +873,42 @@ package body AC.Game is
                         end if;
                      end if;
                   end loop;
+                  --  v0.25.3: a rover, or a scout with nothing left to explore
+                  --  nearby, heads for the nearest rival base at war within 24 steps
+                  if Best <= 0 or else G.U (I).Kind = Kind_Rover then
+                     declare
+                        Goal : Natural := 0;
+                        GD : Natural := 25;
+                        Here : Natural;
+                     begin
+                        for B in 1 .. G.B_N loop
+                           if At_War (G, Slot, G.B (B).Faction)
+                             and then Dist (G, G.U (I).X, G.U (I).Y, G.B (B).X, G.B (B).Y) < GD
+                           then
+                              Goal := B;
+                              GD := Dist (G, G.U (I).X, G.U (I).Y, G.B (B).X, G.B (B).Y);
+                           end if;
+                        end loop;
+                        if Goal /= 0 then
+                           Here := GD;
+                           for D in 0 .. 7 loop
+                              NX := G.U (I).X + DX (D);
+                              NY := G.U (I).Y + DY (D);
+                              if Can_Enter (G, Slot, NX, NY)
+                                and then Dist (G, NX, NY, G.B (Goal).X, G.B (Goal).Y) < Here
+                              then
+                                 Here := Dist (G, NX, NY, G.B (Goal).X, G.B (Goal).Y);
+                                 Best_Dir := D;
+                              end if;
+                           end loop;
+                        end if;
+                     end;
+                  end if;
                   exit when Best_Dir < 0;
                   Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
                   exit when R /= OK;
                   Acts := Acts + 1;
+                  <<Next_Step>>
                end loop;
             end if;
          end if;
@@ -865,6 +1024,8 @@ package body AC.Game is
             then
                G.Side (A).Met := G.Side (A).Met + 2 ** B;
                G.Side (B).Met := G.Side (B).Met + 2 ** A;
+               G.Side (A).Met_At (B) := G.Turn;
+               G.Side (B).Met_At (A) := G.Turn;
                Push_Event (G, Ev_Met, A, B);
             end if;
          end loop;
@@ -1084,6 +1245,24 @@ package body AC.Game is
       end case;
    end Research;
 
+   function War (G : State; Slot : Faction_Index; F : War_Field) return Integer is
+      S : Faction_Rec renames G.Side (Slot);
+      K : Integer;
+   begin
+      case F is
+         when W_Won   => return S.Won;
+         when W_Lost  => return S.Lost;
+         when W_Raids => return S.Raids;
+         when W_Met   => return S.Met;
+         when others =>
+            K := F - W_Truce;
+            if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
+               return -1;
+            end if;
+            return Integer'Max (0, S.Met_At (K) + Truce_Turns - G.Turn);
+      end case;
+   end War;
+
    function Knows (G : State; Slot : Faction_Index; A : Advance) return Boolean is
      (Bit_Set (G.Side (Slot).Known, A));
 
@@ -1215,6 +1394,16 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.Side (S).Current);
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Progress);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Won);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Lost);
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Int (H, G.Side (S).Raids);
+         for K in 0 .. G.Side_N - 1 loop
+            AC.Hash.Add_Char (H, ',');
+            AC.Hash.Add_Int (H, G.Side (S).Met_At (K));
+         end loop;
       end loop;
       for I in 1 .. G.U_N loop
          if G.U (I).Alive then
