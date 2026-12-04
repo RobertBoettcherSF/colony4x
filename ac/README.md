@@ -138,6 +138,15 @@ confirmed model only when one placement gives a coherent standing figure
 (parts apart, joined, taller than wide). F9 gives one "UNITS" summary line,
 a plain verdict per unit, and the true gallery counts with every failure.
 
+v0.23.6: units only. The v0.23.5 guess was wrong: in flags-10 parts every
+jump group ends with a stop code that the group's own count includes and the
+header's total leaves out, so the last group looked one too long and was
+refused. Drawn voxels must now equal the header total exactly. Placement
+reads every animation frame and takes, per way, the frame where the parts
+join best (a walking figure parts at the joints mid-stride); a new "touching"
+check (every part meets another within two cells) ranks the ways, so a
+matrix read the wrong way round no longer wins on compactness.
+
 ## Build and test (developers)
 
     ./run-tests.sh   # native: oracle vs game.js, smoke, inflater, rules, maps, flow, factions, clean-room check
