@@ -4,6 +4,35 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.27.2 - a faction trait lowers the size limit (2026-12-05)
+
+- Rule (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`): a
+  faction can carry a size-limit cut. Its bases hold the usual 7 less the cut (the Dwelling Ring adds 7 as before, so
+  14 less the cut), and High Terraces still remove the limit. A cut is at most 6 (a base always holds 1).
+- Where it comes from: in zip mode the page reads the faction file's base-size rule (rule 11, the number when it is
+  above 0, else 0) and sets it for each slot (`ac_size_cut_set`); a faction file without the rule takes nothing off.
+  With our own data the built-in table gives it at landing: the trading faction (kind 5, "Silent Cartel") has a cut of 3
+  (a base holds 4, 11 with a ring), every other built-in faction 0. The old unused number on another built-in
+  faction is gone.
+- The economy faction in play: the base view shows its limit ("Size limit 4"), the "full" note fires at that limit
+  and names the ring. The AI and Auto treat the ring as urgent for a faction with a cut: they research the ring's
+  advance (and the ones it needs) first, and a base one short of its limit builds the ring before extra scouts.
+- ABI 12, additive: `ac_size_cut` (read) and `ac_size_cut_set` (write); the base limit is the existing base field 20.
+  The state hash carries the cut only when it is above 0, so every earlier game hash is unchanged.
+- Tests (written first and seen failing with the limit unchanged): `Cut_Checks` in `ac_check` (a cut of 3 gives a
+  limit of 4 for the economy faction and 7 for the other side; a zip-mode value of 0, 3, 99 (held to 6) and -5 (0) moves
+  the limits at once), the new `ac_check economy` mode (Auto plays the economy faction for 300 turns against two
+  others on 3 seeds: limit 4 / 11 / none by facility and 7 / 14 / none for the others, every turn), mirrored in the wasm
+  check (`economy` mode, native = wasm), and the browser `cut_test.mjs`.
+- Raw numbers, economy faction as the player's side against kinds 0 and 1 (fixture `economy.expect`; the Auto,
+  play and start fixtures are unchanged): bases at turn 51 / 111 / 300 and the economy faction's largest base:
+  seed 7919 10 / 29 / 67, largest 4 / 8 / 22; seed 1 12 / 33 / 73, largest 2 / 6 / 18; seed 4242 12 / 28 / 63,
+  largest 3 / 7 / 17 (the other sides' largest at turn 300: 20, 20, 18).
+- Tuning after test: no number changed after the first economy run (the cut itself is our baseline of 3); two
+  choices are logged as the baseline: a faction-file value counts only when above 0 (the sign convention of the file
+  is not fixed by our black-box reading, so a negative value takes nothing off), and the ring research goes first only
+  for a faction with a cut.
+
 ## ac v0.27.1 - native growth bites (2026-12-05)
 
 - Rules (our current values, a testing baseline to retune before release, in one marked table in `ac-game.adb`):

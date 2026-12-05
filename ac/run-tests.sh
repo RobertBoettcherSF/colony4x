@@ -43,6 +43,13 @@ if ! cmp -s obj/native-auto.txt tests/fixtures/auto.expect; then
   exit 1
 fi
 echo "auto ok: $(grep -c '^A ' obj/native-auto.txt) games of 50 turns played by the AI for every side (bases grow and build, pods found, replay)"
+./obj/native/ac_check economy > obj/native-economy.txt
+if ! cmp -s obj/native-economy.txt tests/fixtures/economy.expect; then
+  echo "economy faction play differs from tests/fixtures/economy.expect:" >&2
+  diff tests/fixtures/economy.expect obj/native-economy.txt | head -6 >&2
+  exit 1
+fi
+echo "economy faction ok: $(grep -c '^E ' obj/native-economy.txt) lines (size limit 4 / 11 / none for the trait faction, 7 / 14 for the others, 300 turns x 3 seeds)"
 ./obj/native/ac_check oracle > obj/native-oracle.txt
 if command -v node >/dev/null 2>&1; then
   node tools/js_oracle.mjs > obj/js-oracle.txt

@@ -16,4 +16,9 @@ package AC.Faction_File.Builtin with Pure is
    function Leader_Gender (Id : Natural) return Natural
    with Pre => Id < Factions, Post => Leader_Gender'Result <= 1;
 
+   --  v0.27.2: how many citizens a faction's bases hold less than the usual limit (its base-size rule, code
+   --  R_Population; 0 when it has none or a bad value), 0 .. 6.
+   function Size_Cut (Id : Natural) return Natural
+   with Pre => Id < Factions, Post => Size_Cut'Result <= 6;
+
 end AC.Faction_File.Builtin;

@@ -133,7 +133,7 @@ FACTION_ROWS = [(0,)] * 7 + [(1,)] * 7
 # E: 0 economy 1 efficiency 2 support 3 talent 4 morale 5 police 6 growth
 #    7 harmony 8 spycraft 9 industry 10 research
 # rule codes: 1 tech(ref) 2 morale 4 free facility(row+1) 5 research 9 interest
-#   10 commerce 11 base size 13 free unit(row) 14 tech cost % 16 terraform 17 social
+#   10 commerce 11 base size cut (v0.27.2: the size limit of its bases is lower by this) 13 free unit(row) 14 tech cost % 16 terraform 17 social
 #   22 native food 27 zeal 28 votes 30 sea faction 34 fewer discontent
 #   35 native life police 36 free ability 37 spy cost % 38 defence % 39 attack %
 FAC = [
@@ -163,7 +163,7 @@ FAC = [
     dict(formal="Silent Cartel", desc="The Brokers", leader="Broker Nadia Pell", color="#8a8f99", g=1,
          quote="Everything is a ledger, if you read it closely.", bg="Cargo clerk, quiet fixer",
          agenda="Quiet profit", vals=[0, 2, 1, 0, 0, 0, 1, 0],
-         rules=[("t", 2), ("s", 0, 2), ("s", 5, -1), (10, 1), (37, 75)],
+         rules=[("t", 2), ("s", 0, 2), ("s", 5, -1), (10, 1), (11, 3), (37, 75)],
          why={0: "Trading houses", 5: "Always watched, never seen"}),
     dict(formal="Aurora Pact", desc="The Pactmakers", leader="Chancellor Joss Merrin", color="#5fb0b0", g=0,
          quote="Agreement is slower than force, and cheaper.", bg="Ship's arbitrator",
@@ -195,7 +195,7 @@ FAC = [
          why={7: "Quiet halls"}),
     dict(formal="Bright Fallow", desc="The Fallowers", leader="Rowan Ashdown", color="#c8a0d8", g=1,
          quote="Rest is the field's way of working.", bg="Soil surveyor", agenda="Slow, steady renewal",
-         vals=[1, 2, 1, -1, 0, 0, 0, 1], rules=[("t", 5), ("s", 7, 2), ("s", 0, -1), (11, 2), (16, 0)],
+         vals=[1, 2, 1, -1, 0, 0, 0, 1], rules=[("t", 5), ("s", 7, 2), ("s", 0, -1), (16, 0)],
          why={7: "Patient habits", 0: "Little appetite for coin"}),
     dict(formal="Starling Collective", desc="The Starlings", leader="Pilot Nia Okoro", color="#c87aa0", g=1,
          quote="We travel light and arrive together.", bg="Flock navigator", agenda="Move as one",

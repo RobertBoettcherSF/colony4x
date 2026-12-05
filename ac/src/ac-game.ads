@@ -226,6 +226,12 @@ package AC.Game is
    function Player_Of (G : State) return Faction_Index;
    function Faction_Kind (G : State; Slot : Faction_Index) return Faction_Id
    with Pre => Slot < Factions (G);
+   --  v0.27.2: the size limit of a side's bases is lower by its Size_Cut (a faction trait: the built-in table gives it
+   --  by faction at landing; a faction file's value is set by the host with Set_Size_Cut, 0 .. Max_Cut)
+   function Size_Cut (G : State; Slot : Faction_Index) return Natural
+   with Pre => Slot < Factions (G);
+   procedure Set_Size_Cut (G : in out State; Slot : Faction_Index; Value : Integer)
+   with Pre => Slot < Factions (G);
    function Stock (G : State; Slot : Faction_Index; F : Stock_Field) return Natural
    with Pre => Slot < Factions (G);
    --  Research (v0.24.9). Open: not known yet and its prerequisites are known.
@@ -343,6 +349,7 @@ private
       Known  : Natural range 0 .. 2 ** Advance_Count - 1 := 0;
       Current : Integer range -1 .. Advance_Count - 1 := -1;
       Progress : Natural := 0;
+      Cut    : Natural := 0;                 --  v0.27.2: citizens taken off the size limit of its bases (a faction trait)
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 

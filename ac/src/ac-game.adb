@@ -1,3 +1,4 @@
+with AC.Faction_File.Builtin;
 with AC.Hash;
 with Interfaces;
 use type Interfaces.Unsigned_32;
@@ -74,6 +75,7 @@ package body AC.Game is
    Ring_Add      : constant := 7;     --  added in a base by a Dwelling Ring
    Ring_Cost     : constant := 60;    --  production of a Dwelling Ring
    Terraces_Cost : constant := 120;   --  production of High Terraces (they lift the limit)
+   Max_Cut       : constant := 6;     --  v0.27.2: the most a faction trait can take off the limit (a base holds at least 1)
    --  v0.27.1 native growth: one table of values
    --  TESTING BASELINE, retune before release
    Steps_Per_Move : constant := 3;     --  a move is kept in thirds
@@ -108,8 +110,22 @@ package body AC.Game is
    --  (the rover and the production advances first), -1 when none is left.
    AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 7, 3, 6, 10, 2, 5, 8, 11, 9];
 
-   function First_Open (Bits : Natural) return Integer is
+   --  v0.27.2: a side whose bases hold fewer citizens (Ring_First) goes for the advance of the Dwelling Ring
+   --  (and the ones it needs) before anything else
+   function First_Open (Bits : Natural; Ring_First : Boolean := False) return Integer is
    begin
+      if Ring_First then
+         declare
+            type Ring_Chain is array (1 .. 3) of Integer;
+            Chain : constant Ring_Chain := [Prereq (Adv_Ring, 1), Prereq (Adv_Ring, 2), Adv_Ring];
+         begin
+            for A of Chain loop
+               if A >= 0 and then Is_Open (Bits, A) then
+                  return A;
+               end if;
+            end loop;
+         end;
+      end if;
       for A of AI_Order loop
          if Is_Open (Bits, A) then
             return A;
@@ -301,7 +317,7 @@ package body AC.Game is
    --  food store stops at the next growth.
    function Pop_Limit (G : State; Bi : Base_Index) return Positive is
      (if Has_Fac (G.B (Bi), Fac_Terraces) then Max_Size
-      else Base_Limit + (if Has_Fac (G.B (Bi), Fac_Ring) then Ring_Add else 0));
+      else Base_Limit - G.Side (G.B (Bi).Faction).Cut + (if Has_Fac (G.B (Bi), Fac_Ring) then Ring_Add else 0));
 
    --  v0.26.5 buying (our own rule): energy finishes a base's build, 2 per
    --  missing production point; never a settler pod (base growth stays paced)
@@ -699,7 +715,8 @@ package body AC.Game is
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
             Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
-            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0, Taken => 0, Bought => 0, Ruins => 0);
+            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0, Taken => 0, Bought => 0, Ruins => 0,
+            Cut => AC.Faction_File.Builtin.Size_Cut (Ids (S)));
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -760,6 +777,14 @@ package body AC.Game is
             Own := Own + 1;
          end if;
       end loop;
+      --  v0.27.2: where a faction trait lowers the limit the ring comes before the extra scouts
+      if G.Side (Slot).Cut > 0 and then G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
+         for K in Fac_Ring .. Fac_Terraces loop
+            if Can_Fac (G, Bi, K) then
+               return K;
+            end if;
+         end loop;
+      end if;
       if Scouts < 1 + Own / 3 or else G.B_N = Max_Bases then
          return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
       end if;
@@ -1186,7 +1211,7 @@ package body AC.Game is
       Dir, NX, NY, Pick, Best, Best_Dir, Here_D, V, T : Integer;
    begin
       if G.Side (Slot).Current < 0 then
-         G.Side (Slot).Current := First_Open (G.Side (Slot).Known);
+         G.Side (Slot).Current := First_Open (G.Side (Slot).Known, G.Side (Slot).Cut > 0);
       end if;
       --  v0.26.5: the AI buys a build when it keeps a reserve of 50 energy
       --  and the price is at most 40
@@ -1420,14 +1445,14 @@ package body AC.Game is
                F.Progress := F.Progress + F.Labs;
             end if;
             if F.Current < 0 and then S /= G.Player then
-               F.Current := First_Open (F.Known);
+               F.Current := First_Open (F.Known, F.Cut > 0);
             end if;
             C := Adv_Cost (F.Known);
             if F.Current >= 0 and then F.Progress >= C then
                F.Progress := F.Progress - C;
                F.Known := F.Known + 2 ** F.Current;
                Push_Event (G, Ev_Learned, S, F.Current);
-               F.Current := (if S /= G.Player then First_Open (F.Known) else -1);
+               F.Current := (if S /= G.Player then First_Open (F.Known, F.Cut > 0) else -1);
             end if;
          end;
       end loop;
@@ -1639,10 +1664,10 @@ package body AC.Game is
             elsif B /= 0 or else C /= 0 or else A < -1 or else A >= Advance_Count then
                Result := Err_Bad_Argument;
             elsif A = -1 then
-               if First_Open (G.Side (G.Player).Known) < 0 then
+               if First_Open (G.Side (G.Player).Known, G.Side (G.Player).Cut > 0) < 0 then
                   Result := Err_Bad_Argument;
                else
-                  G.Side (G.Player).Current := First_Open (G.Side (G.Player).Known);
+                  G.Side (G.Player).Current := First_Open (G.Side (G.Player).Known, G.Side (G.Player).Cut > 0);
                   Result := OK;
                end if;
             elsif not Is_Open (G.Side (G.Player).Known, A) then
@@ -1786,6 +1811,13 @@ package body AC.Game is
          when U_Vet     => return (if U.Wins >= 1 then 1 else 0);
       end case;
    end Unit_Value;
+
+   function Size_Cut (G : State; Slot : Faction_Index) return Natural is (G.Side (Slot).Cut);
+
+   procedure Set_Size_Cut (G : in out State; Slot : Faction_Index; Value : Integer) is
+   begin
+      G.Side (Slot).Cut := Integer'Max (0, Integer'Min (Max_Cut, Value));
+   end Set_Size_Cut;
 
    function Bases (G : State) return Base_Count is (G.B_N);
 
@@ -1943,6 +1975,10 @@ package body AC.Game is
       for S in 0 .. G.Side_N - 1 loop
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Kind);
+         if G.Side (S).Cut > 0 then   --  v0.27.2
+            AC.Hash.Add_Char (H, 'c');
+            AC.Hash.Add_Int (H, G.Side (S).Cut);
+         end if;
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Energy);
          AC.Hash.Add_Char (H, ',');

@@ -1536,6 +1536,11 @@ function readFactionFile(d, file) {
     leaderGender: /^f/i.test(field(0, 6)) ? 1 : 0,
     blurb: lines(1), data1, data2: lines(3), rules, warnings, values: [0, 1, 2, 3, 4, 5, 6, 7].map((v) => ada.ac_faction_value(v)), hash: hex(ada.ac_faction_hash()) };
 }
+// v0.27.2: the size-limit trait of a faction file: the number of its base-size rule (11) when it is above 0, else 0
+function sizeCutOf(info) {
+  const rule = info && info.rules ? info.rules.find((x) => x.code === 11) : null;
+  return rule && rule.param > 0 ? rule.param : 0;
+}
 function builtinFaction(i) {
   if (ada.ac_faction_builtin(i) !== 0) return { rules: [] };
   return { rules: Array.from({ length: ada.ac_faction_rules() }, (_, k) => ({ code: ada.ac_faction_rule(k, 0), param: ada.ac_faction_rule(k, 1), effect: ada.ac_faction_rule(k, 2),
@@ -6210,6 +6215,14 @@ async function beginPlay(st) {
   lastTurnLog = { land: r, units: ada.ac_unit_count(), player, count, ids };
   hlog("game", "land " + JSON.stringify(lastTurnLog));
   if (r !== 0) { errors.push({ kind: "land", file: "", line: 0, detail: "ac_land " + r }); return; }
+  // v0.27.2 size-limit trait: with your own game files each faction's bases hold less by the value of its base-size
+  // rule (rule 11); a faction file without it takes nothing off. Our own data (and names only) keeps the built-in table.
+  if (!clean && zipNames && zipNames.facFiles) {
+    for (let i = 0; i < count; i++) {
+      ada.ac_size_cut_set(i, sizeCutOf(facFile(ids[i])));
+    }
+    hlog("game", "size cut " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_size_cut(i))));
+  }
   const pod = listUnits().find((u) => u.faction === player && u.kind === 0 && u.alive);
   unitHold.clear(); turnVoiceInfo = null; autoRun = null;
   zoomIx = PLAY_ZOOM_IX;

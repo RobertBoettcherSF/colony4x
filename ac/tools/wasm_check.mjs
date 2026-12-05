@@ -266,6 +266,31 @@ if (mode === "oracle") {
     for (const [c, a, b, cc, rr] of log) if (x.ac_act(c, a, b, cc) !== rr) throw new Error("replay result differs");
     out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
   }
+} else if (mode === "economy") {
+  // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  for (const sd of [7919, 1, 4242]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (const [k, kind] of [[0, 5], [1, 0], [2, 1]]) if (x.ac_land_set(k, kind) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    if (x.ac_size_cut(0) !== 3 || x.ac_size_cut(1) !== 0 || x.ac_size_cut(2) !== 0) throw new Error("size cut " + x.ac_size_cut(0));
+    for (const stop of [51, 111, 300]) {
+      while (x.ac_turn() < stop) {
+        if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (E)");
+        if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (E)");
+        x.ac_events_clear();
+      }
+      let mineN = 0, mineMax = 0, otherMax = 0, rings = 0, tops = 0, pop = 0;
+      for (let b = 1; b <= x.ac_base_count(); b++) {
+        const f = x.ac_base(b, 16), z = x.ac_base(b, 5), l = x.ac_base(b, 20), mine = x.ac_base(b, 1) === 0;
+        const want = (f & 8) ? 127 : (f & 4) ? (mine ? 11 : 14) : (mine ? 4 : 7);
+        if (l !== want || z > l) throw new Error("size limit rule: base " + b + " size " + z + " limit " + l);
+        if (mine) { mineN++; mineMax = Math.max(mineMax, z); pop += z; rings += (f >> 2) & 1; tops += (f >> 3) & 1; } else otherMax = Math.max(otherMax, z);
+      }
+      out.push(`E seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mineN} maxsize=${mineMax} rings=${rings} terraces=${tops} pop=${pop} others_max=${otherMax} hash=${hex(x.ac_hash() >>> 0)}`);
+    }
+  }
 } else if (mode === "auto") {
   // v0.24.4: the same lines as `ac_check auto`: the AI plays the player's side (code 4) and the turn ends, 50 turns
   if (x.ac_rules_builtin() !== 0) throw new Error("builtin");

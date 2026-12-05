@@ -228,6 +228,12 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_player_slot";
    function Faction_Kind (Slot : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_faction_kind";
+   --  v0.27.2 size-limit trait: the citizens a slot's bases hold less than the usual limit (0 .. 6). Landing sets it
+   --  from the built-in table; in zip mode the host sets it from the faction file's base-size rule (0 when it has none).
+   function Size_Cut (Slot : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_size_cut";
+   function Size_Cut_Set (Slot, Value : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_size_cut_set";
    function Stock (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_stock";
    function Unit_Count return Integer

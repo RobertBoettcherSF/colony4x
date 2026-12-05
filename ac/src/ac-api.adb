@@ -589,6 +589,18 @@ package body AC.API is
       return AC.Game.Faction_Kind (The_Game, Slot);
    end Faction_Kind;
 
+   function Size_Cut (Slot : Integer) return Integer is
+     (if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) then -1 else AC.Game.Size_Cut (The_Game, Slot));
+
+   function Size_Cut_Set (Slot, Value : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Set_Size_Cut (The_Game, Slot, Value);
+      return OK;
+   end Size_Cut_Set;
+
    function Stock (Slot, Fld : Integer) return Integer is
    begin
       if Slot < 0 or else Slot >= AC.Game.Factions (The_Game)

@@ -1163,6 +1163,119 @@ procedure AC_Check is
       pragma Assert (Won in 4_700 .. 5_300);
    end Growth_Checks;
 
+   --  v0.27.2 size-limit trait: the built-in table gives the economy faction (kind 5) a cut of 3 (a base holds 4,
+   --  11 with a Dwelling Ring) and every other faction 0 (7, 14); the host can set a faction file's value
+   procedure Cut_Checks is
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, T : Integer;
+      function Limit_Of (Slot : Integer) return Integer is
+      begin
+         for B in 1 .. AC.Game.Bases (G2) loop
+            if AC.Game.Base_Value (G2, B, AC.Game.B_Faction) = Slot then
+               return AC.Game.Base_Value (G2, B, AC.Game.B_Limit);
+            end if;
+         end loop;
+         return -1;
+      end Limit_Of;
+      function My_Pod return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return 0;
+      end My_Pod;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      Ids (0) := 5;
+      Ids (1) := 0;
+      AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+      AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+      pragma Assert (R = AC.OK);
+      pragma Assert (AC.Game.Size_Cut (G2, 0) = 3 and then AC.Game.Size_Cut (G2, 1) = 0);
+      AC.Game.Act (G2, AC.Act_Found, My_Pod, 0, 0, R);
+      pragma Assert (R = AC.OK);
+      T := 0;
+      while Limit_Of (1) < 0 and then T < 40 loop   --  the other side's AI founds its first base
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         T := T + 1;
+      end loop;
+      pragma Assert (Limit_Of (0) = 4 and then Limit_Of (1) = 7);
+      --  a faction file's own value (zip mode): none, then 3 for the other side, a silly one is held to the bound
+      AC.Game.Set_Size_Cut (G2, 0, 0);
+      pragma Assert (Limit_Of (0) = 7 and then AC.Game.Size_Cut (G2, 0) = 0);
+      AC.Game.Set_Size_Cut (G2, 1, 3);
+      pragma Assert (Limit_Of (1) = 4 and then Limit_Of (0) = 7);
+      AC.Game.Set_Size_Cut (G2, 1, 99);
+      pragma Assert (AC.Game.Size_Cut (G2, 1) = 6 and then Limit_Of (1) = 1);
+      AC.Game.Set_Size_Cut (G2, 1, -5);
+      pragma Assert (AC.Game.Size_Cut (G2, 1) = 0 and then Limit_Of (1) = 7);
+   end Cut_Checks;
+
+   --  v0.27.2: Auto plays the economy faction (kind 5) for 300 turns against two others; its bases never pass
+   --  4 (11 with a ring, no bound with terraces), the others 7 (14); the lines carry the numbers
+   procedure Economy_Lines is
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      R, Res : Integer;
+      type Seed_List is array (Positive range <>) of Integer;
+      Mine_Max, Other_Max, Mine_N, Mine_Ring, Mine_Top, Pop_Mine : Integer;
+      procedure Scan (Turn : Integer) is
+         F, S, L : Integer;
+      begin
+         Mine_Max := 0; Other_Max := 0; Mine_N := 0; Mine_Ring := 0; Mine_Top := 0; Pop_Mine := 0;
+         for B in 1 .. AC.Game.Bases (G1) loop
+            F := AC.Game.Base_Value (G1, B, AC.Game.B_Facs);
+            S := AC.Game.Base_Value (G1, B, AC.Game.B_Size);
+            L := AC.Game.Base_Value (G1, B, AC.Game.B_Limit);
+            if AC.Game.Base_Value (G1, B, AC.Game.B_Faction) = 0 then
+               pragma Assert (L = (if (F / 8) mod 2 = 1 then 127 elsif (F / 4) mod 2 = 1 then 11 else 4));
+               Mine_N := Mine_N + 1;
+               Mine_Max := Integer'Max (Mine_Max, S);
+               Pop_Mine := Pop_Mine + S;
+               Mine_Ring := Mine_Ring + (F / 4) mod 2;
+               Mine_Top := Mine_Top + (F / 8) mod 2;
+            else
+               pragma Assert (L = (if (F / 8) mod 2 = 1 then 127 elsif (F / 4) mod 2 = 1 then 14 else 7));
+               Other_Max := Integer'Max (Other_Max, S);
+            end if;
+            pragma Assert (S <= L);
+         end loop;
+         pragma Assert (Turn > 0);
+      end Scan;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      Ids (0) := 5;
+      Ids (1) := 0;
+      Ids (2) := 1;
+      for Sd of Seed_List'[7919, 1, 4242] loop
+         AC.Map.Generate (Map_A, Rules, Sd, 2, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Land (G1, Map_A, Rules, 0, Ids, 3, R);
+         pragma Assert (R = AC.OK);
+         for Stop of Seed_List'[51, 111, 300] loop
+            while AC.Game.Turn (G1) < Stop loop
+               AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+               pragma Assert (R = AC.OK);
+               AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+               pragma Assert (R = AC.OK);
+               Scan (AC.Game.Turn (G1));
+               AC.Game.Clear_Events (G1);
+            end loop;
+            Scan (Stop);
+            Put_Line ("E seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1)) & " bases=" & Img (AC.Game.Bases (G1))
+                      & " mine=" & Img (Mine_N) & " maxsize=" & Img (Mine_Max) & " rings=" & Img (Mine_Ring) & " terraces=" & Img (Mine_Top)
+                      & " pop=" & Img (Pop_Mine) & " others_max=" & Img (Other_Max) & " hash=" & Hex (AC.Game.Hash (G1)));
+            pragma Assert (Mine_Max <= 4 or else Mine_Ring + Mine_Top >= 1);
+         end loop;
+      end loop;
+   end Economy_Lines;
+
    procedure Spacing_Checks is
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, BX, BY, PX, PY, Before, Base_Id : Integer;
@@ -1703,7 +1816,12 @@ begin
       Spacing_Checks;
       Stone_Checks;
       Growth_Checks;
+      Cut_Checks;
       Auto_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "economy"
+   then
+      Economy_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"
    then
