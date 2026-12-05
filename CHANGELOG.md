@@ -4,6 +4,36 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.1 - bases change hands (2026-12-05)
+
+- Conflict gets a rare, rough outcome (our own rule): a rover that enters
+  an undefended rival base at war of size 1 or 2 that was raided in the
+  last 10 turns (not in the same turn, so the raid is logged against the
+  side that owned it) takes it over, as long as that side keeps another base
+  (a side's last base is never taken). The base keeps its size and
+  facilities, gets a name of its new side, loses its stores and starts a
+  fresh build; it cannot be taken back until it is raided again. AI
+  rovers aim for such bases like for raidable ones.
+- New event 15 (A = the side that lost it, B = base id), war field 13
+  (bases a side has taken); ABI 12 additive. Event log, Auto log, turn
+  notes ("You took X from Y", "X was taken by Y", click centres), Comms
+  line, F9 `conflict.taken`; 4 languages.
+- Raw numbers (`ac_check auto`; 50-turn lines unchanged, bases taken in
+  the last column):
+
+  | seed | t111 bases/fights/raids | t200 bases/taken | t300 bases/fights/raids/taken |
+  |------|------------------------:|-----------------:|------------------------------:|
+  | 7919 | 35/9/3 | 54/0 | 70/38/27/2 |
+  | 1    | 37/5/6 | 53/9 | 73/53/37/11 |
+  | 4242 | 33/23/6 | 51/2 | 70/60/28/2 |
+
+  Guard: 1 to 20 bases taken by turn 300 on each seed (native and wasm);
+  a taken base starts with no raid hits, so the hits-per-raid checks allow
+  fewer hits than raids once a base was taken.
+- New browser test `taken_test` (seed 1: first take by turn 187; event,
+  event log, Auto log, notes both ways, 4 languages, F9, Comms);
+  `pace_test` allows the hits a taken base dropped.
+
 ## ac v0.26.0 - mine works (2026-12-05)
 
 - Terraforming, our own second step: once a side knows Deep Survey, field

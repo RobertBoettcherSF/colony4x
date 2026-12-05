@@ -145,7 +145,8 @@ package AC.Game is
    W_Met   : constant := 3;
    W_Truce : constant := 4;
    W_Planet : constant := W_Truce + Max_Factions;   --  v0.25.4: planet events at this side's bases
-   subtype War_Field is Integer range W_Won .. W_Planet;
+   W_Taken : constant := W_Planet + 1;   --  v0.26.1: rival bases this side has taken
+   subtype War_Field is Integer range W_Won .. W_Taken;
    Truce_Turns : constant := 10;
 
    type State is limited private;
@@ -306,6 +307,7 @@ private
       Won, Lost, Raids : Natural := 0;      --  v0.25.3: fights won and lost, raids made
       Planets : Natural := 0;               --  v0.25.4: planet events at its bases
       Last_Raid : Natural := 0;             --  v0.25.6: the turn of its last raid (0 = never)
+      Taken : Natural := 0;                 --  v0.26.1: rival bases taken
       Known  : Natural range 0 .. 2 ** Advance_Count - 1 := 0;
       Current : Integer range -1 .. Advance_Count - 1 := -1;
       Progress : Natural := 0;

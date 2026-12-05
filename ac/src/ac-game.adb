@@ -622,7 +622,7 @@ package body AC.Game is
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
             Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
-            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0);
+            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0, Taken => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -801,6 +801,49 @@ package body AC.Game is
       Push_Event (G, Ev_Raid, SA, G.B (Bi).Id);
    end Raid;
 
+   --  v0.26.1 taking a base (our own rule): a rover that enters an undefended
+   --  rival base at war of size 1 or 2 that was raided in the last 10 turns
+   --  (not this turn, so the raid is logged against its old side) takes it over (the raid softens it up, the next rover takes it), when its side keeps at least one other base. The
+   --  base keeps its size and facilities, gets a new name of its new side,
+   --  loses its stores and starts a fresh build; then it cannot be taken
+   --  again until it is raided again.
+   function Side_Bases (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Side_Bases;
+
+   function Takeable (G : State; Slot : Faction_Index; Bi : Base_Index) return Boolean is
+     (At_War (G, Slot, G.B (Bi).Faction) and then G.B (Bi).Size <= 2 and then G.B (Bi).Hits >= 1
+      and then G.B (Bi).Raided > 0 and then G.Turn > G.B (Bi).Raided
+      and then G.Turn <= G.B (Bi).Raided + Side_Raid_Gap
+      and then Side_Bases (G, G.B (Bi).Faction) >= 2);
+
+   procedure Take (G : in out State; Att : Unit_Index; Bi : Base_Index) is
+      SA : constant Faction_Index := G.U (Att).Faction;
+      Old : constant Faction_Index := G.B (Bi).Faction;
+   begin
+      G.Side (SA).Found := G.Side (SA).Found + 1;
+      G.B (Bi).Faction := SA;
+      G.B (Bi).Name := G.Side (SA).Found;
+      G.B (Bi).Food := 0;
+      G.B (Bi).Prod := 0;
+      G.B (Bi).Chosen := False;
+      G.B (Bi).Raided := G.Turn;
+      G.B (Bi).Hits := 0;
+      G.B (Bi).Build := Pick_Build (G, Bi);
+      G.Side (SA).Taken := G.Side (SA).Taken + 1;
+      G.Side (SA).Last_Raid := G.Turn;
+      G.U (Att).Moves := 0;
+      Push_Event (G, Ev_Taken, Old, G.B (Bi).Id);
+      Refresh_Fog (G);
+   end Take;
+
    procedure Do_Move
      (G : in out State; Uix : Unit_Index; X, Y : Integer; Result : out Result_Code;
       Quiet : Boolean := False)
@@ -842,6 +885,13 @@ package body AC.Game is
               and then Raidable (G, U.Faction, G.Base_At (I))
             then
                Raid (G, Uix, G.Base_At (I));
+               Refresh_Yields (G);
+               Result := OK;
+               return;
+            elsif I >= 0 and then G.Base_At (I) /= 0 and then U.Kind = Kind_Rover
+              and then Takeable (G, U.Faction, G.Base_At (I))
+            then
+               Take (G, Uix, G.Base_At (I));
                Refresh_Yields (G);
                Result := OK;
                return;
@@ -968,7 +1018,8 @@ package body AC.Game is
                      end if;
                      V := Tile (G, NX, NY);
                      if T = 0 and then V >= 0 and then G.Base_At (V) /= 0
-                       and then G.U (I).Kind = Kind_Rover and then Raidable (G, Slot, G.Base_At (V))
+                       and then G.U (I).Kind = Kind_Rover
+                       and then (Raidable (G, Slot, G.Base_At (V)) or else Takeable (G, Slot, G.Base_At (V)))
                      then
                         Best_Dir := D;
                         exit;
@@ -1005,7 +1056,7 @@ package body AC.Game is
                         Here : Natural;
                      begin
                         for B in 1 .. G.B_N loop
-                           if Raidable (G, Slot, B)
+                           if (Raidable (G, Slot, B) or else Takeable (G, Slot, B))
                              and then Dist (G, G.U (I).X, G.U (I).Y, G.B (B).X, G.B (B).Y) < GD
                            then
                               Goal := B;
@@ -1429,6 +1480,7 @@ package body AC.Game is
          when W_Raids => return S.Raids;
          when W_Met   => return S.Met;
          when W_Planet => return S.Planets;
+         when W_Taken => return S.Taken;
          when others =>
             K := F - W_Truce;
             if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
@@ -1584,6 +1636,7 @@ package body AC.Game is
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Raids);
          AC.Hash.Add_Int (H, G.Side (S).Planets);
+         AC.Hash.Add_Int (H, G.Side (S).Taken);
          AC.Hash.Add_Int (H, G.Side (S).Last_Raid);
          for K in 0 .. G.Side_N - 1 loop
             AC.Hash.Add_Char (H, ',');

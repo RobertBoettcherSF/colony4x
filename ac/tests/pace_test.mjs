@@ -41,16 +41,16 @@ for (const name of names) {
     const secs = ((Date.now() - t0) / 1000).toFixed(0);
     const r = await page.evaluate(() => {
       const me = ada.ac_player_slot(), bases = listBases(), own = bases.filter((b) => b.faction === me);
-      let raids = 0; for (let s = 0; s < ada.ac_faction_count(); s++) raids += ada.ac_war(s, 2);
+      let raids = 0, taken = 0; for (let s = 0; s < ada.ac_faction_count(); s++) { raids += ada.ac_war(s, 2); taken += ada.ac_war(s, 13); }
       let hits = 0, maxHits = 0; for (let b = 1; b <= ada.ac_base_count(); b++) { const h = ada.ac_base(b, 17); hits += h; maxHits = Math.max(maxHits, h); }
       const ends = turnSummaries.filter((x) => x.by === "autoplay");
-      return { turn: ada.ac_turn(), reason: autoRun.stop_reason, on: autoOn, timer: !!autoTimer, bases: ada.ac_base_count(), own: own.length, units: ada.ac_unit_count(), raids, hits, maxHits,
+      return { turn: ada.ac_turn(), reason: autoRun.stop_reason, on: autoOn, timer: !!autoTimer, bases: ada.ac_base_count(), own: own.length, units: ada.ac_unit_count(), raids, taken, hits, maxHits,
         worst: Math.max(...ends.map((x) => x.ms)), ends: ends.length, refused: refusedCount, summary: document.getElementById("autoSummary").textContent };
     });
     need(r.turn === 300 && r.reason === "cap" && !r.on && !r.timer, "Auto did not stop by itself at the cap: " + JSON.stringify(r));
     need(/turn limit reached/.test(r.summary), "the Auto summary does not say the turn limit was reached: " + r.summary);
     need(r.bases <= 80 && r.bases >= 30 && r.units < 256, "base or unit count off the pace: " + JSON.stringify(r));
-    need(r.hits === r.raids && r.maxHits <= 6, "raids per base: " + JSON.stringify(r));
+    need((r.taken ? r.hits <= r.raids : r.hits === r.raids) && r.maxHits <= 6, "raids per base: " + JSON.stringify(r));
     need(r.worst < 1500, "a turn took " + r.worst + " ms");
     // one more press of Auto at the cap does nothing harmful: it stops at once, the turn stays
     await page.click("#autoBtn");
@@ -68,7 +68,7 @@ for (const name of names) {
     const raided = await page.evaluate(() => { const b = listBases().find((q) => ada.ac_base(baseIndexById(q.id), 17) > 0); if (!b) return null; openBaseView(b.id); renderBaseView(); return { hits: ada.ac_base(baseIndexById(b.id), 17), rows: document.getElementById("baseRows").textContent }; });
     need(!raided || raided.rows.includes("Raided " + raided.hits + " times") && raided.rows.includes(10 * raided.hits + " turns"), "raided base view: " + JSON.stringify(raided));
     need(errs.length === 0, "page errors " + errs.join("; "));
-    achieved = `seed ${SEED}: Auto to turn ${r.turn} in ${secs} s, bases ${r.bases} (yours ${r.own}), units ${r.units}, raids ${r.raids} (most on one base ${r.maxHits}), slowest turn ${r.worst} ms`;
+    achieved = `seed ${SEED}: Auto to turn ${r.turn} in ${secs} s, bases ${r.bases} (yours ${r.own}), units ${r.units}, raids ${r.raids} (most on one base ${r.maxHits}), bases taken ${r.taken}, slowest turn ${r.worst} ms`;
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} pace: FAIL\n  ${bad.join("\n  ")}`); }
   else console.log(`${name} pace: ok (${checks} checks: Auto stops at the 300 cap, summary, bases and units below the caps, raids per base, turn time, Auto at the cap, pod price, raided base)\n  ${name} ${achieved}`);

@@ -977,13 +977,19 @@ const L22 = {   // v0.26.0 mine works (our own words)
   es: { base_works_mine: "Las obras de campo minarían una casilla mejorada (+1 minerales)", base_mined: "Casillas minadas trabajadas: {a}", adv_gives8: "las obras de campo pueden minar una casilla mejorada (+1 minerales)" },
   fr: { base_works_mine: "Des travaux des champs creuseraient une case améliorée (+1 minéraux)", base_mined: "Cases creusées exploitées : {a}", adv_gives8: "les travaux des champs peuvent creuser une case améliorée (+1 minéraux)" },
 };
+const L23 = {   // v0.26.1 bases change hands (our own words)
+  en: { taken: "{a} took base {b} from {c}", auto_ev_taken: "{a} took a base from {b}", note_took: "You took {a} from {b}", note_taken: "{a} was taken by {b}", comms_taken: "Rival bases you took: {a}" },
+  de: { taken: "{a} nimmt {c} die Basis {b} ab", auto_ev_taken: "{a} nimmt {b} eine Basis ab", note_took: "Du hast {a} von {b} übernommen", note_taken: "{a} wurde von {b} übernommen", comms_taken: "Von dir übernommene Basen: {a}" },
+  es: { taken: "{a} tomó la base {b} de {c}", auto_ev_taken: "{a} tomó una base de {b}", note_took: "Tomaste {a} de {b}", note_taken: "{b} tomó {a}", comms_taken: "Bases rivales que tomaste: {a}" },
+  fr: { taken: "{a} a pris la base {b} à {c}", auto_ev_taken: "{a} prend une base à {b}", note_took: "Tu as pris {a} à {b}", note_taken: "{a} a été prise par {b}", comms_taken: "Bases adverses prises : {a}" },
+};
 const L21 = {   // v0.25.9 standings (our own words)
   en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = population + 2 per advance + 3 per fight won", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
   de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bevölkerung + 2 je Fortschritt + 3 je gewonnenem Kampf", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
   es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = población + 2 por avance + 3 por lucha ganada", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
   fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = population + 2 par avancée + 3 par combat gagné", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k]);
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1092,6 +1098,11 @@ function noteFor(turn, kind, a, b) {
   if (!ada.ac_landed || !ada.ac_landed() || (autoRun && !autoRun.done)) return null;
   const me = ada.ac_player_slot();
   if (kind === 10) return a === me ? { turn, key: "note_learned", vars: { a: advName(b) }, adv: b } : null;
+  if (kind === 15) {   // v0.26.1: a base changed hands (a = the side that lost it, b = base id, now the taker's)
+    const bi = baseIndexById(b); if (!bi) return null;
+    const owner = ada.ac_base(bi, 1); if (owner !== me && a !== me) return null;
+    return { turn, key: owner === me ? "note_took" : "note_taken", vars: { a: noteBaseName(bi), b: sideName(owner === me ? a : owner) }, base: b, x: ada.ac_base(bi, 2), y: ada.ac_base(bi, 3) };
+  }
   const id = kind === 13 ? b : a;
   if (kind !== 7 && kind !== 8 && kind !== 13) return null;
   const bi = baseIndexById(id); if (!bi || ada.ac_base(bi, 1) !== me) return null;
@@ -1120,7 +1131,7 @@ function drainEvents() {
   for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; break; }
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
@@ -1211,7 +1222,7 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
@@ -1252,13 +1263,14 @@ function autoNote(turn, kind, a, b) {
   else if (kind === 12) { key = "auto_ev_lost"; slot = a; }
   else if (kind === 14) { if (b < 1 || b > ada.ac_base_count() || a < 0 || a > 2) return; key = "auto_ev_planet" + a; slot = ada.ac_base(b, 1); x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
   else if (kind === 13) { if (b < 1 || b > ada.ac_base_count()) return; key = "auto_ev_raid"; slot = a; other = ada.ac_base(b, 1); x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
+  else if (kind === 15) { if (b < 1 || b > ada.ac_base_count()) return; key = "auto_ev_taken"; slot = ada.ac_base(b, 1); other = a; x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
   else return;
   autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
   { const ck = (slot === ada.ac_player_slot() || other === ada.ac_player_slot() ? "mine_" : "all_") + key; autoRun.counts[ck] = (autoRun.counts[ck] || 0) + 1; if (!ck.startsWith("all_")) autoRun.counts["all_" + key] = (autoRun.counts["all_" + key] || 0) + 1; }
   if (autoRun.events.length > 200) autoRun.events.splice(0, autoRun.events.length - 200);
 }
 function sideName(slot) { try { return displayFaction(factionKind(slot)); } catch (e) { return "#" + slot; } }
-function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" || e.key === "auto_ev_fight" || e.key === "auto_ev_raid" ? sideName(e.other) : e.key === "auto_ev_learned" ? advName(e.b) : e.key === "auto_ev_lost" ? kindName(e.b) : e.b }); }
+function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" || e.key === "auto_ev_fight" || e.key === "auto_ev_raid" || e.key === "auto_ev_taken" ? sideName(e.other) : e.key === "auto_ev_learned" ? advName(e.b) : e.key === "auto_ev_lost" ? kindName(e.b) : e.b }); }
 function renderAutoPanel() {
   const panel = document.getElementById("autoPanel"); if (!panel) return;
   const show = !!autoRun && !!ada && ada.ac_landed && ada.ac_landed() && ada.ac_flow_screen() === 11;
@@ -7128,7 +7140,7 @@ function conflictInfo() {
   if (!ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_war) return null;
   const me = ada.ac_player_slot(), sides = [];
   for (let s = 0; s < ada.ac_faction_count(); s++) if (s !== me) sides.push({ slot: s, name: sideName(s), truce: ada.ac_war(me, 4 + s) });
-  return { won: ada.ac_war(me, 0), lost: ada.ac_war(me, 1), raids: ada.ac_war(me, 2), sides, all: Array.from({ length: ada.ac_faction_count() }, (_, s) => ({ slot: s, won: ada.ac_war(s, 0), lost: ada.ac_war(s, 1), raids: ada.ac_war(s, 2) })) };
+  return { won: ada.ac_war(me, 0), lost: ada.ac_war(me, 1), raids: ada.ac_war(me, 2), taken: ada.ac_war(me, 13), sides, all: Array.from({ length: ada.ac_faction_count() }, (_, s) => ({ slot: s, won: ada.ac_war(s, 0), lost: ada.ac_war(s, 1), raids: ada.ac_war(s, 2), taken: ada.ac_war(s, 13) })) };
 }
 // v0.25.9 standings: one row per side, best score first. Our own score rule: population + 2 per advance
 // + 3 per fight won, all read live from the core (bases, sizes, known advances, war tally).
@@ -7168,6 +7180,7 @@ function renderComms() {
   const met = c ? c.sides.filter((x) => x.truce >= 0) : [];
   const lines = !met.length ? [t("comms_none")] : met.map((x) => t("comms_side", { a: x.name, b: x.truce > 0 ? t("comms_truce", { a: x.truce }) : t("comms_war") }));
   if (c) lines.push(t("comms_tally", { a: c.won, b: c.lost, c: c.raids }));
+  if (c && c.taken) lines.push(t("comms_taken", { a: c.taken }));
   for (const l of lines) { const li = document.createElement("li"); li.textContent = l; ul.appendChild(li); }
   renderStandings();
 }

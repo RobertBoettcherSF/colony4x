@@ -963,7 +963,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined : Integer;
+      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken : Integer;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -1205,6 +1205,10 @@ procedure AC_Check is
             Mine := 0;
             Works := 0;
             Mined := 0;
+            Taken := 0;
+            for S in 0 .. AC.Game.Factions (G1) - 1 loop   --  v0.26.1
+               Taken := Taken + AC.Game.War (G1, S, AC.Game.W_Taken);
+            end loop;
             for T in 0 .. Map_A.Count - 1 loop
                if AC.Game.Farmed (G1, T) then
                   Works := Works + 1;
@@ -1215,6 +1219,7 @@ procedure AC_Check is
                end if;
             end loop;
             pragma Assert (Stop = 200 or else Works >= 1);   --  v0.25.8: field works happen
+            pragma Assert (Stop = 200 or else Taken in 1 .. 20);   --  v0.26.1: bases change hands, rarely
             for B in 1 .. AC.Game.Bases (G1) loop
                Max_Hits := Integer'Max (Max_Hits, AC.Game.Base_Value (G1, B, AC.Game.B_Hits));
                Hit_Sum := Hit_Sum + AC.Game.Base_Value (G1, B, AC.Game.B_Hits);
@@ -1222,7 +1227,7 @@ procedure AC_Check is
                   Mine := Mine + 1;
                end if;
             end loop;
-            pragma Assert (Hit_Sum = Raided);
+            pragma Assert (Hit_Sum <= Raided and then (Taken > 0 or else Hit_Sum = Raided));   --  v0.26.1: a taken base starts with no hits
             pragma Assert (Max_Hits <= 6);
             pragma Assert (AC.Game.Bases (G1) <= (if Stop = 200 then 60 else 80));
             pragma Assert (AC.Game.Bases (G1) >= (if Stop = 200 then 25 else 35));
@@ -1231,7 +1236,7 @@ procedure AC_Check is
                       & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
                       & " units=" & Img (AC.Game.Units (G1))
                       & " fights=" & Img (Won) & " raids=" & Img (Raided) & " maxhits=" & Img (Max_Hits)
-                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " hash=" & Hex (AC.Game.Hash (G1)));
          end loop;
       end loop;
    end Auto_Lines;
