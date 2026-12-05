@@ -907,6 +907,10 @@ procedure AC_Check is
          AC.Game.Clear_Events (G2);
       end loop;
       pragma Assert (Scouts >= 2 and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Build) = AC.Kind_Scout);
+      --  v0.25.8: no field works before Soil Lore
+      pragma Assert (AC.Game.Base_Value (G2, Mine, AC.Game.B_Works) = -1);
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Kind_Works, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
       --  v0.25.2: Soil Lore, then Tide Reading, then a Greenhouse Ring built once
       for Adv of Advs loop
          AC.Game.Act (G2, AC.Act_Research, Adv, 0, 0, R);
@@ -931,6 +935,19 @@ procedure AC_Check is
       pragma Assert (Food >= 1);
       AC.Game.Act (G2, AC.Act_Build, Mine, AC.Fac_Greenhouse, 0, R);
       pragma Assert (R = AC.Err_Bad_Argument);
+      --  v0.25.8: field works (cost 20) improve the tile the base names, once
+      declare
+         WT : constant Integer := AC.Game.Base_Value (G2, Mine, AC.Game.B_Works);
+      begin
+         pragma Assert (WT >= 0 and then not AC.Game.Farmed (G2, WT));
+         AC.Game.Act (G2, AC.Act_Build, Mine, AC.Kind_Works, 0, R);
+         pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Cost) = 20);
+         for T in 1 .. 40 loop
+            exit when AC.Game.Farmed (G2, WT);
+            AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         end loop;
+         pragma Assert (AC.Game.Farmed (G2, WT) and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Works) /= WT);
+      end;
       --  -1: the AI chooses again; a choice, then Auto: the AI chooses again
       AC.Game.Act (G2, AC.Act_Build, Mine, -1, 0, R);
       pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 0);
@@ -946,7 +963,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs : Integer;
+      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works : Integer;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -965,7 +982,8 @@ procedure AC_Check is
             if (Mask / 2 ** (D + 1)) mod 2 = 1 then
                T := Ix (BX + DX (D), BY + DY (D));
                pragma Assert (T >= 0);
-               N := N + Integer'Min (9, AC.Map.Yield (Map_A, Rules, T, 0));
+               N := N + Integer'Min (9, AC.Map.Yield (Map_A, Rules, T, 0))
+                 + (if AC.Game.Farmed (G1, T) then 1 else 0);   --  v0.25.8 field works
                Cnt := Cnt + 1;
             end if;
          end loop;
@@ -1185,6 +1203,13 @@ procedure AC_Check is
             end loop;
             Hit_Sum := 0;
             Mine := 0;
+            Works := 0;
+            for T in 0 .. Map_A.Count - 1 loop
+               if AC.Game.Farmed (G1, T) then
+                  Works := Works + 1;
+               end if;
+            end loop;
+            pragma Assert (Stop = 200 or else Works >= 1);   --  v0.25.8: field works happen
             for B in 1 .. AC.Game.Bases (G1) loop
                Max_Hits := Integer'Max (Max_Hits, AC.Game.Base_Value (G1, B, AC.Game.B_Hits));
                Hit_Sum := Hit_Sum + AC.Game.Base_Value (G1, B, AC.Game.B_Hits);
@@ -1201,7 +1226,7 @@ procedure AC_Check is
                       & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
                       & " units=" & Img (AC.Game.Units (G1))
                       & " fights=" & Img (Won) & " raids=" & Img (Raided) & " maxhits=" & Img (Max_Hits)
-                      & " planet=" & Img (Planets) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " hash=" & Hex (AC.Game.Hash (G1)));
          end loop;
       end loop;
    end Auto_Lines;

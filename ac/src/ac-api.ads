@@ -252,6 +252,10 @@ package AC.API is
    --  3 sides met (bits), 4 + K truce turns left with side K (0 = may
    --  fight, -1 = not met); 12 planet events at its bases (v0.25.4);
    --  -2 when out of range.
+   --  v0.25.8: 1 when field works improved this map tile (+1 nutrients), else 0;
+   --  -1 when out of range or before landing
+   function Farmed (Tile : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_farmed";
    function War (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_war";
    function Advance_Count return Integer

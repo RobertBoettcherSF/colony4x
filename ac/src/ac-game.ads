@@ -91,7 +91,8 @@ package AC.Game is
    B_Chosen    : constant := 15;  --  v0.25.1: 1 when the player chose the build
    B_Facs      : constant := 16;  --  v0.25.2: facilities built (bit 0 Greenhouse Ring, bit 1 Study Hall)
    B_Hits      : constant := 17;  --  v0.25.5: raids this base has suffered
-   subtype Base_Field is Integer range B_Id .. B_Hits;
+   B_Works     : constant := 18;  --  v0.25.8: the tile field works would improve now (-1 none or not known)
+   subtype Base_Field is Integer range B_Id .. B_Works;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -119,6 +120,7 @@ package AC.Game is
    Adv_Prod  : constant := 7;
    Adv_Greenhouse : constant := 2;   --  v0.25.2: Tide Reading
    Adv_Study_Hall : constant := 3;   --  v0.25.2: Field Optics
+   Adv_Works      : constant := 0;   --  v0.25.8: Soil Lore
    --  Research fields: known bits, current advance (-1 none), points stored,
    --  cost of the next advance, advances known.
    R_Known    : constant := 0;
@@ -223,6 +225,8 @@ package AC.Game is
    with Pre => I <= Units (G);
 
    function Bases (G : State) return Base_Count;
+   --  v0.25.8: whether field works improved this tile
+   function Farmed (G : State; Tile : Integer) return Boolean;
    function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer
    with Pre => I <= Bases (G);
 
@@ -340,6 +344,7 @@ private
       Tiles     : AC.Map.Tile_Count := 0;
       Is_Land   : Land_Array := [others => False];
       Mass      : Mass_Array := [others => -1];
+      Farmed    : Land_Array := [others => False];   --  v0.25.8: tiles improved by field works
       Yld       : Yield_Table := [others => (0, 0, 0)];
       Fog       : Fog_Sides := [others => [others => 0]];
       Base_At   : Occ_Array := [others => 0];

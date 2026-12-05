@@ -45,7 +45,7 @@ for (const name of names) {
     await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 3, null, { timeout: 30000 });
     let r = await res();
     need(r && r.list.length === 10 && new Set(r.list.map((a) => a.name)).size === 10, "ten named advances: " + JSON.stringify(r && r.list.map((a) => a.name)));
-    need(r.list.filter((a) => a.gives).length === 5, "five advances say what they give");
+    need(r.list.filter((a) => a.gives).length === 6, "six advances say what they give");   // v0.25.8: Soil Lore gives field works
     need(r.player.current >= 0 && r.sides.every((s) => s.current >= 0), "Auto and the rival sides picked: " + JSON.stringify(r.sides.map((s) => s.current)));
     need(r.auto_pick === false, "Auto-pick is off by default");
     // the window: open advances are buttons, locked ones say what they need

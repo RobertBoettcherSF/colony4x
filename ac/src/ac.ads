@@ -73,6 +73,9 @@ package AC with Pure is
    --  v0.25.2 facilities: built once per base like a unit, then kept
    Fac_Greenhouse : constant := 3;  --  +2 food in its base, after advance 2 (Tide Reading)
    Fac_Study_Hall : constant := 4;  --  +2 study in its base, after advance 3 (Field Optics)
-   subtype Build_Kind is Integer range Kind_Pod .. Fac_Study_Hall;
+   --  v0.25.8 field works: a project that improves one tile the base works
+   --  (+1 nutrients, once a tile), after advance 0 (Soil Lore); repeatable
+   Kind_Works : constant := 5;
+   subtype Build_Kind is Integer range Kind_Pod .. Kind_Works;
 
 end AC;

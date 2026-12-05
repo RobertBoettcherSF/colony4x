@@ -4,6 +4,30 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.8 - field works (2026-12-05)
+
+- Terraforming, our own small first rule: after Soil Lore a base can spend
+  20 production on field works, which improve one tile it works (+1
+  nutrients, at most 9; once a tile; never the base's own tile). The base
+  picks its best unimproved worked tile. A kept choice goes on while a tile
+  is left, then the AI chooses again. From size 4 the AI does field works
+  before it sends out more pods.
+- Improved tiles carry three short furrows on the map; the yields overlay
+  and the base view count the extra nutrient ("Improved tiles worked: N");
+  Soil Lore now says what it gives; a turn note names finished works.
+- Core: build kind 5, base field 18 (the tile works would improve, -1 none),
+  export `ac_farmed(tile)`. ABI 12, additive.
+- In zip mode the zip's unit names are used only for its own two units; the
+  rover and our facilities and works keep our names (they took the scout's
+  name before).
+- Raw numbers (`ac_check auto`, L lines; improved tiles, bases):
+
+  | seed | turn 200 tiles / bases | turn 300 tiles / bases |
+  |---|---|---|
+  | 7919 | 71 / 47 | 91 / 60 |
+  | 1 | 78 / 53 | 132 / 64 |
+  | 4242 | 93 / 50 | 114 / 64 |
+
 ## ac v0.25.7 - turn notes (2026-12-05)
 
 - A short note at the map's top right when one of your bases grows,

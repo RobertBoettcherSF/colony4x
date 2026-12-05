@@ -959,7 +959,13 @@ const L19 = {   // v0.25.7 turn notes (our own words)
   es: { notes_on: "Avisos: sí", notes_off: "Avisos: no", note_grew: "{a} creció a tamaño {b}", note_built: "{a} terminó: {b}", note_learned: "Aprendido: {a}", note_raided: "{b} asaltó {a}", note_hint: "clic para centrar" },
   fr: { notes_on: "Avis : oui", notes_off: "Avis : non", note_grew: "{a} passe à la taille {b}", note_built: "{a} a terminé : {b}", note_learned: "Appris : {a}", note_raided: "{a} a été pillée par {b}", note_hint: "cliquer pour centrer" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k]);
+const L20 = {   // v0.25.8 field works (our own words)
+  en: { kind5: "Field Works", auto_ev_built5: "{a} finished field works", base_works: "Field works would improve a worked tile (+1 nutrients)", base_farmed: "Improved tiles worked: {a}", adv_gives0: "bases do field works (+1 nutrients on a tile)" },
+  de: { kind5: "Feldarbeiten", auto_ev_built5: "{a} beendet Feldarbeiten", base_works: "Feldarbeiten würden ein bearbeitetes Feld verbessern (+1 Nährstoffe)", base_farmed: "Verbesserte Felder in Arbeit: {a}", adv_gives0: "Basen machen Feldarbeiten (+1 Nährstoffe auf einem Feld)" },
+  es: { kind5: "Obras de campo", auto_ev_built5: "{a} terminó obras de campo", base_works: "Las obras de campo mejorarían una casilla trabajada (+1 nutrientes)", base_farmed: "Casillas mejoradas trabajadas: {a}", adv_gives0: "las bases hacen obras de campo (+1 nutrientes en una casilla)" },
+  fr: { kind5: "Travaux des champs", auto_ev_built5: "{a} a fini des travaux des champs", base_works: "Des travaux des champs amélioreraient une case exploitée (+1 nutriments)", base_farmed: "Cases améliorées exploitées : {a}", adv_gives0: "les bases font des travaux des champs (+1 nutriments sur une case)" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1221,7 +1227,7 @@ function autoSnapshot() {
 function autoNote(turn, kind, a, b) {
   let key = null, slot = -1, other = -1, x = -1, y = -1;
   if (kind === 5 || kind === 7 || kind === 8) { if (a < 1 || a > ada.ac_base_count()) return; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3);
-    key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b >= 0 && b <= 4 ? b : 1) : "auto_ev_grew"; }
+    key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b >= 0 && b <= 5 ? b : 1) : "auto_ev_grew"; }
   else if (kind === 9) { key = "auto_ev_met"; slot = a; other = b; }
   else if (kind === 10) { key = "auto_ev_learned"; slot = a; }
   else if (kind === 11) { key = "auto_ev_fight"; slot = a; other = b; }
@@ -5767,6 +5773,7 @@ function paint() {
     }
   }
   drawPlaces(g, w, h, vw, vh);
+  drawFarms(g, w, h, vw, vh);
   drawYields(g, w, h, vw, vh);
   drawPieces(g, w, h, vw, vh);
   if (mapSel >= 0) {
@@ -6067,7 +6074,8 @@ function unitsAt(x, y) { return listUnits().filter((u) => u.alive && u.x === x &
 // Unit names: in zip mode the names of the zip's own unit rows (the first
 // unit is the settler, the third the scout); built-in words otherwise.
 function kindName(k) {
-  if (curMode() === "ac" && zipNames && zipNames.rows[11]) { const n = zipNames.rows[11][k === 0 ? 0 : 2]; if (n) return n; }
+  if (k === 5) return t("kind5");   // v0.25.8 field works
+  if (curMode() === "ac" && zipNames && zipNames.rows[11] && k < 3) { const n = zipNames.rows[11][k === 0 ? 0 : 2]; if (n) return n; }
   if (k === 2) return t("unit_rover");
   if (k === 3 || k === 4) return t("fac" + k);   // v0.25.2 facilities
   return k === 0 ? t("unit_pod") : t("unit_scout");
@@ -6874,8 +6882,29 @@ function baseWorkedTiles(bi) {
 function baseInfo(bi) {
   if (!bi) return null;
   const f = (k) => ada.ac_base(bi, k), tiles = baseWorkedTiles(bi);
-  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17),
-    worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => ada.ac_map_yield(i, k)) })) };
+  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17), works: f(18),
+    worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => tileYield(i, k)), farmed: ada.ac_farmed(i) === 1 })) };
+}
+// v0.25.8: a tile's yield in play (the map's, capped at 9, +1 nutrients where field works improved it)
+function tileYield(i, k) { const v = ada.ac_map_yield(i, k); return k === 0 && ada.ac_landed && ada.ac_landed() && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : v; }
+// v0.25.8: improved tiles carry three short furrows (seen tiles only)
+let farmsDrawn = 0;
+function drawFarms(g, w, h, vw, vh) {
+  farmsDrawn = 0;
+  if (!mapData || !ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_farmed) return;
+  g.save(); g.strokeStyle = "rgba(255, 236, 160, 0.85)"; g.lineWidth = Math.max(1, w / 40);
+  for (let i = 0; i < mapData.n; i++) {
+    if (ada.ac_farmed(i) !== 1 || fogAt(i) === 0) continue;
+    const x = mapData.x[i], y = mapData.y[i];
+    for (const k of [-1, 0, 1]) {
+      const sx = (x * w) / 2 - camX + k * worldW(), sy = (y * h) / 2 - camY - tileLift(i, h);
+      if (sx < -w || sx > vw + w || sy < -h || sy > vh + h) continue;
+      g.beginPath();
+      for (const d of [-1, 0, 1]) { const ox = d * w * 0.12, oy = d * h * 0.12; g.moveTo(sx + ox - w * 0.14, sy + oy + h * 0.07); g.lineTo(sx + ox + w * 0.14, sy + oy - h * 0.07); }
+      g.stroke(); farmsDrawn++;
+    }
+  }
+  g.restore();
 }
 function drawYields(g, w, h, vw, vh) {
   yieldsDrawn = 0;
@@ -6893,7 +6922,7 @@ function drawYields(g, w, h, vw, vh) {
       if (worked && worked.has(i)) {
         g.save(); g.strokeStyle = "#ffffff"; g.lineWidth = 2; g.beginPath(); g.moveTo(sx, sy - h / 2 + 1); g.lineTo(sx + w / 2 - 1, sy); g.lineTo(sx, sy + h / 2 - 1); g.lineTo(sx - w / 2 + 1, sy); g.closePath(); g.stroke(); g.restore();
       }
-      const y3 = [0, 1, 2].map((q) => ada.ac_map_yield(i, q)), step = fs * 0.75;
+      const y3 = [0, 1, 2].map((q) => tileYield(i, q)), step = fs * 0.75;
       y3.forEach((v, q) => { const tx = sx + (q - 1) * step, ty = sy - h * 0.12; g.strokeText(String(v), tx, ty); g.fillStyle = cols[q]; g.fillText(String(v), tx, ty); });
       yieldsDrawn++;
     }
@@ -6913,6 +6942,8 @@ function renderBaseView() {
     t("base_prod", { a: b.prod, b: b.cost, c: b.prod_rate, d: kindName(b.build) }), t("base_labs", { a: b.labs_rate }), t("base_tiles", { a: b.worked.length }),
     t("base_facs", { a: [3, 4].filter((k) => b.facs & (k === 3 ? 1 : 2)).map((k) => t("fac" + k)).join(", ") || t("base_facs_none") })];
   if (b.hits > 0) rows.push(t("base_hits", { a: b.hits, b: 10 * b.hits }));
+  { const nf = b.worked.filter((q) => q.farmed).length; if (nf) rows.push(t("base_farmed", { a: nf })); }
+  if (b.works >= 0 && b.build === 5) rows.push(t("base_works"));
   if (b.build === 0 && b.cost > 32) rows.push(t("base_pod_price"));
   const r = document.getElementById("baseRows"); r.textContent = "";
   for (const line of rows) { const d = document.createElement("div"); d.textContent = line; r.appendChild(d); }
@@ -6920,7 +6951,7 @@ function renderBaseView() {
   const bb = document.getElementById("baseBuild"); bb.textContent = "";
   const lab = document.createElement("span"); lab.textContent = t("base_build") + " "; bb.appendChild(lab);
   const known = ada.ac_research(ada.ac_player_slot(), 0);
-  const kinds = [0, 1].concat((known >> 4) & 1 ? [2] : [], (known >> 2) & 1 && !(b.facs & 1) ? [3] : [], (known >> 3) & 1 && !(b.facs & 2) ? [4] : []);
+  const kinds = [0, 1].concat((known >> 4) & 1 ? [2] : [], (known >> 2) & 1 && !(b.facs & 1) ? [3] : [], (known >> 3) & 1 && !(b.facs & 2) ? [4] : [], b.works >= 0 ? [5] : []);
   for (const k of kinds.concat([-1])) {
     const btn = document.createElement("button"); btn.type = "button"; btn.dataset.kind = k;
     btn.textContent = k < 0 ? t("base_auto") : kindName(k);
@@ -7098,7 +7129,7 @@ if (!edgeTimer) edgeTimer = setInterval(edgeTick, 32);
 // and its prerequisites (ac_advance). The player picks in the Research window (action 5); with Auto-pick on
 // (localStorage ac.respick = "on", off by default) the page sends action 5 with -1, the AI's own pick, whenever
 // nothing is chosen. Auto (action 4) and the rival sides pick for themselves in the core.
-const ADV_GIVES = { 2: "adv_gives2", 3: "adv_gives3", 4: "adv_gives4", 5: "adv_gives5", 7: "adv_gives7" };
+const ADV_GIVES = { 0: "adv_gives0", 2: "adv_gives2", 3: "adv_gives3", 4: "adv_gives4", 5: "adv_gives5", 7: "adv_gives7" };
 var resPicks = 0;
 function advName(k) { return k >= 0 && k < 10 ? t("adv" + k) : "–"; }
 function advCount() { return ada && ada.ac_advance_count ? ada.ac_advance_count() : 0; }

@@ -636,6 +636,10 @@ package body AC.API is
 
    function Advance_Count return Integer is (AC.Game.Advance_Count);
 
+   function Farmed (Tile : Integer) return Integer is
+     (if not AC.Game.Landed (The_Game) or else Tile not in 0 .. The_Map.Count - 1 then -1
+      elsif AC.Game.Farmed (The_Game, Tile) then 1 else 0);
+
    function War (Slot, Fld : Integer) return Integer is
    begin
       if not AC.Game.Landed (The_Game) or else Slot < 0 or else Slot >= AC.Game.Factions (The_Game)

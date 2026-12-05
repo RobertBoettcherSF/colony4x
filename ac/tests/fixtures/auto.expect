@@ -1,12 +1,12 @@
-A seed=7919 turn=51 bases=14 mine=6 pop=16 units=6 built=19 grew=31 met=2 fog=500 techs=5/8 rovers=3 food=24 facs=0 energy=338 actions=106 hash=fe1ed239 replay=ok
-W seed=7919 turn=111 bases=34 met=6 pairs=3 fights=8 raids=3 planet=14 won0=1 lost0=1 hash=b42bcede
-L seed=7919 turn=200 bases=51 mine=17 units=22 fights=15 raids=15 maxhits=2 planet=21 hash=39057e64
-L seed=7919 turn=300 bases=62 mine=22 units=22 fights=43 raids=38 maxhits=4 planet=33 hash=b46e2f17
-A seed=1 turn=51 bases=12 mine=4 pop=5 units=3 built=16 grew=13 met=2 fog=527 techs=5/4 rovers=5 food=5 facs=0 energy=119 actions=106 hash=72d308d7 replay=ok
-W seed=1 turn=111 bases=37 met=6 pairs=2 fights=5 raids=7 planet=11 won0=2 lost0=3 hash=158725fe
-L seed=1 turn=200 bases=50 mine=18 units=21 fights=26 raids=19 maxhits=4 planet=19 hash=c3cd0e2
-L seed=1 turn=300 bases=65 mine=22 units=26 fights=43 raids=40 maxhits=4 planet=29 hash=e200b7dd
-A seed=4242 turn=51 bases=16 mine=6 pop=10 units=3 built=21 grew=29 met=3 fog=447 techs=6/5 rovers=3 food=21 facs=0 energy=216 actions=106 hash=f9564698 replay=ok
-W seed=4242 turn=111 bases=32 met=6 pairs=3 fights=19 raids=7 planet=7 won0=11 lost0=7 hash=df40a0e2
-L seed=4242 turn=200 bases=47 mine=16 units=21 fights=40 raids=19 maxhits=4 planet=17 hash=6495b07e
-L seed=4242 turn=300 bases=61 mine=20 units=24 fights=73 raids=30 maxhits=5 planet=32 hash=24f61078
+A seed=7919 turn=51 bases=14 mine=6 pop=16 units=6 built=19 grew=31 met=2 fog=500 techs=5/8 rovers=3 food=24 facs=0 energy=338 actions=106 hash=985cce1d replay=ok
+W seed=7919 turn=111 bases=34 met=6 pairs=3 fights=9 raids=4 planet=15 won0=1 lost0=1 hash=59d023eb
+L seed=7919 turn=200 bases=47 mine=16 units=19 fights=33 raids=17 maxhits=4 planet=31 works=71 hash=c6eb34cf
+L seed=7919 turn=300 bases=60 mine=20 units=25 fights=58 raids=37 maxhits=4 planet=39 works=91 hash=6d18daf4
+A seed=1 turn=51 bases=12 mine=4 pop=5 units=3 built=16 grew=13 met=2 fog=527 techs=5/4 rovers=5 food=5 facs=0 energy=119 actions=106 hash=7807ae93 replay=ok
+W seed=1 turn=111 bases=37 met=6 pairs=2 fights=5 raids=7 planet=11 won0=2 lost0=3 hash=5135da35
+L seed=1 turn=200 bases=53 mine=19 units=23 fights=24 raids=23 maxhits=3 planet=20 works=78 hash=a9d3e236
+L seed=1 turn=300 bases=64 mine=23 units=24 fights=50 raids=37 maxhits=4 planet=31 works=132 hash=d3875f0b
+A seed=4242 turn=51 bases=16 mine=6 pop=10 units=3 built=21 grew=29 met=3 fog=447 techs=6/5 rovers=3 food=21 facs=0 energy=216 actions=106 hash=55c2e850 replay=ok
+W seed=4242 turn=111 bases=34 met=6 pairs=3 fights=17 raids=4 planet=10 won0=9 lost0=6 hash=9e62e969
+L seed=4242 turn=200 bases=50 mine=16 units=28 fights=21 raids=13 maxhits=3 planet=18 works=93 hash=4fa98cb9
+L seed=4242 turn=300 bases=64 mine=20 units=28 fights=34 raids=28 maxhits=5 planet=33 works=114 hash=51d86184

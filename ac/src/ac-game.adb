@@ -242,9 +242,10 @@ package body AC.Game is
    function Labs_Rate (G : State; Bi : Base_Index) return Natural is
      (Gathered (G, Bi).E + (if G.B (Bi).Facs / 2 = 1 then 2 else 0));
    Facility_Cost : constant := 30;   --  v0.25.2
+   Works_Cost : constant := 20;      --  v0.25.8
    function Build_Cost (K : Build_Kind) return Natural is
      (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost,
-                when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost);
+                when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost, when Kind_Works => Works_Cost);
    --  v0.25.5 late-game pace, our own rule: each further settler pod costs
    --  more as its side's base count grows (Pod_Free bases at the plain price,
    --  then Pod_Step times the square of each base beyond), so the map never
@@ -266,15 +267,41 @@ package body AC.Game is
    function Cost_Of (G : State; Bi : Base_Index) return Natural is
      (if G.B (Bi).Build = Kind_Pod then Pod_Price (G, G.B (Bi).Faction) else Build_Cost (G.B (Bi).Build));
    function Fac_Bit (K : Build_Kind) return Natural is (if K = Fac_Greenhouse then 1 else 2)
-   with Pre => K >= Fac_Greenhouse;
+   with Pre => K in Fac_Greenhouse .. Fac_Study_Hall;
    function Has_Fac (B : Base_Rec; K : Build_Kind) return Boolean is ((B.Facs / Fac_Bit (K)) mod 2 = 1)
-   with Pre => K >= Fac_Greenhouse;
+   with Pre => K in Fac_Greenhouse .. Fac_Study_Hall;
    function Fac_Adv (K : Build_Kind) return Advance is (if K = Fac_Greenhouse then Adv_Greenhouse else Adv_Study_Hall)
-   with Pre => K >= Fac_Greenhouse;
+   with Pre => K in Fac_Greenhouse .. Fac_Study_Hall;
    --  a facility this base can start: known by its side and not built yet
    function Can_Fac (G : State; Bi : Base_Index; K : Build_Kind) return Boolean is
      (Bit_Set (G.Side (G.B (Bi).Faction).Known, Fac_Adv (K)) and then not Has_Fac (G.B (Bi), K))
-   with Pre => K >= Fac_Greenhouse;
+   with Pre => K in Fac_Greenhouse .. Fac_Study_Hall;
+
+   --  v0.25.8 field works: the best tile the base works (not its own tile)
+   --  that was not improved yet and has room for more nutrients; -1 if none
+   --  or its side does not know Soil Lore
+   function Works_Tile (G : State; Bi : Base_Index) return Integer is
+      Mask : constant Natural := Worked_Mask (G, Bi);
+      Best, Best_T : Integer := -1;
+      T, V : Integer;
+   begin
+      if not Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Works) then
+         return -1;
+      end if;
+      for D in 0 .. 7 loop
+         if (Mask / 2 ** (D + 1)) mod 2 = 1 then
+            T := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
+            if T >= 0 and then G.Is_Land (T) and then not G.Farmed (T) and then G.Yld (T).N < 9 then
+               V := 3 * G.Yld (T).N + 2 * G.Yld (T).M + G.Yld (T).E;
+               if V > Best then
+                  Best := V;
+                  Best_T := T;
+               end if;
+            end if;
+         end if;
+      end loop;
+      return Best_T;
+   end Works_Tile;
 
    procedure Refresh_Yields (G : in out State) is
       N, L : Natural;
@@ -333,6 +360,7 @@ package body AC.Game is
       G.Rows := 0;
       G.Tiles := 0;
       G.Is_Land := [others => False];
+      G.Farmed := [others => False];
       G.Base_At := [others => 0];
       G.Fog := [others => [others => 0]];
       G.Side := [others => <>];
@@ -625,6 +653,11 @@ package body AC.Game is
                return K;
             end if;
          end loop;
+      end if;
+      --  v0.25.8: from size 4 a base improves the tiles it works before it
+      --  sends out more pods
+      if G.B (Bi).Size >= 4 and then Works_Tile (G, Bi) >= 0 then
+         return Kind_Works;
       end if;
       return Kind_Pod;
    end Pick_Build;
@@ -1022,7 +1055,24 @@ package body AC.Game is
          Kind := G.B (I).Build;
          Cost := Cost_Of (G, I);
          G.B (I).Prod := Natural'Min (G.B (I).Prod + Prod_Rate (G, I), Cost);
-         if G.B (I).Prod = Cost and then Kind >= Fac_Greenhouse then
+         if G.B (I).Prod = Cost and then Kind = Kind_Works then
+            --  v0.25.8: field works improve one tile; a kept choice goes on while
+            --  there is a tile left, else the AI chooses
+            G.B (I).Prod := 0;
+            declare
+               T : constant Integer := Works_Tile (G, I);
+            begin
+               if T >= 0 then
+                  G.Farmed (T) := True;
+                  G.Yld (T).N := G.Yld (T).N + 1;
+               end if;
+            end;
+            Push_Event (G, Ev_Built, G.B (I).Id, Kind);
+            if not G.B (I).Chosen or else Works_Tile (G, I) < 0 then
+               G.B (I).Chosen := False;
+               G.B (I).Build := Pick_Build (G, I);
+            end if;
+         elsif G.B (I).Prod = Cost and then Kind in Fac_Greenhouse .. Fac_Study_Hall then
             --  v0.25.2: a facility is built into the base once; then the next build
             G.B (I).Prod := 0;
             if not Has_Fac (G.B (I), Kind) then
@@ -1236,9 +1286,10 @@ package body AC.Game is
                if not G.Ready then
                   Result := Err_Not_Ready;
                elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
-                 or else B < -1 or else B > Fac_Study_Hall
+                 or else B < -1 or else B > Kind_Works
                  or else (B = Kind_Rover and then not Bit_Set (G.Side (G.Player).Known, Adv_Rover))
-                 or else (B >= Fac_Greenhouse and then not Can_Fac (G, Bi, B))
+                 or else (B in Fac_Greenhouse .. Fac_Study_Hall and then not Can_Fac (G, Bi, B))
+                 or else (B = Kind_Works and then Works_Tile (G, Bi) < 0)
                then
                   Result := Err_Bad_Argument;
                elsif B = -1 then
@@ -1403,6 +1454,9 @@ package body AC.Game is
 
    function Bases (G : State) return Base_Count is (G.B_N);
 
+   function Farmed (G : State; Tile : Integer) return Boolean is
+     (Tile in 0 .. G.Tiles - 1 and then G.Farmed (Tile));
+
    function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer is
       B : constant Base_Rec := G.B (I);
    begin
@@ -1425,6 +1479,7 @@ package body AC.Game is
          when B_Chosen    => return Boolean'Pos (B.Chosen);
          when B_Facs      => return B.Facs;
          when B_Hits      => return B.Hits;
+         when B_Works     => return Works_Tile (G, I);
       end case;
    end Base_Value;
 
@@ -1563,6 +1618,17 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.B (I).Raided);
          AC.Hash.Add_Int (H, G.B (I).Hits);
       end loop;
+      declare
+         NF : Natural := 0;   --  v0.25.8: improved tiles (where, through the yields below)
+      begin
+         for I in 0 .. G.Tiles - 1 loop
+            if G.Farmed (I) then
+               NF := NF + 1;
+               AC.Hash.Add_Int (H, I);
+            end if;
+         end loop;
+         AC.Hash.Add_Int (H, NF);
+      end;
       if G.Ready then
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Char (H, 'f');
