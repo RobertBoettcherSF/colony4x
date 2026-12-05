@@ -4,6 +4,41 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.7 - bases keep one tile apart (2026-12-05)
+
+- A new base needs one empty tile around it: founding on a tile next to any
+  base (any side's, the x axis wraps) is refused with the new result code 12
+  (`Err_Too_Close`, additive; ABI 12) and the pod stays. Two tiles away is
+  fine. Your own found shows a short note at the pod (en, de, es, fr):
+  "Too close: a base needs one empty tile around it"; the same for Auto and
+  the AI, which found only on legal tiles.
+- Pods that stand too close to a base step on instead of founding there
+  (they used to found where no step helped, which gave neighbouring bases);
+  a base sends out no more pods while 1 + its side's bases / 3 are out
+  already and field works are open to it.
+- Start placement already respects it: the sides start at least 8 steps
+  apart (checked), and the pinned `play` and `start` lines did not change.
+- Found in Robert's F9 (v0.26.6, seed 7919, Auto): bases of one side on
+  tiles (35,33) and (34,32) at turn 92.
+- Raw numbers (`ac_check auto`, pods = settler pods still out at the turn):
+
+  | seed | t50 bases | t111 bases/fights | t200 bases/fights/pods | t300 bases/fights/pods |
+  |------|----------:|------------------:|-----------------------:|-----------------------:|
+  | 7919 | 10 | 33/17 | 55/54/7  | 71/97/12 |
+  | 1    | 12 | 34/12 | 55/22/12 | 75/44/11 |
+  | 4242 | 14 | 32/27 | 50/67/20 | 65/134/29 |
+
+  Before (v0.26.6): t50 bases 13 / 12 / 18; t300 bases 63 / 75 / 66.
+  Guards: no two bases ever on neighbouring tiles, checked after every end
+  turn of 300 Auto turns on three seeds (native and wasm); at most 40
+  pods out at the end.
+- New checks: `Spacing_Checks` in `ac_check auto` (found next to a base
+  refused, two tiles away allowed, starts 8+ apart) and the browser test
+  `spacing_test` (note in 4 languages, pod stays, 300 Auto turns on 3 seeds).
+- Open: on crowded land a few pods wander without a site (up to 29 of 56
+  units on seed 4242 at turn 300); letting a pod rejoin a base is a
+  tuning step for later.
+
 ## ac v0.26.6 - ruins (2026-12-05)
 
 - Something to find while exploring (our own): up to 10 ruins lie on the

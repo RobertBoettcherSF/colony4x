@@ -1091,7 +1091,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought, Ruins : Integer;
+      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought, Ruins, Pods : Integer;
       --  v0.26.7: no two bases (any sides, taken ones too) are ever on neighbouring tiles
       function Tile_Dist (X1, Y1, X2, Y2 : Integer) return Integer is
          W : constant Integer := Integer'Max (1, Map_A.Width);
@@ -1371,6 +1371,13 @@ procedure AC_Check is
                Bought := Bought + AC.Game.War (G1, S, AC.Game.W_Bought);
             end loop;
             pragma Assert (Bought >= 1);
+            Pods := 0;
+            for U in 1 .. AC.Game.Units (G1) loop   --  v0.26.7 pods still looking for a site
+               if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Kind) = AC.Kind_Pod then
+                  Pods := Pods + 1;
+               end if;
+            end loop;
+            pragma Assert (Pods <= 40);
             for U in 1 .. AC.Game.Units (G1) loop   --  v0.26.4 veterans alive
                if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Vet) = 1 then
                   Vets := Vets + 1;
@@ -1407,7 +1414,7 @@ procedure AC_Check is
                       & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
                       & " units=" & Img (AC.Game.Units (G1))
                       & " fights=" & Img (Won) & " raids=" & Img (Raided) & " maxhits=" & Img (Max_Hits)
-                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " bought=" & Img (Bought) & " ruins=" & Img (Ruins) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " bought=" & Img (Bought) & " ruins=" & Img (Ruins) & " pods=" & Img (Pods) & " hash=" & Hex (AC.Game.Hash (G1)));
          end loop;
       end loop;
    end Auto_Lines;

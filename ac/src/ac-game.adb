@@ -66,6 +66,7 @@ package body AC.Game is
 
    --  v0.24.4 base growth and building (our own numbers, rough on purpose).
    Spacing     : constant := 3;   --  pods look for ground this far from any base
+   Min_Found_Dist : constant := 2;   --  v0.26.7: a base is never founded closer than this to another
    Max_Size    : constant := 12;
    Pod_Cost    : constant := 32;
    Scout_Cost  : constant := 10;
@@ -685,11 +686,15 @@ package body AC.Game is
    --  its side knows and it lacks (v0.25.2); otherwise a settler pod.
    function Pick_Build (G : State; Bi : Base_Index) return Build_Kind is
       Slot : constant Faction_Index := G.B (Bi).Faction;
-      Scouts, Own : Natural := 0;
+      Scouts, Own, Pods : Natural := 0;
    begin
       for I in 1 .. G.U_N loop
-         if G.U (I).Alive and then G.U (I).Faction = Slot and then G.U (I).Kind /= Kind_Pod then
-            Scouts := Scouts + 1;
+         if G.U (I).Alive and then G.U (I).Faction = Slot then
+            if G.U (I).Kind /= Kind_Pod then
+               Scouts := Scouts + 1;
+            else
+               Pods := Pods + 1;
+            end if;
          end if;
       end loop;
       for I in 1 .. G.B_N loop
@@ -710,6 +715,11 @@ package body AC.Game is
       --  v0.25.8: from size 4 a base improves the tiles it works before it
       --  sends out more pods
       if G.B (Bi).Size >= 4 and then Works_Tile (G, Bi) >= 0 then
+         return Kind_Works;
+      end if;
+      --  v0.26.7: pods look for a site with one empty tile around it; while enough of them
+      --  are out already, the base improves its tiles instead of sending more
+      if Pods >= 1 + Own / 3 and then Works_Tile (G, Bi) >= 0 then
          return Kind_Works;
       end if;
       return Kind_Pod;
@@ -741,6 +751,13 @@ package body AC.Game is
          Result := Err_Tile_Taken;
          return;
       end if;
+      --  v0.26.7: one empty tile around every base, any side's (the x axis wraps)
+      for B in 1 .. G.B_N loop
+         if Dist (G, G.B (B).X, G.B (B).Y, U.X, U.Y) < Min_Found_Dist then
+            Result := Err_Too_Close;
+            return;
+         end if;
+      end loop;
       Slot := U.Faction;
       G.B_N := G.B_N + 1;
       G.Side (Slot).Found := G.Side (Slot).Found + 1;
@@ -1069,13 +1086,13 @@ package body AC.Game is
                         end if;
                      end if;
                   end loop;
-                  if Best_Dir >= 0 and then (Best > Here_D or else Here_D = 0) then
+                  if Best_Dir >= 0 and then (Best > Here_D or else Here_D < Min_Found_Dist) then
                      Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
                      if R = OK then
                         Acts := Acts + 1;
                      end if;
-                  elsif T >= 0 and then G.Base_At (T) = 0 then
-                     Do_Found (G, I, R);   --  nowhere better to go: found here
+                  elsif T >= 0 and then G.Base_At (T) = 0 and then Here_D >= Min_Found_Dist then
+                     Do_Found (G, I, R);   --  nowhere better to go: found here (if the tile is far enough from every base)
                      if R = OK then
                         Acts := Acts + 1;
                      end if;
