@@ -4,6 +4,22 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.9 - standings (2026-12-05)
+
+- Who is ahead, at a glance (page only; core and ABI unchanged): the Comms
+  window now has a standings table with one row per side (bases,
+  population, advances, fights won, score), best first, your row marked.
+  Our own score rule: population + 2 per advance + 3 per fight won, all
+  read live from the core.
+- The Auto summary gets a leader line ("Leader: X with N points; you are
+  2 of 3", or "You lead with N points"). F9 gets `custom.standings`.
+  English, German, Spanish and French.
+- New browser test `standings_test` (one row per side, scores match the
+  core's numbers, sorted, your row, Comms table, leader line, 4 languages,
+  F9); it fails on v0.25.8.
+- Seed 7919 at turn 60: your side leads with 46 points (population 28,
+  9 advances, no fights won) of 2 sides.
+
 ## ac v0.25.8 - field works (2026-12-05)
 
 - Terraforming, our own small first rule: after Soil Lore a base can spend

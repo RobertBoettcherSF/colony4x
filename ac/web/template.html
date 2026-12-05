@@ -30,6 +30,11 @@ dd { margin: 0; font-family: ui-monospace, monospace; word-break: break-all; }
 #banner { background: #5a4a12; color: #fff3c4; padding: .4rem .8rem; }
 #crash { background: #5a1a12; color: #ffd9d2; padding: .6rem .8rem; }
 dialog { background: #13201a; color: #d8e6dc; border: 1px solid #3c6b52; border-radius: 10px; max-width: 30rem; }
+table.stand { border-collapse: collapse; margin: .5rem 0; font-size: .85rem; width: 100%; }
+table.stand th, table.stand td { padding: 2px 6px; text-align: right; border-bottom: 1px solid #2a4a3a; }
+table.stand th:first-child, table.stand td:first-child { text-align: left; }
+table.stand tr.you td { color: #ffe08a; }
+table.stand caption { caption-side: bottom; font-size: .75rem; opacity: .75; padding-top: 4px; }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 textarea { width: 100%; min-height: 4rem; font: inherit; background: #0b120f; color: inherit; border: 1px solid #3c6b52; border-radius: 6px; }
 .big { font-size: 1.6rem; font-weight: 700; }
@@ -456,6 +461,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <dialog id="commsDlg">
   <h3 data-i18n="comms_title"></h3>
   <ul id="commsList"></ul>
+  <table id="standTable" class="stand"></table>
   <div class="row"><button id="commsClose" data-i18n="close"></button></div>
 </dialog>
 
@@ -965,7 +971,13 @@ const L20 = {   // v0.25.8 field works (our own words)
   es: { kind5: "Obras de campo", auto_ev_built5: "{a} terminó obras de campo", base_works: "Las obras de campo mejorarían una casilla trabajada (+1 nutrientes)", base_farmed: "Casillas mejoradas trabajadas: {a}", adv_gives0: "las bases hacen obras de campo (+1 nutrientes en una casilla)" },
   fr: { kind5: "Travaux des champs", auto_ev_built5: "{a} a fini des travaux des champs", base_works: "Des travaux des champs amélioreraient une case exploitée (+1 nutriments)", base_farmed: "Cases améliorées exploitées : {a}", adv_gives0: "les bases font des travaux des champs (+1 nutriments sur une case)" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k]);
+const L21 = {   // v0.25.9 standings (our own words)
+  en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = population + 2 per advance + 3 per fight won", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
+  de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bevölkerung + 2 je Fortschritt + 3 je gewonnenem Kampf", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
+  es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = población + 2 por avance + 3 por lucha ganada", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
+  fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = population + 2 par avancée + 3 par combat gagné", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1251,7 +1263,7 @@ function renderAutoPanel() {
   const sum = document.getElementById("autoSummary");
   if (autoRun.done && autoRun.summary) {
     const m = autoRun.summary; sum.hidden = false; sum.textContent = "";
-    for (const line of [t("auto_sum", { a: autoRun.turns }) + " (" + t("auto_why_" + autoRun.stop_reason) + ")", t("auto_sum_bases", { a: m.bases, b: m.pop }), t("auto_sum_units", { a: m.units }), t("auto_sum_war", { a: m.won || 0, b: m.lost || 0, c: m.raids || 0 }), m.techs && m.techs.length ? t("auto_sum_techs_n", { a: m.techs.length, b: m.techs.map(advName).join(", ") }) : t("auto_sum_techs")]) {
+    for (const line of [t("auto_sum", { a: autoRun.turns }) + " (" + t("auto_why_" + autoRun.stop_reason) + ")", t("auto_sum_bases", { a: m.bases, b: m.pop }), t("auto_sum_units", { a: m.units }), t("auto_sum_war", { a: m.won || 0, b: m.lost || 0, c: m.raids || 0 }), ...(leaderLine() ? [leaderLine()] : []), m.techs && m.techs.length ? t("auto_sum_techs_n", { a: m.techs.length, b: m.techs.map(advName).join(", ") }) : t("auto_sum_techs")]) {
       const d = document.createElement("div"); d.textContent = line; sum.appendChild(d);
     }
   } else sum.hidden = true;
@@ -7106,6 +7118,38 @@ function conflictInfo() {
   for (let s = 0; s < ada.ac_faction_count(); s++) if (s !== me) sides.push({ slot: s, name: sideName(s), truce: ada.ac_war(me, 4 + s) });
   return { won: ada.ac_war(me, 0), lost: ada.ac_war(me, 1), raids: ada.ac_war(me, 2), sides, all: Array.from({ length: ada.ac_faction_count() }, (_, s) => ({ slot: s, won: ada.ac_war(s, 0), lost: ada.ac_war(s, 1), raids: ada.ac_war(s, 2) })) };
 }
+// v0.25.9 standings: one row per side, best score first. Our own score rule: population + 2 per advance
+// + 3 per fight won, all read live from the core (bases, sizes, known advances, war tally).
+function standings() {
+  if (!ada || !ada.ac_faction_count || !ada.ac_landed || !ada.ac_landed()) return [];
+  const all = listBases(), me = ada.ac_player_slot(), rows = [];
+  for (let s = 0; s < ada.ac_faction_count(); s++) {
+    const own = all.filter((b) => b.faction === s), pop = own.reduce((n, b) => n + ada.ac_base(b.id, 5), 0);
+    const techs = knownAdvances(s).length, won = ada.ac_war(s, 0);
+    rows.push({ slot: s, name: sideName(s), you: s === me, bases: own.length, pop, techs, won, score: pop + 2 * techs + 3 * won });
+  }
+  rows.sort((a, b) => b.score - a.score || a.slot - b.slot);
+  rows.forEach((r, i) => { r.rank = i + 1; });
+  return rows;
+}
+function renderStandings() {
+  const tb = document.getElementById("standTable"); if (!tb) return; tb.textContent = "";
+  const rows = standings(); if (!rows.length) return;
+  const head = document.createElement("tr");
+  for (const k of ["stand_side", "stand_bases", "stand_pop", "stand_techs", "stand_won", "stand_score"]) { const th = document.createElement("th"); th.textContent = t(k); head.appendChild(th); }
+  tb.appendChild(head);
+  for (const r of rows) {
+    const tr = document.createElement("tr"); if (r.you) tr.className = "you";
+    for (const v of [r.rank + ". " + r.name, r.bases, r.pop, r.techs, r.won, r.score]) { const td = document.createElement("td"); td.textContent = String(v); tr.appendChild(td); }
+    tb.appendChild(tr);
+  }
+  const cap = document.createElement("caption"); cap.textContent = t("stand_rule"); tb.appendChild(cap);
+}
+function leaderLine() {
+  const rows = standings(); if (!rows.length) return null;
+  const me = rows.find((r) => r.you), top = rows[0];
+  return me && top.you ? t("auto_sum_lead_you", { b: top.score, c: 1, d: rows.length }) : t("auto_sum_lead", { a: top.name, b: top.score, c: me ? me.rank : "?", d: rows.length });
+}
 function renderComms() {
   const d = document.getElementById("commsDlg"); if (!d || !d.open) return;
   const c = conflictInfo(), ul = document.getElementById("commsList"); ul.textContent = "";
@@ -7113,6 +7157,7 @@ function renderComms() {
   const lines = !met.length ? [t("comms_none")] : met.map((x) => t("comms_side", { a: x.name, b: x.truce > 0 ? t("comms_truce", { a: x.truce }) : t("comms_war") }));
   if (c) lines.push(t("comms_tally", { a: c.won, b: c.lost, c: c.raids }));
   for (const l of lines) { const li = document.createElement("li"); li.textContent = l; ul.appendChild(li); }
+  renderStandings();
 }
 document.getElementById("commsBtn").onclick = () => { hlog("ui", "comms"); const d = document.getElementById("commsDlg"); if (!d.open) d.showModal(); renderComms(); };
 document.getElementById("commsClose").onclick = () => { document.getElementById("commsDlg").close(); scheduleAutoEnd("comms"); };
@@ -7257,6 +7302,7 @@ function buildReport(exp, reason) {
       autoplay: autoReport(),
       research: researchInfo(),
       conflict: conflictInfo(),
+      standings: standings().map((r) => ({ slot: r.slot, rank: r.rank, you: r.you, bases: r.bases, pop: r.pop, techs: r.techs, won: r.won, score: r.score })),
       notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0 })) },
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs }; }) : [] },
