@@ -71,7 +71,8 @@ package AC.Game is
    U_Steps   : constant := 9;
    U_Steps_Max : constant := 10;
    U_Home    : constant := 11;  --  v0.27.5: the id of the base that supports it (0 = none, free)
-   subtype Unit_Field is Integer range U_Id .. U_Home;
+   U_Age     : constant := 12;  --  v0.27.8: turns since the unit was built
+   subtype Unit_Field is Integer range U_Id .. U_Age;
 
    --  Base fields: id, faction slot, x, y, name index (1 + slot's found count);
    --  since v0.24.4 also size, food store, build store and the unit kind being built.
@@ -184,7 +185,10 @@ package AC.Game is
    W_Beast_Lost : constant := W_Driven + 1;   --  v0.27.7: units this side lost to wild beasts
    W_Hurt : constant := W_Beast_Lost + 1;     --  v0.27.7: times wild beasts hurt this side's bases
    W_Glow : constant := W_Hurt + 1;           --  v0.27.7: glow seeds (energy) paid for beasts driven off
-   subtype War_Field is Integer range W_Won .. W_Glow;
+   W_Joined : constant := W_Glow + 1;         --  v0.27.8: settler pods that joined a base
+   W_Stood : constant := W_Joined + 1;        --  v0.27.8: settler pods that stood down (no site, no room to join)
+   W_Escort : constant := W_Stood + 1;        --  v0.27.8: steps an armed unit took to cover a settler pod near wild beasts
+   subtype War_Field is Integer range W_Won .. W_Escort;
    --  v0.26.6 ruins (our own): what a unit finds there
    Ruin_Energy : constant := 0;   --  +25 energy
    Ruin_Lore   : constant := 1;   --  +15 study on the current advance
@@ -319,6 +323,8 @@ package AC.Game is
    BF_Alive : constant := 4;
    BF_Sea : constant := 5;
    subtype Beast_Field is Integer range BF_Id .. BF_Sea;
+   --  v0.27.8: settler pods of any side that are alive and at least Min_Age turns old (idle pods: they should found, join a base or go)
+   function Idle_Pods (G : State; Min_Age : Natural) return Natural;
    function Beasts (G : State) return Beast_Count;   --  slots in use (a slot may hold a dead beast)
    function Beast_Value (G : State; I : Beast_Index; F : Beast_Field) return Integer
    with Pre => I <= Beasts (G);
@@ -331,6 +337,10 @@ package AC.Game is
    procedure Set_Life_For_Test (G : in out State; Life : Natural);
    procedure Set_Turn_For_Test (G : in out State; Turn : Turn_Number);
    procedure Set_Entry_Spawn_For_Test (G : in out State; On : Boolean);
+   procedure Set_Sites_For_Test (G : in out State; On : Boolean);   --  v0.27.8: off = the settler pods of the AI find no founding site
+   procedure Set_Unit_Age_For_Test (G : in out State; Id : Natural; Age : Natural);
+   procedure Kill_Unit_For_Test (G : in out State; Id : Natural);
+   function Pod_Patience return Natural;   --  v0.27.8: turns a settler pod roams before it must found, clean up or join a base
    procedure Place_Beast_For_Test (G : in out State; X, Y : Natural; Level : Natural; Slot : out Natural);
    procedure Kill_Beast_For_Test (G : in out State; Slot : Beast_Index);
    function Roll_Beast_Fight_For_Test (G : in out State; Unit_Id : Natural; Slot : Natural; Unit_Attacks : Boolean) return Boolean;   --  one roll: the unit wins
@@ -426,6 +436,7 @@ private
       Alive   : Boolean := False;
       Wins    : Natural := 0;   --  v0.26.4: fights won
       Home    : Natural := 0;   --  v0.27.5: the base that supports it (0 = none)
+      Age     : Natural := 0;   --  v0.27.8: turns since it was built (every end of turn adds one)
    end record;
    type Unit_Array is array (Unit_Index) of Unit_Rec;
 
@@ -497,6 +508,10 @@ private
       Beast_Lost : Natural := 0;                   --  v0.27.7: units lost to beasts
       Hurt : Natural := 0;                         --  v0.27.7: times beasts hurt its bases
       Glow : Natural := 0;                         --  v0.27.7: glow seeds paid
+      Joined : Natural := 0;                       --  v0.27.8: settler pods that joined a base
+      Stood : Natural := 0;                        --  v0.27.8: settler pods that stood down
+      Escorts : Natural := 0;                      --  v0.27.8: escort steps
+      Gave_Up : Natural := 0;                      --  v0.27.8: the turn a settler pod last joined a base or stood down (no site to found)
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 
@@ -546,6 +561,7 @@ private
       Next_Beast : Positive := 1;
       Spawned   : Natural := 0;                      --  v0.27.7: beasts woken so far
       Life      : Natural range 0 .. 2 := 1;         --  v0.27.7: the map's native-life setting
+      Sites_Open : Boolean := True;                  --  v0.27.8: whether pods may see founding sites (tests close them to make a full land)
       Entry_Spawn : Boolean := True;                 --  v0.27.7: whether stepping onto growth can wake a beast (tests switch it off)
       Due_X, Due_Y : Natural := 0;                   --  v0.27.7: where the last backlash was (the wild life it owes wakes near)
       Beasts_Due : Natural := 0;                      --  v0.27.6: wild life the backlashes owe the planet (a hook: nothing spawns yet)

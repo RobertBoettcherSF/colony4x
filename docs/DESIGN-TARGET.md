@@ -423,9 +423,16 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
 - **Testing baseline:** computer sides expand early, guard their bases, work tiles, research, trade,
   and enter conflict by mood. On the easiest level they wait for the player before starting a
   project. Auto plays the player's side with the same logic.
-- **Now:** partial (v0.24.4–v0.26.7). Every new system comes with its AI and Auto use in the same
-  build.
-- **Tuning after test:**
+- **Now:** partial (v0.24.4–v0.27.8). Every new system comes with its AI and Auto use in the same
+  build. v0.27.8: a settler pod that has roamed three turns founds at the best legal site within
+  eight steps, else clears blight within eight, else (from six turns) joins the nearest own base
+  with room, else stands down at nine; a side with two or more bases and no scout, with land
+  unseen near its bases, builds one at once; pods keep two tiles off creatures and out of growth
+  near them unless an armed unit stands with them, and armed units go to a threatened pod; a scout
+  with nothing unseen about it heads for the nearest unseen ground within twelve steps.
+- **Tuning after test:** v0.27.8 (pods out at turn 200 and 300 on three seeds: 9 to 20 before, 0 to 3
+  after; pods a dozen turns old: 8 to 18 before, none after; creature cap by turn 51: 9 before, now
+  at most 6).
 
 ## 23. Difficulty levels
 
@@ -490,8 +497,8 @@ state hash.
 | 1 | 1 | v0.26.8 F9 keeps Auto running (done) | Auto goes on behind the report dialog |
 | 2 | 2 | Size limits with Dwelling Ring and High Terraces | bases stop at the limit; "needs a Dwelling Ring" note |
 | 3 | 3 | Native growth bites: slow entry, defence in growth, works clear growth (early because Robert raised it) | units bog down in growth; a "stuck" note |
-| 4 | 11 | Idle settler pods rejoin a base or disband | fewer wandering pods |
-| 5 | 12 | Auto sends a new scout when it has none | Auto keeps exploring |
+| 4 | 11 | Idle settler pods rejoin a base or disband (done v0.27.8) | fewer wandering pods |
+| 5 | 12 | Auto sends a new scout when it has none (done v0.27.8) | Auto keeps exploring |
 | 6 | 13 | Turn notes and Auto events in the lower-right panel | the empty panel fills |
 | 7 | 16 | Save and load | Save/Load in the Game menu |
 | 8 | 15 | Growth store, food use and starving | hungry bases shrink |

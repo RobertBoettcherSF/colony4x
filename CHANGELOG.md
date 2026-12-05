@@ -4,6 +4,61 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.27.8 - AI and Auto behaviour: idle pods found, clean or rejoin, a lost scout is rebuilt, pods route round creatures with escorts (2026-12-05)
+
+- Idle settler pods (design target step 11). A pod has an age (turns since it was built; new unit field 12). Until it is three turns old it
+  roams as before. From then on it settles: a breadth-first search round obstacles and creatures (plain ground first, growth only when
+  that finds nothing) for, in this order, the best legal site within eight steps (a farther base distance from every base weighs most, then
+  fewer steps, then the food of the site, growth costs a little), then blight within eight steps (it walks there and clears it, as a pod
+  on blight in a base's reach already did), then, from six turns old, the nearest own base with room below its size limit, which it joins
+  (the size it cost comes back; event 34). With none of the three it keeps roaming and stands down at nine turns (event 34 with size 0).
+  From nine turns on only a goal one step away counts, and a step that fails (bogged, blocked) after that stands the pod down, so no pod
+  lives to its twelfth turn.
+  A side whose pod just gave up builds no new pod for 15 turns where a base has field works to do. A base that was told what to build keeps
+  its choice (the player's Auto resets it, as before).
+- Re-scout (step 12). A side that has no scout or rover and at least two bases, with at least six unseen land tiles within eight tiles of
+  its bases, puts a scout (a rover with the advance) on the build of its base with the most production stored, ahead of everything but its
+  Lantern Hall; the base then goes back to its own list. (A side with one base founds first: a lone base that rebuilt every scout the creatures
+  killed never settled.)
+- Escorts. A pod never ends a step within two tiles of a creature, and never in growth within four tiles of one unless an armed unit of its
+  side stands on its tile; where that leaves no way it holds. A scout or rover with no creature next to it goes to the nearest pod of its side
+  (within six tiles) that has a creature within five tiles and no armed unit with it, and counts an escort step (war field 29).
+- Exploring. A scout or rover with no unseen tile next to any step (the old walk then wandered at random) now goes, over plain ground and
+  round creatures, to the nearest spot within twelve steps that has three or more unseen tiles about it (rovers at war still go for a
+  base first). The browser contact test had found seed 1 with no meeting by turn 120 once pods stopped wandering far; sides now meet on
+  that seed at 87, on the others at 64 and 31.
+- The creature cap now rises with the turn: sides + life + turn / 20, never past the old 4 + 2 x life + sides. It sat at the top (9 on three
+  sides) by turn 51 on two seeds; now it is at most 6 there and reaches the top by about turn 110.
+- The page: the log, the turn notes (your bases) and the Auto panel say when a pod joined a base or stood down, in 4 languages; F9 has a `pods`
+  block (pods out and a dozen turns old by side, the oldest age, joined, stood down and escort steps by side).
+- ABI 12, additive: unit field 12 (`U_Age`), war fields 27 to 29 (pods joined, stood down, escort steps), event 34. The state hash carries a
+  unit's age and each side's counts (every pinned hash that ends a turn moved again).
+- Idle pods (the Auto games of three seeds, 300 turns, every side; "idle" = a pod 12 turns old or more): pods out at turn 200 / 300 were
+  15 / 20, 11 / 10 and 9 / 12 before and are 0 / 0, 2 / 1 and 3 / 0 now; idle pods 13 / 18, 10 / 10 and 8 / 11 before, none now (also none in
+  any `economy` or `unrest` line). The old bound of 40 pods out (60 since v0.27.1) is now 8.
+- Tuning after test: the first search reach (ten steps) left two pods a dozen turns old on a seed, so it is eight, and the browser run
+  found one pod twelve turns old at turn 102 (a goal six steps off in growth), hence the nine-turn rule; with three turns of
+  patience and a pod that found no site to found or clean joining at once, a lone level-5 base built pods and took them back 43 times in 300
+  turns, so a pod roams on until it is six turns old before it joins, and a side builds no new pod for 15 turns after one gave up; a first
+  re-scout rule with no base count kept a lone base building scouts the creatures killed (one base for 300 turns on seed 1 at level 5), so it
+  needs two bases. The pod build throttle I tried (facilities first when enough pods were out) pushed sold facilities over the 5 % bound
+  and was dropped. The Auto games still reach turn 300 on all seeds.
+- Tuning after test (contact): with idle pods settling near home, the browser contact test failed on seed 1 ("no contact by turn 120"),
+  and a native run showed seed 7919 one level out with no meeting in 200 turns (it was 174 before): the random walk of a scout with
+  nothing unseen near it was the weak point, so scouts and rovers now head for unseen ground (above); contact is 64 / 87 / 31 in the
+  browser and every level-2 and level-3 game of the three seeds meets (the new check allows 120 turns at level 2, 200 at level 3).
+- Tests (written first for the core: `Idle_Checks` in `ac_check`; the first run failed on the creature cap, then the behaviour was built):
+  the cap by turn (3 at turn 1, 5 at 51, 8 at 100, the old top at 250), a pod's age, a pod of age six with no site joins the nearest base and
+  the base grows (event 34, war count), a younger pod roams, no room stands the pod down (size kept), blight three tiles off is cleared,
+  with open land an old pod founds, a lone base does not rebuild a lost scout and a second base does, a pod beside a creature ends three or
+  more tiles off and an escort scout five tiles away closes in (escort count). The Auto, `economy` and `unrest` lines carry the age, joined,
+  stood-down and escort counts and the player's rank and score; native = wasm; fixtures re-pinned; `pods_test.mjs` checks the page on three
+  seeds at levels 2 and 5 (no pod 12 turns old on any turn, few out, events against the counts, cap at turn 51, F9 block, words in 4
+  languages).
+- Bases at turn 51 / 111 / 300 (unrest lines, before then after): level 2: seed 7919 7 / 21 / 53 then 8 / 24 / 53; seed 1 10 / 26 / 55 then 9 / 20 /
+  52; seed 4242 11 / 32 / 52 then 12 / 32 / 52. Level 5: 5 / 18 / 32 then 7 / 21 / 31; 7 / 21 / 30 then 8 / 16 / 33; 9 / 22 / 36 then 9 / 24 / 30.
+  The player's Auto side finishes at rank 2, 2, 1 (level 2) and 3, 2, 1 (level 5) on the three seeds; before it was 1, 2, 2 and 3, 3, 2.
+
 ## ac v0.27.7 - wild life: native creatures wake in the growth on land and at sea, roam, strike units and bases, and are driven off for glow seeds (2026-12-05)
 
 - Rules (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`): a creature (our own

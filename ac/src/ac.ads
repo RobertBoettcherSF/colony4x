@@ -87,7 +87,8 @@ package AC with Pure is
    Ev_Beast_Lost     : constant := 31;  --  v0.27.7: A = side slot whose unit drove a beast off, B = glow seeds (energy) it was paid
    Ev_Beast_Won      : constant := 32;  --  v0.27.7: A = side slot whose unit fell to a beast, B = its unit kind
    Ev_Beast_Base     : constant := 33;  --  v0.27.7: A = base id a beast hurt, B = the base's size after
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Beast_Base;
+   Ev_Pod_Join       : constant := 34;  --  v0.27.8: A = base id, B = its size after a settler pod joined it (0: the pod stood down there, no site and no room)
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Pod_Join;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;

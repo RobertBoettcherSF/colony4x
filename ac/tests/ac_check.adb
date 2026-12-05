@@ -2197,6 +2197,33 @@ procedure AC_Check is
       pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Kind_Works);   --  the control: a clean base may mine
    end Pollution_Checks;
 
+   --  v0.27.8: idle settler pods (twelve turns old or more, any side) and the player's standing:
+   --  the same score rule as the page (population + 2 per advance + 3 per fight won), rank/score
+   function Rank_Str (G : AC.Game.State) return String is
+      type Score_List is array (0 .. 7) of Integer;
+      Sc : Score_List := [others => 0];
+      Rank : Integer := 1;
+      Jo, St, Es : Integer := 0;
+   begin
+      for S in 0 .. AC.Game.Factions (G) - 1 loop
+         Jo := Jo + AC.Game.War (G, S, AC.Game.W_Joined);
+         St := St + AC.Game.War (G, S, AC.Game.W_Stood);
+         Es := Es + AC.Game.War (G, S, AC.Game.W_Escort);
+      end loop;
+      for B in 1 .. AC.Game.Bases (G) loop
+         Sc (AC.Game.Base_Value (G, B, AC.Game.B_Faction)) := Sc (AC.Game.Base_Value (G, B, AC.Game.B_Faction)) + AC.Game.Base_Value (G, B, AC.Game.B_Size);
+      end loop;
+      for S in 0 .. AC.Game.Factions (G) - 1 loop
+         Sc (S) := Sc (S) + 2 * AC.Game.Research (G, S, AC.Game.R_Count) + 3 * AC.Game.War (G, S, AC.Game.W_Won);
+      end loop;
+      for S in 1 .. AC.Game.Factions (G) - 1 loop
+         if Sc (S) > Sc (0) then
+            Rank := Rank + 1;
+         end if;
+      end loop;
+      return " idle=" & Img (AC.Game.Idle_Pods (G, 12)) & " pods=" & Img (Jo) & "/" & Img (St) & "/" & Img (Es) & " rank=" & Img (Rank) & "/" & Img (Sc (0));
+   end Rank_Str;
+
    procedure Economy_Lines (Level : Natural := 2; Tag : String := "E") is
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res : Integer;
@@ -2313,9 +2340,10 @@ procedure AC_Check is
                       & " polluted=" & Img (Pol_All) & " backlashes=" & Img (Bk_All) & " spread=" & Img (Spr_All) & " cleansed=" & Img (Cln_All)
                       & " blight=" & Img (Blt) & " marshes=" & Img (Marshes) & " pmax=" & Img (Pol_Max)
                       & " anger=" & Img (AC.Game.Anger (G1)) & " due=" & Img (AC.Game.Beasts_Due (G1))
-                      & " woken=" & Img (AC.Game.Wild_Spawned (G1)) & " alive=" & Img (AC.Game.Beasts_Alive (G1))
+                      & Rank_Str (G1) & " woken=" & Img (AC.Game.Wild_Spawned (G1)) & " alive=" & Img (AC.Game.Beasts_Alive (G1))
                       & " driven=" & Img (Wd_Dr) & " lost_to=" & Img (Wd_Lo) & " hurt=" & Img (Wd_Hu) & " glow=" & Img (Wd_Gl)
                       & " hash=" & Hex (AC.Game.Hash (G1)));
+            pragma Assert (AC.Game.Idle_Pods (G1, 12) = 0);   --  v0.27.8: no settler pod is a dozen turns old
             pragma Assert (Sold_All * (if Level <= 2 then 20 else 10) <= Fac_Built);   --  facilities sold stay rare: 5% of those built (10% at the hardest level)
             pragma Assert (Mine_Max <= 4 or else Mine_Ring + Mine_Top >= 1);
             pragma Assert (Level > 2 or else (Riot_Mine * 10 < Bt_Mine and then Riot_All * 10 < Bt_All));   --  riots stay rare while the economy is not choked
@@ -2473,7 +2501,7 @@ procedure AC_Check is
          pragma Assert (AC.Game.Spawn_Pct (G2) = (case L is when 0 => 17, when 1 => 33, when others => 50));
       end loop;
       AC.Game.Set_Life_For_Test (G2, 1);
-      pragma Assert (AC.Game.Wild_Cap (G2) = 4 + 2 * 1 + 2 and then AC.Game.Beasts_Alive (G2) = 0 and then AC.Game.Wild_Spawned (G2) = 0);
+      pragma Assert (AC.Game.Wild_Cap (G2) = 6 and then AC.Game.Beasts_Alive (G2) = 0 and then AC.Game.Wild_Spawned (G2) = 0);   --  v0.27.8: turn 60, 2 sides, normal life: 2 + 1 + 60 / 20
       --  900 steps onto empty plain growth, normal life: 255 to 345 wake a beast (33 %); the mover stays and keeps its steps
       Fresh (Spawn => True);
       Unit_At (AC.Kind_Scout, NX, NY);
@@ -2509,6 +2537,7 @@ procedure AC_Check is
       pragma Assert (Spawns in 255 .. 345 and then AC.Game.Wild_Spawned (G2) = Spawns);
       --  never within one tile of a base (a growth tile next to a base: no wake), and never past the cap
       Fresh (Spawn => True);
+      AC.Game.Set_Turn_For_Test (G2, 250);   --  v0.27.8: the cap has reached its top by then
       pragma Assert (AC.Game.Beasts_Alive (G2) = 0);
       for K in 0 .. 7 loop   --  eight beasts fill the cap (4 + 2 x life 1 + 2 sides)
          AC.Game.Place_Beast_For_Test (G2, BX + DX (K), BY + DY (K), 0, Slot);
@@ -2702,6 +2731,369 @@ procedure AC_Check is
       pragma Assert (AC.Game.Events (G2) >= 1 and then Id > 0);
    end Wild_Checks;
 
+   --  v0.27.8 AI and Auto behaviour: idle settler pods, a lost scout, escorts near wild beasts, the creature cap. Written
+   --  before the behaviour (they failed first). The sites are closed (Set_Sites_For_Test) where the land must be full.
+   procedure Idle_Checks is
+      Rules : AC.Rules.Rule_Set;
+      Ids : constant AC.Game.Faction_Id_Array := [0 => 0, 1 => 1, others => 0];
+      G2 : AC.Game.State;
+      R, Res, BX, BY, Pod, Scout_Id : Integer;
+      Placed : Boolean;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      function V (F : Integer) return Integer is (AC.Game.Base_Value (G2, 1, F));
+      function Is_Land_Tile (T : Integer) return Boolean is (T >= 0 and then AC.Map.Is_Land (Map_A.Tiles (T)));
+      --  the tile D steps from the base in direction K (-1 when the line is not plain land all the way)
+      function Ring (K, D : Integer) return Integer is
+         T : Integer;
+      begin
+         for I in 1 .. D loop
+            T := AC.Map.Index_Of (Map_A, BX + I * DX (K), BY + I * DY (K));
+            if not Is_Land_Tile (T) or else AC.Game.Growth_Tile (G2, T) then
+               return -1;
+            end if;
+         end loop;
+         return AC.Map.Index_Of (Map_A, BX + D * DX (K), BY + D * DY (K));
+      end Ring;
+      function Ring_Dir (D, Skip : Integer) return Integer is
+      begin
+         for K in 0 .. 7 loop
+            if K /= Skip and then Ring (K, D) >= 0 then
+               return K;
+            end if;
+         end loop;
+         return -1;
+      end Ring_Dir;
+      function Alive (Id : Integer) return Boolean is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Id then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1;
+            end if;
+         end loop;
+         return False;
+      end Alive;
+      function Unit_Of (Id, F : Integer) return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Id then
+               return AC.Game.Unit_Value (G2, I, F);
+            end if;
+         end loop;
+         return -1;
+      end Unit_Of;
+      function Newest return Integer is
+         Top : Integer := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            Top := Integer'Max (Top, AC.Game.Unit_Value (G2, I, AC.Game.U_Id));
+         end loop;
+         return Top;
+      end Newest;
+      function Mine_Idle (Min_Age : Integer) return Integer is   --  the player's pods Min_Age turns old or more
+         N : Integer := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Age) >= Min_Age
+            then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Mine_Idle;
+      function Mine_Of_Kind (Kind : Integer) return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = Kind
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return 0;
+      end Mine_Of_Kind;
+      procedure Fresh is
+      begin
+         AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+         AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Set_Entry_Spawn_For_Test (G2, False);
+         Pod := Mine_Of_Kind (AC.Kind_Pod);
+         AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         BX := V (AC.Game.B_X);
+         BY := V (AC.Game.B_Y);
+         AC.Game.Set_Turn_For_Test (G2, 60);
+      end Fresh;
+      procedure Park_Scout is   --  the player's scout out of the way, far from the base
+      begin
+         Scout_Id := Mine_Of_Kind (AC.Kind_Scout);
+         pragma Assert (Scout_Id /= 0);
+      end Park_Scout;
+      --  one turn of Auto for the player's side, then the end of the turn
+      procedure Turn (Auto : Boolean := True) is
+      begin
+         if Auto then
+            AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+         end if;
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end Turn;
+      function Seen (Kind, A : Integer) return Integer is
+         N : Integer := 0;
+      begin
+         for E in 1 .. AC.Game.Events (G2) loop
+            if AC.Game.Event_Value (G2, E, 1) = Kind and then (A < 0 or else AC.Game.Event_Value (G2, E, 2) = A) then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Seen;
+      function Joins_With (A, B : Integer) return Integer is
+         N : Integer := 0;
+      begin
+         for E in 1 .. AC.Game.Events (G2) loop
+            if AC.Game.Event_Value (G2, E, 1) = AC.Ev_Pod_Join and then AC.Game.Event_Value (G2, E, 2) = A
+              and then AC.Game.Event_Value (G2, E, 3) = B
+            then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Joins_With;
+      K1, K2, Size0, Id, Before : Integer;
+      P1 : Integer;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      --  the creature cap rises with the turn: sides + life + turn / 20, never past the old 4 + 2 x life + sides
+      Fresh;
+      AC.Game.Set_Life_For_Test (G2, 1);
+      AC.Game.Set_Turn_For_Test (G2, 1);
+      pragma Assert (AC.Game.Wild_Cap (G2) = 3);
+      AC.Game.Set_Turn_For_Test (G2, 51);
+      pragma Assert (AC.Game.Wild_Cap (G2) = 5);
+      AC.Game.Set_Turn_For_Test (G2, 100);
+      pragma Assert (AC.Game.Wild_Cap (G2) = 8);
+      AC.Game.Set_Turn_For_Test (G2, 250);
+      pragma Assert (AC.Game.Wild_Cap (G2) = 4 + 2 * 1 + 2);
+      --  a pod's age counts the turns since it was built
+      Fresh;
+      Park_Scout;
+      AC.Game.Place_For_Test (G2, 0, BX + 2 * DX (0), BY + 2 * DY (0), Placed, AC.Kind_Pod);
+      pragma Assert (Placed);
+      Id := Newest;
+      pragma Assert (Unit_Of (Id, AC.Game.U_Age) = 0 and then Mine_Idle (0) = 1 and then Mine_Idle (1) = 0 and then AC.Game.Idle_Pods (G2, 0) >= 1);
+      Turn (Auto => False);
+      Turn (Auto => False);
+      pragma Assert (Unit_Of (Id, AC.Game.U_Age) = 2 and then Mine_Idle (2) = 1 and then Mine_Idle (3) = 0);
+      pragma Assert (AC.Game.Pod_Patience in 3 .. 8);
+      --  (1) a pod that has roamed its patience out and finds no site joins the nearest base with room: the base grows by one
+      Fresh;
+      Park_Scout;
+      AC.Game.Set_Sites_For_Test (G2, False);
+      K1 := Ring_Dir (2, -1);
+      pragma Assert (K1 >= 0);
+      AC.Game.Set_Base_For_Test (G2, 1, 3, 0);
+      AC.Game.Place_For_Test (G2, 0, BX + 2 * DX (K1), BY + 2 * DY (K1), Placed, AC.Kind_Pod);
+      pragma Assert (Placed);
+      Id := Newest;
+      AC.Game.Set_Unit_Age_For_Test (G2, Id, AC.Game.Pod_Patience + 3);
+      Size0 := V (AC.Game.B_Size);
+      pragma Assert (Size0 = 3 and then V (AC.Game.B_Limit) >= 5);
+      AC.Game.Clear_Events (G2);
+      for N in 1 .. 6 loop
+         exit when not Alive (Id);
+         Turn;
+      end loop;
+      pragma Assert (not Alive (Id));
+      pragma Assert (AC.Game.War (G2, 0, AC.Game.W_Joined) = 1 and then AC.Game.War (G2, 0, AC.Game.W_Stood) = 0);
+      pragma Assert (V (AC.Game.B_Size) >= Size0 + 1);
+      pragma Assert (Seen (AC.Ev_Pod_Join, 1) = 1);
+      --  a pod younger than its patience does not join: it roams
+      Fresh;
+      Park_Scout;
+      AC.Game.Set_Sites_For_Test (G2, False);
+      K1 := Ring_Dir (2, -1);
+      AC.Game.Set_Base_For_Test (G2, 1, 3, 0);
+      AC.Game.Place_For_Test (G2, 0, BX + 2 * DX (K1), BY + 2 * DY (K1), Placed, AC.Kind_Pod);
+      Id := Newest;
+      Turn;
+      pragma Assert (Alive (Id) and then AC.Game.War (G2, 0, AC.Game.W_Joined) = 0);
+      --  (2) no room anywhere (the base is at its size limit) and no site: the pod stands down, the base keeps its size
+      Fresh;
+      Park_Scout;
+      AC.Game.Set_Sites_For_Test (G2, False);
+      K1 := Ring_Dir (2, -1);
+      AC.Game.Set_Base_For_Test (G2, 1, V (AC.Game.B_Limit), 0);
+      Size0 := V (AC.Game.B_Size);
+      AC.Game.Place_For_Test (G2, 0, BX + 2 * DX (K1), BY + 2 * DY (K1), Placed, AC.Kind_Pod);
+      Id := Newest;
+      AC.Game.Set_Unit_Age_For_Test (G2, Id, AC.Game.Pod_Patience + 12);
+      AC.Game.Clear_Events (G2);
+      for N in 1 .. 8 loop   --  the base's size is read before the end of the turn (its store is empty, it would starve a size)
+         AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+         exit when not Alive (Id);
+         Turn (Auto => False);
+      end loop;
+      pragma Assert (not Alive (Id) and then AC.Game.War (G2, 0, AC.Game.W_Stood) = 1 and then AC.Game.War (G2, 0, AC.Game.W_Joined) = 0);
+      pragma Assert (V (AC.Game.B_Size) = Size0 and then Joins_With (1, 0) = 1);
+      --  (3) blight within reach calls an idle pod before the base does: it walks there and clears it
+      Fresh;
+      Park_Scout;
+      AC.Game.Set_Sites_For_Test (G2, False);
+      K1 := Ring_Dir (2, -1);
+      K2 := Ring_Dir (3, K1);
+      pragma Assert (K1 >= 0 and then K2 >= 0);
+      P1 := Ring (K2, 3);
+      AC.Game.Set_Blight_For_Test (G2, P1, True);
+      AC.Game.Set_Base_For_Test (G2, 1, 3, 0);
+      AC.Game.Place_For_Test (G2, 0, BX + 2 * DX (K1), BY + 2 * DY (K1), Placed, AC.Kind_Pod);
+      Id := Newest;
+      AC.Game.Set_Unit_Age_For_Test (G2, Id, AC.Game.Pod_Patience + 1);
+      for N in 1 .. 6 loop
+         exit when not AC.Game.Blight_At (G2, P1);
+         Turn;
+      end loop;
+      pragma Assert (not AC.Game.Blight_At (G2, P1) and then AC.Game.War (G2, 0, AC.Game.W_Cleansed) >= 1);
+      --  (4) with the land open an old pod founds at a legal site, never idles past its patience plus a few turns
+      Fresh;
+      Park_Scout;
+      K1 := Ring_Dir (1, -1);
+      AC.Game.Place_For_Test (G2, 0, BX + DX (K1), BY + DY (K1), Placed, AC.Kind_Pod);
+      Id := Newest;
+      AC.Game.Set_Unit_Age_For_Test (G2, Id, AC.Game.Pod_Patience + 2);
+      Before := AC.Game.Bases (G2);
+      for N in 1 .. 8 loop
+         exit when not Alive (Id);
+         Turn;
+      end loop;
+      pragma Assert (not Alive (Id) and then AC.Game.Bases (G2) >= Before + 1);
+      --  (5) a side that has lost its scout, with unseen land about, puts a scout (not a pod) on its base's build at once
+      Fresh;
+      --  (a side with a single base founds first: it does not keep rebuilding scouts)
+      Fresh;
+      Scout_Id := Mine_Of_Kind (AC.Kind_Scout);
+      pragma Assert (Scout_Id /= 0);
+      AC.Game.Kill_Unit_For_Test (G2, Scout_Id);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) /= AC.Kind_Scout);
+      --  with a second base: the base with the most production stored builds one, though it had something else in hand
+      K1 := Ring_Dir (3, -1);
+      pragma Assert (K1 >= 0);
+      AC.Game.Place_For_Test (G2, 0, BX + 3 * DX (K1), BY + 3 * DY (K1), Placed, AC.Kind_Pod);
+      pragma Assert (Placed);
+      Pod := Newest;
+      AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+      pragma Assert (R = AC.OK and then AC.Game.Bases (G2) >= 2);
+      pragma Assert (Mine_Of_Kind (AC.Kind_Scout) = 0 and then Mine_Of_Kind (AC.Kind_Rover) = 0);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      pragma Assert (R = AC.OK);
+      pragma Assert (AC.Game.Base_Value (G2, 1, AC.Game.B_Build) in AC.Kind_Scout .. AC.Kind_Rover
+                     or else AC.Game.Base_Value (G2, 2, AC.Game.B_Build) in AC.Kind_Scout .. AC.Kind_Rover);
+      --  (7) the sides meet by turn 120 whatever the luck of the walk: scouts with nothing left to see about them head for unseen ground
+      --  (the browser contact test found a seed at level 3 where the pods settling near home left two sides apart for 200 turns)
+      declare
+         Seeds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
+         Lim : Integer;
+      begin
+         for K in Seeds'Range loop
+            for Lv in 2 .. 3 loop
+               Lim := (if Lv = 2 then 120 else 200);   --  the page's default size meets inside 120; the next level out has more room
+               AC.Map.Generate (Map_A, Rules, Seeds (K), 2, 1, 1, 1, 1, Res);
+               pragma Assert (Res = AC.Map.Map_OK);
+               AC.Game.Start (G2, Seeds (K), AC.Setup.Standard_Rules);
+               AC.Game.Land (G2, Map_A, Rules, 0, Ids, Lv, R);
+               pragma Assert (R = AC.OK);
+               Pod := Mine_Of_Kind (AC.Kind_Pod);
+               AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+               while AC.Game.Turn (G2) < Lim and then AC.Game.War (G2, 0, AC.Game.W_Met) = 0 loop
+                  AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+                  AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+               end loop;
+               pragma Assert (AC.Game.War (G2, 0, AC.Game.W_Met) /= 0 and then AC.Game.Turn (G2) < Lim);
+            end loop;
+         end loop;
+         AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      end;
+      --  (6) escorts: a pod beside a beast: the pod keeps three tiles off it, and an armed unit of its side nearby heads for it
+      declare
+         EX, EY, NX, NY, FX, FY, PX, PY : Integer := -1;
+         BSlot : Natural;
+         Pod_Old, Sc_Old, Sc_New : Integer;
+         Far_Land : Boolean;
+         function Dist_Of (X1, Y1, X2, Y2 : Integer) return Integer is
+            DXa : constant Integer := abs (X1 - X2);
+            DYa : constant Integer := abs (Y1 - Y2);
+         begin
+            return Integer'Max (DYa, (DXa + DYa) / 2);
+         end Dist_Of;
+         procedure Pick_Wrap (X, Y : in out Integer) is   --  the map's own coordinates of a tile (the x axis wraps)
+            T : constant Integer := AC.Map.Index_Of (Map_A, X, Y);
+         begin
+            X := AC.Map.X_Of (Map_A, T);
+            Y := AC.Map.Y_Of (Map_A, T);
+         end Pick_Wrap;
+         function Cand (X, Y : Integer) return Boolean is
+            T : constant Integer := AC.Map.Index_Of (Map_A, X, Y);
+         begin
+            return Is_Land_Tile (T) and then not AC.Game.Growth_Tile (G2, T);
+         end Cand;
+      begin
+         Fresh;
+         Park_Scout;
+         --  a land growth tile (E) far from the base, a plain neighbour (N) of it and a line of four plain tiles from N (F) away from E
+         for I in 0 .. Map_A.Count - 1 loop
+            exit when EX >= 0;
+            if Is_Land_Tile (I) and then AC.Game.Growth_Tile (G2, I)
+              and then abs (AC.Map.X_Of (Map_A, I) - BX) + abs (AC.Map.Y_Of (Map_A, I) - BY) >= 14
+            then
+               for K in 0 .. 7 loop
+                  NX := AC.Map.X_Of (Map_A, I) + DX (K);
+                  NY := AC.Map.Y_Of (Map_A, I) + DY (K);
+                  if EX < 0 and then Cand (NX, NY) then
+                     Far_Land := True;
+                     for D in 1 .. 4 loop
+                        Far_Land := Far_Land and then Cand (NX + D * DX (K), NY + D * DY (K));
+                     end loop;
+                     if Far_Land then
+                        EX := AC.Map.X_Of (Map_A, I);
+                        EY := AC.Map.Y_Of (Map_A, I);
+                        PX := NX;
+                        PY := NY;
+                        FX := NX + 4 * DX (K);
+                        FY := NY + 4 * DY (K);
+                     end if;
+                  end if;
+               end loop;
+            end if;
+         end loop;
+         pragma Assert (EX >= 0);
+         Pick_Wrap (PX, PY);
+         Pick_Wrap (FX, FY);
+         AC.Game.Place_Beast_For_Test (G2, EX, EY, 3, BSlot);
+         pragma Assert (BSlot /= 0);
+         --  the escort first (so it moves before the pod), then the pod beside the beast
+         AC.Game.Place_For_Test (G2, 0, FX, FY, Placed, AC.Kind_Scout);
+         pragma Assert (Placed);
+         Id := Newest;
+         AC.Game.Place_For_Test (G2, 0, PX, PY, Placed, AC.Kind_Pod);
+         pragma Assert (Placed);
+         Pod := Newest;
+         Pod_Old := Dist_Of (PX, PY, FX, FY);
+         Sc_Old := Pod_Old;
+         AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         Sc_New := Dist_Of (Unit_Of (Id, AC.Game.U_X), Unit_Of (Id, AC.Game.U_Y), PX, PY);
+         pragma Assert (Sc_New < Sc_Old and then AC.Game.War (G2, 0, AC.Game.W_Escort) >= 1);
+         --  and the pod ends the turn three or more tiles from the beast (or has founded)
+         pragma Assert (not Alive (Pod) or else Dist_Of (Unit_Of (Pod, AC.Game.U_X), Unit_Of (Pod, AC.Game.U_Y), EX, EY) >= 3);
+      end;
+   end Idle_Checks;
+
    procedure Spacing_Checks is
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, BX, BY, PX, PY, Before, Base_Id : Integer;
@@ -2823,7 +3215,8 @@ procedure AC_Check is
             Lo := Lo + AC.Game.War (G, S, AC.Game.W_Beast_Lost);
             Hu := Hu + AC.Game.War (G, S, AC.Game.W_Hurt);
          end loop;
-         return " wild=" & Img (AC.Game.Wild_Spawned (G)) & "/" & Img (Dr) & "/" & Img (Lo) & "/" & Img (Hu);
+         return " wild=" & Img (AC.Game.Wild_Spawned (G)) & "/" & Img (Dr) & "/" & Img (Lo) & "/" & Img (Hu)
+           & " alive=" & Img (AC.Game.Beasts_Alive (G)) & Rank_Str (G);
       end Wild_Str;
       --  v0.26.7: no two bases (any sides, taken ones too) are ever on neighbouring tiles
       function Tile_Dist (X1, Y1, X2, Y2 : Integer) return Integer is
@@ -3010,6 +3403,7 @@ procedure AC_Check is
          end loop;
          Replay := AC.Game.Hash (G1) = AC.Game.Hash (G2);
          pragma Assert (Replay);
+         pragma Assert (AC.Game.Beasts_Alive (G1) <= 6);   --  v0.27.8: the creature cap sat at 9 by turn 51; it now rises with the turn
          Put_Line ("A seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1))
                    & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
                    & " pop=" & Img (Pop) & " units=" & Img (Mine_U)
@@ -3147,7 +3541,7 @@ procedure AC_Check is
                   Pods := Pods + 1;
                end if;
             end loop;
-            pragma Assert (Pods <= 60);   --  v0.27.1: was 40; growth slows the pods, idle pods get their own build next
+            pragma Assert (Pods <= 8 and then AC.Game.Idle_Pods (G1, 12) = 0);   --  v0.27.8: was 60 (v0.27.1: 40): pods settle, clean or rejoin within a few turns
             for U in 1 .. AC.Game.Units (G1) loop   --  v0.26.4 veterans alive
                if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Vet) = 1 then
                   Vets := Vets + 1;
@@ -3259,6 +3653,7 @@ begin
       Upkeep_Checks;
       Pollution_Checks;
       Wild_Checks;
+      Idle_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "economy"

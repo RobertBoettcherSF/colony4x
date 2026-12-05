@@ -127,6 +127,8 @@ package body AC.Game is
 
    --  v0.24.4 base growth and building (our own numbers, rough on purpose).
    Spacing     : constant := 3;   --  pods look for ground this far from any base
+   Pod_Patience_Turns : constant := 3;   --  v0.27.8 TESTING BASELINE: a pod this many turns old settles: it founds, cleans up or joins a base
+   Pod_Hold : constant := 15;   --  v0.27.8: turns without a new pod after one gave up
    Min_Found_Dist : constant := 2;   --  v0.26.7: a base is never founded closer than this to another
    Max_Size    : constant := 127;   --  v0.26.9: no size limit once a High Terraces stands; the size limit below stops a base
    --  v0.26.9 size limit and its facilities: one table of values
@@ -941,6 +943,7 @@ package body AC.Game is
       G.Spawned := 0;
       G.Life := 1;
       G.Entry_Spawn := True;
+      G.Sites_Open := True;
       G.Due_X := 0;
       G.Due_Y := 0;
       G.Ruin := [others => False];
@@ -1032,7 +1035,7 @@ package body AC.Game is
       end if;
       G.U (Ix) :=
         (Id => G.Next_Id, Faction => Slot, Kind => Kind, X => X, Y => Y,
-         Moves => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Max => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Alive => True, Wins => 0, Home => Home);
+         Moves => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Max => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Alive => True, Wins => 0, Home => Home, Age => 0);
       G.Next_Id := G.Next_Id + 1;
       Placed := True;
    end Place_Unit;
@@ -1282,7 +1285,7 @@ package body AC.Game is
             Disbanded => 0,
             Planet => Integer'Max (-3, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Planet))), Blooms => 0, Clean_Extra => 0,
             Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0,
-            Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0);
+            Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0, Joined => 0, Stood => 0, Escorts => 0, Gave_Up => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -1359,6 +1362,57 @@ package body AC.Game is
       return T;
    end Works_Pick;
 
+   --  v0.27.8 re-scout: when a side has no scout or rover left and land about its bases is still unseen, one base (the one with the
+   --  most production stored, the lower number on a tie) builds one at once, ahead of everything but its Lantern Hall
+   Rescout_Reach  : constant := 8;    --  land this close to a base counts as "nearby"
+   Rescout_Unseen : constant := 6;    --  at least this many unseen land tiles nearby
+   function Unseen_Near_Bases (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+      T : Integer;
+   begin
+      for B in 1 .. G.B_N loop
+         if G.B (B).Faction = Slot then
+            for DY0 in -Rescout_Reach .. Rescout_Reach loop
+               for DX0 in -2 * Rescout_Reach .. 2 * Rescout_Reach loop
+                  if Dist (G, G.B (B).X, G.B (B).Y, G.B (B).X + DX0, G.B (B).Y + DY0) <= Rescout_Reach then
+                     T := Tile (G, G.B (B).X + DX0, G.B (B).Y + DY0);
+                     if T >= 0 and then G.Is_Land (T) and then not Fog_On (G, Slot, T) then
+                        N := N + 1;
+                     end if;
+                  end if;
+               end loop;
+            end loop;
+         end if;
+      end loop;
+      return N;
+   end Unseen_Near_Bases;
+
+   function Scout_Base (G : State; Slot : Faction_Index) return Natural is
+      Pick : Natural := 0;
+      Own : Natural := 0;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Faction = Slot and then G.U (I).Kind /= Kind_Pod then
+            return 0;
+         end if;
+      end loop;
+      for B in 1 .. G.B_N loop
+         if G.B (B).Faction = Slot then
+            Own := Own + 1;
+         end if;
+         if G.B (B).Faction = Slot and then not G.B (B).Chosen and then Room_For_Unit (G, B)
+           and then (Pick = 0 or else G.B (B).Prod > G.B (Pick).Prod)
+         then
+            Pick := B;
+         end if;
+      end loop;
+      --  a side with one base founds first (a lone base that keeps rebuilding scouts never settles)
+      if Pick /= 0 and then Own >= 2 and then Unseen_Near_Bases (G, Slot) >= Rescout_Unseen then
+         return Pick;
+      end if;
+      return 0;
+   end Scout_Base;
+
    function Pick_Build (G : State; Bi : Base_Index) return Build_Kind is
       Slot : constant Faction_Index := G.B (Bi).Faction;
       Scouts, Own, Pods : Natural := 0;
@@ -1385,6 +1439,10 @@ package body AC.Game is
       end if;
       --  v0.27.7: a base with a wild beast close and no armed unit at home builds one first
       if Armed_Home (G, Bi) = 0 and then Beast_Within (G, G.B (Bi).X, G.B (Bi).Y, Wild_Guard_Reach) and then Room_For_Unit (G, Bi) then
+         return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
+      end if;
+      --  v0.27.8: no scout left and land unseen nearby: this base builds one
+      if Scouts = 0 and then Scout_Base (G, Slot) = Bi then
          return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
       end if;
       --  v0.27.6: a base that pollutes (the care chance or more) builds its Filter Marsh; blight around it calls for field works
@@ -1450,6 +1508,11 @@ package body AC.Game is
       end if;
       if not Room_For_Unit (G, Bi) and then Works_Pick (G, Bi) >= 0 then
          return Kind_Works;   --  v0.27.5: no room to support another unit
+      end if;
+      --  v0.27.8: a pod of this side just gave up (no site in reach: it joined a base or stood down): no new pod for Pod_Hold
+      --  turns, the base improves its tiles instead
+      if G.Side (Slot).Gave_Up > 0 and then G.Turn < G.Side (Slot).Gave_Up + Pod_Hold and then Works_Tile (G, Bi) >= 0 then
+         return Kind_Works;
       end if;
       return Kind_Pod;
    end Pick_Build;
@@ -1699,6 +1762,7 @@ package body AC.Game is
    Wild_Reward      : constant := 10;   --  glow seeds (energy) for a beast driven off: this x (brood level + 1)
    Wild_Move_Pct    : constant := 50;   --  a beast with nothing to strike moves one step along growth with this chance
    Wild_Sea_Div     : constant := 6;    --  the sea wakes a beast a turn at the wake chance divided by this
+   Wild_Cap_Turns   : constant := 20;   --  v0.27.8: the cap grows by one every this many turns
    Wild_Due_Reach   : constant := 6;    --  a backlash's due beast wakes within this many tiles of it
 
    function Spawn_Pct (G : State) return Natural is
@@ -2236,11 +2300,262 @@ package body AC.Game is
       end loop;
    end Fix_Support;
 
+   --  v0.27.8 idle settler pods. A pod that has roamed Pod_Patience_Turns settles: it looks (breadth first, round obstacles and
+   --  beasts) for the best legal site within Pod_Reach steps and founds there; else for blight within Pod_Blight_Reach steps to clear;
+   --  else for the nearest own base with room (below its size limit) to join. With none of the three it roams on, and stands down
+   --  once it is Pod_Stand_Turns old. TESTING BASELINE, retune before release.
+   Pod_Reach        : constant := 8;
+   Pod_Join_Turns   : constant := Pod_Patience_Turns + 3;   --  a pod that found no site to found or clean first roams on, then joins a base
+   Pod_Blight_Reach : constant := 8;
+   Pod_Join_Reach   : constant := 16;
+   Pod_Stand_Turns  : constant := Pod_Patience_Turns + 6;   --  from this age on only a goal one step away counts: found, clean or join at once, else stand down
+   Pod_Keep_Off     : constant := 2;   --  a pod never ends a step this close to a wild beast (it routes round)
+   Pod_Growth_Off   : constant := 4;   --  nor in growth this close to one, unless an armed unit of its side stands with it
+   Escort_Reach     : constant := 6;   --  an armed unit this close to a threatened pod goes to it
+   Escort_Beast     : constant := 5;   --  a pod is threatened with a wild beast this close
+
+   --  an armed unit (scout or rover) of the pod's side on its tile
+   function Escorted (G : State; Uix : Unit_Index) return Boolean is
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Kind /= Kind_Pod and then G.U (I).Faction = G.U (Uix).Faction
+           and then G.U (I).X = G.U (Uix).X and then G.U (I).Y = G.U (Uix).Y
+         then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Escorted;
+
+   type Pod_Goal is (Goal_None, Goal_Found, Goal_Cleanse, Goal_Join);
+
+   --  the plan of a settling pod: its goal and the direction of the first step (-1: act where it stands)
+   procedure Pod_Plan (G : State; Uix : Unit_Index; Goal : out Pod_Goal; Dir : out Integer) is
+      Join_Ok : constant Boolean := G.U (Uix).Age >= Pod_Join_Turns;
+      Late : constant Boolean := G.U (Uix).Age >= Pod_Stand_Turns;
+      Slot : constant Faction_Index := G.U (Uix).Faction;
+      X0 : constant Integer := G.U (Uix).X;
+      Y0 : constant Integer := G.U (Uix).Y;
+      Esc : constant Boolean := Escorted (G, Uix);
+      R : constant := Pod_Join_Reach;
+      Cols : constant := 4 * R + 1;
+      Rows : constant := 2 * R + 1;
+      type Depth_T is range 0 .. 60;
+      type Dir_T is range -1 .. 7;
+      type Seen_Array is array (0 .. Rows * Cols - 1) of Depth_T;
+      type Dir_Array is array (0 .. Rows * Cols - 1) of Dir_T;
+      type Queue_Array is array (1 .. Rows * Cols) of Short_Integer;
+      Seen : Seen_Array;
+      First : Dir_Array;
+      Queue : Queue_Array;
+      Head, Tail : Natural;
+      Best_F, Best_B, Best_J : Integer;
+      Dir_F, Dir_B, Dir_J : Integer;
+      Score, Q, OX, OY, NOX, NOY, D, T, NX, NY : Integer;
+      function Cell (OX, OY : Integer) return Integer is ((OY + R) * Cols + (OX + 2 * R));
+      function Site_Ok (X, Y : Integer) return Boolean is
+         T : constant Integer := Tile (G, X, Y);
+      begin
+         return G.Sites_Open and then T >= 0 and then G.Is_Land (T) and then G.Base_At (T) = 0 and then not G.Stone (T)
+           and then G.B_N < Max_Bases and then Min_Base_Dist (G, X, Y) >= Min_Found_Dist
+           and then not Beast_Within (G, X, Y, Pod_Keep_Off);
+      end Site_Ok;
+      procedure Sweep (Growth_Ok : Boolean) is
+      begin
+         Seen := [others => 0];
+         First := [others => -1];
+         Head := 1;
+         Tail := 1;
+         Queue (1) := Short_Integer (Cell (0, 0));
+         Seen (Cell (0, 0)) := 1;
+         Best_F := Integer'First;
+         Best_B := Integer'Last;
+         Best_J := Integer'Last;
+         Dir_F := -1;
+         Dir_B := -1;
+         Dir_J := -1;
+         while Head <= Tail loop
+            Q := Integer (Queue (Head));
+            Head := Head + 1;
+            OX := Q mod Cols - 2 * R;
+            OY := Q / Cols - R;
+            D := Integer (Seen (Q)) - 1;
+            NX := X0 + OX;
+            NY := Y0 + OY;
+            T := Tile (G, NX, NY);
+            if Site_Ok (NX, NY) and then D <= Pod_Reach and then (D <= 1 or else not Late) then
+               Score := 30 * Integer'Min (Min_Base_Dist (G, NX, NY), Spacing) - 8 * D + Site_Food (G, NX, NY) / 2
+                 - (if Growth_At (G, NX, NY) then 15 else 0);
+               if Score > Best_F then
+                  Best_F := Score;
+                  Dir_F := Integer (First (Q));
+               end if;
+            end if;
+            if T >= 0 and then G.Blight (T) and then D <= Pod_Blight_Reach and then D < Best_B and then (D <= 1 or else not Late) then
+               Best_B := D;
+               Dir_B := Integer (First (Q));
+            end if;
+            if T >= 0 and then G.Base_At (T) /= 0 and then G.B (G.Base_At (T)).Faction = Slot
+              and then G.B (G.Base_At (T)).Size < Pop_Limit (G, G.Base_At (T)) and then D < Best_J and then (D <= 1 or else not Late)
+            then
+               Best_J := D;
+               Dir_J := Integer (First (Q));
+            end if;
+            if D < R then
+               for K in 0 .. 7 loop
+                  NOX := OX + DX (K);
+                  NOY := OY + DY (K);
+                  if abs NOY <= R and then abs NOX <= 2 * R and then Seen (Cell (NOX, NOY)) = 0 then
+                     if Can_Enter (G, Slot, NX + DX (K), NY + DY (K)) and then not G.Stone (Tile (G, NX + DX (K), NY + DY (K)))
+                       and then not Beast_Within (G, NX + DX (K), NY + DY (K), Pod_Keep_Off)
+                       and then (Growth_Ok or else not Growth_At (G, NX + DX (K), NY + DY (K)))
+                       and then (Esc or else not Growth_At (G, NX + DX (K), NY + DY (K))
+                                 or else not Beast_Within (G, NX + DX (K), NY + DY (K), Pod_Growth_Off))
+                     then
+                        Seen (Cell (NOX, NOY)) := Depth_T (D + 2);
+                        First (Cell (NOX, NOY)) := (if D = 0 then Dir_T (K) else First (Q));
+                        Tail := Tail + 1;
+                        Queue (Tail) := Short_Integer (Cell (NOX, NOY));
+                     end if;
+                  end if;
+               end loop;
+            end if;
+         end loop;
+      end Sweep;
+   begin
+      Goal := Goal_None;
+      Dir := -1;
+      for Pass in 1 .. 2 loop   --  plain ground first; through growth only when that finds nothing
+         Sweep (Growth_Ok => Pass = 2);
+         if Best_F > Integer'First then
+            Goal := Goal_Found;
+            Dir := Dir_F;
+            return;
+         elsif Best_B < Integer'Last then
+            Goal := Goal_Cleanse;
+            Dir := Dir_B;
+            return;
+         elsif Best_J < Integer'Last and then Join_Ok then
+            Goal := Goal_Join;
+            Dir := Dir_J;
+            return;
+         end if;
+      end loop;
+   end Pod_Plan;
+
+   --  v0.27.8 exploring: a scout or rover with nothing unseen about it heads for the nearest ground that has some within
+   --  Explore_Reach steps (breadth first over plain ground, round beasts), so two sides on one land still meet however the walk fell.
+   --  The first step's direction, or -1.
+   Explore_Reach : constant := 12;
+   Explore_Min   : constant := 3;   --  unseen tiles about a spot before it is worth the trip
+   function Explore_Dir (G : State; Uix : Unit_Index) return Integer is
+      Slot : constant Faction_Index := G.U (Uix).Faction;
+      X0 : constant Integer := G.U (Uix).X;
+      Y0 : constant Integer := G.U (Uix).Y;
+      R : constant := Explore_Reach;
+      Cols : constant := 4 * R + 1;
+      Rows : constant := 2 * R + 1;
+      type Depth_T is range 0 .. 40;
+      type Dir_T is range -1 .. 7;
+      type Seen_Array is array (0 .. Rows * Cols - 1) of Depth_T;
+      type Dir_Array is array (0 .. Rows * Cols - 1) of Dir_T;
+      type Queue_Array is array (1 .. Rows * Cols) of Short_Integer;
+      Seen : Seen_Array := [others => 0];
+      First : Dir_Array := [others => -1];
+      Queue : Queue_Array;
+      Head : Natural := 1;
+      Tail : Natural := 1;
+      Q, OX, OY, NOX, NOY, D, NX, NY : Integer;
+      function Cell (OX, OY : Integer) return Integer is ((OY + R) * Cols + (OX + 2 * R));
+   begin
+      Queue (1) := Short_Integer (Cell (0, 0));
+      Seen (Cell (0, 0)) := 1;
+      while Head <= Tail loop
+         Q := Integer (Queue (Head));
+         Head := Head + 1;
+         OX := Q mod Cols - 2 * R;
+         OY := Q / Cols - R;
+         D := Integer (Seen (Q)) - 1;
+         NX := X0 + OX;
+         NY := Y0 + OY;
+         if D > 0 and then Unexplored_Near (G, Slot, NX, NY) >= Explore_Min then
+            return Integer (First (Q));
+         end if;
+         if D < R then
+            for K in 0 .. 7 loop
+               NOX := OX + DX (K);
+               NOY := OY + DY (K);
+               if abs NOY <= R and then abs NOX <= 2 * R and then Seen (Cell (NOX, NOY)) = 0
+                 and then Can_Enter (G, Slot, NX + DX (K), NY + DY (K)) and then not Growth_At (G, NX + DX (K), NY + DY (K))
+                 and then not G.Stone (Tile (G, NX + DX (K), NY + DY (K)))
+                 and then not Beast_Within (G, NX + DX (K), NY + DY (K), Pod_Keep_Off)
+               then
+                  Seen (Cell (NOX, NOY)) := Depth_T (D + 2);
+                  First (Cell (NOX, NOY)) := (if D = 0 then Dir_T (K) else First (Q));
+                  Tail := Tail + 1;
+                  Queue (Tail) := Short_Integer (Cell (NOX, NOY));
+               end if;
+            end loop;
+         end if;
+      end loop;
+      return -1;
+   end Explore_Dir;
+
+   --  a settler pod standing on its own base with room joins it: the size it cost comes back
+   procedure Do_Join (G : in out State; Uix : Unit_Index; Result : out Result_Code) is
+      U : Unit_Rec renames G.U (Uix);
+      T : constant Integer := Tile (G, U.X, U.Y);
+      Bi : Natural;
+   begin
+      if not U.Alive then
+         Result := Err_No_Unit;
+      elsif U.Kind /= Kind_Pod then
+         Result := Err_Not_Pod;
+      elsif T < 0 or else G.Base_At (T) = 0 or else G.B (G.Base_At (T)).Faction /= U.Faction
+        or else G.B (G.Base_At (T)).Size >= Pop_Limit (G, G.Base_At (T))
+      then
+         Result := Err_Tile_Taken;
+      else
+         Bi := G.Base_At (T);
+         G.B (Bi).Size := G.B (Bi).Size + 1;
+         U.Alive := False;
+         U.Moves := 0;
+         G.Side (U.Faction).Joined := G.Side (U.Faction).Joined + 1;
+         G.Side (U.Faction).Gave_Up := G.Turn;
+         Push_Event (G, Ev_Pod_Join, G.B (Bi).Id, G.B (Bi).Size);
+         Refresh_Yields (G);
+         Result := OK;
+      end if;
+   end Do_Join;
+
+   --  a settler pod with nowhere to found, clean or join stands down (it is disbanded at the base nearest to it)
+   procedure Do_Stand (G : in out State; Uix : Unit_Index) is
+      U : Unit_Rec renames G.U (Uix);
+      Near : Natural := 0;
+      Best : Natural := Natural'Last;
+   begin
+      for B in 1 .. G.B_N loop
+         if G.B (B).Faction = U.Faction and then Dist (G, G.B (B).X, G.B (B).Y, U.X, U.Y) < Best then
+            Best := Dist (G, G.B (B).X, G.B (B).Y, U.X, U.Y);
+            Near := B;
+         end if;
+      end loop;
+      U.Alive := False;
+      U.Moves := 0;
+      G.Side (U.Faction).Stood := G.Side (U.Faction).Stood + 1;
+      G.Side (U.Faction).Gave_Up := G.Turn;
+      Push_Event (G, Ev_Pod_Join, (if Near = 0 then 0 else G.B (Near).Id), 0);
+   end Do_Stand;
+
    procedure AI_Side (G : in out State; Slot : Faction_Index) is
       R : Result_Code;
       Acts : Natural := 0;
       Dir, NX, NY, Pick, Best, Best_Dir, Here_D, V, T : Integer;
+      Seen_Near : Boolean;
       Bs_Near : Natural;
+      Goal : Pod_Goal;
+      Plan_Dir : Integer;
+      Esc : Boolean;
    begin
       if G.Side (Slot).Current < 0 then
          G.Side (Slot).Current := First_Open (G.Side (Slot).Known, G.Side (Slot).Cut > 0);
@@ -2251,6 +2566,11 @@ package body AC.Game is
             Disband_One (G, I, True);
          end if;
       end loop;
+      --  v0.27.8: a side with no scout left and land unseen nearby puts one on a base's build now (a build the player chose stays)
+      V := Scout_Base (G, Slot);
+      if V /= 0 and then G.B (V).Build /= Kind_Scout and then G.B (V).Build /= Kind_Rover then
+         G.B (V).Build := Pick_Build (G, V);
+      end if;
       --  v0.26.5: the AI buys a build when it keeps a reserve of 50 energy
       --  and the price is at most 40
       for I in 1 .. G.B_N loop
@@ -2267,10 +2587,41 @@ package body AC.Game is
       for I in 1 .. G.U_N loop
          if G.U (I).Alive and then G.U (I).Faction = Slot then
             T := Tile (G, G.U (I).X, G.U (I).Y);
+            Goal := Goal_None;
+            Plan_Dir := -1;
+            Esc := False;
+            if G.U (I).Kind = Kind_Pod then
+               Esc := Escorted (G, I);
+               if G.U (I).Age >= Pod_Patience_Turns then
+                  Pod_Plan (G, I, Goal, Plan_Dir);   --  v0.27.8
+               end if;
+            end if;
             if G.U (I).Kind = Kind_Pod and then T >= 0 and then G.Blight (T) and then G.U (I).Moves > 0
               and then Min_Base_Dist (G, G.U (I).X, G.U (I).Y) < Spacing
             then
                Do_Cleanse (G, I, R);   --  v0.27.6: a pod on blight in a base's reach clears it first
+            elsif G.U (I).Kind = Kind_Pod and then Goal /= Goal_None then
+               --  v0.27.8: a pod that has roamed its patience out founds, clears blight or joins a base
+               if Plan_Dir < 0 then
+                  case Goal is
+                     when Goal_Found => Do_Found (G, I, R);
+                     when Goal_Cleanse => Do_Cleanse (G, I, R);
+                     when others => Do_Join (G, I, R);
+                  end case;
+               elsif G.U (I).Moves > 0 then
+                  Do_Move (G, I, G.U (I).X + DX (Plan_Dir), G.U (I).Y + DY (Plan_Dir), R, Quiet => True);
+               else
+                  R := Err_No_Moves;
+               end if;
+               if R = OK then
+                  Acts := Acts + 1;
+               elsif G.U (I).Age > Pod_Stand_Turns then
+                  Do_Stand (G, I);   --  v0.27.8: a late pod whose last step failed (bogged, blocked) stands down
+                  Acts := Acts + 1;
+               end if;
+            elsif G.U (I).Kind = Kind_Pod and then G.U (I).Age >= Pod_Stand_Turns then
+               Do_Stand (G, I);   --  v0.27.8: nowhere to found, clean or join
+               Acts := Acts + 1;
             elsif G.U (I).Kind = Kind_Pod then
                Here_D := Min_Base_Dist (G, G.U (I).X, G.U (I).Y);
                if Here_D >= Spacing and then T >= 0 and then G.Base_At (T) = 0 and then not G.Stone (T) then
@@ -2308,6 +2659,7 @@ package body AC.Game is
                               NX := G.U (I).X + DX (Dir0);
                               NY := G.U (I).Y + DY (Dir0);
                               if Can_Enter (G, Slot, NX, NY) and then not G.Stone (Tile (G, NX, NY)) and then not Growth_At (G, NX, NY)
+                                and then not Beast_Within (G, NX, NY, Pod_Keep_Off)
                                 and then Dist (G, NX, NY, TX, TY) < Best
                               then
                                  Best := Dist (G, NX, NY, TX, TY);
@@ -2339,7 +2691,8 @@ package body AC.Game is
                      NX := G.U (I).X + DX (Dir);
                      NY := G.U (I).Y + DY (Dir);
                      if Can_Enter (G, Slot, NX, NY) and then not G.Stone (Tile (G, NX, NY))
-                       and then not Beast_Within (G, NX, NY, 1)   --  v0.27.7: pods keep clear of beasts
+                       and then not Beast_Within (G, NX, NY, Pod_Keep_Off)   --  v0.27.7: pods keep clear of beasts (v0.27.8: two tiles)
+                       and then (Esc or else not Growth_At (G, NX, NY) or else not Beast_Within (G, NX, NY, Pod_Growth_Off))
                      then
                         V := Pod_Score (G, NX, NY, Here_D);   --  v0.27.1: growth weighs 3
                         if V > Best then
@@ -2404,6 +2757,37 @@ package body AC.Game is
                   exit when V >= 0 and then G.Base_At (V) /= 0 and then G.B (G.Base_At (V)).Faction = Slot
                     and then Armed_Home (G, G.Base_At (V)) = 1
                     and then Beast_Within (G, G.U (I).X, G.U (I).Y, Wild_Guard_Reach);
+                  --  v0.27.8: a settler pod of its side with a wild beast close and no armed unit with it: go to it and stay on its tile
+                  Pick := 0;
+                  Best := Escort_Reach + 1;
+                  for P in 1 .. G.U_N loop
+                     if G.U (P).Alive and then G.U (P).Faction = Slot and then G.U (P).Kind = Kind_Pod
+                       and then Dist (G, G.U (I).X, G.U (I).Y, G.U (P).X, G.U (P).Y) < Best
+                       and then Beast_Within (G, G.U (P).X, G.U (P).Y, Escort_Beast)
+                       and then not Escorted (G, P)
+                     then
+                        Pick := P;
+                        Best := Dist (G, G.U (I).X, G.U (I).Y, G.U (P).X, G.U (P).Y);
+                     end if;
+                  end loop;
+                  if Pick /= 0 then
+                     Best_Dir := -1;
+                     for D in 0 .. 7 loop
+                        NX := G.U (I).X + DX (D);
+                        NY := G.U (I).Y + DY (D);
+                        if Can_Enter (G, Slot, NX, NY) and then Dist (G, NX, NY, G.U (Pick).X, G.U (Pick).Y) < Best then
+                           Best := Dist (G, NX, NY, G.U (Pick).X, G.U (Pick).Y);
+                           Best_Dir := D;
+                        end if;
+                     end loop;
+                     if Best_Dir >= 0 then
+                        Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
+                        exit when R /= OK;
+                        G.Side (Slot).Escorts := G.Side (Slot).Escorts + 1;
+                        Acts := Acts + 1;
+                        goto Next_Step;
+                     end if;
+                  end if;
                   --  v0.25.3: a rival unit at war next to it that is no stronger, or an
                   --  undefended rival base at war next to it, is attacked first
                   Best_Dir := -1;
@@ -2435,18 +2819,27 @@ package body AC.Game is
                   AC.Random.Below (G.Rng, 8, Pick);
                   Best := -1;
                   Best_Dir := -1;
+                  Seen_Near := False;
                   for S in 0 .. 7 loop
                      Dir := (Pick + S) mod 8;
                      NX := G.U (I).X + DX (Dir);
                      NY := G.U (I).Y + DY (Dir);
                      if Can_Enter (G, Slot, NX, NY) then
-                        V := Step_Weight (G, NX, NY) * (Unexplored_Near (G, Slot, NX, NY) + 1);   --  v0.27.1: growth weighs 3
+                        T := Unexplored_Near (G, Slot, NX, NY);
+                        Seen_Near := Seen_Near or else T > 0;
+                        V := Step_Weight (G, NX, NY) * (T + 1);   --  v0.27.1: growth weighs 3
                         if V > Best then
                            Best := V;
                            Best_Dir := Dir;
                         end if;
                      end if;
                   end loop;
+                  if not Seen_Near and then Best_Dir >= 0 then   --  v0.27.8: nothing unseen about it, so go where there is some
+                     T := Explore_Dir (G, I);
+                     if T >= 0 then
+                        Best_Dir := T;
+                     end if;
+                  end if;
                   --  v0.25.3: a rover, or a scout with nothing left to explore
                   --  nearby, heads for the nearest rival base at war within 24 steps
                   --  (v0.25.5: only one that can be raided now, so raiders move on)
@@ -2783,6 +3176,11 @@ package body AC.Game is
          return;
       end if;
       if G.Ready then
+         for I in 1 .. G.U_N loop   --  v0.27.8: units grow older
+            if G.U (I).Alive then
+               G.U (I).Age := G.U (I).Age + 1;
+            end if;
+         end loop;
          for J in 1 .. G.Side_N loop
             S := (G.Player + J) mod G.Side_N;
             if S /= G.Player then
@@ -3073,6 +3471,9 @@ package body AC.Game is
          when W_Beast_Lost => return S.Beast_Lost;
          when W_Hurt => return S.Hurt;
          when W_Glow => return S.Glow;
+         when W_Joined => return S.Joined;
+         when W_Stood => return S.Stood;
+         when W_Escort => return S.Escorts;
          when others =>
             K := F - W_Truce;
             if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
@@ -3106,6 +3507,7 @@ package body AC.Game is
          when U_Alive   => return (if U.Alive then 1 else 0);
          when U_Vet     => return (if U.Wins >= 1 then 1 else 0);
          when U_Home    => return U.Home;
+         when U_Age     => return U.Age;
       end case;
    end Unit_Value;
 
@@ -3223,6 +3625,17 @@ package body AC.Game is
    end Duel_For_Test;
 
    --  v0.27.7 wild life: the declarations are here; the rules come with the implementation
+   function Idle_Pods (G : State; Min_Age : Natural) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Kind = Kind_Pod and then G.U (I).Age >= Min_Age then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Idle_Pods;
+
    function Beasts (G : State) return Beast_Count is (G.Beast_N);
    function Beast_Value (G : State; I : Beast_Index; F : Beast_Field) return Integer is
       B : constant Beast_Rec := G.Beast (I);
@@ -3247,7 +3660,9 @@ package body AC.Game is
       return N;
    end Beasts_Alive;
    function Wild_Spawned (G : State) return Natural is (G.Spawned);
-   function Wild_Cap (G : State) return Natural is (4 + 2 * G.Life + G.Side_N);
+   --  v0.27.8: the cap rises with the turn (sides + life + turn / 20) up to the old 4 + 2 x life + sides; it sat at the top by turn 51
+   function Wild_Cap (G : State) return Natural is
+     (Natural'Min (4 + 2 * G.Life + G.Side_N, G.Side_N + G.Life + G.Turn / Wild_Cap_Turns));
    function Life_Of (G : State) return Natural is (G.Life);
    procedure Set_Life_For_Test (G : in out State; Life : Natural) is
    begin
@@ -3257,6 +3672,29 @@ package body AC.Game is
    begin
       G.Turn := Turn;
    end Set_Turn_For_Test;
+   procedure Set_Sites_For_Test (G : in out State; On : Boolean) is
+   begin
+      G.Sites_Open := On;
+   end Set_Sites_For_Test;
+
+   procedure Set_Unit_Age_For_Test (G : in out State; Id : Natural; Age : Natural) is
+      Ix : constant Natural := Find_Unit (G, Id);
+   begin
+      if Ix /= 0 then
+         G.U (Ix).Age := Age;
+      end if;
+   end Set_Unit_Age_For_Test;
+
+   procedure Kill_Unit_For_Test (G : in out State; Id : Natural) is
+      Ix : constant Natural := Find_Unit (G, Id);
+   begin
+      if Ix /= 0 then
+         G.U (Ix).Alive := False;
+      end if;
+   end Kill_Unit_For_Test;
+
+   function Pod_Patience return Natural is (Pod_Patience_Turns);
+
    procedure Set_Entry_Spawn_For_Test (G : in out State; On : Boolean) is
    begin
       G.Entry_Spawn := On;
@@ -3445,6 +3883,13 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Hurt);
             AC.Hash.Add_Int (H, G.Side (S).Glow);
          end if;
+         if G.Side (S).Joined /= 0 or else G.Side (S).Stood /= 0 or else G.Side (S).Escorts /= 0 then   --  v0.27.8
+            AC.Hash.Add_Char (H, 'j');
+            AC.Hash.Add_Int (H, G.Side (S).Joined);
+            AC.Hash.Add_Int (H, G.Side (S).Stood);
+            AC.Hash.Add_Int (H, G.Side (S).Escorts);
+            AC.Hash.Add_Int (H, G.Side (S).Gave_Up);
+         end if;
          if G.Side (S).Cut /= 0 then   --  v0.27.2
             AC.Hash.Add_Char (H, 'c');
             AC.Hash.Add_Int (H, G.Side (S).Cut);
@@ -3498,6 +3943,10 @@ package body AC.Game is
             if G.U (I).Home /= 0 then   --  v0.27.5
                AC.Hash.Add_Char (H, 'h');
                AC.Hash.Add_Int (H, G.U (I).Home);
+            end if;
+            if G.U (I).Age > 0 then   --  v0.27.8
+               AC.Hash.Add_Char (H, 'a');
+               AC.Hash.Add_Int (H, G.U (I).Age);
             end if;
             if G.U (I).Wins > 0 then   --  v0.26.4
                AC.Hash.Add_Char (H, 'v');
