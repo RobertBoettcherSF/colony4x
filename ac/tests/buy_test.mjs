@@ -39,10 +39,10 @@ for (const name of names) {
     const pod = await page.evaluate((id) => { const bi = baseIndexById(id); act(6, id, 0, 0, "test"); openBaseView(id); renderBaseView(); return { price: ada.ac_base(bi, 19), btn: !!document.getElementById("buyBtn"), r: act(7, id, 0, 0, "test") }; }, id);
     need(pod.price === -1 && !pod.btn && pod.r !== 0, "a pod cannot be bought: " + JSON.stringify(pod));
     await page.click('#baseBuild button[data-kind="1"]');
-    const before = await page.evaluate((id) => { const bi = baseIndexById(id), b = baseInfo(bi), btn = document.getElementById("buyBtn"); return { price: b.buy, cost: b.cost, prod: b.prod, energy: ada.ac_stock(ada.ac_player_slot(), 0), text: btn ? btn.textContent : "", dis: btn ? btn.disabled : null, readout: (document.getElementById("buyEnergy") || {}).textContent }; }, id);
+    const before = await page.evaluate((id) => { const bi = baseIndexById(id), b = baseInfo(bi), btn = document.getElementById("buyBtn"); return { price: b.buy, cost: b.cost, prod: b.prod, energy: ada.ac_stock(ada.ac_player_slot(), 0), text: btn ? btn.textContent : "", dis: btn ? btn.disabled : null, readout: (document.getElementById("buyEnergy") || {}).textContent, kn: kindName(1) }; }, id);
     need(before.readout === `Your energy: ${before.energy}`, "energy readout: " + before.readout);
     need(before.price === 2 * (before.cost - before.prod) && before.price > 0, "price is 2 per missing point: " + JSON.stringify(before));
-    need(before.text === `Buy Scout now: ${before.price} energy` && before.dis === (before.energy < before.price), "button: " + JSON.stringify(before));
+    need(before.text === `Buy ${before.kn} now: ${before.price} energy` && before.dis === (before.energy < before.price), "button: " + JSON.stringify(before));
     let after = null;
     if (before.energy >= before.price) {
       await page.click("#buyBtn");
