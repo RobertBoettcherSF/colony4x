@@ -252,6 +252,14 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_unrest_trait";
    function Unrest_Trait_Set (Slot, Which, Value : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_unrest_trait_set";
+   --  v0.27.5 unit support: a slot's support rating (-4 .. 3): how many units each of its bases supports for free, and what the rest
+   --  cost. Landing sets it from the built-in table; the host sets it from a faction file's social rules. Stock field 4 is the
+   --  upkeep of the side's facilities, base fields 27 .. 30 the units it supports, its free count, their cost and its upkeep, unit
+   --  field 11 the base that supports it, war fields 17 and 18 the facilities sold and the units disbanded.
+   function Support (Slot : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_support";
+   function Support_Set (Slot, Value : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_support_set";
    function Stock (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_stock";
    function Unit_Count return Integer

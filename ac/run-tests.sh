@@ -56,7 +56,7 @@ if ! cmp -s obj/native-unrest.txt tests/fixtures/unrest.expect; then
   diff tests/fixtures/unrest.expect obj/native-unrest.txt | head -6 >&2
   exit 1
 fi
-echo "unrest ok: $(grep -c '^U ' obj/native-unrest.txt) lines (levels 0 and 5, 300 turns x 3 seeds, riot counts)"
+echo "unrest ok: $(grep -c '^U ' obj/native-unrest.txt) lines (levels 2 and 5, 300 turns x 3 seeds, riot counts)"
 ./obj/native/ac_check oracle > obj/native-oracle.txt
 if command -v node >/dev/null 2>&1; then
   node tools/js_oracle.mjs > obj/js-oracle.txt

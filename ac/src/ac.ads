@@ -76,7 +76,9 @@ package AC with Pure is
    Ev_Starved        : constant := 22; --  v0.27.3: A = base id, B = its new size (its food store ran out and it shrank)
    Ev_Riot           : constant := 23;  --  v0.27.4: A = base id, B = restless citizens; the base riots from this turn on
    Ev_Calm           : constant := 24;  --  v0.27.4: A = base id, B = turns the riot lasted
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Calm;
+   Ev_Disband        : constant := 25;  --  v0.27.5: A = home base id, B = unit kind; a unit its base could not support
+   Ev_Sold           : constant := 26;  --  v0.27.5: A = base id, B = facility kind; sold to pay the side's upkeep
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Sold;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;

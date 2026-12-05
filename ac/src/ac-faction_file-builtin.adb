@@ -82,4 +82,19 @@ package body AC.Faction_File.Builtin is
       return 0;
    end Trait;
 
+   function Social (Id : Natural; Effect : Integer) return Integer is
+      P : Natural := Start (Id) + Value_Id'Last + 1;
+      N : constant Natural := Natural'Min (Data (P), Max_Rules);
+      Sum : Integer := 0;
+   begin
+      P := P + 1;
+      for I in 1 .. N loop
+         if Data (P) = R_Social and then Data (P + 2) = Effect then
+            Sum := Sum + Data (P + 3);
+         end if;
+         P := P + 5;
+      end loop;
+      return Integer'Max (-4, Integer'Min (4, Sum));
+   end Social;
+
 end AC.Faction_File.Builtin;

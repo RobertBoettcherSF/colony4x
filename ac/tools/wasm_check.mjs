@@ -268,22 +268,23 @@ if (mode === "oracle") {
   }
 } else if (mode === "economy" || mode === "unrest") {
   // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1.
-  // v0.27.4: at the default level (E lines); `unrest` plays levels 0 and 5 (U lines) and every line counts riots
+  // v0.27.4: at the default level (E lines); `unrest` plays levels 2 and 5 (U lines) and every line counts riots
   if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
-  for (const [level, tag] of (mode === "economy" ? [[2, "E"]] : [[0, "U"], [5, "U"]])) for (const sd of [7919, 1, 4242]) {
+  for (const [level, tag] of (mode === "economy" ? [[2, "E"]] : [[2, "U"], [5, "U"]])) for (const sd of [7919, 1, 4242]) {
     if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
     if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
     for (const [k, kind] of [[0, 5], [1, 0], [2, 1]]) if (x.ac_land_set(k, kind) !== 0) throw new Error("land set");
     if (x.ac_land(0, 3) !== 0) throw new Error("land");
     if (x.ac_size_cut(0) !== 3 || x.ac_size_cut(1) !== 0 || x.ac_size_cut(2) !== 0) throw new Error("size cut " + x.ac_size_cut(0));
     if (x.ac_difficulty_set(level) !== 0 || x.ac_difficulty() !== level) throw new Error("difficulty");
-    let starvedMine = 0, starvedAll = 0, btMine = 0, btAll = 0;
+    let starvedMine = 0, starvedAll = 0, btMine = 0, btAll = 0, facBuilt = 0;
     for (const stop of [51, 111, 300]) {
       while (x.ac_turn() < stop) {
         if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (E)");
         if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (E)");
         for (let b = 1; b <= x.ac_base_count(); b++) { btAll++; if (x.ac_base(b, 1) === 0) btMine++; }
         for (let e = 1; e <= x.ac_event_count(); e++) {
+          if (x.ac_event(e, 1) === 7 && [3, 4, 6, 7, 8].includes(x.ac_event(e, 3))) facBuilt++;   // v0.27.5: facilities built, any side
           if (x.ac_event(e, 1) !== 22) continue;
           starvedAll++;
           for (let b = 1; b <= x.ac_base_count(); b++) if (x.ac_base(b, 0) === x.ac_event(e, 2) && x.ac_base(b, 1) === 0) starvedMine++;
@@ -300,7 +301,7 @@ if (mode === "oracle") {
         if (mine) { mineN++; mineMax = Math.max(mineMax, z); pop += z; rings += (f >> 2) & 1; tops += (f >> 3) & 1; } else otherMax = Math.max(otherMax, z);
       }
       const riotMine = x.ac_war(0, 16), riotAll = riotMine + x.ac_war(1, 16) + x.ac_war(2, 16);
-      out.push(`${tag}${tag === "U" ? " level=" + level : ""} seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mineN} maxsize=${mineMax} rings=${rings} terraces=${tops} pop=${pop} others_max=${otherMax} starved=${starvedMine} starved_all=${starvedAll} riots=${riotMine} bt=${btMine} riots_all=${riotAll} bt_all=${btAll} halls=${halls} specs=${specs} limit=${x.ac_sprawl_limit()} excess=${x.ac_sprawl_excess(0)} hash=${hex(x.ac_hash() >>> 0)}`);
+      out.push(`${tag}${tag === "U" ? " level=" + level : ""} seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mineN} maxsize=${mineMax} rings=${rings} terraces=${tops} pop=${pop} others_max=${otherMax} starved=${starvedMine} starved_all=${starvedAll} riots=${riotMine} bt=${btMine} riots_all=${riotAll} bt_all=${btAll} halls=${halls} specs=${specs} limit=${x.ac_sprawl_limit()} excess=${x.ac_sprawl_excess(0)} support=${x.ac_support(0)} energy=${x.ac_stock(0, 0)} income=${x.ac_stock(0, 1)} upkeep=${x.ac_stock(0, 4)} sold=${x.ac_war(0, 17)} sold_all=${x.ac_war(0, 17) + x.ac_war(1, 17) + x.ac_war(2, 17)} disb=${x.ac_war(0, 18)} disb_all=${x.ac_war(0, 18) + x.ac_war(1, 18) + x.ac_war(2, 18)} facs_built=${facBuilt} hash=${hex(x.ac_hash() >>> 0)}`);
     }
   }
 } else if (mode === "auto") {

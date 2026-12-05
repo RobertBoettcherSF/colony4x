@@ -1,12 +1,12 @@
-A seed=7919 turn=51 bases=9 mine=5 pop=7 units=5 built=16 grew=12 met=1 fog=440 techs=4/4 rovers=0 food=12 facs=0 energy=99 actions=106 hash=e84eccb3 replay=ok
-W seed=7919 turn=111 bases=26 met=6 pairs=3 fights=0 raids=0 planet=12 won0=0 lost0=0 hash=62e45859
-L seed=7919 turn=200 bases=46 mine=17 units=34 fights=6 raids=4 maxhits=2 planet=19 works=83 mined=77 taken=2 vets=5 bought=225 ruins=6 pods=9 blocks=8 skies=1 popsum=189 maxpop=10 hash=d4ad68f0
-L seed=7919 turn=300 bases=58 mine=18 units=41 fights=9 raids=13 maxhits=4 planet=32 works=143 mined=138 taken=3 vets=6 bought=469 ruins=6 pods=6 blocks=37 skies=27 popsum=320 maxpop=10 hash=1275e3f7
-A seed=1 turn=51 bases=8 mine=3 pop=5 units=1 built=13 grew=10 met=1 fog=414 techs=3/3 rovers=1 food=4 facs=0 energy=113 actions=106 hash=500a2a70 replay=ok
-W seed=1 turn=111 bases=25 met=6 pairs=3 fights=9 raids=3 planet=15 won0=4 lost0=5 hash=c1eb51d4
-L seed=1 turn=200 bases=42 mine=14 units=46 fights=29 raids=19 maxhits=3 planet=28 works=66 mined=57 taken=12 vets=6 bought=173 ruins=3 pods=27 blocks=2 skies=0 popsum=147 maxpop=8 hash=e1830f49
-L seed=1 turn=300 bases=54 mine=19 units=55 fights=56 raids=36 maxhits=5 planet=39 works=153 mined=147 taken=18 vets=12 bought=482 ruins=4 pods=24 blocks=31 skies=16 popsum=286 maxpop=10 hash=53395023
-A seed=4242 turn=51 bases=15 mine=8 pop=10 units=2 built=26 grew=18 met=2 fog=484 techs=7/4 rovers=5 food=16 facs=0 energy=72 actions=106 hash=b8a5e76c replay=ok
-W seed=4242 turn=111 bases=33 met=6 pairs=3 fights=21 raids=10 planet=12 won0=6 lost0=11 hash=7c6d4c0
-L seed=4242 turn=200 bases=46 mine=15 units=29 fights=64 raids=34 maxhits=4 planet=19 works=97 mined=88 taken=9 vets=7 bought=310 ruins=4 pods=8 blocks=13 skies=0 popsum=226 maxpop=10 hash=4961cd49
-L seed=4242 turn=300 bases=54 mine=17 units=50 fights=147 raids=60 maxhits=6 planet=33 works=159 mined=152 taken=14 vets=7 bought=598 ruins=4 pods=17 blocks=35 skies=16 popsum=333 maxpop=11 hash=ded357a3
+A seed=7919 turn=51 bases=9 mine=5 pop=7 units=5 built=16 grew=12 met=1 fog=440 techs=4/4 rovers=0 food=12 facs=0 energy=99 actions=106 hash=b2cb54e3 replay=ok
+W seed=7919 turn=111 bases=25 met=2 pairs=2 fights=0 raids=0 planet=9 won0=0 lost0=0 hash=4c86e1f8
+L seed=7919 turn=200 bases=46 mine=17 units=32 fights=8 raids=4 maxhits=2 planet=18 works=84 mined=77 taken=2 vets=3 bought=221 ruins=7 pods=8 blocks=6 skies=1 popsum=195 maxpop=10 hash=ed6a8d7c
+L seed=7919 turn=300 bases=54 mine=19 units=37 fights=16 raids=13 maxhits=3 planet=30 works=135 mined=131 taken=4 vets=4 bought=395 ruins=7 pods=8 blocks=25 skies=14 popsum=293 maxpop=11 hash=25a019c1
+A seed=1 turn=51 bases=8 mine=3 pop=5 units=1 built=13 grew=10 met=1 fog=414 techs=3/3 rovers=1 food=4 facs=0 energy=113 actions=106 hash=64292f3f replay=ok
+W seed=1 turn=111 bases=24 met=6 pairs=3 fights=9 raids=3 planet=14 won0=4 lost0=5 hash=d86d1d9
+L seed=1 turn=200 bases=41 mine=14 units=38 fights=36 raids=20 maxhits=3 planet=21 works=73 mined=55 taken=11 vets=5 bought=179 ruins=6 pods=16 blocks=2 skies=0 popsum=147 maxpop=7 hash=14c45ee3
+L seed=1 turn=300 bases=55 mine=17 units=44 fights=48 raids=37 maxhits=5 planet=30 works=162 mined=160 taken=12 vets=6 bought=504 ruins=6 pods=10 blocks=31 skies=22 popsum=296 maxpop=10 hash=5d202d8b
+A seed=4242 turn=51 bases=15 mine=8 pop=10 units=2 built=26 grew=18 met=2 fog=484 techs=7/4 rovers=5 food=16 facs=0 energy=72 actions=106 hash=e7a3f34e replay=ok
+W seed=4242 turn=111 bases=27 met=6 pairs=3 fights=18 raids=9 planet=15 won0=8 lost0=5 hash=8ffef934
+L seed=4242 turn=200 bases=44 mine=16 units=39 fights=55 raids=31 maxhits=3 planet=24 works=102 mined=93 taken=8 vets=4 bought=308 ruins=4 pods=19 blocks=12 skies=3 popsum=209 maxpop=9 hash=26d88650
+L seed=4242 turn=300 bases=52 mine=19 units=55 fights=125 raids=58 maxhits=5 planet=35 works=162 mined=153 taken=11 vets=5 bought=539 ruins=4 pods=31 blocks=28 skies=14 popsum=313 maxpop=10 hash=7d8321e5

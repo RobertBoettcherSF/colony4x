@@ -1047,7 +1047,29 @@ const L40 = {   // v0.27.4 unrest: the Lantern Hall, riots, content and restless
     base_spec: "Spécialistes (hors des cases, jamais agités) :", spec_more: "Plus de spécialistes", spec_less: "Moins de spécialistes", riot_mark: "Émeute",
     unrest_note: "Plus de bases que ton conseil ne peut en gérer : chaque base s'agite" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k]);
+const L41 = {   // v0.27.5 upkeep and unit support: facilities cost energy, units past the free count cost their base production (our own words)
+  en: { disband: "{a} disbands a {b}: its base cannot support it", sold: "{a} sells its {b}: the reserve cannot pay the upkeep",
+    note_disband: "{a} could not support its {b}: disbanded", note_sold: "{a}: the {b} was sold to pay the upkeep",
+    auto_ev_disband: "{a} disbanded a unit its base could not support", auto_ev_sold: "{a} sold a facility to pay the upkeep",
+    base_supports: "Supports {a} units: {b} free, the rest cost {c} production a turn", base_upkeep: "Upkeep: {a} energy a turn",
+    side_balance: "Energy: {a} in reserve, +{b} income, −{c} upkeep a turn" },
+  de: { disband: "{a} löst eine Einheit ({b}) auf: die Basis kann sie nicht unterhalten", sold: "{a} verkauft: {b}, die Reserve deckt den Unterhalt nicht",
+    note_disband: "{a} konnte {b} nicht unterhalten: aufgelöst", note_sold: "{a}: {b} wurde verkauft, um den Unterhalt zu zahlen",
+    auto_ev_disband: "{a} löste eine Einheit auf, die die Basis nicht unterhalten konnte", auto_ev_sold: "{a} verkaufte eine Einrichtung für den Unterhalt",
+    base_supports: "Unterhält {a} Einheiten: {b} frei, der Rest kostet {c} Produktion pro Runde", base_upkeep: "Unterhalt: {a} Energie pro Runde",
+    side_balance: "Energie: {a} in der Reserve, +{b} Einkommen, −{c} Unterhalt pro Runde" },
+  es: { disband: "{a} disuelve: {b}; su base no puede mantenerla", sold: "{a} vende: {b}; la reserva no paga el mantenimiento",
+    note_disband: "{a} no pudo mantener: {b}; disuelta", note_sold: "{a}: se vendió {b} para pagar el mantenimiento",
+    auto_ev_disband: "{a} disolvió una unidad que su base no podía mantener", auto_ev_sold: "{a} vendió una instalación para pagar el mantenimiento",
+    base_supports: "Mantiene {a} unidades: {b} gratis, el resto cuesta {c} de producción por turno", base_upkeep: "Mantenimiento: {a} de energía por turno",
+    side_balance: "Energía: {a} en reserva, +{b} de ingresos, −{c} de mantenimiento por turno" },
+  fr: { disband: "{a} dissout : {b} ; sa base ne peut pas l'entretenir", sold: "{a} vend : {b} ; la réserve ne paie pas l'entretien",
+    note_disband: "{a} n'a pas pu entretenir : {b} ; dissoute", note_sold: "{a} : {b} vendu pour payer l'entretien",
+    auto_ev_disband: "{a} a dissous une unité que sa base ne pouvait pas entretenir", auto_ev_sold: "{a} a vendu une installation pour payer l'entretien",
+    base_supports: "Entretient {a} unités : {b} gratuites, le reste coûte {c} de production par tour", base_upkeep: "Entretien : {a} d'énergie par tour",
+    side_balance: "Énergie : {a} en réserve, +{b} de revenu, −{c} d'entretien par tour" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1165,13 +1187,15 @@ function noteFor(turn, kind, a, b) {
     return { turn, key: owner === me ? "note_took" : "note_taken", vars: { a: noteBaseName(bi), b: sideName(owner === me ? a : owner) }, base: b, x: ada.ac_base(bi, 2), y: ada.ac_base(bi, 3) };
   }
   const id = kind === 13 ? b : a;
-  if (kind !== 7 && kind !== 8 && kind !== 13 && kind !== 22 && kind !== 23 && kind !== 24) return null;
+  if (kind !== 7 && kind !== 8 && kind !== 13 && kind !== 22 && kind !== 23 && kind !== 24 && kind !== 25 && kind !== 26) return null;
   const bi = baseIndexById(id); if (!bi || ada.ac_base(bi, 1) !== me) return null;
   const nm = noteBaseName(bi), x = ada.ac_base(bi, 2), y = ada.ac_base(bi, 3);
   if (kind === 8) return { turn, key: "note_grew", vars: { a: nm, b }, base: id, x, y };
   if (kind === 22) return { turn, key: "note_starved", vars: { a: nm, b }, base: id, x, y };   // v0.27.3
   if (kind === 23) return { turn, key: "note_riot", vars: { a: nm, b }, base: id, x, y };   // v0.27.4
   if (kind === 24) return { turn, key: "note_calm", vars: { a: nm }, base: id, x, y };
+  if (kind === 25) return { turn, key: "note_disband", vars: { a: nm, b: kindName(b) }, base: id, x, y };   // v0.27.5
+  if (kind === 26) return { turn, key: "note_sold", vars: { a: nm, b: kindName(b) }, base: id, x, y };
   if (kind === 7) return { turn, key: "note_built", vars: { a: nm, b: kindName(b) }, base: id, x, y };
   return { turn, key: "note_raided", vars: { a: nm, b: sideName(a) }, base: id, x, y };
 }
@@ -1195,7 +1219,7 @@ function drainEvents() {
   for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; break; }
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
@@ -1289,7 +1313,7 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 21 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 21 || e.kind === 25 || e.kind === 26 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
@@ -1351,6 +1375,7 @@ function autoNote(turn, kind, a, b) {
   else if (kind === 16) { key = "auto_ev_ruins" + (b >= 0 && b <= 2 ? b : 0); slot = a; }
   else if (kind === 15) { if (b < 1 || b > ada.ac_base_count()) return; key = "auto_ev_taken"; slot = ada.ac_base(b, 1); other = a; x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
   else if (kind === 23) { if (a < 1 || a > ada.ac_base_count()) return; key = "auto_ev_riot"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.4
+  else if (kind === 25 || kind === 26) { if (a < 1 || a > ada.ac_base_count()) return; key = kind === 25 ? "auto_ev_disband" : "auto_ev_sold"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.5
   else return;
   autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
   { const ck = (slot === ada.ac_player_slot() || other === ada.ac_player_slot() ? "mine_" : "all_") + key; autoRun.counts[ck] = (autoRun.counts[ck] || 0) + 1; if (!ck.startsWith("all_")) autoRun.counts["all_" + key] = (autoRun.counts["all_" + key] || 0) + 1; }
@@ -6270,6 +6295,15 @@ async function beginPlay(st) {
       [6, 7, 34].forEach((code, w) => { const rule = info && info.rules ? info.rules.find((x) => x.code === code) : null; ada.ac_unrest_trait_set(i, w, rule && rule.param > 0 ? rule.param : 0); });
     }
   }
+  // v0.27.5 unit support: the free units of a base come from the faction's support rating; with your own game files it is the sum of the
+  // faction's social rules that change support (code 17, effect 2), else the built-in table's value stays
+  if (!clean && zipNames && zipNames.facFiles) {
+    for (let i = 0; i < count; i++) {
+      const info = facFile(ids[i]);
+      if (info && info.rules) ada.ac_support_set(i, Math.max(-4, Math.min(3, info.rules.filter((x) => x.code === 17 && x.effect === 2).reduce((a, x) => a + (x.delta || 0), 0))));
+    }
+  }
+  hlog("game", "support " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_support(i))));
   hlog("game", "unrest level " + ada.ac_difficulty() + " content " + ada.ac_content_citizens() + " sprawl limit " + ada.ac_sprawl_limit());
   const pod = listUnits().find((u) => u.faction === player && u.kind === 0 && u.alive);
   unitHold.clear(); turnVoiceInfo = null; autoRun = null;
@@ -6899,10 +6933,11 @@ function refreshConsole() {
   const psych = ada.ac_landed() ? ada.ac_stock(slot, 2) : null;
   const labs = ada.ac_landed() ? ada.ac_stock(slot, 3) : null;
   document.getElementById("conEnergy").textContent = energy === null ? "–" : energy;
+  if (energy !== null) document.getElementById("conEnergy").title = t("side_balance", { a: energy, b: econ, c: ada.ac_stock(slot, 4) });   // v0.27.5
   const e2 = document.getElementById("conEnergy2"); if (e2) e2.textContent = energy === null ? "–" : energy;
   if (zipUI && energy !== null) {
     const inc = econ || 0;
-    document.getElementById("conEcon").textContent = "50% (+" + inc + "/turn)";
+    document.getElementById("conEcon").textContent = "50% (+" + inc + " −" + ada.ac_stock(slot, 4) + "/turn)";   // v0.27.5: income less the facilities' upkeep
     document.getElementById("conPsych").textContent = "0%";
     document.getElementById("conLabs").textContent = "50%";
   } else {
@@ -7062,10 +7097,20 @@ function unrestReport() {
     riot_turns_by_side: riots, rioting_now: mine.filter((q) => q.riot).length, restless_now: mine.reduce((a, q) => a + q.restless, 0),
     specialists_now: mine.reduce((a, q) => a + q.spec, 0), halls: mine.filter((q) => q.facs & 16).length, traits_by_side: traits };
 }
+// v0.27.5: the upkeep numbers for the F9 report: the support rating by side, the energy balance of the player, and what upkeep has cost so far
+function upkeepReport() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
+  const me = ada.ac_player_slot(), n = ada.ac_faction_count(), sold = [], disb = [], rating = [];
+  for (let s = 0; s < n; s++) { sold.push(ada.ac_war(s, 17)); disb.push(ada.ac_war(s, 18)); rating.push(ada.ac_support(s)); }
+  const mine = listBases().filter((b) => b.faction === me).map((b) => baseInfo(baseIndexById(b.id)));
+  return { support_rating_by_side: rating, energy: ada.ac_stock(me, 0), income: ada.ac_stock(me, 1), upkeep: ada.ac_stock(me, 4),
+    facilities_sold_by_side: sold, units_disbanded_by_side: disb, units_supported: mine.reduce((a, q) => a + q.supports, 0),
+    units_over_free: mine.reduce((a, q) => a + Math.max(0, q.supports - q.free), 0), support_cost_now: mine.reduce((a, q) => a + q.support_cost, 0) };
+}
 function baseInfo(bi) {
   if (!bi) return null;
   const f = (k) => ada.ac_base(bi, k), tiles = baseWorkedTiles(bi);
-  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), buy: f(19), limit: f(20), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17), works: f(18), restless: f(21), inspired: f(22), riot: f(23) === 1, spec: f(24), calm: f(25), riot_run: f(26),
+  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), buy: f(19), limit: f(20), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17), works: f(18), restless: f(21), inspired: f(22), riot: f(23) === 1, spec: f(24), calm: f(25), riot_run: f(26), supports: f(27), free: f(28), support_cost: f(29), upkeep: f(30),
     worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => tileYield(i, k)), farmed: ada.ac_farmed(i) === 1, mined: !!ada.ac_mined && ada.ac_mined(i) === 1 })) };
 }
 // v0.25.8: a tile's yield in play (the map's, capped at 9, +1 nutrients where field works improved it)
@@ -7148,6 +7193,9 @@ function renderBaseView() {
   const rows = [b.size >= b.limit ? t("base_food_full", { a: b.food }) : t("base_food", { a: b.food, b: b.grow_at, c: (b.food_rate > 0 ? "+" : "") + b.food_rate }), t("base_limit", { a: b.limit }),
     t("base_prod", { a: b.prod, b: b.cost, c: b.prod_rate, d: kindName(b.build) }), t("base_labs", { a: b.labs_rate }), t("base_tiles", { a: b.worked.length }),
     t("base_facs", { a: [3, 4, 6, 7, 8].filter((k) => b.facs & FAC_BIT[k]).map((k) => t("fac" + k)).join(", ") || t("base_facs_none") })];
+  rows.push(t("base_supports", { a: b.supports, b: b.free, c: b.support_cost }));   // v0.27.5
+  rows.push(t("base_upkeep", { a: b.upkeep }));
+  if (b.faction === ada.ac_player_slot()) rows.push(t("side_balance", { a: ada.ac_stock(b.faction, 0), b: ada.ac_stock(b.faction, 1), c: ada.ac_stock(b.faction, 4) }));
   rows.push(t("base_unrest", { a: Math.max(0, b.size - b.spec - b.restless - b.inspired), b: b.restless, c: b.inspired, d: b.spec }));   // v0.27.4
   if (b.calm > 0) rows.push(t("base_calmed", { a: b.calm }));
   if (b.riot) rows.push("⚠ " + t("riot_mark") + ": " + t("base_riot"));
@@ -7546,7 +7594,7 @@ function buildReport(exp, reason) {
       standings: standings().map((r) => ({ slot: r.slot, rank: r.rank, you: r.you, bases: r.bases, pop: r.pop, techs: r.techs, won: r.won, score: r.score })),
       notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0 })) },
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
-      unrest: unrestReport(),
+      unrest: unrestReport(), upkeep: upkeepReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],

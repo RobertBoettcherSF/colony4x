@@ -70,7 +70,8 @@ package AC.Game is
    --  U_Max the whole moves a turn, U_Steps and U_Steps_Max the same in steps
    U_Steps   : constant := 9;
    U_Steps_Max : constant := 10;
-   subtype Unit_Field is Integer range U_Id .. U_Steps_Max;
+   U_Home    : constant := 11;  --  v0.27.5: the id of the base that supports it (0 = none, free)
+   subtype Unit_Field is Integer range U_Id .. U_Home;
 
    --  Base fields: id, faction slot, x, y, name index (1 + slot's found count);
    --  since v0.24.4 also size, food store, build store and the unit kind being built.
@@ -105,14 +106,19 @@ package AC.Game is
    B_Spec      : constant := 24;  --  v0.27.4: citizens taken off the tiles (never restless, they eat but work nothing)
    B_Calm      : constant := 25;  --  v0.27.4: restless citizens its Lantern Hall, a unit at home and its side's trait calm
    B_Riot_Run  : constant := 26;  --  v0.27.4: turns it has rioted in a row
-   subtype Base_Field is Integer range B_Id .. B_Riot_Run;
+   B_Supports  : constant := 27;  --  v0.27.5: units it supports
+   B_Free      : constant := 28;  --  v0.27.5: units it supports for free (its side's support rating, or its size)
+   B_Support_Cost : constant := 29;  --  v0.27.5: minerals a turn its supported units cost (before its production)
+   B_Upkeep    : constant := 30;  --  v0.27.5: energy a turn its facilities cost
+   subtype Base_Field is Integer range B_Id .. B_Upkeep;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
    S_Econ   : constant := 1;
    S_Psych  : constant := 2;
    S_Labs   : constant := 3;
-   subtype Stock_Field is Integer range S_Energy .. S_Labs;
+   S_Upkeep : constant := 4;      --  v0.27.5: energy a turn the side's facilities cost (its income is S_Econ)
+   subtype Stock_Field is Integer range S_Energy .. S_Upkeep;
 
    type Faction_Id_Array is array (Faction_Index) of Faction_Id;
 
@@ -166,7 +172,9 @@ package AC.Game is
    W_Bought : constant := W_Taken + 1;   --  v0.26.5: builds this side bought with energy
    W_Ruins : constant := W_Bought + 1;   --  v0.26.6: ruins this side has searched
    W_Riots : constant := W_Ruins + 1;   --  v0.27.4: base-turns this side's bases spent rioting
-   subtype War_Field is Integer range W_Won .. W_Riots;
+   W_Sold : constant := W_Riots + 1;      --  v0.27.5: facilities sold to pay upkeep
+   W_Disband : constant := W_Sold + 1;    --  v0.27.5: units disbanded for lack of support
+   subtype War_Field is Integer range W_Won .. W_Disband;
    --  v0.26.6 ruins (our own): what a unit finds there
    Ruin_Energy : constant := 0;   --  +25 energy
    Ruin_Lore   : constant := 1;   --  +15 study on the current advance
@@ -253,6 +261,19 @@ package AC.Game is
    with Pre => Slot < Factions (G) and then Which <= 2;
    procedure Set_Unrest_Trait (G : in out State; Slot : Faction_Index; Which : Natural; Value : Integer)
    with Pre => Slot < Factions (G) and then Which <= 2;
+   --  v0.27.5 upkeep and unit support. A facility costs energy a turn (Fac_Upkeep), paid from the reserve after income; when the
+   --  reserve cannot pay, a facility of the side is sold at random (half its cost comes back) until it can. Every unit has a
+   --  home base; a base supports Free_Units of them for free, each further unit costs Unit_Price minerals a turn from its
+   --  production; when the base cannot pay, a unit is disbanded. The rating (-4 .. 3) is a faction trait.
+   function Fac_Upkeep (Kind : Integer) return Natural;
+   function Free_Units (Rating, Size : Integer) return Natural;
+   function Unit_Price (Rating : Integer) return Positive;
+   function Support_Rating (G : State; Slot : Faction_Index) return Integer
+   with Pre => Slot < Factions (G);
+   procedure Set_Support_Rating (G : in out State; Slot : Faction_Index; Value : Integer)
+   with Pre => Slot < Factions (G);
+   function Upkeep_Bill (G : State; Slot : Faction_Index) return Natural
+   with Pre => Slot < Factions (G);
    function Stock (G : State; Slot : Faction_Index; F : Stock_Field) return Natural
    with Pre => Slot < Factions (G);
    --  Research (v0.24.9). Open: not known yet and its prerequisites are known.
@@ -276,7 +297,12 @@ package AC.Game is
    function Stone_At (G : State; X, Y : Integer) return Boolean;
    --  tests only (not in the ABI): put a settler pod of a side on a tile
    procedure Place_For_Test (G : in out State; Slot : Faction_Index; X, Y : Natural; Placed : out Boolean;
-                             Kind : Unit_Kind := Kind_Pod);
+                             Kind : Unit_Kind := Kind_Pod; Home : Natural := 0);
+   procedure Set_Energy_For_Test (G : in out State; Slot : Faction_Index; Energy : Natural)
+   with Pre => Slot < Factions (G);
+   --  a base changes hands as by capture (its old side's units it supported go to the nearest base of their side)
+   procedure Set_Owner_For_Test (G : in out State; Bi : Base_Index; Slot : Faction_Index)
+   with Pre => Slot < Factions (G);
    --  v0.27.1: native growth on a tile (by position, by tile index); tests only: put a unit back with some steps,
    --  and a one-off fight (scouts of sides 0 and 1; both are gone afterwards)
    function Growth_At (G : State; X, Y : Integer) return Boolean;
@@ -339,6 +365,7 @@ private
       Max     : Natural := 1;
       Alive   : Boolean := False;
       Wins    : Natural := 0;   --  v0.26.4: fights won
+      Home    : Natural := 0;   --  v0.27.5: the base that supports it (0 = none)
    end record;
    type Unit_Array is array (Unit_Index) of Unit_Rec;
 
@@ -386,6 +413,9 @@ private
       Talent_Per : Natural range 0 .. 99 := 0;   --  v0.27.4: one more inspired citizen per this many, rounded up (0 = none)
       Calm_Trait : Natural range 0 .. 9 := 0;    --  v0.27.4: restless citizens fewer in every base of the side
       Riots  : Natural := 0;                       --  v0.27.4: base-turns its bases spent rioting
+      Support : Integer range -4 .. 3 := 0;        --  v0.27.5: support rating (a faction trait): units free per base and the price of the rest
+      Sold   : Natural := 0;                       --  v0.27.5: facilities sold for upkeep
+      Disbanded : Natural := 0;                    --  v0.27.5: units disbanded for lack of support
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 

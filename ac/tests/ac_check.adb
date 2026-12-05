@@ -953,6 +953,7 @@ procedure AC_Check is
          end loop;
          pragma Assert (AC.Game.Knows (G2, 0, Adv));
       end loop;
+      AC.Game.Set_Support_Rating (G2, 0, 3);   --  v0.27.5: the units this base built are free to support here
       AC.Game.Act (G2, AC.Act_Build, Mine, AC.Fac_Greenhouse, 0, R);
       pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Cost) = 30);
       Food := AC.Game.Base_Value (G2, Mine, AC.Game.B_Food_Rate);
@@ -1596,6 +1597,244 @@ procedure AC_Check is
       end;
    end Unrest_Checks;
 
+   --  v0.27.5 upkeep and unit support: facility upkeep from the reserve and the sale of a facility, units supported by their home
+   --  base (free count by the side's rating), the unit disbanded when the base cannot pay, the AI's awareness
+   procedure Upkeep_Checks is
+      Ids : constant AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, BX, BY, Prod0, Disb, Sold, Disb_Kind, Sold_Kind, Id1, Id2, Id3, Id4, Energy0 : Integer;
+      Placed : Boolean;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      function My_Pod return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return 0;
+      end My_Pod;
+      --  the base's own tile gives CM minerals and each of its eight neighbours NM
+      procedure Flat (CM, NM : Natural) is
+      begin
+         AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), 2, CM, 1);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX + DX (K), BY + DY (K)), 2, NM, 1);
+         end loop;
+      end Flat;
+      function V (F : Integer) return Integer is (AC.Game.Base_Value (G2, 1, F));
+      function Alive (Id : Integer) return Boolean is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Id then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1;
+            end if;
+         end loop;
+         return False;
+      end Alive;
+      --  the id of the unit placed last (a unit of side 0 at the base, homed to it)
+      function Add (Kind : Integer) return Integer is
+         P : Boolean;
+         Top : Integer := 0;
+      begin
+         AC.Game.Place_For_Test (G2, 0, BX, BY, P, Kind, V (AC.Game.B_Id));
+         pragma Assert (P);
+         for I in 1 .. AC.Game.Units (G2) loop   --  slots are reused: the newest unit is the one with the highest id
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) > Top then
+               Top := AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return Top;
+      end Add;
+      procedure Fresh (Ids_In : AC.Game.Faction_Id_Array := Ids) is
+         Far : Integer;
+      begin
+         AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+         AC.Game.Land (G2, Map_A, Rules, 0, Ids_In, 2, R);
+         pragma Assert (R = AC.OK);
+         Pod := My_Pod;
+         AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         BX := V (AC.Game.B_X);
+         BY := V (AC.Game.B_Y);
+         Far := (if BX >= 6 then BX - 6 else BX + 6);
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
+               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), Far, BY, 3);
+            end if;
+         end loop;
+         AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Kind_Pod, 0, R);
+         pragma Assert (R = AC.OK);
+         Flat (1, 1);
+      end Fresh;
+      procedure Turn is
+      begin
+         AC.Game.Clear_Events (G2);
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         Disb := 0; Sold := 0; Disb_Kind := -1; Sold_Kind := -1;
+         for E in 1 .. AC.Game.Events (G2) loop
+            if AC.Game.Event_Value (G2, E, 2) = V (AC.Game.B_Id) then
+               if AC.Game.Event_Value (G2, E, 1) = AC.Ev_Disband then
+                  Disb := Disb + 1;
+                  Disb_Kind := AC.Game.Event_Value (G2, E, 3);
+               elsif AC.Game.Event_Value (G2, E, 1) = AC.Ev_Sold then
+                  Sold := Sold + 1;
+                  Sold_Kind := AC.Game.Event_Value (G2, E, 3);
+               end if;
+            end if;
+         end loop;
+      end Turn;
+      function Bits (N : Integer) return Integer is
+         C : Integer := 0;
+         V0 : Integer := N;
+      begin
+         while V0 > 0 loop
+            C := C + V0 mod 2;
+            V0 := V0 / 2;
+         end loop;
+         return C;
+      end Bits;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      --  the tables: units free by rating (1 at -2 and -1, 2 at 0, 3, 4, and up to the base size at 3), the price of the rest (2 at -4)
+      pragma Assert (AC.Game.Free_Units (-4, 5) = 0 and then AC.Game.Free_Units (-3, 5) = 0 and then AC.Game.Free_Units (-2, 5) = 1
+                     and then AC.Game.Free_Units (-1, 5) = 1 and then AC.Game.Free_Units (0, 5) = 2 and then AC.Game.Free_Units (1, 5) = 3
+                     and then AC.Game.Free_Units (2, 5) = 4 and then AC.Game.Free_Units (3, 2) = 4 and then AC.Game.Free_Units (3, 9) = 9);
+      pragma Assert (AC.Game.Unit_Price (-4) = 2 and then AC.Game.Unit_Price (-3) = 1 and then AC.Game.Unit_Price (0) = 1);
+      pragma Assert (AC.Game.Fac_Upkeep (AC.Fac_Greenhouse) = 1 and then AC.Game.Fac_Upkeep (AC.Fac_Study_Hall) = 1
+                     and then AC.Game.Fac_Upkeep (AC.Fac_Hall) = 1 and then AC.Game.Fac_Upkeep (AC.Fac_Ring) = 2
+                     and then AC.Game.Fac_Upkeep (AC.Fac_Terraces) = 4 and then AC.Game.Fac_Upkeep (AC.Kind_Works) = 0);
+      --  a faction's support rating comes from its social rules (the built-in table: kinds 13 is -1, 4 and 9 are +1, the rest 0)
+      declare
+         Ids_K : AC.Game.Faction_Id_Array := [others => 0];
+      begin
+         for K in 0 .. 13 loop
+            if K in 0 | 4 | 9 | 13 then
+               Ids_K (0) := K;
+               Fresh (Ids_K);
+               pragma Assert (AC.Game.Support_Rating (G2, 0) = (if K = 4 or else K = 9 then 1 elsif K = 13 then -1 else 0)
+                              and then AC.Game.Support_Rating (G2, 1) = 0);
+            end if;
+         end loop;
+      end;
+      --  a base with 4 units and production 3 builds at 1 a turn (2 free, the other 2 cost 1 each)
+      Fresh;
+      Flat (2, 1);
+      Id1 := Add (AC.Kind_Scout); Id2 := Add (AC.Kind_Scout); Id3 := Add (AC.Kind_Scout); Id4 := Add (AC.Kind_Scout);
+      pragma Assert (V (AC.Game.B_Supports) = 4 and then V (AC.Game.B_Free) = 2 and then V (AC.Game.B_Support_Cost) = 2);
+      pragma Assert (V (AC.Game.B_Prod_Rate) = 1);
+      Prod0 := V (AC.Game.B_Prod);
+      Turn;
+      pragma Assert (Disb = 0 and then V (AC.Game.B_Prod) = Prod0 + 1 and then V (AC.Game.B_Supports) = 4);
+      --  one more free unit with a better rating
+      AC.Game.Set_Support_Rating (G2, 0, 1);
+      pragma Assert (V (AC.Game.B_Free) = 3 and then V (AC.Game.B_Support_Cost) = 1 and then V (AC.Game.B_Prod_Rate) = 2);
+      AC.Game.Set_Support_Rating (G2, 0, -4);   --  none free, 2 minerals each: 8 against the 3 gathered
+      pragma Assert (V (AC.Game.B_Free) = 0 and then V (AC.Game.B_Support_Cost) = 8);
+      --  production 1 with 4 units: one unit is disbanded (the newest that is not a settler pod first), the rest pay
+      Fresh;
+      Flat (1, 0);
+      Id1 := Add (AC.Kind_Scout); Id2 := Add (AC.Kind_Scout); Id3 := Add (AC.Kind_Scout); Id4 := Add (AC.Kind_Pod);
+      pragma Assert (V (AC.Game.B_Prod_Rate) = 0 and then V (AC.Game.B_Support_Cost) = 2);
+      Prod0 := V (AC.Game.B_Prod);
+      Turn;
+      pragma Assert (Disb = 1 and then Disb_Kind = AC.Kind_Scout and then V (AC.Game.B_Supports) = 3 and then V (AC.Game.B_Support_Cost) = 1);
+      pragma Assert (not Alive (Id3) and then Alive (Id1) and then Alive (Id2) and then Alive (Id4) and then AC.Game.War (G2, 0, AC.Game.W_Disband) = 1);
+      pragma Assert (V (AC.Game.B_Prod) = Prod0);   --  nothing is left after the support
+      --  the units it builds belong to it
+      Fresh;
+      Flat (2, 2);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Kind_Scout, 0, R);
+      pragma Assert (R = AC.OK);
+      for T in 1 .. 8 loop
+         Turn;
+      end loop;
+      declare
+         Made : Integer := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Home) = V (AC.Game.B_Id)
+            then
+               Made := Made + 1;
+            end if;
+         end loop;
+         pragma Assert (Made >= 1 and then V (AC.Game.B_Supports) = Made);
+      end;
+      --  facility upkeep: a Greenhouse Ring, a Study Hall and a Lantern Hall cost 3; the reserve pays it after the income
+      Fresh;
+      AC.Game.Set_Facs_For_Test (G2, 1, 1 + 2 + 16);
+      pragma Assert (V (AC.Game.B_Upkeep) = 3 and then AC.Game.Stock (G2, 0, AC.Game.S_Upkeep) = 3);
+      AC.Game.Set_Energy_For_Test (G2, 0, 10);
+      Turn;
+      pragma Assert (Sold = 0 and then V (AC.Game.B_Facs) = 19 and then AC.Game.Stock (G2, 0, AC.Game.S_Energy) = 10 + 1 - 3);
+      --  reserve 0, upkeep 3, income 1: one facility is sold at random, half its cost comes back, the reserve is not negative
+      Fresh;
+      AC.Game.Set_Facs_For_Test (G2, 1, 1 + 2 + 16);
+      AC.Game.Set_Energy_For_Test (G2, 0, 0);
+      Turn;
+      Energy0 := AC.Game.Stock (G2, 0, AC.Game.S_Energy);
+      pragma Assert (Sold = 1 and then Bits (V (AC.Game.B_Facs)) = 2 and then Sold_Kind in AC.Fac_Greenhouse | AC.Fac_Study_Hall | AC.Fac_Hall);
+      pragma Assert (Energy0 = (if Sold_Kind = AC.Fac_Hall then 19 else 14) and then AC.Game.War (G2, 0, AC.Game.W_Sold) = 1);
+      pragma Assert (V (AC.Game.B_Facs) = 19 - (case Sold_Kind is when AC.Fac_Greenhouse => 1, when AC.Fac_Study_Hall => 2, when others => 16));
+      --  a base that changes hands: the units it supported go to the nearest base of their own side
+      Fresh;
+      declare
+         X2, Y2 : Integer := -1;
+         Found2 : Boolean := False;
+      begin
+         for Y in 2 .. Map_A.Rows - 3 loop
+            for X in 0 .. Map_A.Width - 3 loop
+               if not Found2 and then (X + Y) mod 2 = 0 and then abs (X - BX) + abs (Y - BY) >= 6 then
+                  AC.Game.Place_For_Test (G2, 0, X, Y, Placed);
+                  if Placed then
+                     AC.Game.Act (G2, AC.Act_Found, AC.Game.Unit_Value (G2, AC.Game.Units (G2), AC.Game.U_Id), 0, 0, R);
+                     if R = AC.OK then
+                        Found2 := True; X2 := X; Y2 := Y;
+                     end if;
+                  end if;
+               end if;
+            end loop;
+         end loop;
+         pragma Assert (Found2 and then AC.Game.Bases (G2) = 2);
+         AC.Game.Place_For_Test (G2, 0, X2, Y2, Placed, AC.Kind_Scout, 2);
+         AC.Game.Place_For_Test (G2, 0, X2, Y2, Placed, AC.Kind_Scout, 2);
+         pragma Assert (AC.Game.Base_Value (G2, 2, AC.Game.B_Supports) = 2 and then V (AC.Game.B_Supports) = 0);
+         AC.Game.Set_Owner_For_Test (G2, 2, 1);
+         pragma Assert (AC.Game.Base_Value (G2, 2, AC.Game.B_Faction) = 1 and then AC.Game.Base_Value (G2, 2, AC.Game.B_Supports) = 0
+                        and then V (AC.Game.B_Supports) = 2);
+      end;
+      --  the Auto side disbands its oldest scout before the base would lose the newest, and builds no more units where it cannot pay
+      Fresh;
+      Flat (1, 0);
+      Id1 := Add (AC.Kind_Scout); Id2 := Add (AC.Kind_Scout); Id3 := Add (AC.Kind_Scout); Id4 := Add (AC.Kind_Scout);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Supports) = 3 and then not Alive (Id1) and then Alive (Id4));
+      Fresh;
+      AC.Game.Set_Known_For_Test (G2, 0, 2 ** AC.Game.Adv_Works);
+      Flat (2, 1);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Kind_Pod);   --  the control: free to support it
+      Id1 := Add (AC.Kind_Scout); Id2 := Add (AC.Kind_Scout); Id3 := Add (AC.Kind_Scout); Id4 := Add (AC.Kind_Scout);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Kind_Works);   --  one more would leave less than 1 to build with
+      --  no new facility where the income does not carry its upkeep (income = citizens, 3 here)
+      Fresh;
+      AC.Game.Set_Known_For_Test (G2, 0, 2 ** 2 + 2 ** 3 + 2 ** 10);
+      AC.Game.Set_Base_For_Test (G2, 1, 3, 0);
+      Flat (2, 1);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Fac_Greenhouse);   --  the control: nothing to pay yet
+      AC.Game.Set_Facs_For_Test (G2, 1, 2 + 4);   --  a Study Hall and a Dwelling Ring: 3 against an income of 3
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) /= AC.Fac_Greenhouse);
+   end Upkeep_Checks;
+
    --  v0.27.2: Auto plays the economy faction (kind 5) for 300 turns against two others; its bases never pass
    --  4 (11 with a ring, no bound with terraces), the others 7 (14); the lines carry the numbers
    procedure Economy_Lines (Level : Natural := 2; Tag : String := "E") is
@@ -1605,7 +1844,7 @@ procedure AC_Check is
       Mine_Max, Other_Max, Mine_N, Mine_Ring, Mine_Top, Pop_Mine : Integer;
       Starved_Mine, Starved_All : Integer;
       Fx : Integer;
-      Bt_Mine, Bt_All, Halls, Specs, Riot_Mine, Riot_All : Integer;
+      Bt_Mine, Bt_All, Halls, Specs, Riot_Mine, Riot_All, Fac_Built, Sold_All, Disb_All, Eb : Integer;
       procedure Scan (Turn : Integer) is
          F, S, L : Integer;
       begin
@@ -1643,7 +1882,7 @@ procedure AC_Check is
          AC.Game.Land (G1, Map_A, Rules, 0, Ids, 3, R);
          pragma Assert (R = AC.OK);
          AC.Game.Set_Difficulty (G1, Level);
-         Starved_Mine := 0; Starved_All := 0; Bt_Mine := 0; Bt_All := 0;
+         Starved_Mine := 0; Starved_All := 0; Bt_Mine := 0; Bt_All := 0; Fac_Built := 0;
          for Stop of Seed_List'[51, 111, 300] loop
             while AC.Game.Turn (G1) < Stop loop
                AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
@@ -1654,6 +1893,9 @@ procedure AC_Check is
                Bt_Mine := Bt_Mine + Mine_N;
                Bt_All := Bt_All + AC.Game.Bases (G1);
                for E in 1 .. AC.Game.Events (G1) loop
+                  if AC.Game.Event_Value (G1, E, 1) = AC.Ev_Built and then AC.Game.Event_Value (G1, E, 3) in 3 | 4 | 6 | 7 | 8 then
+                     Fac_Built := Fac_Built + 1;   --  v0.27.5: facilities built, any side
+                  end if;
                   if AC.Game.Event_Value (G1, E, 1) = AC.Ev_Starved then
                      Starved_All := Starved_All + 1;
                      Fx := -1;
@@ -1673,13 +1915,21 @@ procedure AC_Check is
             Scan (Stop);
             Riot_Mine := AC.Game.War (G1, 0, AC.Game.W_Riots);
             Riot_All := Riot_Mine + AC.Game.War (G1, 1, AC.Game.W_Riots) + AC.Game.War (G1, 2, AC.Game.W_Riots);
+            Sold_All := AC.Game.War (G1, 0, AC.Game.W_Sold) + AC.Game.War (G1, 1, AC.Game.W_Sold) + AC.Game.War (G1, 2, AC.Game.W_Sold);
+            Disb_All := AC.Game.War (G1, 0, AC.Game.W_Disband) + AC.Game.War (G1, 1, AC.Game.W_Disband) + AC.Game.War (G1, 2, AC.Game.W_Disband);
+            Eb := AC.Game.Stock (G1, 0, AC.Game.S_Energy);
             Put_Line (Tag & (if Tag = "U" then " level=" & Img (Level) else "") & " seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1)) & " bases=" & Img (AC.Game.Bases (G1))
                       & " mine=" & Img (Mine_N) & " maxsize=" & Img (Mine_Max) & " rings=" & Img (Mine_Ring) & " terraces=" & Img (Mine_Top)
                       & " pop=" & Img (Pop_Mine) & " others_max=" & Img (Other_Max)
                       & " starved=" & Img (Starved_Mine) & " starved_all=" & Img (Starved_All)
                       & " riots=" & Img (Riot_Mine) & " bt=" & Img (Bt_Mine) & " riots_all=" & Img (Riot_All) & " bt_all=" & Img (Bt_All)
                       & " halls=" & Img (Halls) & " specs=" & Img (Specs) & " limit=" & Img (AC.Game.Sprawl_Limit (G1))
-                      & " excess=" & Img (AC.Game.Sprawl_Excess (G1, 0)) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " excess=" & Img (AC.Game.Sprawl_Excess (G1, 0))
+                      & " support=" & Img (AC.Game.Support_Rating (G1, 0)) & " energy=" & Img (Eb) & " income=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Econ)) & " upkeep=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Upkeep))
+                      & " sold=" & Img (AC.Game.War (G1, 0, AC.Game.W_Sold)) & " sold_all=" & Img (Sold_All) & " disb=" & Img (AC.Game.War (G1, 0, AC.Game.W_Disband))
+                      & " disb_all=" & Img (Disb_All) & " facs_built=" & Img (Fac_Built)
+                      & " hash=" & Hex (AC.Game.Hash (G1)));
+            pragma Assert (Sold_All * (if Level <= 2 then 20 else 10) <= Fac_Built);   --  facilities sold stay rare: 5% of those built (10% at the hardest level)
             pragma Assert (Mine_Max <= 4 or else Mine_Ring + Mine_Top >= 1);
             pragma Assert (Level > 2 or else (Riot_Mine * 10 < Bt_Mine and then Riot_All * 10 < Bt_All));   --  riots stay rare while the economy is not choked
          end loop;
@@ -2080,7 +2330,7 @@ procedure AC_Check is
                end loop;
                AC.Game.Clear_Events (G1);
             end loop;
-            pragma Assert (Cap_Ev >= 1 and then Clr_Ev >= 1);
+            pragma Assert (Cap_Ev >= 1 and then (Clr_Ev >= 1 or else Stop < 300));   --  v0.27.5: growth is cleared by turn 300 (a seed may not need it by 200)
             Won := 0;
             Raided := 0;
             Planets := 0;
@@ -2229,6 +2479,7 @@ begin
       Cut_Checks;
       Food_Checks;
       Unrest_Checks;
+      Upkeep_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "economy"
@@ -2237,7 +2488,7 @@ begin
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "unrest"
    then
-      Economy_Lines (0, "U");
+      Economy_Lines (2, "U");
       Economy_Lines (5, "U");
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"

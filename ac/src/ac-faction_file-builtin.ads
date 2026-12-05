@@ -26,4 +26,9 @@ package AC.Faction_File.Builtin with Pure is
    function Trait (Id : Natural; Code : Natural; Max : Natural) return Natural
    with Pre => Id < Factions, Post => Trait'Result <= Max;
 
+   --  v0.27.5: the sum of the signs of a social effect in a faction's SOCIAL rules (SOCIAL, -SUPPORT is -1, ++SUPPORT is 2), clamped to
+   --  -4 .. 4. The support rating reads it.
+   function Social (Id : Natural; Effect : Integer) return Integer
+   with Pre => Id < Factions, Post => Social'Result in -4 .. 4;
+
 end AC.Faction_File.Builtin;

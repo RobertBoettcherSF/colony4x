@@ -102,6 +102,15 @@ package body AC.Game is
    Sprawl_Den    : constant := 20;
    Sprawl_Area   : constant := 3200;  --  the map size (width x rows) whose root is 1.0
    Sprawl_Brake  : constant := 2;     --  the AI sends no more settlers once its bases are this far past the sprawl limit
+   --  v0.27.5 upkeep and support: one table of values
+   --  TESTING BASELINE, retune before release
+   Upkeep_Greenhouse : constant := 1;   --  energy a turn each facility costs
+   Upkeep_Study_Hall : constant := 1;
+   Upkeep_Hall       : constant := 1;   --  the Lantern Hall
+   Upkeep_Ring       : constant := 2;
+   Upkeep_Terraces   : constant := 4;
+   Sale_Div          : constant := 2;
+   Hall_Turns        : constant := 10;  --  turns of shortfall the reserve must carry for a Lantern Hall past the income   --  a sold facility brings back its cost / this
    Pod_Cost    : constant := 32;
    Scout_Cost  : constant := 10;
    Rover_Cost  : constant := 14;  --  v0.24.9
@@ -331,8 +340,33 @@ package body AC.Game is
      (Gathered (G, Bi).N + Food_Bonus (G, Bi) - Food_Eat * G.B (Bi).Size);
    function Food_Rate_S (G : State; Bi : Base_Index; Spec : Natural) return Integer is
      (Gathered_S (G, Bi, Spec).N + Food_Bonus (G, Bi) - Food_Eat * G.B (Bi).Size);
-   function Prod_Rate (G : State; Bi : Base_Index) return Natural is
+   --  v0.27.5 unit support (see the table): the minerals a base gathers, the units it supports, and what the rest cost
+   function Gross_Prod (G : State; Bi : Base_Index) return Natural is
      (Gathered (G, Bi).M + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Prod) then 1 else 0));
+
+   function Free_Units (Rating, Size : Integer) return Natural is
+     (case Rating is when Integer'First .. -3 => 0, when -2 | -1 => 1, when 0 => 2, when 1 => 3, when 2 => 4,
+                     when others => Integer'Max (4, Size));
+   function Unit_Price (Rating : Integer) return Positive is (if Rating <= -4 then 2 else 1);
+
+   function Supported (G : State; Bi : Base_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Home = G.B (Bi).Id and then G.U (I).Faction = G.B (Bi).Faction then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Supported;
+
+   function Free_Of (G : State; Bi : Base_Index) return Natural is
+     (Free_Units (G.Side (G.B (Bi).Faction).Support, G.B (Bi).Size));
+   function Support_Cost (G : State; Bi : Base_Index) return Natural is
+     (Integer'Max (0, Supported (G, Bi) - Free_Of (G, Bi)) * Unit_Price (G.Side (G.B (Bi).Faction).Support));
+
+   function Prod_Rate (G : State; Bi : Base_Index) return Natural is
+     (Integer'Max (0, Gross_Prod (G, Bi) - Support_Cost (G, Bi)));
    function Labs_Rate (G : State; Bi : Base_Index) return Natural is
      (Gathered (G, Bi).E + (if (G.B (Bi).Facs / 2) mod 2 = 1 then 2 else 0));
    Facility_Cost : constant := 30;   --  v0.25.2
@@ -475,6 +509,38 @@ package body AC.Game is
    function Buy_Price (G : State; Bi : Base_Index) return Integer is
      (if G.B (Bi).Build = Kind_Pod or else G.B (Bi).Prod >= Cost_Of (G, Bi) then -1
       else Buy_Per_Point * (Cost_Of (G, Bi) - G.B (Bi).Prod));
+
+   function Fac_Upkeep (Kind : Integer) return Natural is
+     (case Kind is when Fac_Greenhouse => Upkeep_Greenhouse, when Fac_Study_Hall => Upkeep_Study_Hall, when Fac_Hall => Upkeep_Hall,
+                   when Fac_Ring => Upkeep_Ring, when Fac_Terraces => Upkeep_Terraces, when others => 0);
+
+   function Base_Upkeep (B : Base_Rec) return Natural is
+      N : Natural := 0;
+   begin
+      for K in Fac_Greenhouse .. Fac_Hall loop
+         if Is_Fac (K) and then Has_Fac (B, K) then
+            N := N + Fac_Upkeep (K);
+         end if;
+      end loop;
+      return N;
+   end Base_Upkeep;
+
+   function Upkeep_Bill (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot then
+            N := N + Base_Upkeep (G.B (I));
+         end if;
+      end loop;
+      return N;
+   end Upkeep_Bill;
+
+   function Support_Rating (G : State; Slot : Faction_Index) return Integer is (G.Side (Slot).Support);
+   procedure Set_Support_Rating (G : in out State; Slot : Faction_Index; Value : Integer) is
+   begin
+      G.Side (Slot).Support := Integer'Max (-4, Integer'Min (3, Value));
+   end Set_Support_Rating;
 
    procedure Do_Buy (G : in out State; Bi : Base_Index) is
       P : constant Integer := Buy_Price (G, Bi);
@@ -654,7 +720,7 @@ package body AC.Game is
    --  A new unit takes the first free slot (one whose unit is gone) or a new
    --  one at the end; ids keep counting up, so an id is never used twice.
    procedure Place_Unit (G : in out State; Slot : Faction_Index;
-                         Kind : Unit_Kind; X, Y : Natural; Placed : out Boolean) is
+                         Kind : Unit_Kind; X, Y : Natural; Placed : out Boolean; Home : Natural := 0) is
       Ix : Natural := 0;
    begin
       Placed := False;
@@ -673,7 +739,7 @@ package body AC.Game is
       end if;
       G.U (Ix) :=
         (Id => G.Next_Id, Faction => Slot, Kind => Kind, X => X, Y => Y,
-         Moves => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Max => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Alive => True, Wins => 0);
+         Moves => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Max => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Alive => True, Wins => 0, Home => Home);
       G.Next_Id := G.Next_Id + 1;
       Placed := True;
    end Place_Unit;
@@ -917,7 +983,9 @@ package body AC.Game is
             Cut => AC.Faction_File.Builtin.Size_Cut (Ids (S)),
             Drone_Per => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Drone, 99),
             Talent_Per => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Talent, 99),
-            Calm_Trait => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Nodrone, 9), Riots => 0);
+            Calm_Trait => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Nodrone, 9), Riots => 0,
+            Support => Integer'Max (-4, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Support))), Sold => 0,
+            Disbanded => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -960,6 +1028,30 @@ package body AC.Game is
    --  What a base builds next: a scout (a rover once the side knows advance 4)
    --  while the side has few of them for its bases; from size 3 a facility
    --  its side knows and it lacks (v0.25.2); otherwise a settler pod.
+   --  v0.27.5: the AI builds no facility its side's income cannot carry (income less the upkeep so far less the new upkeep must be
+   --  at least 1), and no unit its base could not support with at least 1 mineral left to build with
+   function Income_Of (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot then
+            N := N + G.B (I).Size;
+         end if;
+      end loop;
+      return N;
+   end Income_Of;
+
+   function Fac_Ok (G : State; Slot : Faction_Index; K : Build_Kind) return Boolean is
+     (Income_Of (G, Slot) >= Upkeep_Bill (G, Slot) + Fac_Upkeep (K) + 1);
+
+   --  a rioting base may take a Lantern Hall past the income when the reserve carries the shortfall for Hall_Turns turns
+   function Hall_Reserve_Ok (G : State; Slot : Faction_Index) return Boolean is
+     (G.Side (Slot).Energy >= Hall_Turns * (Upkeep_Bill (G, Slot) + Upkeep_Hall + 1 - Integer'Min (Income_Of (G, Slot), Upkeep_Bill (G, Slot) + Upkeep_Hall + 1)));
+
+   function Room_For_Unit (G : State; Bi : Base_Index) return Boolean is
+     (Gross_Prod (G, Bi)
+      >= Integer'Max (0, Supported (G, Bi) + 1 - Free_Of (G, Bi)) * Unit_Price (G.Side (G.B (Bi).Faction).Support) + 1);
+
    function Pick_Build (G : State; Bi : Base_Index) return Build_Kind is
       Slot : constant Faction_Index := G.B (Bi).Faction;
       Scouts, Own, Pods : Natural := 0;
@@ -979,13 +1071,15 @@ package body AC.Game is
          end if;
       end loop;
       --  v0.27.4: a base whose citizens would riot builds a Lantern Hall before anything else
-      if Can_Fac (G, Bi, Fac_Hall) and then Restless_Bare (G, Bi) > Inspired_Of (G, Bi) then
+      if Can_Fac (G, Bi, Fac_Hall) and then Restless_Bare (G, Bi) > Inspired_Of (G, Bi)
+        and then (Fac_Ok (G, Slot, Fac_Hall) or else Hall_Reserve_Ok (G, Slot))
+      then
          return Fac_Hall;
       end if;
       --  v0.27.2: where a faction trait lowers the limit the ring comes before the extra scouts
       if G.Side (Slot).Cut > 0 and then G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
          for K in Fac_Ring .. Fac_Terraces loop
-            if Can_Fac (G, Bi, K) then
+            if Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K) then
                return K;
             end if;
          end loop;
@@ -994,20 +1088,20 @@ package body AC.Game is
       if Food_Rate (G, Bi) < Food_Margin and then Works_Tile (G, Bi) >= 0 then
          return Kind_Works;
       end if;
-      if Scouts < 1 + Own / 3 or else G.B_N = Max_Bases then
+      if (Scouts < 1 + Own / 3 or else G.B_N = Max_Bases) and then Room_For_Unit (G, Bi) then
          return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
       end if;
       --  v0.26.9: a base at (or one short of) its size limit builds what lifts it first (a ring, then a high terraces)
       if G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
          for K in Fac_Ring .. Fac_Terraces loop
-            if Can_Fac (G, Bi, K) then
+            if Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K) then
                return K;
             end if;
          end loop;
       end if;
       if G.B (Bi).Size >= 3 then
          for K in Fac_Greenhouse .. Fac_Study_Hall loop
-            if Can_Fac (G, Bi, K) then
+            if Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K) then
                return K;
             end if;
          end loop;
@@ -1025,16 +1119,19 @@ package body AC.Game is
       --  v0.27.4: well past the sprawl limit the AI sends no more settlers: it builds what its bases can use
       if Sprawl_Excess (G, Slot) >= Sprawl_Brake then
          for K in Fac_Greenhouse .. Fac_Hall loop
-            if Is_Fac (K) and then Can_Fac (G, Bi, K) then
+            if Is_Fac (K) and then Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K) then
                return K;
             end if;
          end loop;
          if Works_Tile (G, Bi) >= 0 then
             return Kind_Works;
          end if;
-         if Scouts < 2 + Own / 2 then
+         if Scouts < 2 + Own / 2 and then Room_For_Unit (G, Bi) then
             return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
          end if;
+      end if;
+      if not Room_For_Unit (G, Bi) and then Works_Tile (G, Bi) >= 0 then
+         return Kind_Works;   --  v0.27.5: no room to support another unit
       end if;
       return Kind_Pod;
    end Pick_Build;
@@ -1224,12 +1321,36 @@ package body AC.Game is
       and then G.Turn <= G.B (Bi).Raided + Side_Raid_Gap
       and then Side_Bases (G, G.B (Bi).Faction) >= 2);
 
+   --  v0.27.5: the units a base supported go to the nearest base of their own side (or none: free) when it changes hands
+   procedure Rehome (G : in out State; Bi : Base_Index; Old : Faction_Index) is
+      Best, Dist : Natural;
+      Pick : Natural;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Home = G.B (Bi).Id and then G.U (I).Faction = Old then
+            Pick := 0;
+            Best := Natural'Last;
+            for J in 1 .. G.B_N loop
+               if G.B (J).Faction = Old and then J /= Bi then
+                  Dist := abs (G.B (J).X - G.U (I).X) + abs (G.B (J).Y - G.U (I).Y);
+                  if Dist < Best then
+                     Best := Dist;
+                     Pick := J;
+                  end if;
+               end if;
+            end loop;
+            G.U (I).Home := (if Pick = 0 then 0 else G.B (Pick).Id);
+         end if;
+      end loop;
+   end Rehome;
+
    procedure Take (G : in out State; Att : Unit_Index; Bi : Base_Index) is
       SA : constant Faction_Index := G.U (Att).Faction;
       Old : constant Faction_Index := G.B (Bi).Faction;
    begin
       G.Side (SA).Found := G.Side (SA).Found + 1;
       G.B (Bi).Faction := SA;
+      Rehome (G, Bi, Old);
       G.B (Bi).Name := G.Side (SA).Found;
       G.B (Bi).Food := 0;
       G.B (Bi).Prod := 0;
@@ -1428,6 +1549,44 @@ package body AC.Game is
    --  from the bases (and founds where it stands when no step helps); a
    --  scout steps towards the most unexplored tiles. One random draw per
    --  moving unit picks where the look round starts, so ties differ.
+   --  v0.27.5: a base that cannot pay for the units it supports disbands one. Oldest false: the newest unit that is not a settler
+   --  pod goes first (the newest pod if there is no other); true (the AI, ahead of time): the oldest of those.
+   procedure Disband_One (G : in out State; Bi : Base_Index; Oldest : Boolean) is
+      Pick : Natural := 0;
+      function Better (A, B : Natural) return Boolean is   --  is unit slot A to go before slot B
+         PodA : constant Boolean := G.U (A).Kind = Kind_Pod;
+         PodB : constant Boolean := G.U (B).Kind = Kind_Pod;
+      begin
+         if PodA /= PodB then
+            return PodB;
+         elsif Oldest then
+            return G.U (A).Id < G.U (B).Id;
+         else
+            return G.U (A).Id > G.U (B).Id;
+         end if;
+      end Better;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Home = G.B (Bi).Id and then G.U (I).Faction = G.B (Bi).Faction
+           and then (Pick = 0 or else Better (I, Pick))
+         then
+            Pick := I;
+         end if;
+      end loop;
+      if Pick /= 0 then
+         G.U (Pick).Alive := False;
+         G.Side (G.B (Bi).Faction).Disbanded := G.Side (G.B (Bi).Faction).Disbanded + 1;
+         Push_Event (G, Ev_Disband, G.B (Bi).Id, G.U (Pick).Kind);
+      end if;
+   end Disband_One;
+
+   procedure Fix_Support (G : in out State; Bi : Base_Index) is
+   begin
+      while Support_Cost (G, Bi) > Gross_Prod (G, Bi) loop
+         Disband_One (G, Bi, False);
+      end loop;
+   end Fix_Support;
+
    procedure AI_Side (G : in out State; Slot : Faction_Index) is
       R : Result_Code;
       Acts : Natural := 0;
@@ -1436,6 +1595,12 @@ package body AC.Game is
       if G.Side (Slot).Current < 0 then
          G.Side (Slot).Current := First_Open (G.Side (Slot).Known, G.Side (Slot).Cut > 0);
       end if;
+      --  v0.27.5: a base whose supported units take all its production lets its oldest unit that is not a pod go, one a turn
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot and then Supported (G, I) > Free_Of (G, I) and then Prod_Rate (G, I) = 0 then
+            Disband_One (G, I, True);
+         end if;
+      end loop;
       --  v0.26.5: the AI buys a build when it keeps a reserve of 50 energy
       --  and the price is at most 40
       for I in 1 .. G.B_N loop
@@ -1647,6 +1812,7 @@ package body AC.Game is
       Riot : Boolean;
    begin
       for I in 1 .. G.B_N loop
+         Fix_Support (G, I);   --  v0.27.5
          --  v0.27.4: the unrest of the base as it stands (before it grows)
          Riot := Riots_Now (G, I);
          if Riot then
@@ -1739,7 +1905,7 @@ package body AC.Game is
                               --  v0.27.4: a base nobody told to build settlers holds the pod back once its side is well past the sprawl limit
                               and then (G.B (I).Chosen or else Sprawl_Excess (G, G.B (I).Faction) < Sprawl_Brake)))
          then
-            Place_Unit (G, G.B (I).Faction, Kind, G.B (I).X, G.B (I).Y, Placed);
+            Place_Unit (G, G.B (I).Faction, Kind, G.B (I).X, G.B (I).Y, Placed, G.B (I).Id);
             if Placed then
                G.B (I).Prod := 0;
                if Kind = Kind_Pod then
@@ -1851,6 +2017,49 @@ package body AC.Game is
       end;
    end Planet_Turn;
 
+   --  v0.27.5: the facilities' upkeep comes out of the reserve after the income; a reserve that cannot pay sells a facility of the
+   --  side, chosen at random, for half its cost, until it can
+   procedure Upkeep_Turn (G : in out State) is
+      Count, Pick, Seen : Natural;
+      Done : Boolean;
+   begin
+      for S in 0 .. G.Side_N - 1 loop
+         while Upkeep_Bill (G, S) > G.Side (S).Energy loop
+            Count := 0;
+            for I in 1 .. G.B_N loop
+               if G.B (I).Faction = S then
+                  for K in Fac_Greenhouse .. Fac_Hall loop
+                     if Is_Fac (K) and then Has_Fac (G.B (I), K) then
+                        Count := Count + 1;
+                     end if;
+                  end loop;
+               end if;
+            end loop;
+            exit when Count = 0;
+            AC.Random.Below (G.Rng, Count, Pick);
+            Seen := 0;
+            Done := False;
+            for I in 1 .. G.B_N loop
+               if G.B (I).Faction = S and then not Done then
+                  for K in Fac_Greenhouse .. Fac_Hall loop
+                     if not Done and then Is_Fac (K) and then Has_Fac (G.B (I), K) then
+                        if Seen = Pick then
+                           G.B (I).Facs := G.B (I).Facs - Fac_Bit (K);
+                           G.Side (S).Energy := G.Side (S).Energy + Build_Cost (K) / Sale_Div;
+                           G.Side (S).Sold := G.Side (S).Sold + 1;
+                           Push_Event (G, Ev_Sold, G.B (I).Id, K);
+                           Done := True;
+                        end if;
+                        Seen := Seen + 1;
+                     end if;
+                  end loop;
+               end if;
+            end loop;
+         end loop;
+         G.Side (S).Energy := G.Side (S).Energy - Upkeep_Bill (G, S);
+      end loop;
+   end Upkeep_Turn;
+
    procedure Do_End_Turn (G : in out State; Result : out Result_Code) is
       S : Faction_Index;
    begin
@@ -1875,6 +2084,7 @@ package body AC.Game is
                G.Side (S2).Energy := G.Side (S2).Energy + G.Side (S2).Econ;
             end if;
          end loop;
+         Upkeep_Turn (G);   --  v0.27.5
          Reset_Moves (G);
       end if;
       G.Turn := G.Turn + 1;
@@ -2094,7 +2304,8 @@ package body AC.Game is
          when S_Energy => G.Side (Slot).Energy,
          when S_Econ   => G.Side (Slot).Econ,
          when S_Psych  => G.Side (Slot).Psych,
-         when S_Labs   => G.Side (Slot).Labs);
+         when S_Labs   => G.Side (Slot).Labs,
+         when S_Upkeep => Upkeep_Bill (G, Slot));
 
    function Research (G : State; Slot : Faction_Index; F : Research_Field) return Integer is
       S : Faction_Rec renames G.Side (Slot);
@@ -2122,6 +2333,8 @@ package body AC.Game is
          when W_Bought => return S.Bought;
          when W_Ruins => return S.Ruins;
          when W_Riots => return S.Riots;
+         when W_Sold => return S.Sold;
+         when W_Disband => return S.Disbanded;
          when others =>
             K := F - W_Truce;
             if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
@@ -2154,6 +2367,7 @@ package body AC.Game is
          when U_Steps_Max => return U.Max;
          when U_Alive   => return (if U.Alive then 1 else 0);
          when U_Vet     => return (if U.Wins >= 1 then 1 else 0);
+         when U_Home    => return U.Home;
       end case;
    end Unit_Value;
 
@@ -2187,10 +2401,22 @@ package body AC.Game is
      (Tile (G, X, Y) >= 0 and then G.Stone (Tile (G, X, Y)));
 
    procedure Place_For_Test (G : in out State; Slot : Faction_Index; X, Y : Natural; Placed : out Boolean;
-                             Kind : Unit_Kind := Kind_Pod) is
+                             Kind : Unit_Kind := Kind_Pod; Home : Natural := 0) is
    begin
-      Place_Unit (G, Slot, Kind, X, Y, Placed);
+      Place_Unit (G, Slot, Kind, X, Y, Placed, Home);
    end Place_For_Test;
+
+   procedure Set_Owner_For_Test (G : in out State; Bi : Base_Index; Slot : Faction_Index) is
+      Old : constant Faction_Index := G.B (Bi).Faction;
+   begin
+      G.B (Bi).Faction := Slot;
+      Rehome (G, Bi, Old);
+   end Set_Owner_For_Test;
+
+   procedure Set_Energy_For_Test (G : in out State; Slot : Faction_Index; Energy : Natural) is
+   begin
+      G.Side (Slot).Energy := Energy;
+   end Set_Energy_For_Test;
 
    function Growth_At (G : State; X, Y : Integer) return Boolean is
      (Tile (G, X, Y) >= 0 and then G.Fungus (Tile (G, X, Y)));
@@ -2298,6 +2524,10 @@ package body AC.Game is
          when B_Spec      => return Spec_Of (B);
          when B_Calm      => return Calm_Of (G, I);
          when B_Riot_Run  => return B.Riot_Run;
+         when B_Supports  => return Supported (G, I);
+         when B_Free      => return Free_Of (G, I);
+         when B_Support_Cost => return Support_Cost (G, I);
+         when B_Upkeep    => return Base_Upkeep (B);
       end case;
    end Base_Value;
 
@@ -2378,6 +2608,12 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Calm_Trait);
          end if;
          AC.Hash.Add_Int (H, G.Side (S).Riots);
+         if G.Side (S).Support /= 0 or else G.Side (S).Sold /= 0 or else G.Side (S).Disbanded /= 0 then   --  v0.27.5
+            AC.Hash.Add_Char (H, 's');
+            AC.Hash.Add_Int (H, G.Side (S).Support);
+            AC.Hash.Add_Int (H, G.Side (S).Sold);
+            AC.Hash.Add_Int (H, G.Side (S).Disbanded);
+         end if;
          if G.Side (S).Cut /= 0 then   --  v0.27.2
             AC.Hash.Add_Char (H, 'c');
             AC.Hash.Add_Int (H, G.Side (S).Cut);
@@ -2428,6 +2664,10 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.U (I).Y);
             AC.Hash.Add_Char (H, ',');
             AC.Hash.Add_Int (H, G.U (I).Moves);
+            if G.U (I).Home /= 0 then   --  v0.27.5
+               AC.Hash.Add_Char (H, 'h');
+               AC.Hash.Add_Int (H, G.U (I).Home);
+            end if;
             if G.U (I).Wins > 0 then   --  v0.26.4
                AC.Hash.Add_Char (H, 'v');
                AC.Hash.Add_Int (H, G.U (I).Wins);
