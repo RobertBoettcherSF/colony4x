@@ -180,7 +180,11 @@ package AC.Game is
    W_Backlash : constant := W_Pollute + 1;    --  v0.27.6: backlashes this side has had (its blooms)
    W_Cleansed : constant := W_Backlash + 1;   --  v0.27.6: blighted tiles this side cleared
    W_Spread : constant := W_Cleansed + 1;     --  v0.27.6: tiles turned to native growth by this side's backlashes
-   subtype War_Field is Integer range W_Won .. W_Spread;
+   W_Driven : constant := W_Spread + 1;       --  v0.27.7: wild beasts this side's units drove off
+   W_Beast_Lost : constant := W_Driven + 1;   --  v0.27.7: units this side lost to wild beasts
+   W_Hurt : constant := W_Beast_Lost + 1;     --  v0.27.7: times wild beasts hurt this side's bases
+   W_Glow : constant := W_Hurt + 1;           --  v0.27.7: glow seeds (energy) paid for beasts driven off
+   subtype War_Field is Integer range W_Won .. W_Glow;
    --  v0.26.6 ruins (our own): what a unit finds there
    Ruin_Energy : constant := 0;   --  +25 energy
    Ruin_Lore   : constant := 1;   --  +15 study on the current advance
@@ -298,6 +302,38 @@ package AC.Game is
    procedure Set_Improved_For_Test (G : in out State; Tile : Integer; Farmed, Mined : Boolean);
    procedure Pollute_For_Test (G : in out State; Bi : Base_Index);   --  one pollution hit at the base, as if the roll hit
    function Roll_For_Test (G : in out State; Bi : Base_Index) return Boolean;   --  the base's roll for one turn
+   --  v0.27.7 wild life (our own rules). Beasts wake in native growth (land and sea) and roam on it. A unit that steps onto
+   --  empty land growth at least 2 tiles from every base wakes one with Spawn_Pct (the map's life setting, plus the planet's
+   --  anger), the unit stays and keeps its steps; the planet also sends the wild life its backlashes owe it (Beasts_Due) and a
+   --  sea beast now and then. Beasts hit adjacent units and bases (a base loses a size, or all its stores at size 1, never
+   --  more than once in 10 turns); a unit strikes one by moving onto it. Strength (in eighths, as a unit's strike module Mk
+   --  tier times 8): attacker x3, defender x2; a beast is 8 + its brood level, doubled in growth, halved early (turn < 15 on
+   --  its own, < 50 against a base). A beast driven off pays 10 x (level + 1) glow seeds (energy).
+   Max_Beasts : constant := 16;
+   subtype Beast_Index is Positive range 1 .. Max_Beasts;
+   subtype Beast_Count is Natural range 0 .. Max_Beasts;
+   BF_Id : constant := 0;
+   BF_X : constant := 1;
+   BF_Y : constant := 2;
+   BF_Level : constant := 3;
+   BF_Alive : constant := 4;
+   BF_Sea : constant := 5;
+   subtype Beast_Field is Integer range BF_Id .. BF_Sea;
+   function Beasts (G : State) return Beast_Count;   --  slots in use (a slot may hold a dead beast)
+   function Beast_Value (G : State; I : Beast_Index; F : Beast_Field) return Integer
+   with Pre => I <= Beasts (G);
+   function Beasts_Alive (G : State) return Natural;
+   function Wild_Spawned (G : State) return Natural;
+   function Wild_Cap (G : State) return Natural;
+   function Life_Of (G : State) return Natural;
+   function Spawn_Pct (G : State) return Natural;   --  the chance in % that a step onto empty land growth wakes a beast
+   function Fight_Pct (G : State; Unit_Id : Natural; Slot : Natural; Unit_Attacks : Boolean) return Natural;   --  the unit's chance in %
+   procedure Set_Life_For_Test (G : in out State; Life : Natural);
+   procedure Set_Turn_For_Test (G : in out State; Turn : Turn_Number);
+   procedure Set_Entry_Spawn_For_Test (G : in out State; On : Boolean);
+   procedure Place_Beast_For_Test (G : in out State; X, Y : Natural; Level : Natural; Slot : out Natural);
+   procedure Kill_Beast_For_Test (G : in out State; Slot : Beast_Index);
+   function Roll_Beast_Fight_For_Test (G : in out State; Unit_Id : Natural; Slot : Natural; Unit_Attacks : Boolean) return Boolean;   --  one roll: the unit wins
    function Stock (G : State; Slot : Faction_Index; F : Stock_Field) return Natural
    with Pre => Slot < Factions (G);
    --  Research (v0.24.9). Open: not known yet and its prerequisites are known.
@@ -405,6 +441,7 @@ private
       Chosen  : Boolean := False;   --  v0.25.1: the player's choice, kept after each unit
       Facs    : Natural range 0 .. 63 := 0;   --  v0.25.2; bit 2 Dwelling Ring, bit 3 High Terraces (v0.26.9), bit 4 Lantern Hall (v0.27.4)
       Cap_Seen : Natural := 0;  --  v0.26.9: the size limit its full notice was sent for
+      Wild_At : Natural := 0;   --  v0.27.7: the turn a beast last hurt it (0 = never); at most one hurt in Wild_Gap turns
       Raided  : Natural := 0;   --  v0.25.3: the turn of the last raid (0 = never)
       Hits    : Natural := 0;   --  v0.25.5: raids it has suffered (each one lengthens its watch)
       Spec    : Natural := 0;   --  v0.27.4: citizens taken off the tiles
@@ -412,6 +449,15 @@ private
       Riot_Run : Natural := 0;  --  v0.27.4: turns it has rioted in a row
    end record;
    type Base_Array is array (Base_Index) of Base_Rec;
+
+   type Beast_Rec is record
+      Id    : Natural := 0;
+      Alive : Boolean := False;
+      Sea   : Boolean := False;
+      X, Y  : Natural := 0;
+      Level : Natural range 0 .. 6 := 0;
+   end record;
+   type Beast_Array is array (Beast_Index) of Beast_Rec;
 
    type Met_Turns is array (Faction_Index) of Natural;
    type Faction_Rec is record
@@ -447,6 +493,10 @@ private
       Support : Integer range -4 .. 3 := 0;        --  v0.27.5: support rating (a faction trait): units free per base and the price of the rest
       Sold   : Natural := 0;                       --  v0.27.5: facilities sold for upkeep
       Disbanded : Natural := 0;                    --  v0.27.5: units disbanded for lack of support
+      Driven : Natural := 0;                       --  v0.27.7: beasts its units drove off
+      Beast_Lost : Natural := 0;                   --  v0.27.7: units lost to beasts
+      Hurt : Natural := 0;                         --  v0.27.7: times beasts hurt its bases
+      Glow : Natural := 0;                         --  v0.27.7: glow seeds paid
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 
@@ -491,6 +541,13 @@ private
       Under     : Yield_Table := [others => (0, 0, 0)];   --  v0.27.1: the tile's yield once its growth is cleared
       Stone     : Land_Array := [others => False];   --  v0.27.0: standing stones (no base can be founded there)
       Blight    : Land_Array := [others => False];   --  v0.27.6: blighted tiles (their yields are halved until cleared)
+      Beast     : Beast_Array := [others => <>];   --  v0.27.7: wild beasts
+      Beast_N   : Beast_Count := 0;
+      Next_Beast : Positive := 1;
+      Spawned   : Natural := 0;                      --  v0.27.7: beasts woken so far
+      Life      : Natural range 0 .. 2 := 1;         --  v0.27.7: the map's native-life setting
+      Entry_Spawn : Boolean := True;                 --  v0.27.7: whether stepping onto growth can wake a beast (tests switch it off)
+      Due_X, Due_Y : Natural := 0;                   --  v0.27.7: where the last backlash was (the wild life it owes wakes near)
       Beasts_Due : Natural := 0;                      --  v0.27.6: wild life the backlashes owe the planet (a hook: nothing spawns yet)
       Yld       : Yield_Table := [others => (0, 0, 0)];
       Fog       : Fog_Sides := [others => [others => 0]];

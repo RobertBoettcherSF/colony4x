@@ -62,6 +62,66 @@ package body AC.Game is
    end Adjacent;
 
 
+   --  v0.27.7 wild life: where the beasts stand
+   function Beast_At (G : State; X, Y : Integer) return Natural is
+      XW : constant Natural := Wrap_X (G, X);
+   begin
+      for I in 1 .. G.Beast_N loop
+         if G.Beast (I).Alive and then G.Beast (I).X = XW and then G.Beast (I).Y = Y then
+            return I;
+         end if;
+      end loop;
+      return 0;
+   end Beast_At;
+
+   --  TESTING BASELINE, retune before release
+   Wild_Guard_Reach : constant := 4;    --  the AI guards a base with a beast this close
+   Wild_Fight_Min   : constant := 50;   --  the AI strikes a beast at this chance (%) or better
+
+   function Beast_Within (G : State; X, Y : Integer; R : Natural) return Boolean is
+   begin
+      for I in 1 .. G.Beast_N loop
+         if G.Beast (I).Alive and then Dist (G, G.Beast (I).X, G.Beast (I).Y, X, Y) <= R then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Beast_Within;
+
+   function Base_Within (G : State; X, Y : Integer; R : Natural) return Boolean is
+   begin
+      for I in 1 .. G.B_N loop
+         if Dist (G, G.B (I).X, G.B (I).Y, X, Y) <= R then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Base_Within;
+
+   function Unit_Ix (G : State; Id : Natural) return Natural is
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Id = Id then
+            return I;
+         end if;
+      end loop;
+      return 0;
+   end Unit_Ix;
+
+   --  armed units (scouts and rovers) of the base's side standing on the base
+   function Armed_Home (G : State; Bi : Base_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Kind /= Kind_Pod and then G.U (I).Faction = G.B (Bi).Faction
+           and then G.U (I).X = G.B (Bi).X and then G.U (I).Y = G.B (Bi).Y
+         then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Armed_Home;
+
    Sight_Unit : constant := 2;
    Sight_Base : constant := 2;
 
@@ -689,6 +749,8 @@ package body AC.Game is
       G.Side (S).Blooms := G.Side (S).Blooms + 1;
       G.Side (S).Last_Backlash := G.Turn + 1;
       G.Beasts_Due := G.Beasts_Due + 1 + Known_Count (G.Side (S).Known) / 5;
+      G.Due_X := G.B (Bi).X;   --  v0.27.7: the wild life it owes wakes near here
+      G.Due_Y := G.B (Bi).Y;
       Push_Event (G, Ev_Backlash, G.B (Bi).Id, G.Side (S).Blooms);
    end Backlash;
 
@@ -873,6 +935,14 @@ package body AC.Game is
       G.Mined := [others => False];
       G.Blight := [others => False];   --  v0.27.6
       G.Beasts_Due := 0;
+      G.Beast := [others => <>];   --  v0.27.7
+      G.Beast_N := 0;
+      G.Next_Beast := 1;
+      G.Spawned := 0;
+      G.Life := 1;
+      G.Entry_Spawn := True;
+      G.Due_X := 0;
+      G.Due_Y := 0;
       G.Ruin := [others => False];
       G.Stone := [others => False];
       G.Fungus := [others => False];
@@ -1050,6 +1120,7 @@ package body AC.Game is
       end if;
       G.Width := M.Width;
       G.Rows := M.Rows;
+      G.Life := M.Life;   --  v0.27.7: the map's native-life setting
       Tiles := M.Count;
       G.Tiles := Tiles;
       G.Fog := [others => [others => 0]];
@@ -1210,7 +1281,8 @@ package body AC.Game is
             Support => Integer'Max (-4, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Support))), Sold => 0,
             Disbanded => 0,
             Planet => Integer'Max (-3, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Planet))), Blooms => 0, Clean_Extra => 0,
-            Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0);
+            Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0,
+            Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -1310,6 +1382,10 @@ package body AC.Game is
         and then (Fac_Ok (G, Slot, Fac_Hall) or else Hall_Reserve_Ok (G, Slot))
       then
          return Fac_Hall;
+      end if;
+      --  v0.27.7: a base with a wild beast close and no armed unit at home builds one first
+      if Armed_Home (G, Bi) = 0 and then Beast_Within (G, G.B (Bi).X, G.B (Bi).Y, Wild_Guard_Reach) and then Room_For_Unit (G, Bi) then
+         return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
       end if;
       --  v0.27.6: a base that pollutes (the care chance or more) builds its Filter Marsh; blight around it calls for field works
       if Can_Fac (G, Bi, Fac_Marsh) and then Pollution_Chance (G, Bi) >= Pollute_Care and then Fac_Ok (G, Slot, Fac_Marsh) then
@@ -1421,7 +1497,7 @@ package body AC.Game is
       G.B (G.B_N) :=
         (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
          Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
-         Build => Kind_Pod, Chosen => False, Facs => 0, Cap_Seen => 0, Raided => 0, Hits => 0, Spec => 0, Rioting => False, Riot_Run => 0);
+         Build => Kind_Pod, Chosen => False, Facs => 0, Cap_Seen => 0, Wild_At => 0, Raided => 0, Hits => 0, Spec => 0, Rioting => False, Riot_Run => 0);
       G.Base_At (I) := G.B_N;
       G.Blight (I) := False;   --  v0.27.6
       U.Alive := False;
@@ -1608,6 +1684,315 @@ package body AC.Game is
       Refresh_Fog (G);
    end Take;
 
+   --  v0.27.7 wild life: one table of values (the rules are written up at Beasts in the spec)
+   --  TESTING BASELINE, retune before release
+   Wild_Anger_Pct   : constant := 2;    --  extra wake chance (%) for each backlash of the planet
+   Wild_Anger_Max   : constant := 20;   --  at most this much extra
+   Wild_Keep_Off    : constant := 1;    --  growth this close (or closer) to a base never wakes a beast
+   Wild_Level_Top   : constant := 6;    --  the highest brood level
+   Wild_Str         : constant := 8;    --  a beast's strength in eighths at brood level 0 (a unit's Mk tier counts 8)
+   Wild_Grow_Num    : constant := 3;    --  a beast in growth is this / Wild_Grow_Den stronger
+   Wild_Grow_Den    : constant := 2;
+   Wild_Early       : constant := 30;   --  before this turn a beast fights at half strength
+   Wild_Early_Base  : constant := 60;   --  before this turn it fights at half strength against a unit on its own base
+   Wild_Hurt_Gap    : constant := 15;   --  a base is hurt at most once in this many turns
+   Wild_Reward      : constant := 10;   --  glow seeds (energy) for a beast driven off: this x (brood level + 1)
+   Wild_Move_Pct    : constant := 50;   --  a beast with nothing to strike moves one step along growth with this chance
+   Wild_Sea_Div     : constant := 6;    --  the sea wakes a beast a turn at the wake chance divided by this
+   Wild_Due_Reach   : constant := 6;    --  a backlash's due beast wakes within this many tiles of it
+
+   function Spawn_Pct (G : State) return Natural is
+     ((case G.Life is when 0 => 17, when 1 => 33, when others => 50)
+      + Natural'Min (Wild_Anger_Max, Wild_Anger_Pct * Anger (G)));
+
+   function Tile_X (G : State; T : Integer) return Natural is
+     (2 * (T mod (G.Width / 2)) + (T / (G.Width / 2)) mod 2);
+   function Tile_Y (G : State; T : Integer) return Natural is (T / (G.Width / 2));
+
+   --  the unit's side of a strike and the beast's, in eighths: a unit's Mk tier x 8 x 3 attacking or x 2 defending (x one more
+   --  tier on its own base); a beast is 8 + its brood level, doubled in growth, halved early, x 2 defending or x 3 attacking
+   procedure Beast_Odds (G : State; Uix : Unit_Index; Bs : Beast_Index; Unit_Attacks : Boolean; Vu, Vb : out Natural) is
+      BT : constant Integer := Tile (G, G.Beast (Bs).X, G.Beast (Bs).Y);
+      UT : constant Integer := Tile (G, G.U (Uix).X, G.U (Uix).Y);
+      Home : constant Boolean :=
+        UT >= 0 and then G.Base_At (UT) /= 0 and then G.B (G.Base_At (UT)).Faction = G.U (Uix).Faction;
+      Str : Natural := Wild_Str + G.Beast (Bs).Level;
+   begin
+      if BT >= 0 and then G.Fungus (BT) then
+         Str := Str * Wild_Grow_Num / Wild_Grow_Den;
+      end if;
+      if G.Turn < Wild_Early or else (not Unit_Attacks and then Home and then G.Turn < Wild_Early_Base) then
+         Str := Str / 2;
+      end if;
+      if Unit_Attacks then
+         Vu := Strength (G, Uix) * 8 * 3;
+         Vb := Str * 2;
+      else
+         Vu := Defence (G, Uix) * 8 * 2;
+         Vb := Str * 3;
+      end if;
+   end Beast_Odds;
+
+   function Beast_Pct (G : State; Uix : Unit_Index; Bs : Beast_Index; Unit_Attacks : Boolean) return Natural is
+      Vu, Vb : Natural;
+   begin
+      Beast_Odds (G, Uix, Bs, Unit_Attacks, Vu, Vb);
+      return Vu * 100 / (Vu + Vb);
+   end Beast_Pct;
+
+   function Fight_Pct (G : State; Unit_Id : Natural; Slot : Natural; Unit_Attacks : Boolean) return Natural is
+      Uix : constant Natural := Unit_Ix (G, Unit_Id);
+   begin
+      if Uix = 0 or else Slot not in 1 .. G.Beast_N or else not G.Beast (Slot).Alive then
+         return 0;
+      end if;
+      return Beast_Pct (G, Uix, Slot, Unit_Attacks);
+   end Fight_Pct;
+
+   function Beast_Roll (G : in out State; Uix : Unit_Index; Bs : Beast_Index; Unit_Attacks : Boolean) return Boolean is
+      Vu, Vb, P : Natural;
+   begin
+      Beast_Odds (G, Uix, Bs, Unit_Attacks, Vu, Vb);
+      AC.Random.Below (G.Rng, Vu + Vb, P);
+      return P < Vu;
+   end Beast_Roll;
+
+   --  a strike between a unit and a beast: the loser is gone; a unit that wins is a veteran and its side is paid
+   procedure Beast_Fight (G : in out State; Uix : Unit_Index; Bs : Beast_Index; Unit_Attacks : Boolean) is
+      S : constant Faction_Index := G.U (Uix).Faction;
+      Glow : Natural;
+   begin
+      if Beast_Roll (G, Uix, Bs, Unit_Attacks) then
+         Glow := Wild_Reward * (G.Beast (Bs).Level + 1);
+         G.Beast (Bs).Alive := False;
+         G.U (Uix).Wins := G.U (Uix).Wins + 1;
+         G.Side (S).Driven := G.Side (S).Driven + 1;
+         G.Side (S).Glow := G.Side (S).Glow + Glow;
+         if G.Side (S).Energy <= Natural'Last - Glow then
+            G.Side (S).Energy := G.Side (S).Energy + Glow;
+         end if;
+         if Unit_Attacks then
+            G.U (Uix).Moves := G.U (Uix).Moves - Natural'Min (G.U (Uix).Moves, Steps_Per_Move);
+         end if;
+         Push_Event (G, Ev_Beast_Lost, S, Glow);
+      else
+         G.U (Uix).Alive := False;
+         G.U (Uix).Moves := 0;
+         G.Side (S).Beast_Lost := G.Side (S).Beast_Lost + 1;
+         Push_Event (G, Ev_Beast_Won, S, G.U (Uix).Kind);
+      end if;
+   end Beast_Fight;
+
+   --  a beast hurts a base: a size lost and half the stored production (a size 1 base is kept and loses its stores);
+   --  at most once in Wild_Hurt_Gap turns
+   procedure Hurt_Base (G : in out State; Bi : Base_Index) is
+   begin
+      if G.B (Bi).Wild_At /= 0 and then G.Turn < G.B (Bi).Wild_At + Wild_Hurt_Gap then
+         return;
+      end if;
+      if G.B (Bi).Size > 1 then
+         G.B (Bi).Size := G.B (Bi).Size - 1;
+         G.B (Bi).Prod := G.B (Bi).Prod / 2;
+      else
+         G.B (Bi).Prod := 0;
+         G.B (Bi).Food := 0;
+      end if;
+      G.B (Bi).Wild_At := G.Turn;
+      G.Side (G.B (Bi).Faction).Hurt := G.Side (G.B (Bi).Faction).Hurt + 1;
+      Push_Event (G, Ev_Beast_Base, G.B (Bi).Id, G.B (Bi).Size);
+   end Hurt_Base;
+
+   function Wake_Ok (G : State; T : Integer) return Boolean is
+     (T >= 0 and then G.Fungus (T) and then G.Base_At (T) = 0 and then not Unit_On (G, T)
+      and then Beast_At (G, Tile_X (G, T), Tile_Y (G, T)) = 0
+      and then not Base_Within (G, Tile_X (G, T), Tile_Y (G, T), Wild_Keep_Off));
+
+   procedure Wake (G : in out State; T : Integer) is
+      R : Natural;
+      Lv : Natural;
+   begin
+      AC.Random.Below (G.Rng, 2, R);
+      Lv := Natural'Min (Wild_Level_Top, G.Turn / 60 + Anger (G) / 3 + R);
+      for I in 1 .. Max_Beasts loop
+         if not G.Beast (I).Alive then
+            G.Beast (I) := (Id => G.Next_Beast, Alive => True, Sea => not G.Is_Land (T), X => Tile_X (G, T), Y => Tile_Y (G, T),
+                            Level => Lv);
+            G.Next_Beast := G.Next_Beast + 1;
+            G.Beast_N := Natural'Max (G.Beast_N, I);
+            G.Spawned := G.Spawned + 1;
+            Push_Event (G, Ev_Wild, Lv, T);
+            return;
+         end if;
+      end loop;
+   end Wake;
+
+   --  a unit stepping onto empty land growth may wake a beast (it stays where it was and keeps its steps)
+   function Wild_Entry (G : in out State; T : Integer) return Boolean is
+      P : Natural;
+   begin
+      if not G.Entry_Spawn or else not Wake_Ok (G, T) or else Beasts_Alive (G) >= Wild_Cap (G) then
+         return False;
+      end if;
+      AC.Random.Below (G.Rng, 100, P);
+      if P < Spawn_Pct (G) then
+         Wake (G, T);
+         return True;
+      end if;
+      return False;
+   end Wild_Entry;
+
+   function Target_Next_To (G : State; X, Y : Integer) return Boolean is
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then Dist (G, G.U (I).X, G.U (I).Y, X, Y) = 1 then
+            return True;
+         end if;
+      end loop;
+      return Base_Within (G, X, Y, 1);
+   end Target_Next_To;
+
+   --  the beasts' turn (after every side has moved): each strikes an adjacent unit or base, else may step along growth
+   --  (towards a target if one is next to a growth tile it can reach); then the wild life the planet owes wakes, and the sea
+   procedure Wild_Turn (G : in out State) is
+      Top : constant Natural := G.Beast_N;
+      Cand : array (0 .. 7) of Integer;
+      N, Pick, Ux, Bu, T, NX, NY, Hunt : Integer;
+      Acted, Changed : Boolean := False;
+      Best : Integer;
+      Total, Cnt : Natural;
+   begin
+      for B in 1 .. Top loop
+         if G.Beast (B).Alive then
+            Acted := False;
+            for K in 0 .. 7 loop
+               exit when Acted or else not G.Beast (B).Alive;
+               NX := G.Beast (B).X + DX (K);
+               NY := G.Beast (B).Y + DY (K);
+               T := Tile (G, NX, NY);
+               if T >= 0 then
+                  Ux := 0;
+                  for I in 1 .. G.U_N loop
+                     if G.U (I).Alive and then Tile (G, G.U (I).X, G.U (I).Y) = T
+                       and then (Ux = 0 or else Defence (G, I) > Defence (G, Ux))
+                     then
+                        Ux := I;
+                     end if;
+                  end loop;
+                  Bu := G.Base_At (T);
+                  if Ux /= 0 then
+                     Beast_Fight (G, Ux, B, False);
+                     Acted := True;
+                     Changed := True;
+                     if not G.U (Ux).Alive and then Bu /= 0 and then G.B (Bu).Faction = G.U (Ux).Faction then
+                        Cnt := 0;
+                        for I in 1 .. G.U_N loop
+                           if G.U (I).Alive and then Tile (G, G.U (I).X, G.U (I).Y) = T then
+                              Cnt := Cnt + 1;
+                           end if;
+                        end loop;
+                        if Cnt = 0 then
+                           Hurt_Base (G, Bu);   --  the last defender fell: the base is open
+                        end if;
+                     end if;
+                  elsif Bu /= 0 then
+                     Hurt_Base (G, Bu);
+                     Acted := True;
+                     Changed := True;
+                  end if;
+               end if;
+            end loop;
+            if not Acted then
+               AC.Random.Below (G.Rng, 100, Pick);
+               if Pick < Wild_Move_Pct then
+                  N := 0;
+                  Hunt := -1;
+                  for K in 0 .. 7 loop
+                     NX := G.Beast (B).X + DX (K);
+                     NY := G.Beast (B).Y + DY (K);
+                     T := Tile (G, NX, NY);
+                     if T >= 0 and then G.Fungus (T) and then G.Base_At (T) = 0 and then Beast_At (G, NX, NY) = 0
+                       and then not Unit_On (G, T) and then G.Beast (B).Sea = not G.Is_Land (T)
+                     then
+                        Cand (N) := T;
+                        if Hunt < 0 and then Target_Next_To (G, NX, NY) then
+                           Hunt := N;
+                        end if;
+                        N := N + 1;
+                     end if;
+                  end loop;
+                  if N > 0 then
+                     if Hunt >= 0 then
+                        Best := Hunt;
+                     else
+                        AC.Random.Below (G.Rng, N, Best);
+                     end if;
+                     G.Beast (B).X := Tile_X (G, Cand (Best));
+                     G.Beast (B).Y := Tile_Y (G, Cand (Best));
+                  end if;
+               end if;
+            end if;
+         end if;
+      end loop;
+      --  the wild life the backlashes owe the planet: one beast a turn on land growth near the last one
+      if G.Beasts_Due > 0 and then Beasts_Alive (G) < Wild_Cap (G) then
+         N := 0;
+         for DY0 in -Wild_Due_Reach .. Wild_Due_Reach loop
+            for DX0 in -2 * Wild_Due_Reach .. 2 * Wild_Due_Reach loop
+               T := Tile (G, G.Due_X + DX0, G.Due_Y + DY0);
+               if T >= 0 and then G.Is_Land (T) and then Dist (G, G.Due_X, G.Due_Y, G.Due_X + DX0, G.Due_Y + DY0) <= Wild_Due_Reach
+                 and then Wake_Ok (G, T)
+               then
+                  N := N + 1;
+               end if;
+            end loop;
+         end loop;
+         if N > 0 then
+            AC.Random.Below (G.Rng, N, Pick);
+            for DY0 in -Wild_Due_Reach .. Wild_Due_Reach loop
+               for DX0 in -2 * Wild_Due_Reach .. 2 * Wild_Due_Reach loop
+                  T := Tile (G, G.Due_X + DX0, G.Due_Y + DY0);
+                  if T >= 0 and then G.Is_Land (T) and then Dist (G, G.Due_X, G.Due_Y, G.Due_X + DX0, G.Due_Y + DY0) <= Wild_Due_Reach
+                    and then Wake_Ok (G, T)
+                  then
+                     if Pick = 0 then
+                        Wake (G, T);
+                        G.Beasts_Due := G.Beasts_Due - 1;
+                     end if;
+                     Pick := Pick - 1;
+                  end if;
+               end loop;
+            end loop;
+         end if;
+      end if;
+      --  the sea wakes one now and then (a share of the wake chance)
+      if G.Entry_Spawn and then Beasts_Alive (G) < Wild_Cap (G) then
+         AC.Random.Below (G.Rng, 100, Pick);
+         if Pick < Spawn_Pct (G) / Wild_Sea_Div then
+            Total := 0;
+            for I in 0 .. G.Tiles - 1 loop
+               if not G.Is_Land (I) and then Wake_Ok (G, I) then
+                  Total := Total + 1;
+               end if;
+            end loop;
+            if Total > 0 then
+               AC.Random.Below (G.Rng, Total, Pick);
+               for I in 0 .. G.Tiles - 1 loop
+                  if not G.Is_Land (I) and then Wake_Ok (G, I) then
+                     if Pick = 0 then
+                        Wake (G, I);
+                     end if;
+                     Pick := Pick - 1;
+                  end if;
+               end loop;
+            end if;
+         end if;
+      end if;
+      if Changed then
+         Refresh_Yields (G);
+         Refresh_Fog (G);
+      end if;
+   end Wild_Turn;
+
    procedure Do_Move
      (G : in out State; Uix : Unit_Index; X, Y : Integer; Result : out Result_Code;
       Quiet : Boolean := False)
@@ -1635,6 +2020,21 @@ package body AC.Game is
          return;
       end if;
       I := Tile (G, X, TY);
+      --  v0.27.7: a beast stands there: a scout or rover strikes it, a pod cannot
+      declare
+         Bs : constant Natural := Beast_At (G, X, TY);
+      begin
+         if Bs /= 0 then
+            if U.Kind = Kind_Pod then
+               Result := Err_Beast;
+               return;
+            end if;
+            Beast_Fight (G, Uix, Bs, True);
+            Refresh_Yields (G);
+            Result := OK;
+            return;
+         end if;
+      end;
       --  v0.25.3: onto a rival at war, a scout or rover fights or raids
       if U.Kind /= Kind_Pod then
          declare
@@ -1666,6 +2066,11 @@ package body AC.Game is
         and then G.B (G.Base_At (I)).Faction /= U.Faction
       then
          Result := Err_Tile_Taken;
+         return;
+      end if;
+      --  v0.27.7: empty land growth may wake a beast: the unit stays where it was, with its steps
+      if I >= 0 and then G.Fungus (I) and then Wild_Entry (G, I) then
+         Result := OK;
          return;
       end if;
       TX := Wrap_X (G, X);
@@ -1784,7 +2189,8 @@ package body AC.Game is
       I : constant Integer := Tile (G, X, Y);
    begin
       return I >= 0 and then G.Is_Land (I)
-        and then (G.Base_At (I) = 0 or else G.B (G.Base_At (I)).Faction = Slot);
+        and then (G.Base_At (I) = 0 or else G.B (G.Base_At (I)).Faction = Slot)
+        and then Beast_At (G, X, Y) = 0;   --  v0.27.7
    end Can_Enter;
 
    --  The simple AI (v0.24.4): a pod founds once it stands on free ground at
@@ -1834,6 +2240,7 @@ package body AC.Game is
       R : Result_Code;
       Acts : Natural := 0;
       Dir, NX, NY, Pick, Best, Best_Dir, Here_D, V, T : Integer;
+      Bs_Near : Natural;
    begin
       if G.Side (Slot).Current < 0 then
          G.Side (Slot).Current := First_Open (G.Side (Slot).Known, G.Side (Slot).Cut > 0);
@@ -1931,7 +2338,9 @@ package body AC.Game is
                      Dir := (Pick + S) mod 8;
                      NX := G.U (I).X + DX (Dir);
                      NY := G.U (I).Y + DY (Dir);
-                     if Can_Enter (G, Slot, NX, NY) and then not G.Stone (Tile (G, NX, NY)) then
+                     if Can_Enter (G, Slot, NX, NY) and then not G.Stone (Tile (G, NX, NY))
+                       and then not Beast_Within (G, NX, NY, 1)   --  v0.27.7: pods keep clear of beasts
+                     then
                         V := Pod_Score (G, NX, NY, Here_D);   --  v0.27.1: growth weighs 3
                         if V > Best then
                            Best := V;
@@ -1955,6 +2364,46 @@ package body AC.Game is
                --  a scout steps once, a rover (v0.24.9) up to twice
                for Step in 1 .. G.U (I).Max / Steps_Per_Move loop
                   exit when G.U (I).Moves = 0 or else not G.U (I).Alive;
+                  --  v0.27.7: a wild beast next to it: strike it at Wild_Fight_Min % or better; else a unit on its own base
+                  --  holds, one elsewhere backs off
+                  Bs_Near := 0;
+                  for D in 0 .. 7 loop
+                     if Bs_Near = 0 then
+                        Bs_Near := Beast_At (G, G.U (I).X + DX (D), G.U (I).Y + DY (D));
+                     end if;
+                  end loop;
+                  if Bs_Near /= 0 then
+                     if Beast_Pct (G, I, Bs_Near, True) >= Wild_Fight_Min then
+                        Do_Move (G, I, G.Beast (Bs_Near).X, G.Beast (Bs_Near).Y, R, Quiet => True);
+                        exit when R /= OK;
+                        Acts := Acts + 1;
+                        goto Next_Step;
+                     end if;
+                     V := Tile (G, G.U (I).X, G.U (I).Y);
+                     exit when V >= 0 and then G.Base_At (V) /= 0 and then G.B (G.Base_At (V)).Faction = Slot;
+                     AC.Random.Below (G.Rng, 8, Pick);
+                     Best_Dir := -1;
+                     for S in 0 .. 7 loop
+                        Dir := (Pick + S) mod 8;
+                        NX := G.U (I).X + DX (Dir);
+                        NY := G.U (I).Y + DY (Dir);
+                        if Best_Dir < 0 and then Can_Enter (G, Slot, NX, NY) and then not Growth_At (G, NX, NY)
+                          and then not Beast_Within (G, NX, NY, 1)
+                        then
+                           Best_Dir := Dir;
+                        end if;
+                     end loop;
+                     exit when Best_Dir < 0;
+                     Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
+                     exit when R /= OK;
+                     Acts := Acts + 1;
+                     goto Next_Step;
+                  end if;
+                  --  v0.27.7: the only armed unit at a base with a beast close stays to guard it
+                  V := Tile (G, G.U (I).X, G.U (I).Y);
+                  exit when V >= 0 and then G.Base_At (V) /= 0 and then G.B (G.Base_At (V)).Faction = Slot
+                    and then Armed_Home (G, G.Base_At (V)) = 1
+                    and then Beast_Within (G, G.U (I).X, G.U (I).Y, Wild_Guard_Reach);
                   --  v0.25.3: a rival unit at war next to it that is no stronger, or an
                   --  undefended rival base at war next to it, is attacked first
                   Best_Dir := -1;
@@ -2352,6 +2801,7 @@ package body AC.Game is
          end loop;
          Upkeep_Turn (G);   --  v0.27.5
          Pollution_Turn (G);   --  v0.27.6
+      Wild_Turn (G);   --  v0.27.7
          Reset_Moves (G);
       end if;
       G.Turn := G.Turn + 1;
@@ -2619,6 +3069,10 @@ package body AC.Game is
          when W_Backlash => return S.Blooms;
          when W_Cleansed => return S.Cleansed;
          when W_Spread => return S.Spread;
+         when W_Driven => return S.Driven;
+         when W_Beast_Lost => return S.Beast_Lost;
+         when W_Hurt => return S.Hurt;
+         when W_Glow => return S.Glow;
          when others =>
             K := F - W_Truce;
             if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
@@ -2768,6 +3222,74 @@ package body AC.Game is
       G.U (D).Alive := False;
    end Duel_For_Test;
 
+   --  v0.27.7 wild life: the declarations are here; the rules come with the implementation
+   function Beasts (G : State) return Beast_Count is (G.Beast_N);
+   function Beast_Value (G : State; I : Beast_Index; F : Beast_Field) return Integer is
+      B : constant Beast_Rec := G.Beast (I);
+   begin
+      case F is
+         when BF_Id => return B.Id;
+         when BF_X => return B.X;
+         when BF_Y => return B.Y;
+         when BF_Level => return B.Level;
+         when BF_Alive => return (if B.Alive then 1 else 0);
+         when BF_Sea => return (if B.Sea then 1 else 0);
+      end case;
+   end Beast_Value;
+   function Beasts_Alive (G : State) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.Beast_N loop
+         if G.Beast (I).Alive then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Beasts_Alive;
+   function Wild_Spawned (G : State) return Natural is (G.Spawned);
+   function Wild_Cap (G : State) return Natural is (4 + 2 * G.Life + G.Side_N);
+   function Life_Of (G : State) return Natural is (G.Life);
+   procedure Set_Life_For_Test (G : in out State; Life : Natural) is
+   begin
+      G.Life := Natural'Min (2, Life);
+   end Set_Life_For_Test;
+   procedure Set_Turn_For_Test (G : in out State; Turn : Turn_Number) is
+   begin
+      G.Turn := Turn;
+   end Set_Turn_For_Test;
+   procedure Set_Entry_Spawn_For_Test (G : in out State; On : Boolean) is
+   begin
+      G.Entry_Spawn := On;
+   end Set_Entry_Spawn_For_Test;
+   procedure Place_Beast_For_Test (G : in out State; X, Y : Natural; Level : Natural; Slot : out Natural) is
+      T : constant Integer := Tile (G, X, Y);
+   begin
+      Slot := 0;
+      if T < 0 then
+         return;
+      end if;
+      for I in 1 .. Max_Beasts loop
+         if not G.Beast (I).Alive then
+            G.Beast (I) := (Id => G.Next_Beast, Alive => True, Sea => not G.Is_Land (T), X => Wrap_X (G, X), Y => Y,
+                            Level => Natural'Min (6, Level));
+            G.Next_Beast := G.Next_Beast + 1;
+            G.Beast_N := Natural'Max (G.Beast_N, I);
+            Slot := I;
+            return;
+         end if;
+      end loop;
+   end Place_Beast_For_Test;
+   procedure Kill_Beast_For_Test (G : in out State; Slot : Beast_Index) is
+   begin
+      G.Beast (Slot).Alive := False;
+   end Kill_Beast_For_Test;
+   function Roll_Beast_Fight_For_Test (G : in out State; Unit_Id : Natural; Slot : Natural; Unit_Attacks : Boolean) return Boolean is
+      Uix : constant Natural := Unit_Ix (G, Unit_Id);
+   begin
+      return Uix /= 0 and then Slot in 1 .. G.Beast_N and then G.Beast (Slot).Alive
+        and then Beast_Roll (G, Uix, Slot, Unit_Attacks);
+   end Roll_Beast_Fight_For_Test;
+
    function Farmed (G : State; Tile : Integer) return Boolean is
      (Tile in 0 .. G.Tiles - 1 and then G.Farmed (Tile));
 
@@ -2916,6 +3438,13 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Sold);
             AC.Hash.Add_Int (H, G.Side (S).Disbanded);
          end if;
+         if G.Side (S).Driven /= 0 or else G.Side (S).Beast_Lost /= 0 or else G.Side (S).Hurt /= 0 or else G.Side (S).Glow /= 0 then   --  v0.27.7
+            AC.Hash.Add_Char (H, 'w');
+            AC.Hash.Add_Int (H, G.Side (S).Driven);
+            AC.Hash.Add_Int (H, G.Side (S).Beast_Lost);
+            AC.Hash.Add_Int (H, G.Side (S).Hurt);
+            AC.Hash.Add_Int (H, G.Side (S).Glow);
+         end if;
          if G.Side (S).Cut /= 0 then   --  v0.27.2
             AC.Hash.Add_Char (H, 'c');
             AC.Hash.Add_Int (H, G.Side (S).Cut);
@@ -3001,6 +3530,10 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.B (I).Hits);
          AC.Hash.Add_Int (H, G.B (I).Spec);   --  v0.27.4
          AC.Hash.Add_Int (H, G.B (I).Riot_Run);
+         if G.B (I).Wild_At /= 0 then   --  v0.27.7
+            AC.Hash.Add_Char (H, 'w');
+            AC.Hash.Add_Int (H, G.B (I).Wild_At);
+         end if;
       end loop;
       declare
          NF : Natural := 0;   --  v0.25.8: improved tiles (where, through the yields below)
@@ -3029,6 +3562,19 @@ package body AC.Game is
          end loop;
          AC.Hash.Add_Int (H, NF);
       end;
+      if G.Spawned /= 0 then   --  v0.27.7: the wild life (the beasts now alive, and how many have woken)
+         AC.Hash.Add_Char (H, ',');
+         AC.Hash.Add_Char (H, 'b');
+         AC.Hash.Add_Int (H, G.Spawned);
+         for I in 1 .. G.Beast_N loop
+            if G.Beast (I).Alive then
+               AC.Hash.Add_Char (H, ',');
+               AC.Hash.Add_Int (H, G.Beast (I).X);
+               AC.Hash.Add_Int (H, G.Beast (I).Y);
+               AC.Hash.Add_Int (H, G.Beast (I).Level);
+            end if;
+         end loop;
+      end if;
       if G.Ready then
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Char (H, 'f');

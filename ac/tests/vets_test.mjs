@@ -42,7 +42,7 @@ for (const name of names) {
       const v = listUnits().find((u) => u.alive && u.vet && u.faction === me);
       if (!v) return { turn: ada.ac_turn() };
       centreOn(v.x, v.y); selUnit = v.id; paint(); refresh();
-      const won = ada.ac_war(me, 0);
+      const won = ada.ac_war(me, 0) + ada.ac_war(me, 23);   // v0.27.7: a creature driven off also makes a veteran
       return { turn: ada.ac_turn(), v, drawn: vetsDrawn, text: document.getElementById("unitText").textContent, won, f9: (acReport().units || acReport().custom.units || null) };
     });
     need(r.v, "no veteran of yours by turn 200: " + JSON.stringify(r));

@@ -37,7 +37,8 @@ package AC with Pure is
    Err_Too_Close     : constant := 12;   --  v0.26.7: a new base needs one empty tile around it
    Err_Stone         : constant := 13;   --  v0.27.0: a base cannot stand on a standing stone
    Err_Bogged        : constant := 14;   --  v0.27.1: the unit tried to enter native growth and stuck (it stays, no steps left)
-   subtype Result_Code is Integer range OK .. Err_Bogged;
+   Err_Beast         : constant := 15;   --  v0.27.7: a wild beast stands there; a settler pod cannot strike it
+   subtype Result_Code is Integer range OK .. Err_Beast;
 
    --  Action codes. One entry point (AC.Game.Act) takes all of them.
    Act_End_Turn : constant := 1;
@@ -82,7 +83,11 @@ package AC with Pure is
    Ev_Pollution      : constant := 27;  --  v0.27.6: A = base id, B = tile that took blight
    Ev_Backlash       : constant := 28;  --  v0.27.6: A = base id, B = the side's backlashes so far; growth spread around the base
    Ev_Cleansed       : constant := 29;  --  v0.27.6: A = side slot, B = tile whose blight was cleared (field works or a pod)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Cleansed;
+   Ev_Wild           : constant := 30;  --  v0.27.7: A = the beast's brood level, B = the tile where it woke (from growth)
+   Ev_Beast_Lost     : constant := 31;  --  v0.27.7: A = side slot whose unit drove a beast off, B = glow seeds (energy) it was paid
+   Ev_Beast_Won      : constant := 32;  --  v0.27.7: A = side slot whose unit fell to a beast, B = its unit kind
+   Ev_Beast_Base     : constant := 33;  --  v0.27.7: A = base id a beast hurt, B = the base's size after
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Beast_Base;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;

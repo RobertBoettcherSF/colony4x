@@ -691,6 +691,39 @@ package body AC.API is
       return AC.Game.Unit_Value (The_Game, I, Fld);
    end Unit;
 
+   function Beast_Count return Integer is (AC.Game.Beasts (The_Game));
+
+   function Beast (I, Fld : Integer) return Integer is
+   begin
+      if I < 1 or else I > AC.Game.Beasts (The_Game) or else Fld not in AC.Game.Beast_Field then
+         return 0;
+      end if;
+      return AC.Game.Beast_Value (The_Game, I, Fld);
+   end Beast;
+
+   function Wild (Fld : Integer) return Integer is
+   begin
+      if not AC.Game.Landed (The_Game) then
+         return -1;
+      end if;
+      case Fld is
+         when 0 => return AC.Game.Beasts_Alive (The_Game);
+         when 1 => return AC.Game.Wild_Spawned (The_Game);
+         when 2 => return AC.Game.Wild_Cap (The_Game);
+         when 3 => return AC.Game.Life_Of (The_Game);
+         when 4 => return AC.Game.Spawn_Pct (The_Game);
+         when others => return -1;
+      end case;
+   end Wild;
+
+   function Beast_Odds (Unit_Id, Slot, Attacks : Integer) return Integer is
+   begin
+      if Unit_Id < 0 or else Slot < 0 then
+         return 0;
+      end if;
+      return AC.Game.Fight_Pct (The_Game, Unit_Id, Slot, Attacks /= 0);
+   end Beast_Odds;
+
    function Base_Count return Integer is (AC.Game.Bases (The_Game));
 
    function Base (I, Fld : Integer) return Integer is

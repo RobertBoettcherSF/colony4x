@@ -1094,6 +1094,7 @@ procedure AC_Check is
       Ids (1) := 1;
       AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
       AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+      AC.Game.Set_Entry_Spawn_For_Test (G2, False);   --  v0.27.7: these checks move units through growth; no beast wakes
       pragma Assert (R = AC.OK);
       W := Map_A.Width;
       for Y in 0 .. Map_A.Rows - 1 loop
@@ -2205,6 +2206,7 @@ procedure AC_Check is
       Fx : Integer;
       Bt_Mine, Bt_All, Halls, Specs, Riot_Mine, Riot_All, Fac_Built, Sold_All, Disb_All, Eb : Integer;
       Marshes, Pol_Max, Blt, Pol_All, Bk_All, Spr_All, Cln_All : Integer;   --  v0.27.6
+      Wd_Dr, Wd_Lo, Wd_Hu, Wd_Gl : Integer;   --  v0.27.7
       procedure Scan (Turn : Integer) is
          F, S, L : Integer;
       begin
@@ -2228,7 +2230,8 @@ procedure AC_Check is
                pragma Assert (L = (if (F / 8) mod 2 = 1 then 127 elsif (F / 4) mod 2 = 1 then 14 else 7));
                Other_Max := Integer'Max (Other_Max, S);
             end if;
-            pragma Assert (S <= L);
+            --  a base never grows past its limit; only a Dwelling Ring sold for upkeep (v0.27.5) can leave one above it
+            pragma Assert (S <= L or else AC.Game.War (G1, AC.Game.Base_Value (G1, B, AC.Game.B_Faction), AC.Game.W_Sold) >= 1);
          end loop;
          pragma Assert (Turn > 0);
       end Scan;
@@ -2286,12 +2289,16 @@ procedure AC_Check is
                   Blt := Blt + 1;
                end if;
             end loop;
-            Pol_All := 0; Bk_All := 0; Spr_All := 0; Cln_All := 0;
+            Pol_All := 0; Bk_All := 0; Spr_All := 0; Cln_All := 0; Wd_Dr := 0; Wd_Lo := 0; Wd_Hu := 0; Wd_Gl := 0;
             for Sd2 in 0 .. 2 loop
                Pol_All := Pol_All + AC.Game.War (G1, Sd2, AC.Game.W_Pollute);
                Bk_All := Bk_All + AC.Game.War (G1, Sd2, AC.Game.W_Backlash);
                Spr_All := Spr_All + AC.Game.War (G1, Sd2, AC.Game.W_Spread);
                Cln_All := Cln_All + AC.Game.War (G1, Sd2, AC.Game.W_Cleansed);
+               Wd_Dr := Wd_Dr + AC.Game.War (G1, Sd2, AC.Game.W_Driven);
+               Wd_Lo := Wd_Lo + AC.Game.War (G1, Sd2, AC.Game.W_Beast_Lost);
+               Wd_Hu := Wd_Hu + AC.Game.War (G1, Sd2, AC.Game.W_Hurt);
+               Wd_Gl := Wd_Gl + AC.Game.War (G1, Sd2, AC.Game.W_Glow);
             end loop;
             Put_Line (Tag & (if Tag = "U" then " level=" & Img (Level) else "") & " seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1)) & " bases=" & Img (AC.Game.Bases (G1))
                       & " mine=" & Img (Mine_N) & " maxsize=" & Img (Mine_Max) & " rings=" & Img (Mine_Ring) & " terraces=" & Img (Mine_Top)
@@ -2306,6 +2313,8 @@ procedure AC_Check is
                       & " polluted=" & Img (Pol_All) & " backlashes=" & Img (Bk_All) & " spread=" & Img (Spr_All) & " cleansed=" & Img (Cln_All)
                       & " blight=" & Img (Blt) & " marshes=" & Img (Marshes) & " pmax=" & Img (Pol_Max)
                       & " anger=" & Img (AC.Game.Anger (G1)) & " due=" & Img (AC.Game.Beasts_Due (G1))
+                      & " woken=" & Img (AC.Game.Wild_Spawned (G1)) & " alive=" & Img (AC.Game.Beasts_Alive (G1))
+                      & " driven=" & Img (Wd_Dr) & " lost_to=" & Img (Wd_Lo) & " hurt=" & Img (Wd_Hu) & " glow=" & Img (Wd_Gl)
                       & " hash=" & Hex (AC.Game.Hash (G1)));
             pragma Assert (Sold_All * (if Level <= 2 then 20 else 10) <= Fac_Built);   --  facilities sold stay rare: 5% of those built (10% at the hardest level)
             pragma Assert (Mine_Max <= 4 or else Mine_Ring + Mine_Top >= 1);
@@ -2313,6 +2322,385 @@ procedure AC_Check is
          end loop;
       end loop;
    end Economy_Lines;
+
+   --  v0.27.7 wild life (written first: these fail on the stub core)
+   procedure Wild_Checks is
+      Ids : constant AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, BX, BY : Integer;
+      Placed : Boolean;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      EX, EY, NX, NY : Integer := -1;   --  a land growth tile (E) with a plain land neighbour (N), far from the base
+      GX, GY : Integer := -1;   --  a land growth tile with a land growth tile next to it
+      SX, SY, LX, LY : Integer := -1;   --  a sea growth tile (S) with a land neighbour (L)
+      Slot : Natural;
+      Seen_Wild, Seen_Lost, Seen_Won, Seen_Base, Glow_Sum, Last_Base_Size : Integer;
+      function Tl (K : Integer) return Integer is (AC.Map.Index_Of (Map_A, BX + DX (K), BY + DY (K)));
+      function V (F : Integer) return Integer is (AC.Game.Base_Value (G2, 1, F));
+      function My_Pod return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return 0;
+      end My_Pod;
+      function Newest return Integer is
+         Top : Integer := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            Top := Integer'Max (Top, AC.Game.Unit_Value (G2, I, AC.Game.U_Id));
+         end loop;
+         return Top;
+      end Newest;
+      function Is_Land_Tile (T : Integer) return Boolean is (T >= 0 and then AC.Map.Is_Land (Map_A.Tiles (T)));
+      function Far_From_Base (X, Y : Integer) return Boolean is (abs (X - BX) + abs (Y - BY) >= 14);
+      procedure Fresh (Spawn : Boolean := False) is
+         Far : Integer;
+      begin
+         AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+         AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Set_Entry_Spawn_For_Test (G2, Spawn);
+         Pod := My_Pod;
+         AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         BX := V (AC.Game.B_X);
+         BY := V (AC.Game.B_Y);
+         Far := (if BX >= 6 then BX - 6 else BX + 6);
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
+               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), Far, BY, 3);
+            end if;
+         end loop;
+         AC.Game.Set_Turn_For_Test (G2, 60);
+         AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), 2, 2, 1);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Yield_For_Test (G2, Tl (K), 2, 2, 1);
+         end loop;
+      end Fresh;
+      procedure Count_Events is
+      begin
+         Seen_Wild := 0; Seen_Lost := 0; Seen_Won := 0; Seen_Base := 0; Glow_Sum := 0;
+         for E in 1 .. AC.Game.Events (G2) loop
+            case AC.Game.Event_Value (G2, E, 1) is
+               when AC.Ev_Wild => Seen_Wild := Seen_Wild + 1;
+               when AC.Ev_Beast_Lost => Seen_Lost := Seen_Lost + 1; Glow_Sum := Glow_Sum + AC.Game.Event_Value (G2, E, 3);
+               when AC.Ev_Beast_Won => Seen_Won := Seen_Won + 1;
+               when AC.Ev_Beast_Base => Seen_Base := Seen_Base + 1; Last_Base_Size := AC.Game.Event_Value (G2, E, 3);
+               when others => null;
+            end case;
+         end loop;
+      end Count_Events;
+      procedure Turn is
+      begin
+         AC.Game.Clear_Events (G2);
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         Count_Events;
+      end Turn;
+      procedure Find_Sites is
+         T, N : Integer;
+      begin
+         for I in 0 .. Map_A.Count - 1 loop
+            exit when EX >= 0 and then SX >= 0 and then GX >= 0;
+            if EX < 0 and then Is_Land_Tile (I) and then AC.Game.Growth_Tile (G2, I)
+              and then Far_From_Base (AC.Map.X_Of (Map_A, I), AC.Map.Y_Of (Map_A, I))
+            then
+               for K in 0 .. 7 loop
+                  N := AC.Map.Index_Of (Map_A, AC.Map.X_Of (Map_A, I) + DX (K), AC.Map.Y_Of (Map_A, I) + DY (K));
+                  if EX < 0 and then Is_Land_Tile (N) and then not AC.Game.Growth_Tile (G2, N) then
+                     EX := AC.Map.X_Of (Map_A, I); EY := AC.Map.Y_Of (Map_A, I);
+                     NX := AC.Map.X_Of (Map_A, N); NY := AC.Map.Y_Of (Map_A, N);
+                  end if;
+               end loop;
+            end if;
+            if GX < 0 and then Is_Land_Tile (I) and then AC.Game.Growth_Tile (G2, I)
+              and then Far_From_Base (AC.Map.X_Of (Map_A, I), AC.Map.Y_Of (Map_A, I))
+            then
+               for K in 0 .. 7 loop
+                  N := AC.Map.Index_Of (Map_A, AC.Map.X_Of (Map_A, I) + DX (K), AC.Map.Y_Of (Map_A, I) + DY (K));
+                  if GX < 0 and then Is_Land_Tile (N) and then AC.Game.Growth_Tile (G2, N) then
+                     GX := AC.Map.X_Of (Map_A, I); GY := AC.Map.Y_Of (Map_A, I);
+                  end if;
+               end loop;
+            end if;
+            T := I;
+            if SX < 0 and then not Is_Land_Tile (T) and then AC.Game.Growth_Tile (G2, T)
+              and then Far_From_Base (AC.Map.X_Of (Map_A, T), AC.Map.Y_Of (Map_A, T))
+            then
+               for K in 0 .. 7 loop
+                  N := AC.Map.Index_Of (Map_A, AC.Map.X_Of (Map_A, T) + DX (K), AC.Map.Y_Of (Map_A, T) + DY (K));
+                  if SX < 0 and then Is_Land_Tile (N) then
+                     SX := AC.Map.X_Of (Map_A, T); SY := AC.Map.Y_Of (Map_A, T);
+                     LX := AC.Map.X_Of (Map_A, N); LY := AC.Map.Y_Of (Map_A, N);
+                  end if;
+               end loop;
+            end if;
+         end loop;
+      end Find_Sites;
+      procedure Unit_At (Kind : Integer; X, Y : Integer) is
+      begin
+         AC.Game.Place_For_Test (G2, 0, X, Y, Placed, Kind);
+         pragma Assert (Placed);
+      end Unit_At;
+      function Beast_Slot_At (X, Y : Integer) return Natural is
+      begin
+         for I in 1 .. AC.Game.Beasts (G2) loop
+            if AC.Game.Beast_Value (G2, I, AC.Game.BF_Alive) = 1 and then AC.Game.Beast_Value (G2, I, AC.Game.BF_X) = X
+              and then AC.Game.Beast_Value (G2, I, AC.Game.BF_Y) = Y
+            then
+               return I;
+            end if;
+         end loop;
+         return 0;
+      end Beast_Slot_At;
+      Spawns, Moved, Trials, Won_Total, Lost_Total, Id, Before, Px, Py, Tile_Now : Integer;
+      Sums_Glow : Integer := 0;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      Fresh;
+      Find_Sites;
+      pragma Assert (EX >= 0 and then SX >= 0 and then GX >= 0);   --  the test map has both kinds of site
+      --  the wake chance in %: by the map's life setting (rare, normal, abundant) plus 2 for each backlash of the planet, at most 20 more
+      for L in 0 .. 2 loop
+         AC.Game.Set_Life_For_Test (G2, L);
+         pragma Assert (AC.Game.Spawn_Pct (G2) = (case L is when 0 => 17, when 1 => 33, when others => 50));
+      end loop;
+      AC.Game.Set_Life_For_Test (G2, 1);
+      pragma Assert (AC.Game.Wild_Cap (G2) = 4 + 2 * 1 + 2 and then AC.Game.Beasts_Alive (G2) = 0 and then AC.Game.Wild_Spawned (G2) = 0);
+      --  900 steps onto empty plain growth, normal life: 255 to 345 wake a beast (33 %); the mover stays and keeps its steps
+      Fresh (Spawn => True);
+      Unit_At (AC.Kind_Scout, NX, NY);
+      Id := Newest;
+      Spawns := 0;
+      for N in 1 .. 900 loop
+         AC.Game.Set_Unit_For_Test (G2, Id, NX, NY, 3);
+         AC.Game.Clear_Events (G2);
+         Before := AC.Game.Beasts_Alive (G2);
+         AC.Game.Act (G2, AC.Act_Move, Id, EX, EY, R);
+         Count_Events;
+         if AC.Game.Beasts_Alive (G2) > Before then
+            Spawns := Spawns + 1;
+            Slot := Beast_Slot_At (EX, EY);
+            pragma Assert (R = AC.OK and then Slot /= 0 and then Seen_Wild = 1);
+            for I in 1 .. AC.Game.Units (G2) loop
+               if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Id then
+                  pragma Assert (AC.Game.Unit_Value (G2, I, AC.Game.U_X) = NX and then AC.Game.Unit_Value (G2, I, AC.Game.U_Y) = NY
+                                 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Steps) = 3);
+               end if;
+            end loop;
+            for E in 1 .. AC.Game.Events (G2) loop
+               if AC.Game.Event_Value (G2, E, 1) = AC.Ev_Wild then
+                  pragma Assert (AC.Game.Event_Value (G2, E, 2) = AC.Game.Beast_Value (G2, Slot, AC.Game.BF_Level)
+                                 and then AC.Game.Event_Value (G2, E, 3) = AC.Map.Index_Of (Map_A, EX, EY));
+               end if;
+            end loop;
+            AC.Game.Kill_Beast_For_Test (G2, Slot);
+         else
+            pragma Assert (Seen_Wild = 0);
+         end if;
+      end loop;
+      pragma Assert (Spawns in 255 .. 345 and then AC.Game.Wild_Spawned (G2) = Spawns);
+      --  never within one tile of a base (a growth tile next to a base: no wake), and never past the cap
+      Fresh (Spawn => True);
+      pragma Assert (AC.Game.Beasts_Alive (G2) = 0);
+      for K in 0 .. 7 loop   --  eight beasts fill the cap (4 + 2 x life 1 + 2 sides)
+         AC.Game.Place_Beast_For_Test (G2, BX + DX (K), BY + DY (K), 0, Slot);
+         pragma Assert (Slot /= 0);
+      end loop;
+      pragma Assert (AC.Game.Beasts_Alive (G2) = AC.Game.Wild_Cap (G2));
+      Unit_At (AC.Kind_Scout, NX, NY);
+      Id := Newest;
+      for N in 1 .. 200 loop
+         AC.Game.Set_Unit_For_Test (G2, Id, NX, NY, 3);
+         AC.Game.Act (G2, AC.Act_Move, Id, EX, EY, R);
+         AC.Game.Set_Unit_For_Test (G2, Id, NX, NY, 3);
+      end loop;
+      pragma Assert (AC.Game.Beasts_Alive (G2) = 8 and then AC.Game.Wild_Spawned (G2) = 0);
+      --  the anger of the planet raises the chance: +2 for each backlash
+      Fresh;
+      AC.Game.Set_Life_For_Test (G2, 1);
+      for K in 1 .. 3 loop
+         AC.Game.Set_Blight_For_Test (G2, Tl (K), True);
+      end loop;
+      AC.Game.Pollute_For_Test (G2, 1);
+      pragma Assert (AC.Game.Anger (G2) = 1 and then AC.Game.Spawn_Pct (G2) = 35 and then AC.Game.Beasts_Due (G2) = 1 + 0 / 5);
+      --  a pod cannot strike a beast; a scout can, and one of the two is gone
+      Fresh;
+      AC.Game.Place_Beast_For_Test (G2, EX, EY, 0, Slot);
+      Unit_At (AC.Kind_Pod, NX, NY);
+      Id := Newest;
+      AC.Game.Set_Unit_For_Test (G2, Id, NX, NY, 3);
+      AC.Game.Act (G2, AC.Act_Move, Id, EX, EY, R);
+      pragma Assert (R = AC.Err_Beast and then Beast_Slot_At (EX, EY) /= 0);
+      AC.Game.Kill_Beast_For_Test (G2, Slot);
+      --  odds (percent for the unit): strike module Mk x 8 x 3 attacking or x 2 defending, a beast 8 + brood level, half as strong again in growth, halved
+      --  early (turn < 30 alone, < 60 against a base); a unit on its own base counts one tier more
+      Fresh;
+      Unit_At (AC.Kind_Scout, NX, NY);
+      Id := Newest;
+      AC.Game.Place_Beast_For_Test (G2, EX, EY, 0, Slot);   --  a level 0 beast in growth, turn 60
+      pragma Assert (AC.Game.Fight_Pct (G2, Id, Slot, True) = 50);        --  24 against 12 x 2 (a beast in growth is half as strong again)
+      pragma Assert (AC.Game.Fight_Pct (G2, Id, Slot, False) = 30);       --  16 against 12 x 3
+      AC.Game.Kill_Beast_For_Test (G2, Slot);
+      AC.Game.Place_Beast_For_Test (G2, EX, EY, 3, Slot);
+      pragma Assert (AC.Game.Fight_Pct (G2, Id, Slot, True) = 42);        --  24 against 16 x 2
+      AC.Game.Kill_Beast_For_Test (G2, Slot);
+      AC.Game.Place_Beast_For_Test (G2, NX, NY + 0, 0, Slot);             --  on the unit's own plain tile: no growth
+      pragma Assert (AC.Game.Fight_Pct (G2, Id, Slot, True) = 60 and then AC.Game.Fight_Pct (G2, Id, Slot, False) = 40);   --  24 against 16; 16 against 24
+      AC.Game.Kill_Beast_For_Test (G2, Slot);
+      AC.Game.Place_For_Test (G2, 0, EX, EY, Placed, AC.Kind_Rover);
+      Pod := Newest;
+      AC.Game.Place_Beast_For_Test (G2, NX, NY, 6, Slot);
+      pragma Assert (AC.Game.Fight_Pct (G2, Pod, Slot, True) = 63);       --  48 against 14 x 2
+      AC.Game.Kill_Beast_For_Test (G2, Slot);
+      AC.Game.Set_Turn_For_Test (G2, 10);   --  early grace: a beast alone fights at half
+      AC.Game.Place_Beast_For_Test (G2, EX + 0, EY + 0, 0, Slot);
+      pragma Assert (AC.Game.Fight_Pct (G2, Id, Slot, True) = 66);        --  24 against 6 x 2
+      AC.Game.Kill_Beast_For_Test (G2, Slot);
+      AC.Game.Set_Turn_For_Test (G2, 20);   --  a unit on its own base counts one tier more and the grace against a base lasts to turn 60
+      AC.Game.Place_For_Test (G2, 0, BX, BY, Placed, AC.Kind_Scout);
+      Pod := Newest;
+      AC.Game.Place_Beast_For_Test (G2, BX + DX (0), BY + DY (0), 0, Slot);
+      pragma Assert (AC.Game.Fight_Pct (G2, Pod, Slot, False) = 72);      --  32 against 24 / 2
+      AC.Game.Set_Turn_For_Test (G2, 60);
+      pragma Assert (AC.Game.Fight_Pct (G2, Pod, Slot, False) = 57);      --  32 against 24
+      AC.Game.Kill_Beast_For_Test (G2, Slot);
+      --  10,000 rolls of a scout striking a level 0 beast in growth: 50 %
+      Fresh;
+      Unit_At (AC.Kind_Scout, NX, NY);
+      Id := Newest;
+      AC.Game.Place_Beast_For_Test (G2, EX, EY, 0, Slot);
+      Spawns := 0;
+      for N in 1 .. 10_000 loop
+         if AC.Game.Roll_Beast_Fight_For_Test (G2, Id, Slot, True) then
+            Spawns := Spawns + 1;
+         end if;
+      end loop;
+      pragma Assert (Spawns in 4700 .. 5300);
+      --  a beast hits the adjacent unit at the turn's end: a win for the unit drives it off and pays 10 x (level + 1) glow seeds
+      Fresh;
+      Won_Total := 0; Lost_Total := 0; Trials := 0;
+      for N in 1 .. 60 loop
+         Unit_At (AC.Kind_Scout, NX, NY);
+         Id := Newest;
+         AC.Game.Place_Beast_For_Test (G2, EX, EY, N mod 4, Slot);
+         Turn;
+         Trials := Trials + 1;
+         pragma Assert (Seen_Won + Seen_Lost = 1);
+         if Seen_Won = 1 then
+            Won_Total := Won_Total + 1;
+            pragma Assert (Beast_Slot_At (EX, EY) /= 0);
+            AC.Game.Kill_Beast_For_Test (G2, Beast_Slot_At (EX, EY));
+            for I in 1 .. AC.Game.Units (G2) loop
+               if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Id then
+                  pragma Assert (AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 0);
+               end if;
+            end loop;
+         else
+            Lost_Total := Lost_Total + 1;
+            Sums_Glow := Sums_Glow + Glow_Sum;
+            pragma Assert (Glow_Sum = 10 * (N mod 4 + 1) and then Beast_Slot_At (EX, EY) = 0);
+            for I in 1 .. AC.Game.Units (G2) loop
+               if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Id then
+                  AC.Game.Set_Unit_For_Test (G2, Id, BX, BY, 0);   --  the survivor goes home
+               end if;
+            end loop;
+         end if;
+         AC.Game.Set_Turn_For_Test (G2, 60);
+      end loop;
+      pragma Assert (Won_Total >= 1 and then Lost_Total >= 1 and then Won_Total + Lost_Total = 60);
+      pragma Assert (AC.Game.War (G2, 0, AC.Game.W_Beast_Lost) = Won_Total and then AC.Game.War (G2, 0, AC.Game.W_Driven) = Lost_Total
+                     and then AC.Game.War (G2, 0, AC.Game.W_Glow) = Sums_Glow);
+      --  an empty base next to a beast loses a size and its stores; a size-1 base is kept and loses its stores instead; once in 10 turns
+      Fresh;
+      AC.Game.Set_Base_For_Test (G2, 1, 3, 5);
+      AC.Game.Place_Beast_For_Test (G2, BX + DX (0), BY + DY (0), 0, Slot);
+      Turn;
+      pragma Assert (Seen_Base = 1 and then Last_Base_Size = 2 and then V (AC.Game.B_Size) = 2 and then AC.Game.War (G2, 0, AC.Game.W_Hurt) = 1);
+      Turn;   --  the next turn: it holds off
+      pragma Assert (Seen_Base = 0 and then V (AC.Game.B_Size) >= 2);
+      Fresh;
+      AC.Game.Set_Base_For_Test (G2, 1, 1, 7);
+      AC.Game.Place_Beast_For_Test (G2, BX + DX (2), BY + DY (2), 0, Slot);
+      Turn;
+      pragma Assert (Seen_Base = 1 and then Last_Base_Size = 1 and then V (AC.Game.B_Size) = 1 and then V (AC.Game.B_Faction) = 0
+                     and then V (AC.Game.B_Food) = 0 and then V (AC.Game.B_Prod) = 0);
+      for N in 1 .. 12 loop   --  twelve turns on: hurt once more, never gone
+         Turn;
+      end loop;
+      pragma Assert (V (AC.Game.B_Faction) = 0 and then V (AC.Game.B_Size) = 1);
+      --  a beast roams on growth only (here: a growth tile), and moves now and then
+      Fresh;
+      AC.Game.Place_Beast_For_Test (G2, GX, GY, 0, Slot);
+      Moved := 0;
+      Px := GX; Py := GY;
+      for N in 1 .. 40 loop
+         Turn;
+         Slot := 0;
+         for I in 1 .. AC.Game.Beasts (G2) loop
+            if AC.Game.Beast_Value (G2, I, AC.Game.BF_Alive) = 1 then
+               Slot := I;
+            end if;
+         end loop;
+         exit when Slot = 0;
+         Tile_Now := AC.Map.Index_Of (Map_A, AC.Game.Beast_Value (G2, Slot, AC.Game.BF_X), AC.Game.Beast_Value (G2, Slot, AC.Game.BF_Y));
+         pragma Assert (AC.Game.Growth_Tile (G2, Tile_Now));
+         if AC.Game.Beast_Value (G2, Slot, AC.Game.BF_X) /= Px or else AC.Game.Beast_Value (G2, Slot, AC.Game.BF_Y) /= Py then
+            Moved := Moved + 1;
+            Px := AC.Game.Beast_Value (G2, Slot, AC.Game.BF_X);
+            Py := AC.Game.Beast_Value (G2, Slot, AC.Game.BF_Y);
+         end if;
+      end loop;
+      pragma Assert (Moved >= 1 or else AC.Game.Beasts_Alive (G2) = 0);
+      --  the wild life a backlash owes wakes one beast a turn, near the base, on growth
+      Fresh;
+      for K in 1 .. 3 loop
+         AC.Game.Set_Blight_For_Test (G2, Tl (K), True);
+      end loop;
+      AC.Game.Pollute_For_Test (G2, 1);
+      Before := AC.Game.Beasts_Due (G2);
+      pragma Assert (Before >= 1 and then AC.Game.Beasts_Alive (G2) = 0);
+      Turn;
+      pragma Assert (Seen_Wild = 1 and then AC.Game.Beasts_Due (G2) = Before - 1 and then AC.Game.Wild_Spawned (G2) = 1 and then AC.Game.Beasts_Alive (G2) = 1);
+      Turn;
+      pragma Assert (AC.Game.Wild_Spawned (G2) = Integer'Min (2, Before));
+      --  the AI: a rover (60 %) strikes the adjacent beast, a scout against a level 3 beast in growth (42 %) does not
+      Fresh;
+      Unit_At (AC.Kind_Rover, NX, NY);
+      AC.Game.Place_Beast_For_Test (G2, EX, EY, 0, Slot);
+      AC.Game.Clear_Events (G2);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      Count_Events;
+      pragma Assert (R = AC.OK and then Seen_Won + Seen_Lost = 1);
+      Fresh;
+      Unit_At (AC.Kind_Scout, NX, NY);
+      AC.Game.Place_Beast_For_Test (G2, EX, EY, 3, Slot);
+      AC.Game.Clear_Events (G2);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      Count_Events;
+      pragma Assert (R = AC.OK and then Seen_Won + Seen_Lost = 0 and then Beast_Slot_At (EX, EY) /= 0);
+      --  a base with a beast near and no armed unit at home builds a scout first
+      Fresh;
+      AC.Game.Place_Beast_For_Test (G2, BX + DX (0), BY + DY (0), 0, Slot);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Kind_Scout);
+      --  sea beasts: they keep to sea growth and strike the land next to it
+      Fresh;
+      AC.Game.Place_Beast_For_Test (G2, SX, SY, 0, Slot);
+      pragma Assert (Slot /= 0 and then AC.Game.Beast_Value (G2, Slot, AC.Game.BF_Sea) = 1);
+      Unit_At (AC.Kind_Scout, LX, LY);
+      Id := Newest;
+      Turn;
+      pragma Assert (Seen_Won + Seen_Lost = 1);
+      pragma Assert (AC.Game.Events (G2) >= 1 and then Id > 0);
+   end Wild_Checks;
 
    procedure Spacing_Checks is
       Ids : AC.Game.Faction_Id_Array := [others => 0];
@@ -2426,6 +2814,17 @@ procedure AC_Check is
       Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought, Ruins, Pods, Terr, Domes, Max_Pop, Pop_Sum : Integer;
       Cap_Ev : Integer;
       Clr_Ev : Integer;
+      --  v0.27.7: wild life so far: beasts woken / driven off by units / units lost / times a base was hurt
+      function Wild_Str (G : AC.Game.State) return String is
+         Dr, Lo, Hu : Integer := 0;
+      begin
+         for S in 0 .. AC.Game.Factions (G) - 1 loop
+            Dr := Dr + AC.Game.War (G, S, AC.Game.W_Driven);
+            Lo := Lo + AC.Game.War (G, S, AC.Game.W_Beast_Lost);
+            Hu := Hu + AC.Game.War (G, S, AC.Game.W_Hurt);
+         end loop;
+         return " wild=" & Img (AC.Game.Wild_Spawned (G)) & "/" & Img (Dr) & "/" & Img (Lo) & "/" & Img (Hu);
+      end Wild_Str;
       --  v0.26.7: no two bases (any sides, taken ones too) are ever on neighbouring tiles
       function Tile_Dist (X1, Y1, X2, Y2 : Integer) return Integer is
          W : constant Integer := Integer'Max (1, Map_A.Width);
@@ -2619,7 +3018,7 @@ procedure AC_Check is
                    & " techs=" & Img (AC.Game.Research (G1, 0, AC.Game.R_Count)) & "/" & Img (AC.Game.Research (G1, 1, AC.Game.R_Count)) & " rovers=" & Img (Rovers) & " food=" & Img (Food_Sum) & " facs=" & Img (Facs)
                    & " energy=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Energy))
                    & " actions=" & Img (AC.Game.Actions (G1))
-                   & " hash=" & Hex (AC.Game.Hash (G1))
+                   & Wild_Str (G1) & " hash=" & Hex (AC.Game.Hash (G1))
                    & " replay=" & (if Replay then "ok" else "FAIL"));
          --  v0.25.3: 60 more turns of Auto: the sides meet, the truce ends and
          --  they fight and raid (the W line); counts from the events agree with
@@ -2685,8 +3084,8 @@ procedure AC_Check is
                    & " bases=" & Img (AC.Game.Bases (G1))
                    & " met=" & Img (AC.Game.War (G1, 0, AC.Game.W_Met)) & " pairs=" & Img (Pairs)
                    & " fights=" & Img (Won) & " raids=" & Img (Raided) & " planet=" & Img (Planets)
-                   & " won0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Won)) & " lost0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Lost))
-                   & " hash=" & Hex (AC.Game.Hash (G1)));
+                   & " won0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Won))  & " lost0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Lost))
+                   & Wild_Str (G1) & " hash=" & Hex (AC.Game.Hash (G1)));
          --  v0.25.5 late-game pace: Auto on to turn 300 (the page's Auto cap); every
          --  turn ends, the map stays well below the base and unit caps, and no base
          --  is raided over and over
@@ -2785,7 +3184,7 @@ procedure AC_Check is
                       & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
                       & " units=" & Img (AC.Game.Units (G1))
                       & " fights=" & Img (Won) & " raids=" & Img (Raided) & " maxhits=" & Img (Max_Hits)
-                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " bought=" & Img (Bought) & " ruins=" & Img (Ruins) & " pods=" & Img (Pods) & " blocks=" & Img (Terr) & " skies=" & Img (Domes) & " popsum=" & Img (Pop_Sum) & " maxpop=" & Img (Max_Pop) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " bought=" & Img (Bought) & " ruins=" & Img (Ruins) & " pods=" & Img (Pods) & " blocks=" & Img (Terr) & " skies=" & Img (Domes) & " popsum=" & Img (Pop_Sum)  & " maxpop=" & Img (Max_Pop) & Wild_Str (G1) & " hash=" & Hex (AC.Game.Hash (G1)));
          end loop;
       end loop;
    end Auto_Lines;
@@ -2859,6 +3258,7 @@ begin
       Unrest_Checks;
       Upkeep_Checks;
       Pollution_Checks;
+      Wild_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "economy"

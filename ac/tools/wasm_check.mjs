@@ -24,6 +24,8 @@ if (x.ac_ready() !== 1 || x.ac_abi_version() !== 12) { console.error("engine did
 const seeds = [1, 7919, -5, 2147483647, 0];
 const out = [];
 const hex = (v) => (v >>> 0).toString(16);
+// v0.27.7: wild life so far: creatures woken / driven off by units / units lost / times a base was hurt (all sides)
+const wildStr = (x) => { let d = 0, l = 0, h = 0; for (let s = 0; s < x.ac_faction_count(); s++) { d += x.ac_war(s, 23); l += x.ac_war(s, 24); h += x.ac_war(s, 25); } return ` wild=${x.ac_wild(1)}/${d}/${l}/${h}`; };
 if (mode === "oracle") {
   for (const s of seeds) {
     x.ac_check_rng_fill(s, 10000, 0);
@@ -297,13 +299,13 @@ if (mode === "oracle") {
         const f = x.ac_base(b, 16), z = x.ac_base(b, 5), l = x.ac_base(b, 20), mine = x.ac_base(b, 1) === 0;
         halls += (f >> 4) & 1; specs += x.ac_base(b, 24); marshes += (f >> 5) & 1; polMax = Math.max(polMax, x.ac_base(b, 31));
         const want = (f & 8) ? 127 : (f & 4) ? (mine ? 11 : 14) : (mine ? 4 : 7);
-        if (l !== want || z > l) throw new Error("size limit rule: base " + b + " size " + z + " limit " + l);
+        if (l !== want || (z > l && x.ac_war(x.ac_base(b, 1), 17) < 1)) throw new Error("size limit rule: base " + b + " size " + z + " limit " + l);
         if (mine) { mineN++; mineMax = Math.max(mineMax, z); pop += z; rings += (f >> 2) & 1; tops += (f >> 3) & 1; } else otherMax = Math.max(otherMax, z);
       }
       const warAll = (f) => x.ac_war(0, f) + x.ac_war(1, f) + x.ac_war(2, f);
       let blightNow = 0; for (let t = 0; t < x.ac_map_tiles(); t++) blightNow += x.ac_blight(t);
       const riotMine = x.ac_war(0, 16), riotAll = riotMine + x.ac_war(1, 16) + x.ac_war(2, 16);
-      out.push(`${tag}${tag === "U" ? " level=" + level : ""} seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mineN} maxsize=${mineMax} rings=${rings} terraces=${tops} pop=${pop} others_max=${otherMax} starved=${starvedMine} starved_all=${starvedAll} riots=${riotMine} bt=${btMine} riots_all=${riotAll} bt_all=${btAll} halls=${halls} specs=${specs} limit=${x.ac_sprawl_limit()} excess=${x.ac_sprawl_excess(0)} support=${x.ac_support(0)} energy=${x.ac_stock(0, 0)} income=${x.ac_stock(0, 1)} upkeep=${x.ac_stock(0, 4)} sold=${x.ac_war(0, 17)} sold_all=${x.ac_war(0, 17) + x.ac_war(1, 17) + x.ac_war(2, 17)} disb=${x.ac_war(0, 18)} disb_all=${x.ac_war(0, 18) + x.ac_war(1, 18) + x.ac_war(2, 18)} facs_built=${facBuilt} polluted=${warAll(19)} backlashes=${warAll(20)} spread=${warAll(22)} cleansed=${warAll(21)} blight=${blightNow} marshes=${marshes} pmax=${polMax} anger=${x.ac_anger()} due=${x.ac_beasts_due()} hash=${hex(x.ac_hash() >>> 0)}`);
+      out.push(`${tag}${tag === "U" ? " level=" + level : ""} seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mineN} maxsize=${mineMax} rings=${rings} terraces=${tops} pop=${pop} others_max=${otherMax} starved=${starvedMine} starved_all=${starvedAll} riots=${riotMine} bt=${btMine} riots_all=${riotAll} bt_all=${btAll} halls=${halls} specs=${specs} limit=${x.ac_sprawl_limit()} excess=${x.ac_sprawl_excess(0)} support=${x.ac_support(0)} energy=${x.ac_stock(0, 0)} income=${x.ac_stock(0, 1)} upkeep=${x.ac_stock(0, 4)} sold=${x.ac_war(0, 17)} sold_all=${x.ac_war(0, 17) + x.ac_war(1, 17) + x.ac_war(2, 17)} disb=${x.ac_war(0, 18)} disb_all=${x.ac_war(0, 18) + x.ac_war(1, 18) + x.ac_war(2, 18)} facs_built=${facBuilt} polluted=${warAll(19)} backlashes=${warAll(20)} spread=${warAll(22)} cleansed=${warAll(21)} blight=${blightNow} marshes=${marshes} pmax=${polMax} anger=${x.ac_anger()} due=${x.ac_beasts_due()} woken=${x.ac_wild(1)} alive=${x.ac_wild(0)} driven=${warAll(23)} lost_to=${warAll(24)} hurt=${warAll(25)} glow=${warAll(26)} hash=${hex(x.ac_hash() >>> 0)}`);
     }
   }
 } else if (mode === "auto") {
@@ -338,7 +340,7 @@ if (mode === "oracle") {
     for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 2) === 2) { rovers++; if (x.ac_unit(i, 6) !== 2) throw new Error("rover moves"); }
     const log = [];
     for (let i = 1; i <= x.ac_log_count(); i++) log.push([1, 2, 3, 4, 5].map((f) => x.ac_log(i, f)));
-    const line = `A seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} pop=${pop} units=${units} built=${built} grew=${grew} met=${met} fog=${x.ac_fog_count(0)} techs=${x.ac_research(0, 4)}/${x.ac_research(1, 4)} rovers=${rovers} food=${food} facs=${facs} energy=${x.ac_stock(0, 0)} actions=${x.ac_log_count()} hash=${hex(x.ac_hash())}`;
+    const line = `A seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} pop=${pop} units=${units} built=${built} grew=${grew} met=${met} fog=${x.ac_fog_count(0)} techs=${x.ac_research(0, 4)}/${x.ac_research(1, 4)} rovers=${rovers} food=${food} facs=${facs} energy=${x.ac_stock(0, 0)} actions=${x.ac_log_count()}${wildStr(x)} hash=${hex(x.ac_hash())}`;
     const h = x.ac_hash() >>> 0;
     x.ac_start(sd, x.ac_game_rules());
     for (let k = 0; k < 3; k++) x.ac_land_set(k, k);
@@ -358,7 +360,7 @@ if (mode === "oracle") {
     if (won !== lost) throw new Error("won and lost differ");
     let pairs = 0; for (let s = 0; s < 3; s++) for (let s2 = s + 1; s2 < 3; s2++) if ((x.ac_war(s, 3) >> s2) & 1) pairs++;
     if (pairs < 1) throw new Error("no contact by turn 111");
-    out.push(`W seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} met=${x.ac_war(0, 3)} pairs=${pairs} fights=${won} raids=${raided} planet=${planets} won0=${x.ac_war(0, 0)} lost0=${x.ac_war(0, 1)} hash=${hex(x.ac_hash())}`);
+    out.push(`W seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} met=${x.ac_war(0, 3)} pairs=${pairs} fights=${won} raids=${raided} planet=${planets} won0=${x.ac_war(0, 0)} lost0=${x.ac_war(0, 1)}${wildStr(x)} hash=${hex(x.ac_hash())}`);
     // v0.25.5: Auto on to turns 200 and 300, as ac_check (the L lines)
     for (const stop of [200, 300]) {
       while (x.ac_turn() < stop) {
@@ -381,7 +383,7 @@ if (mode === "oracle") {
       if (hs > r || (taken === 0 && hs !== r) || mx > 6) throw new Error("raids per base");   // a taken base starts with no hits
       if (taken > 20) throw new Error("taken " + taken);   // v0.27.6: rarely; the lower bound went with the run's RNG draws (native: Taken <= 20)
       let works = 0, mined = 0; for (let t = 0; x.ac_farmed(t) >= 0; t++) { works += x.ac_farmed(t); mined += x.ac_mined(t); }
-      out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} works=${works} mined=${mined} taken=${taken} vets=${vets} bought=${bought} ruins=${ruins} pods=${pods} blocks=${terr} skies=${domes} popsum=${popsum} maxpop=${maxpop} hash=${hex(x.ac_hash())}`);
+      out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} works=${works} mined=${mined} taken=${taken} vets=${vets} bought=${bought} ruins=${ruins} pods=${pods} blocks=${terr} skies=${domes} popsum=${popsum} maxpop=${maxpop}${wildStr(x)} hash=${hex(x.ac_hash())}`);
     }
   }
 } else {

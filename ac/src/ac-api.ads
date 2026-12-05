@@ -263,8 +263,7 @@ package AC.API is
    function Stock (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_stock";
    --  v0.27.6 pollution: a slot's planet rating (-3 .. 3, from the faction's social rules; the higher the less pollution), 1 if the
-   --  map tile is blighted (-1 off the map), the planet's anger (backlashes of all sides) and the wild life it owes (a hook; nothing
-   --  spawns yet). Base fields 31 and 32 are the base's pollution chance in per cent and the blighted tiles around it, war fields 19 ..
+   --  map tile is blighted (-1 off the map), the planet's anger (backlashes of all sides) and the wild life it owes (it wakes beasts, see Wild). Base fields 31 and 32 are the base's pollution chance in per cent and the blighted tiles around it, war fields 19 ..
    --  22 the pollution hits, backlashes, tiles cleansed and growth tiles spread.
    function Planet (Slot : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_planet";
@@ -279,6 +278,19 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_anger";
    function Beasts_Due return Integer
    with Export, Convention => C, External_Name => "ac_beasts_due";
+   --  v0.27.7 wild life: the beasts' slots in use (a slot may hold a dead beast), beast I (1-based) field as AC.Game.BF_* (0 id, 1 x,
+   --  2 y, 3 brood level, 4 alive, 5 at sea; 0 when out of range), the wild life's totals (0 beasts alive now, 1 woken so far, 2 the cap,
+   --  3 the map's life setting, 4 the wake chance in per cent; -1 before landing) and a unit's chance in per cent against a beast
+   --  (unit id, beast slot, 1 when the unit strikes). War fields 23 .. 26: beasts driven off, units lost to them, bases they hurt, glow
+   --  seeds paid. Events 30 .. 33, result 15.
+   function Beast_Count return Integer
+   with Export, Convention => C, External_Name => "ac_beast_count";
+   function Beast (I, Fld : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_beast";
+   function Wild (Fld : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_wild";
+   function Beast_Odds (Unit_Id, Slot, Attacks : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_beast_odds";
    function Unit_Count return Integer
    with Export, Convention => C, External_Name => "ac_unit_count";
    function Unit (I, Fld : Integer) return Integer

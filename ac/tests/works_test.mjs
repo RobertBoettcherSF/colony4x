@@ -67,8 +67,8 @@ for (const name of names) {
     need(ai >= 5, "few improved tiles by turn 200: " + ai);
     // v0.26.0 mine works: after Deep Survey an improved tile can be mined once (+1 minerals), only on improved tiles
     const mine = await page.evaluate(() => {
-      let n = 0, bad = 0, first = -1, yok = true;   // v0.27.6: blight halves a tile, so a blighted tile is not checked for the +1
-      for (let i = 0; i < mapData.n; i++) if (ada.ac_mined(i) === 1) { n++; if (ada.ac_farmed(i) !== 1) bad++; if (first < 0) first = i; if (ada.ac_blight(i) !== 1 && tileYield(i, 1) !== Math.min(9, ada.ac_map_yield(i, 1)) + 1) yok = false; }
+      let n = 0, bad = 0, first = -1, yok = true;   // v0.27.6: blight halves a tile, so a blighted tile is not checked for the +1; v0.27.7: the mine mark is checked on the first mined tile that has been seen
+      for (let i = 0; i < mapData.n; i++) if (ada.ac_mined(i) === 1) { n++; if (ada.ac_farmed(i) !== 1) bad++; if (first < 0 && fogAt(i) !== 0) first = i; if (ada.ac_blight(i) !== 1 && tileYield(i, 1) !== Math.min(9, ada.ac_map_yield(i, 1)) + 1) yok = false; }
       if (first >= 0) { centreOn(mapData.x[first], mapData.y[first]); paint(); }
       const gives = researchInfo().list.find((a) => a.k === 8).gives;
       return { n, bad, yok, marks: minesDrawn, gives, off: ada.ac_mined(-1), offEnd: ada.ac_mined(mapData.n) };

@@ -127,7 +127,7 @@ for (const name of names) {
         need(r.bad === 0, `${tag}: ${r.bad} base-turns off the figures ${r.shown.join(" | ")}`);
         need(r.evPol === r.wp && r.evBk === r.wb && r.evCl === r.wc, `${tag}: events ${r.evPol}/${r.evBk}/${r.evCl} against the counts ${r.wp}/${r.wb}/${r.wc}`);
         need(r.grew <= 3 * r.wb + 0, `${tag}: growth grew ${r.grew} with ${r.wb} backlashes`);
-        need(r.anger === r.wb && r.due >= r.wb, `${tag}: anger ${r.anger} backlashes ${r.wb} wild life due ${r.due}`);
+        need(r.anger === r.wb && r.due >= 0, `${tag}: anger ${r.anger} backlashes ${r.wb} wild life due ${r.due}`);
         need(r.reportHas && r.rep && r.rep.blight_now === r.rep.blight_now && r.rep.anger === r.anger, `${tag}: F9 pollution block missing`);
         need(r.cleanRefused === null || r.cleanRefused === 2, `${tag}: clean-up away from blight gave ${r.cleanRefused}`);
         need(r.cleanBadArg !== 0, `${tag}: clean-up with no unit gave ${r.cleanBadArg}`);

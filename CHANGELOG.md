@@ -4,6 +4,66 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.27.7 - wild life: native creatures wake in the growth on land and at sea, roam, strike units and bases, and are driven off for glow seeds (2026-12-05)
+
+- Rules (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`): a creature (our own
+  names: Mossback, Thornback and Gloomhide by brood level 0-1, 2-3 and 4-6; Tidecrawler, Reefmaw and Deepglider at sea) is a separate
+  list of at most 16, not a side. A unit that steps onto empty land growth at least two tiles from every base wakes one with the wake
+  chance (the map's life setting: 17 % rare, 33 % normal, 50 % abundant; plus 2 for each backlash of the planet, at most 20 more); the
+  mover stays where it was and keeps its steps. The planet also wakes the wild life its backlashes owe it, one creature a turn on land
+  growth within six tiles of the last backlash (`ac_beasts_due` now counts down), and each turn the sea wakes one on sea growth with a
+  sixth of the wake chance. At most 4 + 2 x life + the number of sides creatures live at once. A creature's brood level is the turn / 60
+  plus the anger / 3 plus 0 or 1 (at most 6).
+- Roaming and striking: after every side has moved and the bases have been run, each creature strikes an adjacent unit (the best
+  defender on a tile) or empty base, else with 50 % steps one tile along growth of its own kind (land growth on land, sea growth at sea;
+  towards a tile next to a unit or base when it can). Land creatures hit what stands beside their growth; sea creatures what stands on
+  the coast. A base is hurt at most once in 15 turns: it loses one size and half its stored production, a size-1 base is never reduced
+  (it keeps its size and loses all its stored food and production instead). When the last defender of a base falls to a creature, the
+  base is hurt the same turn.
+- Strikes: strength in eighths. A unit counts its strike module's Mk tier (scout 1, rover 2, +1 for a veteran, +1 more on its own base
+  when defending) x 8, x 3 when it attacks and x 2 when it defends; a creature counts 8 + its brood level, half as strong again in
+  growth, halved before turn 30 (and before turn 60 against a unit on its own base), x 2 defending and x 3 attacking. The loser is
+  gone (one roll, no wounds). A unit that drives one off becomes a veteran, and its side is paid 10 x (brood level + 1) glow seeds
+  (energy). A unit strikes one by moving onto it (a settler pod cannot: new result 15); capturing creatures is not in (a later item).
+- The AI and Auto: a scout or rover next to a creature strikes it at 50 % or better, otherwise a unit on its own base holds and one
+  elsewhere backs off; the only armed unit at a base with a creature within four tiles stays to guard it; a base with a creature
+  within four tiles and no armed unit at home builds a scout (a rover with the advance) before anything else; pods keep a tile clear of
+  creatures; units never step onto a creature's tile except to strike.
+- The page: creatures are drawn in view as a dark crouching body with two horns (a placeholder look of our own, teal at sea, a pip for
+  each two brood levels; the final art is open); the tile label names a creature on a seen tile and the chance of the selected unit; the
+  unit panel shows the strike module's Mk tier; the log, the turn notes and the Auto panel say when one wakes, a unit drives one off
+  or falls, or a base is hurt, in 4 languages; the refusal for a pod is worded; F9 has a `wild` block (alive, woken, cap, life setting,
+  wake chance, by side the creatures driven off, units lost, bases hurt and glow seeds, the creatures with their tiles and levels,
+  those in view and drawn, the selected unit's odds).
+- ABI 12, additive: `ac_beast_count`, `ac_beast(i, field)`, `ac_wild(field)`, `ac_beast_odds(unit id, beast slot, attacks)`, war
+  fields 23 to 26 (creatures driven off, units lost, bases hurt, glow seeds paid), events 30 to 33 (woke, driven off, unit fell, base
+  hurt), result 15. The state hash carries the creatures alive, the number woken, each side's counts and each base's last hurt when
+  they are not 0 (every pinned hash that ends a turn moved: play, start, Auto, economy and unrest; flow and game did not).
+- Not yet (logged for later): capturing creatures (M2); creature art; nests or spawn sites that can be cleared; different kinds of
+  creature (only the brood level changes strength); creatures hunting further than one tile, or crossing from sea to land; the life
+  setting is the map's (the page has no setting for it yet); the AI does not hunt creatures out or send escorts with pods; idle pods,
+  Auto re-scout and the turn-notes panel stay on the later list.
+- Tuning after test (the integer-only core and the Auto games): the first values (a creature twice as strong in growth, grace until
+  turn 15 and 50, a base hurt once in 10 turns) killed most scouts early (seed 7919 had 5 bases at turn 51 against 8 before, and no
+  two sides met by turn 111); with the growth bonus at half as strong again, grace to turn 30 and 60 and the hurt gap at 15 the Auto
+  games reach turn 300 on all seeds with 46 to 54 bases at level 2 (was 55 to 59). The older statistical asserts moved with the new
+  RNG draws: the size-limit assert in the unrest and economy lines now allows a base above its limit when its side sold a Dwelling
+  Ring for upkeep (v0.27.5; seen on seed 7919 level 5), and the browser test of pollution no longer expects the wild life due to
+  stay at or above the backlashes (it counts down now). Older checks that walk units through growth switch the random wake off with a
+  test hook (`Set_Entry_Spawn_For_Test`).
+- Tests (written first for the core: `Wild_Checks` in `ac_check` failed on the stub core): the wake chance by life setting and anger,
+  900 steps onto growth (255 to 345 wake one at 33 %; the mover stays and keeps its steps), the cap, the odds table (scout, rover,
+  veteran, own base, growth, level, early grace), 10,000 rolls at 50 % (4700 to 5300), strikes at turn end (both outcomes, glow
+  10 x (level + 1), the war counts), base hurt (size 3 to 2, a size-1 base kept, the 15-turn hold), roaming on growth only, the due
+  creatures one a turn, the AI's strike at 60 % and refusal at 42 %, the guard build, sea creatures. The Auto, `economy` and `unrest`
+  lines carry the wild counts; native = wasm; fixtures re-pinned; `wild_test.mjs` checks the page against the core on three seeds
+  at levels 2 and 5 (creatures on their own growth, never on a base, within the cap, events against the counts, glow seeds, drawing, tile
+  label, F9, words in 4 languages).
+- Numbers (all sides together, levels 2 / 5, Auto games on seeds 7919, 1 and 4242): bases at turn 51 / 111 / 300 at level 2: 7 / 21 / 53,
+  10 / 26 / 55, 11 / 32 / 52; at level 5: 5 / 18 / 32, 7 / 21 / 30, 9 / 22 / 36. Creatures woken by turn 300 at level 2: 31, 33, 26;
+  at level 5: 30, 35, 34. Driven off by units / units lost / base hurts at turn 300 at level 2: 22 / 24 / 18, 24 / 20 / 10, 17 / 4 / 2;
+  at level 5: 21 / 29 / 27, 26 / 11 / 9, 25 / 10 / 2. Glow seeds paid at level 2: 610, 670, 340; at level 5: 590, 540, 770.
+
 ## ac v0.27.6 - pollution and planet backlash: mineral output past a clean limit blights nearby tiles, blight in growing amounts makes the growth spread (2026-12-05)
 
 - Rules (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`): each turn every base

@@ -1104,7 +1104,41 @@ const L42 = {   // v0.27.6 pollution and planet backlash: a Filter Marsh, blight
     clean_hint: "C nettoie la case gâtée sous la capsule choisie",
     anger_line: "Colère de la planète : {a} ripostes ; faune sauvage due : {b}" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k]);
+const L43 = {   // v0.27.7 wild life: native creatures that wake in growth, roam and fight (our own names and words)
+  en: { beast_n0: "Mossback", beast_n1: "Thornback", beast_n2: "Gloomhide", beast_s0: "Tidecrawler", beast_s1: "Reefmaw", beast_s2: "Deepglider",
+    wild: "A wild creature (brood {a}) woke in the native growth", beast_lost: "A unit of {a} drove off a wild creature (+{b} glow seeds)",
+    beast_won: "A {b} of {a} fell to a wild creature", beast_base: "A wild creature hurt base {a} (size now {b})",
+    note_beast_lost: "Your unit drove off a wild creature (+{b} glow seeds)", note_beast_won: "A wild creature killed your {b}", note_beast_base: "{a}: a wild creature hurt the base (size now {b})",
+    auto_ev_wild: "A wild creature woke (brood {b})", auto_ev_beast_lost: "{a} drove off a wild creature (+{b} glow seeds)",
+    auto_ev_beast_won: "{a} lost a {b} to a wild creature", auto_ev_beast_base: "{a}: a wild creature hurt a base (size now {b})",
+    mv_beast: "A wild creature blocks the way: a settler pod cannot strike it", tile_beast: "{a} (brood {b}) · your unit wins {c} %", tile_beast_plain: "{a} (brood {b})",
+    unit_mk: "Strike module Mk {a}" },
+  de: { beast_n0: "Moosrücken", beast_n1: "Dornenrücken", beast_n2: "Düsterfell", beast_s0: "Gezeitenkriecher", beast_s1: "Riffschlund", beast_s2: "Tiefengleiter",
+    wild: "Ein Wildtier (Brut {a}) ist im einheimischen Bewuchs erwacht", beast_lost: "Eine Einheit von {a} hat ein Wildtier vertrieben (+{b} Glühsamen)",
+    beast_won: "Ein {b} von {a} fiel einem Wildtier zum Opfer", beast_base: "Ein Wildtier hat Basis {a} geschädigt (Größe jetzt {b})",
+    note_beast_lost: "Deine Einheit hat ein Wildtier vertrieben (+{b} Glühsamen)", note_beast_won: "Ein Wildtier hat dein {b} getötet", note_beast_base: "{a}: ein Wildtier hat die Basis geschädigt (Größe jetzt {b})",
+    auto_ev_wild: "Ein Wildtier ist erwacht (Brut {b})", auto_ev_beast_lost: "{a} vertrieb ein Wildtier (+{b} Glühsamen)",
+    auto_ev_beast_won: "{a} verlor ein {b} an ein Wildtier", auto_ev_beast_base: "{a}: ein Wildtier hat eine Basis geschädigt (Größe jetzt {b})",
+    mv_beast: "Ein Wildtier versperrt den Weg: eine Siedlerkapsel kann nicht angreifen", tile_beast: "{a} (Brut {b}) · deine Einheit siegt zu {c} %", tile_beast_plain: "{a} (Brut {b})",
+    unit_mk: "Schlagmodul Mk {a}" },
+  es: { beast_n0: "Lomo de musgo", beast_n1: "Lomo espinoso", beast_n2: "Piel sombría", beast_s0: "Rastreamareas", beast_s1: "Boca de arrecife", beast_s2: "Planeador abisal",
+    wild: "Una criatura salvaje (cría {a}) despertó en la vegetación nativa", beast_lost: "Una unidad de {a} ahuyentó a una criatura salvaje (+{b} semillas brillantes)",
+    beast_won: "Un {b} de {a} cayó ante una criatura salvaje", beast_base: "Una criatura salvaje dañó la base {a} (tamaño ahora {b})",
+    note_beast_lost: "Tu unidad ahuyentó a una criatura salvaje (+{b} semillas brillantes)", note_beast_won: "Una criatura salvaje mató a tu {b}", note_beast_base: "{a}: una criatura salvaje dañó la base (tamaño ahora {b})",
+    auto_ev_wild: "Despertó una criatura salvaje (cría {b})", auto_ev_beast_lost: "{a} ahuyentó a una criatura salvaje (+{b} semillas brillantes)",
+    auto_ev_beast_won: "{a} perdió un {b} ante una criatura salvaje", auto_ev_beast_base: "{a}: una criatura salvaje dañó una base (tamaño ahora {b})",
+    mv_beast: "Una criatura salvaje cierra el paso: una cápsula colona no puede atacar", tile_beast: "{a} (cría {b}) · tu unidad gana un {c} %", tile_beast_plain: "{a} (cría {b})",
+    unit_mk: "Módulo de ataque Mk {a}" },
+  fr: { beast_n0: "Dos-de-mousse", beast_n1: "Dos-épineux", beast_n2: "Peau-sombre", beast_s0: "Rôdeur des marées", beast_s1: "Gueule de récif", beast_s2: "Planeur des abysses",
+    wild: "Une créature sauvage (couvée {a}) s'est éveillée dans la végétation indigène", beast_lost: "Une unité de {a} a chassé une créature sauvage (+{b} graines lumineuses)",
+    beast_won: "Un {b} de {a} est tombé face à une créature sauvage", beast_base: "Une créature sauvage a blessé la base {a} (taille maintenant {b})",
+    note_beast_lost: "Votre unité a chassé une créature sauvage (+{b} graines lumineuses)", note_beast_won: "Une créature sauvage a tué votre {b}", note_beast_base: "{a} : une créature sauvage a blessé la base (taille maintenant {b})",
+    auto_ev_wild: "Une créature sauvage s'est éveillée (couvée {b})", auto_ev_beast_lost: "{a} a chassé une créature sauvage (+{b} graines lumineuses)",
+    auto_ev_beast_won: "{a} a perdu un {b} face à une créature sauvage", auto_ev_beast_base: "{a} : une créature sauvage a blessé une base (taille maintenant {b})",
+    mv_beast: "Une créature sauvage bloque le passage : une capsule de colons ne peut pas frapper", tile_beast: "{a} (couvée {b}) · votre unité gagne à {c} %", tile_beast_plain: "{a} (couvée {b})",
+    unit_mk: "Module de frappe Mk {a}" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1221,8 +1255,10 @@ function noteFor(turn, kind, a, b) {
     const owner = ada.ac_base(bi, 1); if (owner !== me && a !== me) return null;
     return { turn, key: owner === me ? "note_took" : "note_taken", vars: { a: noteBaseName(bi), b: sideName(owner === me ? a : owner) }, base: b, x: ada.ac_base(bi, 2), y: ada.ac_base(bi, 3) };
   }
+  if (kind === 31) return a === me ? { turn, key: "note_beast_lost", vars: { a: sideName(a), b }, nodlg: true } : null;   // v0.27.7: your unit drove a wild creature off
+  if (kind === 32) return a === me ? { turn, key: "note_beast_won", vars: { a: sideName(a), b: kindName(b) }, nodlg: true } : null;
   const id = kind === 13 ? b : a;
-  if (kind !== 7 && kind !== 8 && kind !== 13 && kind !== 22 && kind !== 23 && kind !== 24 && kind !== 25 && kind !== 26 && kind !== 27 && kind !== 28) return null;
+  if (kind !== 7 && kind !== 8 && kind !== 13 && kind !== 22 && kind !== 23 && kind !== 24 && kind !== 25 && kind !== 26 && kind !== 27 && kind !== 28 && kind !== 33) return null;
   const bi = baseIndexById(id); if (!bi || ada.ac_base(bi, 1) !== me) return null;
   const nm = noteBaseName(bi), x = ada.ac_base(bi, 2), y = ada.ac_base(bi, 3);
   if (kind === 8) return { turn, key: "note_grew", vars: { a: nm, b }, base: id, x, y };
@@ -1230,6 +1266,7 @@ function noteFor(turn, kind, a, b) {
   if (kind === 23) return { turn, key: "note_riot", vars: { a: nm, b }, base: id, x, y };   // v0.27.4
   if (kind === 24) return { turn, key: "note_calm", vars: { a: nm }, base: id, x, y };
   if (kind === 25) return { turn, key: "note_disband", vars: { a: nm, b: kindName(b) }, base: id, x, y };   // v0.27.5
+  if (kind === 33) return { turn, key: "note_beast_base", vars: { a: nm, b }, base: id, x, y };   // v0.27.7
   if (kind === 27) return { turn, key: "note_pollution", vars: { a: nm }, base: id, x, y };   // v0.27.6
   if (kind === 28) return { turn, key: "note_backlash", vars: { a: nm }, base: id, x, y };
   if (kind === 26) return { turn, key: "note_sold", vars: { a: nm, b: kindName(b) }, base: id, x, y };
@@ -1246,6 +1283,7 @@ function renderNotes() {
     btn.onclick = () => {
       hlog("ui", "note " + n.key);
       if (n.base) { centreOn(n.x, n.y); drawMap(); }
+      else if (n.nodlg) { /* a creature note: nothing to open */ }
       else { const d = document.getElementById("resDlg"); if (!d.open) d.showModal(); renderResearch(); }
     };
     box.appendChild(btn);
@@ -1256,7 +1294,7 @@ function drainEvents() {
   for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; break; }
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : kind === 27 ? "pollution" : kind === 28 ? "backlash" : kind === 29 ? "cleansed" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : kind === 27 ? "pollution" : kind === 28 ? "backlash" : kind === 29 ? "cleansed" : kind === 30 ? "wild" : kind === 31 ? "beast_lost" : kind === 32 ? "beast_won" : kind === 33 ? "beast_base" : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
@@ -1350,7 +1388,7 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 27 || e.kind === 28 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: e.b } : e.kind === 21 || e.kind === 25 || e.kind === 26 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 27 || e.kind === 28 || e.kind === 33 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: e.b } : e.kind === 30 ? { a: e.a } : e.kind === 31 ? { a: sideName(e.a), b: e.b } : e.kind === 32 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 21 || e.kind === 25 || e.kind === 26 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
@@ -1414,6 +1452,9 @@ function autoNote(turn, kind, a, b) {
   else if (kind === 23) { if (a < 1 || a > ada.ac_base_count()) return; key = "auto_ev_riot"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.4
   else if (kind === 27 || kind === 28) { if (a < 1 || a > ada.ac_base_count()) return; key = kind === 27 ? "auto_ev_pollution" : "auto_ev_backlash"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.6
   else if (kind === 29) { key = "auto_ev_cleansed"; slot = a; if (mapData && b >= 0 && b < mapData.n) { x = mapData.x[b]; y = mapData.y[b]; } }
+  else if (kind === 30) { key = "auto_ev_wild"; if (mapData && b >= 0 && b < mapData.n) { x = mapData.x[b]; y = mapData.y[b]; } b = a; }   // v0.27.7: no side; b becomes the brood level
+  else if (kind === 31 || kind === 32) { key = kind === 31 ? "auto_ev_beast_lost" : "auto_ev_beast_won"; slot = a; }
+  else if (kind === 33) { if (a < 1 || a > ada.ac_base_count()) return; key = "auto_ev_beast_base"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }
   else if (kind === 25 || kind === 26) { if (a < 1 || a > ada.ac_base_count()) return; key = kind === 25 ? "auto_ev_disband" : "auto_ev_sold"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.5
   else return;
   autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
@@ -1421,7 +1462,7 @@ function autoNote(turn, kind, a, b) {
   if (autoRun.events.length > 200) autoRun.events.splice(0, autoRun.events.length - 200);
 }
 function sideName(slot) { try { return displayFaction(factionKind(slot)); } catch (e) { return "#" + slot; } }
-function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" || e.key === "auto_ev_fight" || e.key === "auto_ev_raid" || e.key === "auto_ev_taken" ? sideName(e.other) : e.key === "auto_ev_learned" ? advName(e.b) : e.key === "auto_ev_lost" ? kindName(e.b) : e.b }); }
+function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" || e.key === "auto_ev_fight" || e.key === "auto_ev_raid" || e.key === "auto_ev_taken" ? sideName(e.other) : e.key === "auto_ev_learned" ? advName(e.b) : e.key === "auto_ev_lost" || e.key === "auto_ev_beast_won" ? kindName(e.b) : e.b }); }
 function renderAutoPanel() {
   const panel = document.getElementById("autoPanel"); if (!panel) return;
   const show = !!autoRun && !!ada && ada.ac_landed && ada.ac_landed() && ada.ac_flow_screen() === 11;
@@ -5987,6 +6028,7 @@ function paint() {
   drawFarms(g, w, h, vw, vh);
   drawRuins(g, w, h, vw, vh);
   drawBlight(g, w, h, vw, vh);
+  drawBeasts(g, w, h, vw, vh);
   drawYields(g, w, h, vw, vh);
   drawPieces(g, w, h, vw, vh);
   drawSpot(g, w, h, vw, vh);
@@ -6063,6 +6105,9 @@ function showTile() {
   if (d.feat[i] & F_RIVER) parts.push(t("river"));
   if (d.feat[i] & F_FUNGUS) parts.push(t("fungus"));
   if (ada && ada.ac_blight && ada.ac_landed && ada.ac_landed()) { if (ada.ac_blight(i) === 1) parts.push(t("tile_blight")); else if (ada.ac_growth(i) === 1 && !(d.feat[i] & F_FUNGUS)) parts.push(t("fungus")); }   // v0.27.6
+  { const bb = fogAt(i) === 2 ? beastList().find((q) => q.x === d.x[i] && q.y === d.y[i]) : null;   // v0.27.7: a wild creature on the tile
+    if (bb) { const od = selUnit != null && selUnit >= 0 ? ada.ac_beast_odds(selUnit, bb.slot, 1) : 0;
+      parts.push(od > 0 ? t("tile_beast", { a: beastName(bb), b: bb.level, c: od }) : t("tile_beast_plain", { a: beastName(bb), b: bb.level })); } }
   if (d.feat[i] & F_MONOLITH) parts.push(rulesText || (mode === "ac" && zipNames) ? rowName(2, 19) : t("monolith"));
   if (d.feat[i] & F_BN) parts.push(t("bonus_n")); if (d.feat[i] & F_BM) parts.push(t("bonus_m")); if (d.feat[i] & F_BE) parts.push(t("bonus_e"));
   if (d.feat[i] & F_POD) parts.push(t("pod"));
@@ -6811,6 +6856,7 @@ function moveRefusalKey(r, ty, rows) {
   if (r === 7) return "mv_far";
   if (r === 8) return ty < 0 || ty >= rows ? "mv_edge" : "mv_sea";
   if (r === 10) return "mv_base";
+  if (r === 15) return "mv_beast";   // v0.27.7: a wild creature stands there and the unit is a pod
   if (r === 14) return "mv_bogged";   // v0.27.1: the unit tried to enter native growth and stuck
   if (r === 13) return "mv_stone";   // v0.27.0: a base cannot stand on a standing stone
   if (r === 12) return "mv_close";   // v0.26.7: a base needs one empty tile around it
@@ -7022,7 +7068,7 @@ function refreshConsole() {
       ut.replaceChildren(mk("uName", kindName(u.kind)), mk("uAdm", "(" + unitAdm(u) + ")"),
         mk("uStat", t("morale_green") + "\n" + t("unit_indep") + "\n" + t("moves_left", { a: u.moves }) + "\n" + t(unitHold.has(u.id) ? "on_hold" : "no_orders")));
     } else {
-      ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.vet ? "\n" + t("unit_vet") : "") + (u.kind === 0 ? "\n" + t("found_hint") : "");
+      ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind !== 0 ? "\n" + t("unit_mk", { a: (u.kind === 2 ? 2 : 1) + (u.vet ? 1 : 0) }) : "") + (u.vet ? "\n" + t("unit_vet") : "") + (u.kind === 0 ? "\n" + t("found_hint") : "");
     }
     const em = document.getElementById("unitEmblem");
     em.width = 56; em.height = 56;
@@ -7162,6 +7208,53 @@ function unrestReport() {
   return { level: ada.ac_difficulty(), content: ada.ac_content_citizens(), sprawl_limit: ada.ac_sprawl_limit(), sprawl_excess: ada.ac_sprawl_excess(me),
     riot_turns_by_side: riots, rioting_now: mine.filter((q) => q.riot).length, restless_now: mine.reduce((a, q) => a + q.restless, 0),
     specialists_now: mine.reduce((a, q) => a + q.spec, 0), halls: mine.filter((q) => q.facs & 16).length, traits_by_side: traits };
+}
+// v0.27.7 wild life: the creatures now alive (from the core), their names by brood level, and a placeholder look (our own: a dark
+// crouching body with two horns, teal at sea, a pip for each two brood levels; the final art is still open)
+function beastList() {
+  const out = [];
+  if (!ada || !ada.ac_beast_count || !ada.ac_landed || !ada.ac_landed()) return out;
+  for (let k = 1; k <= ada.ac_beast_count(); k++) {
+    if (ada.ac_beast(k, 4) !== 1) continue;
+    out.push({ slot: k, id: ada.ac_beast(k, 0), x: ada.ac_beast(k, 1), y: ada.ac_beast(k, 2), level: ada.ac_beast(k, 3), sea: ada.ac_beast(k, 5) === 1 });
+  }
+  return out;
+}
+function beastName(b) { return t((b.sea ? "beast_s" : "beast_n") + (b.level <= 1 ? 0 : b.level <= 3 ? 1 : 2)); }
+let beastsDrawn = 0;
+function drawBeasts(g, w, h, vw, vh) {
+  beastsDrawn = 0;
+  if (!mapData) return;
+  const list = beastList(); if (!list.length) return;
+  g.save();
+  for (const b of list) {
+    const i = ada.ac_map_index(b.x, b.y); if (i < 0 || fogAt(i) !== 2) continue;
+    for (const k of [-1, 0, 1]) {
+      const sx = (b.x * w) / 2 - camX + k * worldW(), sy = (b.y * h) / 2 - camY - tileLift(i, h);
+      if (sx < -w || sx > vw + w || sy < -h || sy > vh + h) continue;
+      const bw = Math.max(6, w * 0.3), bh = Math.max(4, h * 0.22);
+      g.fillStyle = b.sea ? "rgba(20, 110, 120, 0.95)" : "rgba(110, 30, 30, 0.95)"; g.strokeStyle = "rgba(15, 10, 10, 0.95)"; g.lineWidth = Math.max(1, w / 36);
+      g.beginPath(); g.ellipse(sx, sy - bh * 0.4, bw, bh, 0, 0, Math.PI * 2); g.fill(); g.stroke();
+      g.beginPath(); g.moveTo(sx - bw * 0.55, sy - bh * 1.1); g.lineTo(sx - bw * 0.35, sy - bh * 2.1); g.lineTo(sx - bw * 0.15, sy - bh * 1.2);
+      g.moveTo(sx + bw * 0.15, sy - bh * 1.2); g.lineTo(sx + bw * 0.35, sy - bh * 2.1); g.lineTo(sx + bw * 0.55, sy - bh * 1.1); g.fill(); g.stroke();
+      g.fillStyle = "rgba(255, 230, 120, 0.95)";
+      for (let p = 0; p <= b.level / 2; p++) g.fillRect(sx - bw * 0.6 + p * bw * 0.4, sy + bh * 0.75, Math.max(2, w * 0.05), Math.max(2, w * 0.05));
+      beastsDrawn++;
+    }
+  }
+  g.restore();
+}
+// v0.27.7: the wild-life numbers for the F9 report: beasts alive and woken, the cap, the map's life setting, the wake chance, by side what the
+// units drove off and lost, the bases hurt and the glow seeds paid, and the beasts in view
+function wildReport() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_wild) return null;
+  const n = ada.ac_faction_count(), side = (f) => { const a = []; for (let s = 0; s < n; s++) a.push(ada.ac_war(s, f)); return a; };
+  const list = beastList(), me = ada.ac_player_slot();
+  return { alive: ada.ac_wild(0), woken: ada.ac_wild(1), cap: ada.ac_wild(2), life: ada.ac_wild(3), wake_pct: ada.ac_wild(4),
+    driven_off_by_side: side(23), units_lost_by_side: side(24), bases_hurt_by_side: side(25), glow_seeds_by_side: side(26),
+    beasts: list.map((b) => ({ x: b.x, y: b.y, level: b.level, sea: b.sea, name: beastName(b), visible: fogAt(ada.ac_map_index(b.x, b.y)) === 2 })),
+    visible_now: list.filter((b) => fogAt(ada.ac_map_index(b.x, b.y)) === 2).length, drawn: beastsDrawn,
+    odds_selected: (() => { if (selUnit == null || selUnit < 0) return null; const o = {}; for (const b of list) { const p = ada.ac_beast_odds(selUnit, b.slot, 1); if (p > 0) o[b.slot] = p; } return o; })(), me };
 }
 // v0.27.6: the pollution numbers for the F9 report: hits, backlashes, tiles cleansed and spread by side, the blight now, the planet's anger and
 // the wild life it owes (a hook; none spawns yet), the planet rating by side and the pollution chance of the player's bases
@@ -7697,7 +7790,7 @@ function buildReport(exp, reason) {
       standings: standings().map((r) => ({ slot: r.slot, rank: r.rank, you: r.you, bases: r.bases, pop: r.pop, techs: r.techs, won: r.won, score: r.score })),
       notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0 })) },
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
-      unrest: unrestReport(), upkeep: upkeepReport(), pollution: pollutionReport(),
+      unrest: unrestReport(), upkeep: upkeepReport(), pollution: pollutionReport(), wild: wildReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],

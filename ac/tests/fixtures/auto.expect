@@ -1,12 +1,12 @@
-A seed=7919 turn=51 bases=8 mine=4 pop=6 units=6 built=16 grew=12 met=0 fog=428 techs=4/4 rovers=0 food=10 facs=0 energy=100 actions=106 hash=44479ff7 replay=ok
-W seed=7919 turn=111 bases=28 met=6 pairs=3 fights=1 raids=0 planet=13 won0=0 lost0=0 hash=52fd93de
-L seed=7919 turn=200 bases=45 mine=17 units=34 fights=11 raids=0 maxhits=0 planet=21 works=85 mined=80 taken=0 vets=3 bought=233 ruins=6 pods=8 blocks=7 skies=0 popsum=194 maxpop=9 hash=e9774872
-L seed=7919 turn=300 bases=57 mine=20 units=38 fights=22 raids=8 maxhits=2 planet=33 works=180 mined=169 taken=0 vets=6 bought=486 ruins=6 pods=1 blocks=41 skies=23 popsum=316 maxpop=10 hash=db95ea10
-A seed=1 turn=51 bases=9 mine=3 pop=5 units=1 built=15 grew=10 met=1 fog=415 techs=3/4 rovers=2 food=2 facs=0 energy=113 actions=106 hash=4fad4b92 replay=ok
-W seed=1 turn=111 bases=25 met=6 pairs=2 fights=5 raids=2 planet=12 won0=1 lost0=4 hash=c5b3c63d
-L seed=1 turn=200 bases=44 mine=14 units=26 fights=12 raids=14 maxhits=3 planet=21 works=92 mined=74 taken=6 vets=3 bought=220 ruins=6 pods=8 blocks=5 skies=0 popsum=187 maxpop=8 hash=9f85e4e1
-L seed=1 turn=300 bases=58 mine=19 units=41 fights=29 raids=30 maxhits=3 planet=35 works=180 mined=170 taken=10 vets=6 bought=485 ruins=6 pods=3 blocks=31 skies=26 popsum=318 maxpop=9 hash=e48511b4
-A seed=4242 turn=51 bases=12 mine=5 pop=8 units=6 built=22 grew=19 met=2 fog=558 techs=8/4 rovers=2 food=12 facs=0 energy=151 actions=106 hash=81b754f replay=ok
-W seed=4242 turn=111 bases=30 met=6 pairs=3 fights=18 raids=10 planet=9 won0=10 lost0=5 hash=9e0d1721
-L seed=4242 turn=200 bases=49 mine=19 units=25 fights=70 raids=34 maxhits=4 planet=14 works=101 mined=92 taken=5 vets=5 bought=335 ruins=4 pods=1 blocks=11 skies=2 popsum=224 maxpop=8 hash=53566b08
-L seed=4242 turn=300 bases=54 mine=20 units=37 fights=142 raids=62 maxhits=5 planet=27 works=162 mined=159 taken=8 vets=8 bought=578 ruins=4 pods=4 blocks=37 skies=17 popsum=340 maxpop=11 hash=3763e79
+A seed=7919 turn=51 bases=7 mine=4 pop=7 units=1 built=14 grew=11 met=0 fog=378 techs=4/3 rovers=2 food=11 facs=0 energy=95 actions=106 wild=10/1/7/4 hash=7198c29b replay=ok
+W seed=7919 turn=111 bases=21 met=0 pairs=1 fights=0 raids=0 planet=7 won0=0 lost0=0 wild=17/12/15/5 hash=3a12bd2a
+L seed=7919 turn=200 bases=31 mine=17 units=31 fights=5 raids=1 maxhits=1 planet=14 works=43 mined=36 taken=0 vets=6 bought=139 ruins=6 pods=15 blocks=4 skies=0 popsum=128 maxpop=9 wild=26/18/25/7 hash=bf56445d
+L seed=7919 turn=300 bases=46 mine=22 units=43 fights=16 raids=3 maxhits=2 planet=29 works=110 mined=107 taken=0 vets=6 bought=343 ruins=6 pods=20 blocks=20 skies=9 popsum=224 maxpop=10 wild=30/21/31/8 hash=321bf711
+A seed=1 turn=51 bases=10 mine=4 pop=6 units=1 built=19 grew=11 met=1 fog=270 techs=3/3 rovers=2 food=4 facs=0 energy=71 actions=106 wild=8/6/3/1 hash=169a5061 replay=ok
+W seed=1 turn=111 bases=25 met=4 pairs=1 fights=6 raids=2 planet=11 won0=4 lost0=2 wild=14/11/11/4 hash=fac4b4c6
+L seed=1 turn=200 bases=44 mine=15 units=36 fights=15 raids=8 maxhits=2 planet=19 works=87 mined=77 taken=6 vets=4 bought=238 ruins=6 pods=11 blocks=2 skies=0 popsum=178 maxpop=10 wild=23/14/20/13 hash=469e83f8
+L seed=1 turn=300 bases=54 mine=17 units=50 fights=32 raids=20 maxhits=3 planet=28 works=183 mined=174 taken=10 vets=7 bought=502 ruins=7 pods=10 blocks=33 skies=22 popsum=309 maxpop=12 wild=25/16/20/23 hash=76e376e1
+A seed=4242 turn=51 bases=11 mine=4 pop=6 units=4 built=21 grew=17 met=1 fog=524 techs=7/4 rovers=2 food=7 facs=0 energy=161 actions=106 wild=9/4/2/0 hash=f7c5e1b9 replay=ok
+W seed=4242 turn=111 bases=30 met=6 pairs=3 fights=22 raids=7 planet=12 won0=8 lost0=11 wild=16/8/5/2 hash=5db748b
+L seed=4242 turn=200 bases=46 mine=16 units=37 fights=58 raids=30 maxhits=3 planet=24 works=106 mined=97 taken=6 vets=5 bought=345 ruins=5 pods=9 blocks=12 skies=0 popsum=211 maxpop=9 wild=23/15/10/8 hash=b59d0d17
+L seed=4242 turn=300 bases=51 mine=17 units=45 fights=75 raids=48 maxhits=5 planet=34 works=165 mined=159 taken=6 vets=5 bought=506 ruins=5 pods=12 blocks=25 skies=18 popsum=300 maxpop=11 wild=24/15/10/15 hash=f0d501ee
