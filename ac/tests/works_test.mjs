@@ -51,7 +51,7 @@ for (const name of names) {
     const done = await page.evaluate(([id, w]) => {
       const n0 = ada.ac_map_yield(w, 0); let noted = false;
       while (ada.ac_turn() < 120 && ada.ac_farmed(w) !== 1) { act(1, 0, 0, 0, "player"); if (turnNotes.some((n) => n.key === "note_built" && /Field Works/.test(t(n.key, n.vars)))) noted = true; }
-      const x = mapData.x[w], y = mapData.y[w]; centreOn(x, y); drawMap(); openBaseView(id); renderBaseView();
+      const x = mapData.x[w], y = mapData.y[w]; centreOn(x, y); openBaseView(id); renderBaseView(); paint();
       return { turn: ada.ac_turn(), farmed: ada.ac_farmed(w), map: n0, now: tileYield(w, 0), noted, furrows: farmsDrawn, rows: document.getElementById("baseRows").textContent, next: baseInfo(baseIndexById(id)).works };
     }, [id, w]);
     need(done.farmed === 1 && done.now === Math.min(9, done.map) + 1, "tile not improved: " + JSON.stringify(done));
