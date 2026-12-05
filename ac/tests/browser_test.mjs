@@ -273,7 +273,10 @@ for (const name of names) {
       await page.click("#facList .frow:nth-child(1) button");
       await page.waitForFunction(() => ada.ac_setup_get(8) === 0, null, { timeout: 5000 });
       // Scan: per-check results, a JSON download, samples of each sound kind.
-      const [sdl] = await Promise.all([page.waitForEvent("download", { timeout: 20000 }), page.evaluate(() => runScan({ sampleMs: 120, voiceMs: 150 }))]);
+      // the scan takes 4-10 s alone; 20 s timed out twice in long chains (v0.26.3 WebKit, v0.26.4 Firefox), so 60 s and the time is logged
+      const scanT0 = Date.now();
+      const [sdl] = await Promise.all([page.waitForEvent("download", { timeout: 60000 }), page.evaluate(() => runScan({ sampleMs: 120, voiceMs: 150 }))]);
+      console.log(`${name} scan download after ${Date.now() - scanT0} ms`);
       if (!/^colony4x-scan-v0\.\d+(?:\.\d+)*_b\d{8}-\d{4}_[0-9a-f]{7}\+?\.json$/.test(sdl.suggestedFilename())) throw new Error("scan file " + sdl.suggestedFilename());
       const sc = await page.evaluate(() => lastScan);
       const okOf = (cat, name) => (sc.checks.find((c) => c.category === cat && c.check === name) || {}).ok;
