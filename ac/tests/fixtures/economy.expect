@@ -1,9 +1,9 @@
-E seed=7919 turn=51 bases=10 mine=4 maxsize=4 rings=0 terraces=0 pop=12 others_max=4 hash=6680d705
-E seed=7919 turn=111 bases=29 mine=10 maxsize=8 rings=4 terraces=0 pop=44 others_max=7 hash=3bbbeecc
-E seed=7919 turn=300 bases=67 mine=23 maxsize=22 rings=11 terraces=8 pop=209 others_max=20 hash=1440c7b
-E seed=1 turn=51 bases=12 mine=4 maxsize=2 rings=0 terraces=0 pop=5 others_max=3 hash=4dc9882c
-E seed=1 turn=111 bases=33 mine=13 maxsize=6 rings=1 terraces=0 pop=40 others_max=7 hash=2b181b91
-E seed=1 turn=300 bases=73 mine=23 maxsize=18 rings=5 terraces=1 pop=132 others_max=20 hash=3d52401a
-E seed=4242 turn=51 bases=12 mine=4 maxsize=3 rings=0 terraces=0 pop=9 others_max=5 hash=14b06a7f
-E seed=4242 turn=111 bases=28 mine=9 maxsize=7 rings=3 terraces=0 pop=41 others_max=11 hash=862b151
-E seed=4242 turn=300 bases=63 mine=18 maxsize=17 rings=11 terraces=6 pop=166 others_max=18 hash=23bfe0b5
+E seed=7919 turn=51 bases=9 mine=5 maxsize=2 rings=0 terraces=0 pop=7 others_max=2 starved=0 starved_all=0 hash=e080d586
+E seed=7919 turn=111 bases=26 mine=11 maxsize=5 rings=2 terraces=0 pop=35 others_max=3 starved=0 starved_all=0 hash=e1588d15
+E seed=7919 turn=300 bases=62 mine=22 maxsize=11 rings=12 terraces=0 pop=117 others_max=10 starved=2 starved_all=4 hash=58adaed
+E seed=1 turn=51 bases=8 mine=3 maxsize=2 rings=0 terraces=0 pop=5 others_max=2 starved=0 starved_all=0 hash=582d623f
+E seed=1 turn=111 bases=27 mine=10 maxsize=3 rings=0 terraces=0 pop=20 others_max=3 starved=0 starved_all=0 hash=7d27971d
+E seed=1 turn=300 bases=53 mine=17 maxsize=7 rings=11 terraces=0 pop=60 others_max=12 starved=10 starved_all=17 hash=a0041ea3
+E seed=4242 turn=51 bases=15 mine=8 maxsize=2 rings=0 terraces=0 pop=10 others_max=3 starved=0 starved_all=0 hash=3c4d1bdd
+E seed=4242 turn=111 bases=28 mine=10 maxsize=4 rings=2 terraces=0 pop=31 others_max=7 starved=0 starved_all=0 hash=386b2acd
+E seed=4242 turn=300 bases=55 mine=20 maxsize=11 rings=12 terraces=1 pop=113 others_max=11 starved=6 starved_all=10 hash=ab46cd4

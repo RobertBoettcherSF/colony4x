@@ -18,7 +18,7 @@ package AC.Faction_File.Builtin with Pure is
 
    --  v0.27.2: how many citizens a faction's bases hold less than the usual limit (its base-size rule, code
    --  R_Population; 0 when it has none or a bad value), 0 .. 6.
-   function Size_Cut (Id : Natural) return Natural
-   with Pre => Id < Factions, Post => Size_Cut'Result <= 6;
+   function Size_Cut (Id : Natural) return Integer
+   with Pre => Id < Factions, Post => Size_Cut'Result in -6 .. 6;
 
 end AC.Faction_File.Builtin;

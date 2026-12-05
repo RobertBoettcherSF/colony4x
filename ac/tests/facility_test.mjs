@@ -64,7 +64,7 @@ for (const name of names) {
     const f9 = await page.evaluate((b) => acReport("", "fac").custom.yields.bases.find((q) => q.id === b), id);
     need(f9 && (f9.facs & 1), "F9 facs " + JSON.stringify(f9));
     need(errs.length === 0, "page errors " + errs.join("; "));
-    achieved = `Tide Reading after ${turns} turns, the Greenhouse Ring ${t2} turns later; base food now +${s.v.food_rate}`;
+    achieved = `Tide Reading after ${turns} turns, the Greenhouse Ring ${t2} turns later; base food now ${s.v.food_rate > 0 ? "+" : ""}${s.v.food_rate}`;
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} facility: FAIL\n  ${bad.join("\n  ")}`); }
   else console.log(`${name} facility: ok (${checks} checks: not before the advance, offered after, chosen, built once, listed, event, no second, 4 languages, F9)\n  ${name} ${achieved}`);

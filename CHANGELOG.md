@@ -4,6 +4,50 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.27.3 - faithful growth: citizens eat 2, bases can starve (2026-12-05)
+
+- Rules (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`):
+  each citizen eats 2 food a turn (`Food_Eat`); a base's food a turn is what the tiles it works give (its own tile at
+  least 1) plus the food advance (+1) and a Greenhouse Ring (+2) less what it eats, and it can be below 0. A growth
+  needs a store of (size + 1) x 10 (`Grow_Per`; it was 10 + 8 x size); a full store adds 1 size and empties. When the
+  store would drop below 0 the store empties and the base shrinks by 1 (a base of size 1 stays), with a new event
+  (22, A = base, B = its new size) and a note and log line in 4 languages. A size limit still stops growth as before.
+- Size bonus: a negative base-size value in a faction file (rule 11) now raises the limit by its magnitude (a cut of 3
+  is limit 4, a value of -3 is limit 10; 11 / 14 and 17 / 20 with a ring), held to 6 either way (`Max_Cut`).
+  `ac_size_cut` / `ac_size_cut_set` now take and give -6 .. 6. The built-in profiles carry no bonus (0) except the 3 of the
+  economy kind (the trading faction) from v0.27.2. The state hash carries the value whenever it is not 0.
+- The page: the base view shows the food with its sign ("-2 a turn"), a starving base of yours gets a turn note, and the
+  F9 yields report carries each base's store and growth need. Fixed: the yield figures of a tile whose growth the field
+  works cleared (the base view, Yields overlay) showed the 0 of the growth; they show what lies under it now
+  (`ac_map_yield`).
+- ABI 12, additive: `Ev_Starved` 22 only; no field changed.
+- Tests (written first and seen failing with the old rules): `Food_Checks` in `ac_check` (the store need (size + 1) x 10
+  for sizes 1 to 7; the food a turn on flat ground giving 1, 2 and 3 for sizes 1 to 8; a store of 7 at size 4 on poor ground
+  (-3 a turn) goes 4, 1 and then the base shrinks, keeps shrinking one a turn to size 1 and stays there; on rich ground a
+  store of 27 at size 2 grows it at 30, size 3 needs 40; the governor works the food tile when the minerals tile would
+  starve it), the negative-value cases in `Cut_Checks`, the starving counts in the `economy` lines (native = wasm), and the
+  browser `food_test.mjs` (store need and food a turn on every base each turn over 150 Auto turns on 3 seeds, the sign,
+  the starving note and log in 4 languages) next to the updated `yields_test` and `cut_test`.
+- Raw numbers, the economy faction as the player's Auto side against kinds 0 and 1 (fixture `economy.expect`), bases at
+  turn 51 / 111 / 300 (the player's, its largest base, starving events of the player's bases / of all sides to that turn):
+  seed 7919 9 / 26 / 62 (5 / 11 / 22 of them the player's), largest 2 / 5 / 11, starved 0 / 0 / 2 (all sides 4);
+  seed 1 8 / 27 / 53 (3 / 10 / 17), largest 2 / 3 / 7, starved 0 / 0 / 10 (all 17);
+  seed 4242 15 / 28 / 55 (8 / 10 / 20), largest 2 / 4 / 11, starved 0 / 0 / 6 (all 10).
+  Before this build (v0.27.2): 10 / 29 / 67, 12 / 33 / 73, 12 / 28 / 63 bases and largest 4 / 8 / 22, 2 / 6 / 18, 3 / 7 / 17.
+  The Auto lineup (`auto.expect`) at turn 300: 66 / 57 / 56 bases (25 / 19 / 21 the player's), largest base 13 / 12 / 12.
+- Tuning after test: the faithful food alone stalled the game: with 8 worked neighbours and tiles giving 0 to 2 food, a base
+  often could not feed even 1 citizen (seed 1: every base stuck at size 1 with a rate of -1 or 0, so no pod ever left a base).
+  Kept faithful: the 2 food and the (size + 1) x 10 store. Changed in our AI and governor (every side's bases, a choice you
+  make is never overridden): (1) the governor works food tiles first (nutrients weigh 9 instead of 3) when the base would
+  not feed itself (`Hungry_Weight`, `Food_Margin`); (2) a pod founds on a site that feeds a size 1 base (its own tile plus the
+  best neighbour give at least 3 nutrients: a surplus of 1 over the 2 eaten), else it steps up to 2 tiles to the best site first
+  (`Site_Food`), and each side lands on the best site within 2 tiles of its landing tile; (3) a base that is not told what to
+  build and would not feed itself builds field works before pods, and turns a waiting pod into works; Auto test changes
+  that follow: the other side's pod may found a turn or two later (`Build_Checks`), and a rover is no longer sure by turn 51
+  (seed 7919 has none then). A growth guard (no growth into hunger) was tried and taken out: it removed every starving
+  event and changed the bases little. The browser spotlight test now plays seed 7919 for 300 turns (the 2-side game on seed 1 has no raid or
+  takeover to turn 200 any more; seed 7919 has its first at turn 134). Not tuned: `Grow_Per`.
+
 ## ac v0.27.2 - a faction trait lowers the size limit (2026-12-05)
 
 - Rule (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`): a

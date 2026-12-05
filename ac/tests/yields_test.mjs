@@ -53,8 +53,8 @@ for (const name of names) {
       const [cx, cy] = [q.x, q.y], ci = ada_index(cx, cy); let n = Math.max(1, ada.ac_map_yield(ci, 0)), m = Math.max(1, ada.ac_map_yield(ci, 1)), e = Math.max(1, ada.ac_map_yield(ci, 2));
       for (const w of q.worked) if (w.tile !== ci) { n += w.yields[0]; m += w.yields[1]; e += w.yields[2]; }
       const kn = ada.ac_research(q.faction, 0);
-      out.push({ id: q.id, size: q.size, n: q.worked.length, want: [Math.max(1, n - q.size) + ((kn >> 5) & 1), m + ((kn >> 7) & 1), e], got: [q.food_rate, q.prod_rate, q.labs_rate], grow: q.grow_at, cost: q.cost }); } return out; });
-    need(core.length >= 2 && core.every((b) => b.want.join() === b.got.join() && b.n === 1 + Math.min(b.size, 8) && b.grow === 10 + 8 * b.size && b.cost >= 10), "base rates from yields: " + JSON.stringify([core.length, core.filter((b) => b.want.join() !== b.got.join() || b.n !== 1 + Math.min(b.size, 8) || b.grow !== 10 + 8 * b.size).slice(0, 3)]));
+      out.push({ id: q.id, size: q.size, n: q.worked.length, want: [n - 2 * q.size + ((kn >> 5) & 1) + ((q.facs & 1) ? 2 : 0), m + ((kn >> 7) & 1), e], got: [q.food_rate, q.prod_rate, q.labs_rate], grow: q.grow_at, cost: q.cost }); } return out; });
+    need(core.length >= 2 && core.every((b) => b.want.join() === b.got.join() && b.n === 1 + Math.min(b.size, 8) && b.grow === 10 * (b.size + 1) && b.cost >= 10), "base rates from yields: " + JSON.stringify([core.length, core.filter((b) => b.want.join() !== b.got.join() || b.n !== 1 + Math.min(b.size, 8) || b.grow !== 10 * (b.size + 1)).slice(0, 3)]));
     // a click on your own base opens the base view (twice when your unit stands on it)
     const mine = await page.evaluate(() => { const b = listBases().find((q) => q.faction === ada.ac_player_slot()); centreOn(b.x, b.y); paint(); return b; });
     let [px, py] = await tileXY(mine.x, mine.y);
@@ -63,7 +63,7 @@ for (const name of names) {
     await page.evaluate(() => paint());   // the outlines are counted when the map is painted (Firefox paints later)
     const bv = await page.evaluate(() => ({ v: acPlay().base_view, panel: !document.getElementById("basePanel").hidden, text: document.getElementById("basePanel").textContent, drawn: acPlay().yields.drawn }));
     need(bv.v && bv.v.id === mine.id && bv.panel, "the base view did not open: " + JSON.stringify(bv.v));
-    need(bv.v && bv.text.includes(bv.v.food + "/" + bv.v.grow_at) && bv.text.includes("+" + bv.v.food_rate) && bv.text.includes(bv.v.prod + "/" + bv.v.cost) && bv.text.includes("+" + bv.v.labs_rate) && bv.text.includes(String(bv.v.worked.length)), "the base view text: " + bv.text);
+    need(bv.v && bv.text.includes(bv.v.food + "/" + bv.v.grow_at) && bv.text.includes((bv.v.food_rate > 0 ? "+" : "") + bv.v.food_rate) && bv.text.includes(bv.v.prod + "/" + bv.v.cost) && bv.text.includes("+" + bv.v.labs_rate) && bv.text.includes(String(bv.v.worked.length)), "the base view text: " + bv.text);
     need(bv.v && bv.drawn >= bv.v.worked.length, "worked tiles not drawn: " + bv.drawn);
     await page.keyboard.press("Escape");
     need(await page.evaluate(() => document.getElementById("basePanel").hidden && !acPlay().base_view), "Escape did not close the base view");
@@ -78,7 +78,7 @@ for (const name of names) {
       need((await page.evaluate(() => document.getElementById("yieldsBtn").textContent)).includes(WORD[code]), code + ": the switch is not in this language");
     }
     const f9 = await page.evaluate(() => acReport("", "yields").custom.yields);
-    need(f9 && f9.on === true && f9.bases.length >= 1 && f9.bases.every((b) => b.food >= 1 && b.tiles >= 2), "F9 custom.yields " + JSON.stringify(f9 && f9.bases.slice(0, 2)));
+    need(f9 && f9.on === true && f9.bases.length >= 1 && f9.bases.every((b) => Number.isInteger(b.food) && Number.isInteger(b.store) && b.grow_at === 10 * (b.size + 1) && b.tiles >= 2), "F9 custom.yields " + JSON.stringify(f9 && f9.bases.slice(0, 2)));
     await intoGame(3);
     const again = await page.evaluate(() => { paint(); return acPlay().yields; });
     need(again.on && again.drawn > 20, "the switch was not remembered: " + JSON.stringify(again));

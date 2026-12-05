@@ -72,7 +72,8 @@ package AC with Pure is
    Ev_Bogged         : constant := 17; --  v0.27.1: A = unit id, B = the growth tile it failed to enter
    Ev_Cleared        : constant := 18; --  v0.27.1: A = base id, B = the tile whose growth its field works cleared
    Ev_Capped         : constant := 21; --  v0.26.9: A = base id, B = the facility that lifts its size limit (AC.Fac_*)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Capped;
+   Ev_Starved        : constant := 22; --  v0.27.3: A = base id, B = its new size (its food store ran out and it shrank)
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Starved;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;

@@ -69,10 +69,16 @@ for (const name of names) {
           }
           if (!autoRun || autoRun.done) break;
         }
-        return { turn: ada.ac_turn(), cutOf, before, bad, maxMine, maxOther, rings, limits: [...limits], out: out || {}, haveBase: !!out };
+        // v0.27.3: a negative value is a bonus: a base without a facility then holds 7 + 3
+        ada.ac_size_cut_set(me, -3);
+        const neg = []; for (let i = 1; i <= ada.ac_base_count(); i++) if (ada.ac_base(i, 1) === me && !(ada.ac_base(i, 16) & 12)) neg.push(ada.ac_base(i, 20));
+        const negBound = ada.ac_size_cut(me), negClamp = (ada.ac_size_cut_set(me, -99), ada.ac_size_cut(me));
+        ada.ac_size_cut_set(me, 3);
+        return { neg, negBound, negClamp, turn: ada.ac_turn(), cutOf, before, bad, maxMine, maxOther, rings, limits: [...limits], out: out || {}, haveBase: !!out };
       });
       need(r.turn >= 300, `seed ${seed}: turn ${r.turn}`);
-      need(JSON.stringify(r.cutOf) === "[0,0,3,0,2]", `seed ${seed}: sizeCutOf ${JSON.stringify(r.cutOf)}`);
+      need(JSON.stringify(r.cutOf) === "[0,0,3,-3,2]", `seed ${seed}: sizeCutOf ${JSON.stringify(r.cutOf)}`);
+      need(r.negBound === -3 && r.negClamp === -6 && (r.neg.length === 0 || r.neg.every((l) => l === 10)), `seed ${seed}: a negative value (bonus) ${JSON.stringify([r.neg, r.negBound, r.negClamp])}`);
       need(r.before === 0, `seed ${seed}: built-in default for the first faction ${r.before}`);
       need(r.bad === 0, `seed ${seed}: ${r.bad} base-turns off the limit rule`);
       need(r.limits.includes(4) && r.limits.includes(11), `seed ${seed}: limits ${JSON.stringify(r.limits)}`);

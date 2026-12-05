@@ -54,14 +54,14 @@ package body AC.Faction_File.Builtin is
    function Leader_Gender (Id : Natural) return Natural is
      (if Data (Start (Id) + V_Leader_Gender) = 1 then 1 else 0);
 
-   function Size_Cut (Id : Natural) return Natural is
+   function Size_Cut (Id : Natural) return Integer is
       P : Natural := Start (Id) + Value_Id'Last + 1;
       N : constant Natural := Natural'Min (Data (P), Max_Rules);
    begin
       P := P + 1;
       for I in 1 .. N loop
          if Data (P) = R_Population then
-            return (if Data (P + 1) in 1 .. 6 then Data (P + 1) else 0);
+            return Integer'Max (-6, Integer'Min (6, Data (P + 1)));
          end if;
          P := P + 5;
       end loop;

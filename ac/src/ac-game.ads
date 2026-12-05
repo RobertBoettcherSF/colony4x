@@ -227,8 +227,8 @@ package AC.Game is
    function Faction_Kind (G : State; Slot : Faction_Index) return Faction_Id
    with Pre => Slot < Factions (G);
    --  v0.27.2: the size limit of a side's bases is lower by its Size_Cut (a faction trait: the built-in table gives it
-   --  by faction at landing; a faction file's value is set by the host with Set_Size_Cut, 0 .. Max_Cut)
-   function Size_Cut (G : State; Slot : Faction_Index) return Natural
+   --  by faction at landing; a faction file's value is set by the host with Set_Size_Cut, -Max_Cut .. Max_Cut; below 0 is a bonus: bases hold that many more)
+   function Size_Cut (G : State; Slot : Faction_Index) return Integer
    with Pre => Slot < Factions (G);
    procedure Set_Size_Cut (G : in out State; Slot : Faction_Index; Value : Integer)
    with Pre => Slot < Factions (G);
@@ -261,6 +261,9 @@ package AC.Game is
    function Growth_At (G : State; X, Y : Integer) return Boolean;
    function Growth_Tile (G : State; Tile : Integer) return Boolean;
    procedure Set_Unit_For_Test (G : in out State; Id : Natural; X, Y : Natural; Steps : Natural);
+   --  v0.27.3, tests only: a base's size and food store; a tile's yield (growth and field works ignored)
+   procedure Set_Base_For_Test (G : in out State; Bi : Base_Index; Size : Positive; Food : Natural);
+   procedure Set_Yield_For_Test (G : in out State; Tile : Integer; N, M, E : Natural);
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean);
    function Mined (G : State; Tile : Integer) return Boolean;   --  v0.26.0
    function Ruin (G : State; Tile : Integer) return Boolean;    --  v0.26.6: unsearched ruins on the tile
@@ -349,7 +352,7 @@ private
       Known  : Natural range 0 .. 2 ** Advance_Count - 1 := 0;
       Current : Integer range -1 .. Advance_Count - 1 := -1;
       Progress : Natural := 0;
-      Cut    : Natural := 0;                 --  v0.27.2: citizens taken off the size limit of its bases (a faction trait)
+      Cut    : Integer range -6 .. 6 := 0;                 --  v0.27.2: citizens taken off the size limit of its bases (a faction trait)
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 

@@ -30,7 +30,7 @@ for (const name of names) {
   const need = (ok, what) => { checks++; if (!ok) bad.push(what); };
   let got = "";
   try {
-    await page.goto(base + "?mapseed=1&menudelay=20&autocap=200");
+    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=300");
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
     await page.evaluate(() => { speedIx = SPEEDS.length - 1; refreshButtons(); });
     await page.click("#autoBtn");
@@ -49,7 +49,7 @@ for (const name of names) {
     // gone after 3 turns, and nothing in a manual game
     const off = await page.evaluate(() => { autoRun.spot.turn = ada.ac_turn() - 4; paint(); renderAutoPanel(); return { on: spotOn(), drawn: spotsDrawn }; });
     need(!off.on && off.drawn === 0, "ring after 3 turns: " + JSON.stringify(off));
-    got = `seed 1: first spotlight at turn ${s1.turn} (${s1.sp.key}, "${s1.text}"); ${s2.spots} spotlights in ${s2.turn} turns`;
+    got = `seed 7919: first spotlight at turn ${s1.turn} (${s1.sp.key}, "${s1.text}"); ${s2.spots} spotlights in ${s2.turn} turns`;
     need(errs.length === 0, "page errors " + errs.join("; "));
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} spot: FAIL\n  ${bad.join("\n  ")}`); }

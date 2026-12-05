@@ -246,7 +246,9 @@ package body AC.API is
 
    function Map_Yield (I, K : Integer) return Integer is
      (if I in 0 .. The_Map.Count - 1 and then K in AC.Map.Yield_Kind
-      then AC.Map.Yield (The_Map, The_Rules, I, K) else 0);
+      then AC.Map.Yield (The_Map, The_Rules, I, K,
+                         Cleared => AC.Game.Landed (The_Game) and then not AC.Game.Growth_Tile (The_Game, I))   --  v0.27.3: cleared growth shows what lies under it
+      else 0);
 
    function Map_Count (Class : Integer) return Integer is
      (if Class in AC.Map.Count_Class then AC.Map.Count_Of (The_Map, Class) else 0);

@@ -867,7 +867,11 @@ procedure AC_Check is
       end loop;
       AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
       pragma Assert (R = AC.OK);
-      AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);   --  the other side founds too
+      AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);   --  the other side founds too (v0.27.3: after a step or two to a site that feeds)
+      for T in 1 .. 6 loop
+         exit when AC.Game.Bases (G2) = 2;
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+      end loop;
       Mine := 0;
       for I in 1 .. AC.Game.Bases (G2) loop
          if AC.Game.Base_Value (G2, I, AC.Game.B_Faction) = 0 then
@@ -1213,9 +1217,135 @@ procedure AC_Check is
       pragma Assert (Limit_Of (1) = 4 and then Limit_Of (0) = 7);
       AC.Game.Set_Size_Cut (G2, 1, 99);
       pragma Assert (AC.Game.Size_Cut (G2, 1) = 6 and then Limit_Of (1) = 1);
+      --  v0.27.3: a negative value is a size bonus of its magnitude, held to the same bound
       AC.Game.Set_Size_Cut (G2, 1, -5);
-      pragma Assert (AC.Game.Size_Cut (G2, 1) = 0 and then Limit_Of (1) = 7);
+      pragma Assert (AC.Game.Size_Cut (G2, 1) = -5 and then Limit_Of (1) = 12);
+      AC.Game.Set_Size_Cut (G2, 1, -99);
+      pragma Assert (AC.Game.Size_Cut (G2, 1) = -6 and then Limit_Of (1) = 13);
+      AC.Game.Set_Size_Cut (G2, 1, -2);
+      pragma Assert (Limit_Of (1) = 9 and then Limit_Of (0) = 7);
+      AC.Game.Set_Size_Cut (G2, 1, 0);
+      pragma Assert (Limit_Of (1) = 7);
    end Cut_Checks;
+
+   --  v0.27.3 faithful growth: each citizen eats 2 food, a base needs (size + 1) x 10 in store to grow, and a base
+   --  whose store runs out shrinks by one (never below 1)
+   procedure Food_Checks is
+      Ids : constant AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, BX, BY, Starved, Grew, Know : Integer;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      function My_Pod return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return 0;
+      end My_Pod;
+      --  the base's own tile and its eight neighbours all give N nutrients
+      procedure Flat (N : Natural) is
+      begin
+         AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), N, 1, 1);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX + DX (K), BY + DY (K)), N, 1, 1);
+         end loop;
+      end Flat;
+      function Size return Integer is (AC.Game.Base_Value (G2, 1, AC.Game.B_Size));
+      function Store return Integer is (AC.Game.Base_Value (G2, 1, AC.Game.B_Food));
+      procedure Turn is
+      begin
+         AC.Game.Clear_Events (G2);
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         for E in 1 .. AC.Game.Events (G2) loop
+            if AC.Game.Event_Value (G2, E, 1) = AC.Ev_Starved and then AC.Game.Event_Value (G2, E, 2) = AC.Game.Base_Value (G2, 1, AC.Game.B_Id) then
+               Starved := Starved + 1;
+               pragma Assert (AC.Game.Event_Value (G2, E, 3) = Size);
+            elsif AC.Game.Event_Value (G2, E, 1) = AC.Ev_Grew and then AC.Game.Event_Value (G2, E, 2) = AC.Game.Base_Value (G2, 1, AC.Game.B_Id) then
+               Grew := Grew + 1;
+            end if;
+         end loop;
+      end Turn;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+      AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+      pragma Assert (R = AC.OK);
+      Pod := My_Pod;
+      AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+      pragma Assert (R = AC.OK);
+      BX := AC.Game.Base_Value (G2, 1, AC.Game.B_X);
+      BY := AC.Game.Base_Value (G2, 1, AC.Game.B_Y);
+      AC.Game.Act (G2, AC.Act_Build, AC.Game.Base_Value (G2, 1, AC.Game.B_Id), AC.Kind_Scout, 0, R);   --  scouts take no size
+      pragma Assert (R = AC.OK);
+      Know := AC.Game.Research (G2, 0, AC.Game.R_Known);
+      pragma Assert (Know = 0);
+      --  the store a growth needs: (size + 1) x 10
+      for S in 1 .. 7 loop
+         AC.Game.Set_Base_For_Test (G2, 1, S, 0);
+         pragma Assert (AC.Game.Base_Value (G2, 1, AC.Game.B_Grow_At) = (S + 1) * 10);
+      end loop;
+      --  the food a turn: what the tiles give less 2 for each citizen (a size S base works S neighbours and its own tile)
+      for S in 1 .. 8 loop
+         Flat (1);
+         AC.Game.Set_Base_For_Test (G2, 1, S, 0);
+         pragma Assert (AC.Game.Base_Value (G2, 1, AC.Game.B_Food_Rate) = 1 + S - 2 * S);
+         Flat (2);
+         pragma Assert (AC.Game.Base_Value (G2, 1, AC.Game.B_Food_Rate) = 2 + 2 * S - 2 * S);
+         Flat (3);
+         pragma Assert (AC.Game.Base_Value (G2, 1, AC.Game.B_Food_Rate) = 3 + 3 * S - 2 * S);
+      end loop;
+      --  the governor: with the minerals-rich tile first the base would not feed itself (rate -1), so it works the food tile
+      for K in 0 .. 7 loop
+         AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX + DX (K), BY + DY (K)), 0, 0, 0);
+      end loop;
+      AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX + DX (0), BY + DY (0)), 2, 0, 0);
+      AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX + DX (1), BY + DY (1)), 0, 4, 0);
+      AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), 1, 1, 1);
+      AC.Game.Set_Base_For_Test (G2, 1, 1, 0);
+      pragma Assert (AC.Game.Base_Value (G2, 1, AC.Game.B_Worked) = 1 + 2 and then AC.Game.Base_Value (G2, 1, AC.Game.B_Food_Rate) = 1);
+      --  a fed base keeps its usual pick: with both tiles fed by the centre, the minerals tile wins
+      AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), 3, 1, 1);
+      pragma Assert (AC.Game.Base_Value (G2, 1, AC.Game.B_Worked) = 1 + 4 and then AC.Game.Base_Value (G2, 1, AC.Game.B_Food_Rate) = 1);
+      --  starving: a store of 7 at size 4 on poor ground (rate -3): 4, 1, then the next turn empties it and the base shrinks
+      Flat (1);
+      Starved := 0; Grew := 0;
+      AC.Game.Set_Base_For_Test (G2, 1, 4, 7);
+      pragma Assert (AC.Game.Base_Value (G2, 1, AC.Game.B_Food_Rate) = -3);
+      Turn;
+      pragma Assert (Size = 4 and then Store = 4 and then Starved = 0);
+      Turn;
+      pragma Assert (Size = 4 and then Store = 1 and then Starved = 0);
+      Turn;
+      pragma Assert (Size = 3 and then Store = 0 and then Starved = 1);
+      --  keeps shrinking one a turn with an empty store, and a size 1 base stays (it is not lost)
+      Turn;
+      pragma Assert (Size = 2 and then Starved = 2);
+      Turn;
+      pragma Assert (Size = 1 and then Starved = 3);
+      for T in 1 .. 6 loop
+         Turn;
+      end loop;
+      pragma Assert (Size = 1 and then Starved = 3 and then AC.Game.Bases (G2) >= 1 and then AC.Game.Base_Value (G2, 1, AC.Game.B_Faction) = 0);
+      --  growing: on rich ground (rate 3 + 3S - 2S) a size 2 base with 27 in store grows at once to 3 (needs 30), store emptied
+      Flat (3);
+      AC.Game.Set_Base_For_Test (G2, 1, 2, 27);
+      Turn;
+      pragma Assert (Size = 3 and then Store = 0 and then Grew = 1);
+      --  size 3 needs 40; the rate is 6: 36 after six turns, grown on the seventh
+      for T in 1 .. 6 loop
+         Turn;
+      end loop;
+      pragma Assert (Size = 3 and then Store = 36 and then Grew = 1);
+      Turn;
+      pragma Assert (Size = 4 and then Store = 0 and then Grew = 2 and then Starved = 3);
+   end Food_Checks;
 
    --  v0.27.2: Auto plays the economy faction (kind 5) for 300 turns against two others; its bases never pass
    --  4 (11 with a ring, no bound with terraces), the others 7 (14); the lines carry the numbers
@@ -1224,6 +1354,8 @@ procedure AC_Check is
       R, Res : Integer;
       type Seed_List is array (Positive range <>) of Integer;
       Mine_Max, Other_Max, Mine_N, Mine_Ring, Mine_Top, Pop_Mine : Integer;
+      Starved_Mine, Starved_All : Integer;
+      Fx : Integer;
       procedure Scan (Turn : Integer) is
          F, S, L : Integer;
       begin
@@ -1258,6 +1390,7 @@ procedure AC_Check is
          AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
          AC.Game.Land (G1, Map_A, Rules, 0, Ids, 3, R);
          pragma Assert (R = AC.OK);
+         Starved_Mine := 0; Starved_All := 0;
          for Stop of Seed_List'[51, 111, 300] loop
             while AC.Game.Turn (G1) < Stop loop
                AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
@@ -1265,12 +1398,28 @@ procedure AC_Check is
                AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
                pragma Assert (R = AC.OK);
                Scan (AC.Game.Turn (G1));
+               for E in 1 .. AC.Game.Events (G1) loop
+                  if AC.Game.Event_Value (G1, E, 1) = AC.Ev_Starved then
+                     Starved_All := Starved_All + 1;
+                     Fx := -1;
+                     for B in 1 .. AC.Game.Bases (G1) loop
+                        if AC.Game.Base_Value (G1, B, AC.Game.B_Id) = AC.Game.Event_Value (G1, E, 2) then
+                           Fx := AC.Game.Base_Value (G1, B, AC.Game.B_Faction);
+                        end if;
+                     end loop;
+                     if Fx = 0 then
+                        Starved_Mine := Starved_Mine + 1;
+                     end if;
+                  end if;
+               end loop;
+               pragma Assert (AC.Game.Events_Dropped (G1) = 0);
                AC.Game.Clear_Events (G1);
             end loop;
             Scan (Stop);
             Put_Line ("E seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1)) & " bases=" & Img (AC.Game.Bases (G1))
                       & " mine=" & Img (Mine_N) & " maxsize=" & Img (Mine_Max) & " rings=" & Img (Mine_Ring) & " terraces=" & Img (Mine_Top)
-                      & " pop=" & Img (Pop_Mine) & " others_max=" & Img (Other_Max) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " pop=" & Img (Pop_Mine) & " others_max=" & Img (Other_Max)
+                      & " starved=" & Img (Starved_Mine) & " starved_all=" & Img (Starved_All) & " hash=" & Hex (AC.Game.Hash (G1)));
             pragma Assert (Mine_Max <= 4 or else Mine_Ring + Mine_Top >= 1);
          end loop;
       end loop;
@@ -1452,7 +1601,7 @@ procedure AC_Check is
             end if;
          end loop;
          pragma Assert (Cnt <= Integer'Min (Size, 8));
-         return Integer'Max (1, N - Size) + (if AC.Game.Knows (G1, AC.Game.Base_Value (G1, Bi, AC.Game.B_Faction), AC.Game.Adv_Food) then 1 else 0)
+         return N - 2 * Size + (if AC.Game.Knows (G1, AC.Game.Base_Value (G1, Bi, AC.Game.B_Faction), AC.Game.Adv_Food) then 1 else 0)
            + (if AC.Game.Base_Value (G1, Bi, AC.Game.B_Facs) mod 2 = 1 then 2 else 0);
       end Food_Check;
       Replay : Boolean;
@@ -1529,7 +1678,7 @@ procedure AC_Check is
             pragma Assert (K / 2 = 0 or else AC.Game.Knows (G1, AC.Game.Base_Value (G1, I, AC.Game.B_Faction), AC.Game.Adv_Study_Hall));
             Facs := Facs + K mod 2 + K / 2;
             pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Food_Rate) = Food_Check (I));
-            pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Grow_At) = 10 + 8 * AC.Game.Base_Value (G1, I, AC.Game.B_Size));
+            pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Grow_At) = 10 * (AC.Game.Base_Value (G1, I, AC.Game.B_Size) + 1));
             pragma Assert (AC.Game.Base_Value (G1, I, AC.Game.B_Prod_Rate) >= 1 and then AC.Game.Base_Value (G1, I, AC.Game.B_Labs_Rate) >= 1);
             if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = 0 then
                Food_Sum := Food_Sum + AC.Game.Base_Value (G1, I, AC.Game.B_Food_Rate);
@@ -1558,7 +1707,7 @@ procedure AC_Check is
          --  v0.24.9: Auto researched for the player's side, and the AI sides too
          pragma Assert (AC.Game.Research (G1, 0, AC.Game.R_Count) >= 2
                         and then AC.Game.Research (G1, 1, AC.Game.R_Count) >= 2);
-         pragma Assert (Learned >= 4 and then AC.Game.Knows (G1, 0, 0) and then Rovers >= 1);
+         pragma Assert (Learned >= 4 and then AC.Game.Knows (G1, 0, 0));   --  v0.27.3: rovers come later (hungry bases build field works first)
          AC.Game.Start (G2, Sd, AC.Setup.Standard_Rules);
          AC.Game.Land (G2, Map_A, Rules, 0, Ids, 3, R);
          pragma Assert (R = AC.OK);
@@ -1729,7 +1878,7 @@ procedure AC_Check is
                end if;
             end loop;
             pragma Assert (Stop = 200 or else Works >= 1);   --  v0.25.8: field works happen
-            pragma Assert (Stop = 200 or else Taken in 1 .. 20);   --  v0.26.1: bases change hands, rarely
+            pragma Assert (Stop = 200 or else Taken in 1 .. 20);   --  v0.26.1: bases change hands, rarely   --  v0.26.1: bases change hands, rarely
             pragma Assert (Vets >= 1 and then Vets <= AC.Game.Units (G1));   --  v0.26.4: some winners live on
             for B in 1 .. AC.Game.Bases (G1) loop
                Max_Hits := Integer'Max (Max_Hits, AC.Game.Base_Value (G1, B, AC.Game.B_Hits));
@@ -1817,6 +1966,7 @@ begin
       Stone_Checks;
       Growth_Checks;
       Cut_Checks;
+      Food_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "economy"

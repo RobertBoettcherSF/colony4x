@@ -275,10 +275,17 @@ if (mode === "oracle") {
     for (const [k, kind] of [[0, 5], [1, 0], [2, 1]]) if (x.ac_land_set(k, kind) !== 0) throw new Error("land set");
     if (x.ac_land(0, 3) !== 0) throw new Error("land");
     if (x.ac_size_cut(0) !== 3 || x.ac_size_cut(1) !== 0 || x.ac_size_cut(2) !== 0) throw new Error("size cut " + x.ac_size_cut(0));
+    let starvedMine = 0, starvedAll = 0;
     for (const stop of [51, 111, 300]) {
       while (x.ac_turn() < stop) {
         if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (E)");
         if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (E)");
+        for (let e = 1; e <= x.ac_event_count(); e++) {
+          if (x.ac_event(e, 1) !== 22) continue;
+          starvedAll++;
+          for (let b = 1; b <= x.ac_base_count(); b++) if (x.ac_base(b, 0) === x.ac_event(e, 2) && x.ac_base(b, 1) === 0) starvedMine++;
+        }
+        if (x.ac_events_dropped() !== 0) throw new Error("events dropped (E)");
         x.ac_events_clear();
       }
       let mineN = 0, mineMax = 0, otherMax = 0, rings = 0, tops = 0, pop = 0;
@@ -288,7 +295,7 @@ if (mode === "oracle") {
         if (l !== want || z > l) throw new Error("size limit rule: base " + b + " size " + z + " limit " + l);
         if (mine) { mineN++; mineMax = Math.max(mineMax, z); pop += z; rings += (f >> 2) & 1; tops += (f >> 3) & 1; } else otherMax = Math.max(otherMax, z);
       }
-      out.push(`E seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mineN} maxsize=${mineMax} rings=${rings} terraces=${tops} pop=${pop} others_max=${otherMax} hash=${hex(x.ac_hash() >>> 0)}`);
+      out.push(`E seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mineN} maxsize=${mineMax} rings=${rings} terraces=${tops} pop=${pop} others_max=${otherMax} starved=${starvedMine} starved_all=${starvedAll} hash=${hex(x.ac_hash() >>> 0)}`);
     }
   }
 } else if (mode === "auto") {

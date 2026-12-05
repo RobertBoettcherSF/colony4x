@@ -82,6 +82,13 @@ package body AC.Game is
    Growth_Moves   : constant := 3;     --  moves it costs to enter a growth tile (9 steps); fewer left: one chance try
    Growth_Def_Num : constant := 3;     --  a defender in growth: strength x 3 / 2 against another side
    Growth_Def_Den : constant := 2;
+   --  v0.27.3 faithful growth: one table of values
+   --  TESTING BASELINE, retune before release
+   Food_Eat      : constant := 2;     --  nutrients each citizen eats a turn
+   Grow_Per      : constant := 10;    --  a growth needs (size + 1) x this in store
+   Food_Weight   : constant := 3;     --  how much a worked tile's nutrients weigh against 2 x minerals + energy
+   Hungry_Weight : constant := 9;     --  the same when the base would not feed itself (the governor works food tiles)
+   Food_Margin   : constant := 1;     --  a base is hungry while its nutrients less what it eats are below this
    Pod_Cost    : constant := 32;
    Scout_Cost  : constant := 10;
    Rover_Cost  : constant := 14;  --  v0.24.9
@@ -134,7 +141,7 @@ package body AC.Game is
       return -1;
    end First_Open;
 
-   function Grow_At (Size : Positive) return Natural is (10 + 8 * Size);
+   function Grow_At (Size : Positive) return Natural is ((Size + 1) * Grow_Per);
 
    procedure Tile_XY (G : State; I : Integer; X, Y : out Integer) is
       W2 : constant Integer := Integer'Max (1, G.Width / 2);
@@ -207,7 +214,7 @@ package body AC.Game is
    function Centre (Y : Yield_Rec) return Yield_Rec is
      ((N => Natural'Max (1, Y.N), M => Natural'Max (1, Y.M), E => Natural'Max (1, Y.E)));
 
-   function Worked_Mask (G : State; Bi : Base_Index) return Natural is
+   function Pick_Mask (G : State; Bi : Base_Index; Wn : Integer) return Natural is
       B : constant Base_Rec := G.B (Bi);
       Mask : Natural := 1;
       Best, Best_Dir, T, V : Integer;
@@ -219,7 +226,7 @@ package body AC.Game is
             if (Mask / 2 ** (D + 1)) mod 2 = 0 then
                T := Tile (G, B.X + DX (D), B.Y + DY (D));
                if T >= 0 and then G.Base_At (T) = 0 then
-                  V := 3 * G.Yld (T).N + 2 * G.Yld (T).M + G.Yld (T).E;
+                  V := Wn * G.Yld (T).N + 2 * G.Yld (T).M + G.Yld (T).E;
                   if V > Best then
                      Best := V;
                      Best_Dir := D;
@@ -231,6 +238,43 @@ package body AC.Game is
          Mask := Mask + 2 ** (Best_Dir + 1);
       end loop;
       return Mask;
+   end Pick_Mask;
+
+   --  the nutrients of the tiles in a mask (the base's own tile gives at least 1), and what a base adds besides
+   function Mask_Nutrients (G : State; Bi : Base_Index; Mask : Natural) return Natural is
+      B : constant Base_Rec := G.B (Bi);
+      T : Integer := Tile (G, B.X, B.Y);
+      N : Natural := (if T >= 0 then Natural'Max (1, G.Yld (T).N) else 1);
+   begin
+      for D in 0 .. 7 loop
+         if (Mask / 2 ** (D + 1)) mod 2 = 1 then
+            T := Tile (G, B.X + DX (D), B.Y + DY (D));
+            if T >= 0 then
+               N := N + G.Yld (T).N;
+            end if;
+         end if;
+      end loop;
+      return N;
+   end Mask_Nutrients;
+
+   function Food_Bonus (G : State; Bi : Base_Index) return Natural is
+     ((if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Food) then 1 else 0) + (if G.B (Bi).Facs mod 2 = 1 then 2 else 0));
+
+   --  v0.27.3: the governor (every side's bases) works the best tiles by 3 x nutrients + 2 x minerals + energy, but a base that
+   --  would not feed itself that way works food tiles first
+   function Worked_Mask (G : State; Bi : Base_Index) return Natural is
+      Std : constant Natural := Pick_Mask (G, Bi, Food_Weight);
+      Eat : constant Integer := Food_Eat * G.B (Bi).Size;
+      Fed : constant Integer := Mask_Nutrients (G, Bi, Std) + Food_Bonus (G, Bi) - Eat;
+   begin
+      if Fed >= Food_Margin then
+         return Std;
+      end if;
+      declare
+         Hungry : constant Natural := Pick_Mask (G, Bi, Hungry_Weight);
+      begin
+         return (if Mask_Nutrients (G, Bi, Hungry) > Mask_Nutrients (G, Bi, Std) then Hungry else Std);
+      end;
    end Worked_Mask;
 
    type Sums is record
@@ -262,10 +306,9 @@ package body AC.Game is
       return (N => N, M => M, E => E);
    end Gathered;
 
-   --  each citizen eats 1 nutrient; a base always gains at least 1
-   function Food_Rate (G : State; Bi : Base_Index) return Natural is
-     (Natural'Max (1, Gathered (G, Bi).N - G.B (Bi).Size) + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Food) then 1 else 0)
-      + (if G.B (Bi).Facs mod 2 = 1 then 2 else 0));
+   --  v0.27.3: each citizen eats 2 nutrients; the rate is what is left, and it can be below 0
+   function Food_Rate (G : State; Bi : Base_Index) return Integer is
+     (Gathered (G, Bi).N + Food_Bonus (G, Bi) - Food_Eat * G.B (Bi).Size);
    function Prod_Rate (G : State; Bi : Base_Index) return Natural is
      (Gathered (G, Bi).M + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Prod) then 1 else 0));
    function Labs_Rate (G : State; Bi : Base_Index) return Natural is
@@ -551,6 +594,32 @@ package body AC.Game is
       end loop;
    end Scout_Tile;
 
+   --  v0.27.3: how well a pod's site feeds a new base: the nutrients of its own tile (at least 1) and of the best two
+   --  tiles beside it; a size 1 base would gain the first two less 2 for the citizen. The AI founds on a site that feeds
+   --  (gain at least Food_Margin) or on the best one in reach, and every side lands on the best site beside its landing tile.
+   function Site_Food (G : State; X, Y : Integer) return Integer is
+      T : constant Integer := Tile (G, X, Y);
+      B1, B2, V : Integer := 0;
+      C : constant Integer := (if T >= 0 then Integer'Max (1, G.Yld (T).N) else 1);
+   begin
+      for D in 0 .. 7 loop
+         T0 : declare
+            Q : constant Integer := Tile (G, X + DX (D), Y + DY (D));
+         begin
+            if Q >= 0 and then G.Base_At (Q) = 0 then
+               V := G.Yld (Q).N;
+               if V > B1 then
+                  B2 := B1;
+                  B1 := V;
+               elsif V > B2 then
+                  B2 := V;
+               end if;
+            end if;
+         end T0;
+      end loop;
+      return 10 * (C + B1 - Food_Eat) + B2;
+   end Site_Food;
+
    Room_Per_Side : constant := 60;   --  v0.25.6
    procedure Land
      (G      : in out State;
@@ -709,6 +778,27 @@ package body AC.Game is
          Starts (S).Y := SY;
          Have := Have + 1;
       end loop;
+      --  v0.27.3: a side lands on the site that feeds a base best within 2 steps of its landing tile (no random draw)
+      for S in 0 .. Count - 1 loop
+         SX := Starts (S).X;
+         SY := Starts (S).Y;
+         Best_D := Site_Food (G, SX, SY);
+         for DY0 in -2 .. 2 loop
+            for DX0 in -4 .. 4 loop
+               T := Tile (G, Starts (S).X + DX0, Starts (S).Y + DY0);
+               if T >= 0 and then Start_Free (T) and then not G.Fungus (T)
+                 and then Dist (G, Starts (S).X, Starts (S).Y, Starts (S).X + DX0, Starts (S).Y + DY0) <= 2
+                 and then Site_Food (G, Starts (S).X + DX0, Starts (S).Y + DY0) > Best_D
+               then
+                  Best_D := Site_Food (G, Starts (S).X + DX0, Starts (S).Y + DY0);
+                  SX := Wrap_X (G, Starts (S).X + DX0);
+                  SY := Starts (S).Y + DY0;
+               end if;
+            end loop;
+         end loop;
+         Starts (S).X := SX;
+         Starts (S).Y := SY;
+      end loop;
       G.Side_N := Count;
       G.Player := Player;
       for S in 0 .. Count - 1 loop
@@ -784,6 +874,10 @@ package body AC.Game is
                return K;
             end if;
          end loop;
+      end if;
+      --  v0.27.3: a base that would not feed its citizens (or never grow) improves its food tiles first
+      if Food_Rate (G, Bi) < Food_Margin and then Works_Tile (G, Bi) >= 0 then
+         return Kind_Works;
       end if;
       if Scouts < 1 + Own / 3 or else G.B_N = Max_Bases then
          return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
@@ -1228,9 +1322,61 @@ package body AC.Game is
             if G.U (I).Kind = Kind_Pod then
                Here_D := Min_Base_Dist (G, G.U (I).X, G.U (I).Y);
                if Here_D >= Spacing and then T >= 0 and then G.Base_At (T) = 0 and then not G.Stone (T) then
-                  Do_Found (G, I, R);
-                  if R = OK then
-                     Acts := Acts + 1;
+                  --  v0.27.3: on a site that would not feed a new base the pod looks for a better one within 2 steps first
+                  --  (the best site by Site_Food, the nearer on a tie) and steps towards it
+                  Best := -1000;
+                  Best_Dir := -1;
+                  declare
+                     Here_F : constant Integer := Site_Food (G, G.U (I).X, G.U (I).Y);
+                     TX, TY, TD, TF, Q, Dn : Integer := -1;
+                  begin
+                     if Here_F < 10 * Food_Margin then
+                        TF := Here_F;
+                        for DY0 in -2 .. 2 loop
+                           for DX0 in -4 .. 4 loop
+                              Q := Tile (G, G.U (I).X + DX0, G.U (I).Y + DY0);
+                              Dn := Dist (G, G.U (I).X, G.U (I).Y, G.U (I).X + DX0, G.U (I).Y + DY0);
+                              if Q >= 0 and then Dn in 1 .. 2 and then G.Is_Land (Q) and then G.Base_At (Q) = 0
+                                and then not G.Stone (Q) and then not G.Fungus (Q)
+                                and then Min_Base_Dist (G, G.U (I).X + DX0, G.U (I).Y + DY0) >= Spacing
+                              then
+                                 V := Site_Food (G, G.U (I).X + DX0, G.U (I).Y + DY0);
+                                 if V > TF or else (V = TF and then TX >= 0 and then Dn < TD) then
+                                    TF := V;
+                                    TX := G.U (I).X + DX0;
+                                    TY := G.U (I).Y + DY0;
+                                    TD := Dn;
+                                 end if;
+                              end if;
+                           end loop;
+                        end loop;
+                        if TX >= 0 then
+                           Best := Dist (G, G.U (I).X, G.U (I).Y, TX, TY);
+                           for Dir0 in 0 .. 7 loop
+                              NX := G.U (I).X + DX (Dir0);
+                              NY := G.U (I).Y + DY (Dir0);
+                              if Can_Enter (G, Slot, NX, NY) and then not G.Stone (Tile (G, NX, NY)) and then not Growth_At (G, NX, NY)
+                                and then Dist (G, NX, NY, TX, TY) < Best
+                              then
+                                 Best := Dist (G, NX, NY, TX, TY);
+                                 Best_Dir := Dir0;
+                              end if;
+                           end loop;
+                        end if;
+                     end if;
+                  end;
+                  if Best_Dir >= 0 then
+                     if G.U (I).Moves > 0 then
+                        Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
+                        if R = OK then
+                           Acts := Acts + 1;
+                        end if;
+                     end if;
+                  else
+                     Do_Found (G, I, R);
+                     if R = OK then
+                        Acts := Acts + 1;
+                     end if;
                   end if;
                elsif G.U (I).Moves > 0 then
                   AC.Random.Below (G.Rng, 8, Pick);
@@ -1358,22 +1504,40 @@ package body AC.Game is
       Cost : Natural;
       Placed : Boolean;
       Kind : Build_Kind;
+      Rate : Integer;
    begin
       for I in 1 .. G.B_N loop
-         G.B (I).Food := G.B (I).Food + Food_Rate (G, I);
-         if G.B (I).Size < Pop_Limit (G, I) then
-            if G.B (I).Food >= Grow_At (G.B (I).Size) then
-               G.B (I).Size := G.B (I).Size + 1;
-               G.B (I).Food := 0;
-               Push_Event (G, Ev_Grew, G.B (I).Id, G.B (I).Size);
+         Rate := Food_Rate (G, I);
+         if G.B (I).Food + Rate < 0 then
+            --  v0.27.3: the store ran out; the base shrinks by one (a size 1 base stays)
+            G.B (I).Food := 0;
+            if G.B (I).Size > 1 then
+               G.B (I).Size := G.B (I).Size - 1;
+               Push_Event (G, Ev_Starved, G.B (I).Id, G.B (I).Size);
             end if;
          else
-            G.B (I).Food := Natural'Min (G.B (I).Food, Grow_At (G.B (I).Size));
-            --  v0.26.9: once per size limit, tell what lifts it
-            if G.B (I).Cap_Seen /= Pop_Limit (G, I) then
-               G.B (I).Cap_Seen := Pop_Limit (G, I);
-               Push_Event (G, Ev_Capped, G.B (I).Id, (if Has_Fac (G.B (I), Fac_Ring) then Fac_Terraces else Fac_Ring));
+            G.B (I).Food := G.B (I).Food + Rate;
+            if G.B (I).Size < Pop_Limit (G, I) then
+               if G.B (I).Food >= Grow_At (G.B (I).Size) then
+                  G.B (I).Size := G.B (I).Size + 1;
+                  G.B (I).Food := 0;
+                  Push_Event (G, Ev_Grew, G.B (I).Id, G.B (I).Size);
+               end if;
+            else
+               G.B (I).Food := Natural'Min (G.B (I).Food, Grow_At (G.B (I).Size));
+               --  v0.26.9: once per size limit, tell what lifts it
+               if G.B (I).Cap_Seen /= Pop_Limit (G, I) then
+                  G.B (I).Cap_Seen := Pop_Limit (G, I);
+                  Push_Event (G, Ev_Capped, G.B (I).Id, (if Has_Fac (G.B (I), Fac_Ring) then Fac_Terraces else Fac_Ring));
+               end if;
             end if;
+         end if;
+         --  v0.27.3: a base that is not told what to build and would not feed itself, or never grow, turns from a pod
+         --  (which waits for size 2) to the field works that feed it
+         if not G.B (I).Chosen and then G.B (I).Build = Kind_Pod and then Food_Rate (G, I) < Food_Margin
+           and then Works_Tile (G, I) >= 0
+         then
+            G.B (I).Build := Kind_Works;
          end if;
          Kind := G.B (I).Build;
          Cost := Cost_Of (G, I);
@@ -1812,11 +1976,11 @@ package body AC.Game is
       end case;
    end Unit_Value;
 
-   function Size_Cut (G : State; Slot : Faction_Index) return Natural is (G.Side (Slot).Cut);
+   function Size_Cut (G : State; Slot : Faction_Index) return Integer is (G.Side (Slot).Cut);
 
    procedure Set_Size_Cut (G : in out State; Slot : Faction_Index; Value : Integer) is
    begin
-      G.Side (Slot).Cut := Integer'Max (0, Integer'Min (Max_Cut, Value));
+      G.Side (Slot).Cut := Integer'Max (-Max_Cut, Integer'Min (Max_Cut, Value));
    end Set_Size_Cut;
 
    function Bases (G : State) return Base_Count is (G.B_N);
@@ -1846,6 +2010,20 @@ package body AC.Game is
          G.U (Ix).Alive := True;
       end if;
    end Set_Unit_For_Test;
+
+   procedure Set_Base_For_Test (G : in out State; Bi : Base_Index; Size : Positive; Food : Natural) is
+   begin
+      G.B (Bi).Size := Size;
+      G.B (Bi).Food := Food;
+   end Set_Base_For_Test;
+
+   procedure Set_Yield_For_Test (G : in out State; Tile : Integer; N, M, E : Natural) is
+   begin
+      if Tile in 0 .. G.Tiles - 1 then
+         G.Yld (Tile) := (N => N, M => M, E => E);
+         G.Under (Tile) := (N => N, M => M, E => E);
+      end if;
+   end Set_Yield_For_Test;
 
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean) is
       Placed : Boolean;
@@ -1975,7 +2153,7 @@ package body AC.Game is
       for S in 0 .. G.Side_N - 1 loop
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Kind);
-         if G.Side (S).Cut > 0 then   --  v0.27.2
+         if G.Side (S).Cut /= 0 then   --  v0.27.2
             AC.Hash.Add_Char (H, 'c');
             AC.Hash.Add_Int (H, G.Side (S).Cut);
          end if;
