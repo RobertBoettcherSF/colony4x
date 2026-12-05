@@ -315,11 +315,12 @@ if (mode === "oracle") {
       let w = 0, r = 0, pl = 0, mx = 0, hs = 0, mine = 0;
       for (let s = 0; s < 3; s++) { w += x.ac_war(s, 0); r += x.ac_war(s, 2); pl += x.ac_war(s, 12); }
       for (let b = 1; b <= x.ac_base_count(); b++) { const h = x.ac_base(b, 17); mx = Math.max(mx, h); hs += h; if (x.ac_base(b, 1) === 0) mine++; }
+      let vets = 0; for (let u = 1; u <= x.ac_unit_count(); u++) if (x.ac_unit(u, 7) === 1 && x.ac_unit(u, 8) === 1) vets++;   // v0.26.4
       let taken = 0; for (let s = 0; s < x.ac_faction_count(); s++) taken += x.ac_war(s, 13);   // v0.26.1
       if (hs > r || (taken === 0 && hs !== r) || mx > 6) throw new Error("raids per base");   // a taken base starts with no hits
       if (x.ac_turn() > 250 && !(taken >= 1 && taken <= 20)) throw new Error("taken " + taken);
       let works = 0, mined = 0; for (let t = 0; x.ac_farmed(t) >= 0; t++) { works += x.ac_farmed(t); mined += x.ac_mined(t); }
-      out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} works=${works} mined=${mined} taken=${taken} hash=${hex(x.ac_hash())}`);
+      out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} works=${works} mined=${mined} taken=${taken} vets=${vets} hash=${hex(x.ac_hash())}`);
     }
   }
 } else {

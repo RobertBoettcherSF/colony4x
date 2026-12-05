@@ -65,7 +65,8 @@ package AC.Game is
    U_Moves   : constant := 5;
    U_Max     : constant := 6;
    U_Alive   : constant := 7;
-   subtype Unit_Field is Integer range U_Id .. U_Alive;
+   U_Vet     : constant := 8;   --  v0.26.4: 1 once the unit has won a fight (veteran: +1 strength)
+   subtype Unit_Field is Integer range U_Id .. U_Vet;
 
    --  Base fields: id, faction slot, x, y, name index (1 + slot's found count);
    --  since v0.24.4 also size, food store, build store and the unit kind being built.
@@ -275,6 +276,7 @@ private
       Moves   : Natural := 0;
       Max     : Natural := 1;
       Alive   : Boolean := False;
+      Wins    : Natural := 0;   --  v0.26.4: fights won
    end record;
    type Unit_Array is array (Unit_Index) of Unit_Rec;
 

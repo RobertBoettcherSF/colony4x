@@ -4,6 +4,28 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.4 - veterans (2026-12-05)
+
+- Our own rule, for every side including yours: a unit that wins a fight
+  (attacking or defending) becomes a veteran, one stronger in attack and
+  defence (scout 2, rover 3); one level only. Veterans wear a small gold
+  chevron and the unit text says "Veteran: +1 strength". Rovers weigh a
+  rival's real strength (veterans included) before attacking.
+- ABI 12, additive: `ac_unit` field 8 (1 = veteran). The state hash covers
+  fights won per unit.
+- Raw numbers (`ac_check auto`; 50-turn lines unchanged):
+
+  | seed | t111 bases/fights/raids | t200 bases/fights/vets | t300 bases/fights/raids/taken/vets |
+  |------|------------------------:|-----------------------:|-----------------------------------:|
+  | 7919 | 34/11/3 | 55/36/9 | 70/50/34/1/9 |
+  | 1    | 37/5/6 | 53/28/8 | 71/46/38/7/8 |
+  | 4242 | 34/19/11 | 55/29/6 | 72/92/48/5/7 |
+
+  Guard: at least one living veteran at turns 200 and 300 (native and
+  wasm).
+- New browser test `vets_test` (none at the start, a veteran of yours on
+  seed 4242, chevron, unit text, 4 languages).
+
 ## ac v0.26.3 - Auto chart (2026-12-05)
 
 - After an Auto run the summary draws a small chart: one line per side of

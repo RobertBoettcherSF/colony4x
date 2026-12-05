@@ -993,13 +993,17 @@ const L25 = {   // v0.26.3 Auto chart (our own words)
   en: { auto_chart: "Bases per side over {a} turns (yours thicker)" }, de: { auto_chart: "Basen je Seite über {a} Runden (deine dicker)" },
   es: { auto_chart: "Bases por bando en {a} turnos (las tuyas más gruesas)" }, fr: { auto_chart: "Bases par camp sur {a} tours (les tiennes plus épaisses)" },
 };
+const L26 = {   // v0.26.4 veterans (our own words)
+  en: { unit_vet: "Veteran: +1 strength (won a fight)" }, de: { unit_vet: "Veteran: +1 Stärke (hat einen Kampf gewonnen)" },
+  es: { unit_vet: "Veterana: +1 de fuerza (ganó un combate)" }, fr: { unit_vet: "Vétéran : +1 de force (a gagné un combat)" },
+};
 const L21 = {   // v0.25.9 standings (our own words)
   en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = population + 2 per advance + 3 per fight won", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
   de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bevölkerung + 2 je Fortschritt + 3 je gewonnenem Kampf", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
   es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = población + 2 por avance + 3 por lucha ganada", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
   fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = population + 2 par avancée + 3 par combat gagné", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k]);
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1261,7 +1265,7 @@ const AUTO_LOG_LINES = 6;
 // v0.26.3: bases per side, for the Auto chart
 function sideBaseCounts() { const n = ada.ac_faction_count(), out = new Array(n).fill(0); for (let i = 1; i <= ada.ac_base_count(); i++) { const f = ada.ac_base(i, 1); if (f >= 0 && f < n) out[f]++; } return out; }
 // v0.26.3 Auto chart (our own): after a run, one line per side of its bases over the run, yours thicker
-let chartLines = 0;
+let chartLines = 0, vetsDrawn = 0;
 function drawAutoChart(cv, per) {
   chartLines = 0; const g = cv.getContext("2d"), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
   const pts = per.filter((p) => Array.isArray(p.sides)); if (pts.length < 2) return;
@@ -6142,7 +6146,7 @@ function listUnits() {
   if (!ada || !ada.ac_unit_count) return [];
   const out = [];
   for (let i = 1; i <= ada.ac_unit_count(); i++) {
-    out.push({ id: ada.ac_unit(i, 0), faction: ada.ac_unit(i, 1), kind: ada.ac_unit(i, 2), x: ada.ac_unit(i, 3), y: ada.ac_unit(i, 4), moves: ada.ac_unit(i, 5), max: ada.ac_unit(i, 6), alive: ada.ac_unit(i, 7) === 1, ix: i });
+    out.push({ id: ada.ac_unit(i, 0), faction: ada.ac_unit(i, 1), kind: ada.ac_unit(i, 2), x: ada.ac_unit(i, 3), y: ada.ac_unit(i, 4), moves: ada.ac_unit(i, 5), max: ada.ac_unit(i, 6), alive: ada.ac_unit(i, 7) === 1, vet: ada.ac_unit(i, 8) === 1, ix: i });
   }
   return out;
 }
@@ -6834,7 +6838,7 @@ function refreshConsole() {
       ut.replaceChildren(mk("uName", kindName(u.kind)), mk("uAdm", "(" + unitAdm(u) + ")"),
         mk("uStat", t("morale_green") + "\n" + t("unit_indep") + "\n" + t("moves_left", { a: u.moves }) + "\n" + t(unitHold.has(u.id) ? "on_hold" : "no_orders")));
     } else {
-      ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind === 0 ? "\n" + t("found_hint") : "");
+      ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.vet ? "\n" + t("unit_vet") : "") + (u.kind === 0 ? "\n" + t("found_hint") : "");
     }
     const em = document.getElementById("unitEmblem");
     em.width = 56; em.height = 56;
@@ -7107,6 +7111,7 @@ function drawPieces(g, w, h, vw, vh) {
       [[1, "#5fd35a"], [2, "#5aa8f0"]].filter(([bit]) => b.facs & bit).forEach(([, c], n) => { const m = Math.max(4, Math.round(ps * 0.45)); g.fillStyle = c; g.fillRect(sx + ps / 2 + 2, py + n * (m + 1), m, m); g.strokeStyle = "#000"; g.strokeRect(sx + ps / 2 + 2.5, py + n * (m + 1) + 0.5, m - 1, m - 1); });
     }
   }
+  vetsDrawn = 0;
   for (const u of listUnits()) if (u.alive) {
     const ui = ada_index(u.x, u.y), fog = fogAt(ui);
     if (u.faction !== player && fog < 2) continue;
@@ -7131,6 +7136,12 @@ function drawPieces(g, w, h, vw, vh) {
       else { if (look) uw = uh = look.tile * w * 64 / (look.by === "height" ? 47 : 44); g.imageSmoothingEnabled = true; }   // our drawing: its figure 47 of 64 high, its pod 44 of 64 wide
       g.drawImage(spr, sx - uw / 2, foot - uh, uw, uh);
       g.imageSmoothingEnabled = true;
+      if (u.vet) {   // v0.26.4: a veteran wears a small gold chevron over its head
+        const cw = Math.max(6, w * 0.16), cy = foot - Math.max(uh * 0.8, h * 0.55) - 2;
+        g.save(); g.strokeStyle = "#000"; g.lineWidth = Math.max(3, w / 18); g.lineJoin = "round";
+        g.beginPath(); g.moveTo(sx - cw / 2, cy); g.lineTo(sx, cy - cw * 0.45); g.lineTo(sx + cw / 2, cy); g.stroke();
+        g.strokeStyle = "#ffd54a"; g.lineWidth = Math.max(1.5, w / 36); g.stroke(); g.restore(); vetsDrawn++;
+      }
       // v0.23.0 as the original view: the flag at the unit's right with a
       // health bar under it, the a-d-m label below, Zzz while on hold
       let fw = Math.max(7, w * 0.11), fh = Math.max(10, h * 0.34), fx = sx + Math.max(uw * 0.36, w * 0.14), fy = foot - Math.max(uh, h * 0.6) * 0.95, hb = Math.max(2, Math.round(h * 0.05));

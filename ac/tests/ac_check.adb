@@ -963,7 +963,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken : Integer;
+      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets : Integer;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -1206,6 +1206,12 @@ procedure AC_Check is
             Works := 0;
             Mined := 0;
             Taken := 0;
+            Vets := 0;
+            for U in 1 .. AC.Game.Units (G1) loop   --  v0.26.4 veterans alive
+               if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Vet) = 1 then
+                  Vets := Vets + 1;
+               end if;
+            end loop;
             for S in 0 .. AC.Game.Factions (G1) - 1 loop   --  v0.26.1
                Taken := Taken + AC.Game.War (G1, S, AC.Game.W_Taken);
             end loop;
@@ -1220,6 +1226,7 @@ procedure AC_Check is
             end loop;
             pragma Assert (Stop = 200 or else Works >= 1);   --  v0.25.8: field works happen
             pragma Assert (Stop = 200 or else Taken in 1 .. 20);   --  v0.26.1: bases change hands, rarely
+            pragma Assert (Vets >= 1 and then Vets <= AC.Game.Units (G1));   --  v0.26.4: some winners live on
             for B in 1 .. AC.Game.Bases (G1) loop
                Max_Hits := Integer'Max (Max_Hits, AC.Game.Base_Value (G1, B, AC.Game.B_Hits));
                Hit_Sum := Hit_Sum + AC.Game.Base_Value (G1, B, AC.Game.B_Hits);
@@ -1236,7 +1243,7 @@ procedure AC_Check is
                       & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
                       & " units=" & Img (AC.Game.Units (G1))
                       & " fights=" & Img (Won) & " raids=" & Img (Raided) & " maxhits=" & Img (Max_Hits)
-                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " hash=" & Hex (AC.Game.Hash (G1)));
          end loop;
       end loop;
    end Auto_Lines;

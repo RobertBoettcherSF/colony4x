@@ -452,7 +452,7 @@ package body AC.Game is
       end if;
       G.U (Ix) :=
         (Id => G.Next_Id, Faction => Slot, Kind => Kind, X => X, Y => Y,
-         Moves => (if Kind = Kind_Rover then 2 else 1), Max => (if Kind = Kind_Rover then 2 else 1), Alive => True);
+         Moves => (if Kind = Kind_Rover then 2 else 1), Max => (if Kind = Kind_Rover then 2 else 1), Alive => True, Wins => 0);
       G.Next_Id := G.Next_Id + 1;
       Placed := True;
    end Place_Unit;
@@ -723,6 +723,9 @@ package body AC.Game is
       and then G.Turn >= G.Side (A).Met_At (B) + Truce_Turns);
 
    function Strength (K : Unit_Kind) return Natural is (if K = Kind_Rover then 2 else 1);
+   --  v0.26.4 veterans (our own rule): a unit that has won a fight is one stronger
+   function Strength (G : State; I : Unit_Index) return Natural is
+     (Strength (G.U (I).Kind) + (if G.U (I).Wins >= 1 then 1 else 0));
 
    --  the strongest rival unit at war with Slot on a tile, 0 when none
    function Rival_At (G : State; Slot : Faction_Index; X, Y : Integer) return Natural is
@@ -732,7 +735,7 @@ package body AC.Game is
       for I in 1 .. G.U_N loop
          if G.U (I).Alive and then G.U (I).X = XW and then G.U (I).Y = Y
            and then At_War (G, Slot, G.U (I).Faction)
-           and then (Found = 0 or else Strength (G.U (I).Kind) > Strength (G.U (Found).Kind))
+           and then (Found = 0 or else Strength (G, I) > Strength (G, Found))
          then
             Found := I;
          end if;
@@ -743,12 +746,12 @@ package body AC.Game is
    function Defence (G : State; D : Unit_Index) return Natural is
       T : constant Integer := Tile (G, G.U (D).X, G.U (D).Y);
    begin
-      return Strength (G.U (D).Kind)
+      return Strength (G, D)
         + (if T >= 0 and then G.Base_At (T) /= 0 and then G.B (G.Base_At (T)).Faction = G.U (D).Faction then 1 else 0);
    end Defence;
 
    procedure Fight (G : in out State; Att, Def : Unit_Index) is
-      A : constant Natural := Strength (G.U (Att).Kind);
+      A : constant Natural := Strength (G, Att);
       D : constant Natural := Defence (G, Def);
       P : Natural;
       SA : constant Faction_Index := G.U (Att).Faction;
@@ -761,6 +764,7 @@ package body AC.Game is
          G.U (Def).Moves := 0;
          G.Side (SA).Won := G.Side (SA).Won + 1;
          G.Side (SD).Lost := G.Side (SD).Lost + 1;
+         G.U (Att).Wins := G.U (Att).Wins + 1;
          Push_Event (G, Ev_Lost, SD, G.U (Def).Kind);
          G.U (Att).Moves := G.U (Att).Moves - 1;
       else
@@ -768,6 +772,7 @@ package body AC.Game is
          G.U (Att).Moves := 0;
          G.Side (SD).Won := G.Side (SD).Won + 1;
          G.Side (SA).Lost := G.Side (SA).Lost + 1;
+         G.U (Def).Wins := G.U (Def).Wins + 1;
          Push_Event (G, Ev_Lost, SA, G.U (Att).Kind);
       end if;
    end Fight;
@@ -1011,7 +1016,7 @@ package body AC.Game is
                      NY := G.U (I).Y + DY (D);
                      T := Rival_At (G, Slot, NX, NY);
                      if T /= 0 and then G.U (I).Kind = Kind_Rover
-                       and then Defence (G, T) <= Strength (G.U (I).Kind)
+                       and then Defence (G, T) <= Strength (G, I)
                      then
                         Best_Dir := D;
                         exit;
@@ -1510,6 +1515,7 @@ package body AC.Game is
          when U_Moves   => return U.Moves;
          when U_Max     => return U.Max;
          when U_Alive   => return (if U.Alive then 1 else 0);
+         when U_Vet     => return (if U.Wins >= 1 then 1 else 0);
       end case;
    end Unit_Value;
 
@@ -1657,6 +1663,10 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.U (I).Y);
             AC.Hash.Add_Char (H, ',');
             AC.Hash.Add_Int (H, G.U (I).Moves);
+            if G.U (I).Wins > 0 then   --  v0.26.4
+               AC.Hash.Add_Char (H, 'v');
+               AC.Hash.Add_Int (H, G.U (I).Wins);
+            end if;
          end if;
       end loop;
       for I in 1 .. G.B_N loop
