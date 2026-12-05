@@ -4,6 +4,30 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.27.9 - the turn-notes panel (2026-12-05)
+
+- The console's black panel under END TURN (and, in the plain console, the free place between the status box and END TURN) stayed
+  empty. It now shows your notes of the turn, newest last, as a scrolling list under "News - turn N" (an empty turn says "Nothing to report"):
+  riots and calm, starvation, blight (pollution, backlash, and your clean-up of a tile), creature attacks (a creature hurt a base,
+  your unit fell to one or drove one off), builds finished, growth, a facility sold or a unit disbanded, a base taken or lost, a base that is
+  full (and what lifts it), contact with another side, a pod that joined a base or stood down, advances learned, and a sprawl warning each turn
+  your side has more bases than its council can run. Each note is a button with a colour for its kind (red bad, green good, amber
+  warning, blue news); a click centres the map on its base (contact: your base nearest the other side; a clean-up: the tile; a learned
+  advance still opens Research). During an Auto run the panel lists the Auto events of your side. The Notes switch hides the panel.
+- The zip console puts the panel in its black panel under END TURN, clear of the button, the year box and the unit strip.
+- The old note buttons at the map's top right are gone (the panel has them, with room for all of a turn's notes, not four).
+- New notes need no new core rule: contact (event 9), blight cleared (29) and the sprawl count were already there; the page only reads them.
+- 4 languages (head, empty text, contact, clean-up and sprawl notes are new). F9 `custom.notes` has each note's category and a `panel` block
+  (visible, count).
+- Page only: the core, ABI 12 and every pinned hash are unchanged.
+- Tuning after test: the first panel could grow to 150 px and pushed the map up 50 px, so it is a fixed 100 px with a scroll; I first
+  put the panel in the zip console's second status panel and a screenshot showed the empty one was the black panel under END TURN, so it
+  moved there; `sprawlNoteFor` takes the count as an argument because the wasm exports cannot be replaced in a test.
+- Tests (written first: `tests/notes_panel_test.mjs`; its first run failed on the missing panel): the panel in the console and clear of
+  the status box and END TURN, the empty text, real grew and built notes of a played game listed in full and replaced each turn, ten event
+  kinds and the sprawl warning each give a note with a category and a place, every button centres on its base, the list stays inside
+  the panel, 4 languages with no raw key or `{a}`, the Notes switch, F9, the zip console (no overlap). `notes_test.mjs` now reads the panel.
+
 ## ac v0.27.8 - AI and Auto behaviour: idle pods found, clean or rejoin, a lost scout is rebuilt, pods route round creatures with escorts (2026-12-05)
 
 - Idle settler pods (design target step 11). A pod has an age (turns since it was built; new unit field 12). Until it is three turns old it

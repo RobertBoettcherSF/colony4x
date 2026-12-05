@@ -499,7 +499,7 @@ state hash.
 | 3 | 3 | Native growth bites: slow entry, defence in growth, works clear growth (early because Robert raised it) | units bog down in growth; a "stuck" note |
 | 4 | 11 | Idle settler pods rejoin a base or disband (done v0.27.8) | fewer wandering pods |
 | 5 | 12 | Auto sends a new scout when it has none (done v0.27.8) | Auto keeps exploring |
-| 6 | 13 | Turn notes and Auto events in the lower-right panel | the empty panel fills |
+| 6 | 13 | Turn notes and Auto events in the lower-right panel (done v0.27.9) | the empty panel fills |
 | 7 | 16 | Save and load | Save/Load in the Game menu |
 | 8 | 15 | Growth store, food use and starving | hungry bases shrink |
 | 9 | 7 | Unrest, sprawl, riots, Lantern Hall, order from units | riot marker; production stops |
