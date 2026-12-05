@@ -51,9 +51,18 @@ small { color: #9fb8a8; }
 #moveNote[hidden] { display: none; }
 #hintLine { position: absolute; z-index: 4; left: 50%; top: 8px; transform: translateX(-50%); max-width: 92%; pointer-events: none; text-align: center; background: rgba(10, 18, 30, 0.82); color: #e6f0ff; border: 1px solid #5a7fb0; border-radius: 4px; padding: 3px 10px; font: 600 13px system-ui, sans-serif; }
 #hintLine[hidden] { display: none; }
-#turnNotes { position: absolute; z-index: 4; right: 8px; top: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; max-width: min(40%, 320px); }
-#turnNotes button { background: rgba(8, 14, 24, 0.78); color: #ffe9a8; border: 1px solid #5a7fb0; border-radius: 4px; padding: 2px 8px; font: 12px/1.3 system-ui, sans-serif; text-align: right; cursor: pointer; min-width: 0; }
-#turnNotes button:hover { background: rgba(30, 50, 80, 0.9); }
+#conNotes { flex: 1 1 220px; min-width: 190px; max-width: 440px; height: 100px; border: 2px solid #5d7e4c; background: #0a100c; padding: 4px 6px; display: flex; flex-direction: column; overflow: hidden; font: 12px/1.3 system-ui, sans-serif; }
+#conNotes[hidden] { display: none !important; }
+#conNotesHead { flex: 0 0 auto; color: #8eae80; font-weight: 700; letter-spacing: .04em; border-bottom: 1px solid #3d5a34; margin-bottom: 2px; }
+#conNotesList { flex: 1 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; scrollbar-width: thin; }
+#conNotesList button { display: block; width: 100%; text-align: left; background: transparent; color: #d4e8c8; border: 0; border-left: 3px solid #5a7fb0; border-radius: 0; padding: 1px 5px; font: inherit; cursor: pointer; }
+#conNotesList button:hover { background: rgba(60, 100, 60, 0.45); }
+#conNotesList button[data-cat="bad"] { border-left-color: #e05a40; color: #ffd0c0; }
+#conNotesList button[data-cat="good"] { border-left-color: #6fd46f; }
+#conNotesList button[data-cat="warn"] { border-left-color: #f0c040; color: #ffe9a8; }
+#conNotesList .conNotesNone { color: #7d9470; font-style: italic; padding: 1px 5px; }
+#console.ac-art #conNotes { max-width: none; max-height: none; min-width: 0; border: 0; background: transparent; padding: 4px 6px; font: 11px/1.25 Arial, Helvetica, sans-serif; color: var(--c-green); }
+#console.ac-art #conNotesHead { color: var(--c-green); font-weight: 400; border-bottom-color: #3c5c28; }
 #autoPanel { position: absolute; z-index: 4; left: 8px; top: 8px; max-width: min(46%, 420px); pointer-events: none; background: rgba(8, 14, 24, 0.84); color: #e6f0ff; border: 1px solid #5a7fb0; border-radius: 4px; padding: 4px 8px; font: 12px/1.35 system-ui, sans-serif; }
 #autoPanel[hidden], #autoSummary[hidden] { display: none; }
 #autoTurn { font-weight: 700; font-size: 13px; }
@@ -294,7 +303,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.27.8 b20261205-1951 6d9669a</span>
+  <span id="stamp">v0.27.9 b20261205-2053 44babe7</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -413,7 +422,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <small data-i18n="map_help"></small>
     </div>
     <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
-    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="turnNotes" aria-live="polite" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><div id="autoSpot" hidden></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><div id="baseBuy"></div><button id="baseClose" type="button"></button></div></div>
+    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><div id="autoSpot" hidden></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><div id="baseBuy"></div><button id="baseClose" type="button"></button></div></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
 
@@ -433,6 +442,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <span data-i18n="con_psych"></span><strong id="conPsych"></strong>
       <span data-i18n="con_labs"></span><strong id="conLabs"></strong>
     </div>
+    <div id="conNotes" hidden><div id="conNotesHead"></div><div id="conNotesList" aria-live="polite"></div></div>
     <div id="conMI"><button type="button" id="conM">M</button><button type="button" id="conI">I</button></div>
     <div id="conStack"></div>
     <div id="conTurnWrap"><button id="endTurnBtn" class="main" data-i18n="con_turn"></button>
@@ -500,7 +510,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "6d9669a0fee3acc19aec1ca911e9d1a8d1d74f24";
+const COMMIT = "44babe7e58c7baf03d024a1899b8195edee7ef46";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -966,10 +976,10 @@ const L18 = {   // v0.25.5 late-game pace (our own words)
   fr: { base_hits: "Pillée {a} fois ; après le dernier raid, sur ses gardes {b} tours", base_pod_price: "Une capsule de colons coûte plus cher pour chaque base au-delà de 3" },
 };
 const L19 = {   // v0.25.7 turn notes (our own words)
-  en: { notes_on: "Notes: on", notes_off: "Notes: off", note_starved: "{a} starved to size {b}", note_grew: "{a} grew to size {b}", note_built: "{a} finished: {b}", note_learned: "Learned: {a}", note_raided: "{a} was raided by {b}", note_hint: "click to centre" },
-  de: { notes_on: "Hinweise: an", notes_off: "Hinweise: aus", note_starved: "{a} hungert auf Größe {b}", note_grew: "{a} wächst auf Größe {b}", note_built: "{a} fertig: {b}", note_learned: "Gelernt: {a}", note_raided: "{a} wurde von {b} überfallen", note_hint: "klicken zum Zentrieren" },
-  es: { notes_on: "Avisos: sí", notes_off: "Avisos: no", note_starved: "{a} pasa hambre y baja a tamaño {b}", note_grew: "{a} creció a tamaño {b}", note_built: "{a} terminó: {b}", note_learned: "Aprendido: {a}", note_raided: "{b} asaltó {a}", note_hint: "clic para centrar" },
-  fr: { notes_on: "Avis : oui", notes_off: "Avis : non", note_starved: "{a} souffre de la faim et passe à la taille {b}", note_grew: "{a} passe à la taille {b}", note_built: "{a} a terminé : {b}", note_learned: "Appris : {a}", note_raided: "{a} a été pillée par {b}", note_hint: "cliquer pour centrer" },
+  en: { notes_on: "Notes: on", notes_off: "Notes: off", note_starved: "{a} starved to size {b}", note_grew: "{a} grew to size {b}", note_built: "{a} finished: {b}", note_learned: "Learned: {a}", note_raided: "{a} was raided by {b}", note_hint: "click to centre", con_notes_head: "News · turn {a}", con_notes_none: "Nothing to report", note_met: "Contact: your colony met {a}", note_cleansed: "Blight cleared", note_sprawl: "{a} more base(s) than your council can run: unrest grows" },
+  de: { notes_on: "Hinweise: an", notes_off: "Hinweise: aus", note_starved: "{a} hungert auf Größe {b}", note_grew: "{a} wächst auf Größe {b}", note_built: "{a} fertig: {b}", note_learned: "Gelernt: {a}", note_raided: "{a} wurde von {b} überfallen", note_hint: "klicken zum Zentrieren", con_notes_head: "Neuigkeiten · Runde {a}", con_notes_none: "Nichts zu melden", note_met: "Kontakt: deine Kolonie traf {a}", note_cleansed: "Fäule beseitigt", note_sprawl: "{a} Basis/Basen mehr, als dein Rat führen kann: Unruhe wächst" },
+  es: { notes_on: "Avisos: sí", notes_off: "Avisos: no", note_starved: "{a} pasa hambre y baja a tamaño {b}", note_grew: "{a} creció a tamaño {b}", note_built: "{a} terminó: {b}", note_learned: "Aprendido: {a}", note_raided: "{b} asaltó {a}", note_hint: "clic para centrar", con_notes_head: "Novedades · turno {a}", con_notes_none: "Nada que contar", note_met: "Contacto: tu colonia conoció a {a}", note_cleansed: "Contaminación limpiada", note_sprawl: "{a} base(s) más de las que tu consejo puede llevar: crece el malestar" },
+  fr: { notes_on: "Avis : oui", notes_off: "Avis : non", note_starved: "{a} souffre de la faim et passe à la taille {b}", note_grew: "{a} passe à la taille {b}", note_built: "{a} a terminé : {b}", note_learned: "Appris : {a}", note_raided: "{a} a été pillée par {b}", note_hint: "cliquer pour centrer", con_notes_head: "Nouvelles · tour {a}", con_notes_none: "Rien à signaler", note_met: "Contact : ta colonie a rencontré {a}", note_cleansed: "Pollution nettoyée", note_sprawl: "{a} base(s) de plus que ton conseil ne peut en gérer : l'agitation monte" },
 };
 const L20 = {   // v0.25.8 field works (our own words)
   en: { kind5: "Field Works", auto_ev_built5: "{a} finished field works", base_works: "Field works would improve a worked tile (+1 nutrients)", base_farmed: "Improved tiles worked: {a}", adv_gives0: "bases do field works (+1 nutrients on a tile)" },
@@ -1255,12 +1265,47 @@ function newGame(s) {
 let turnNotes = [];
 function notesOn() { try { return localStorage.getItem("ac.notes") !== "off"; } catch (e) { return true; } }
 function noteBaseName(bi) { const f = ada.ac_base(bi, 1); return playName(f, factionKind(f)) + " " + ada.ac_base(bi, 4); }
+// v0.27.9: a note's category colours its button in the notes panel: bad (riot, hunger, blight, creatures, a facility sold),
+// good (a build or growth, blight cleared, a base taken), warn (a base is full, sprawl) and info (contact, learning, ruins)
+const NOTE_CAT = { note_starved: "bad", note_riot: "bad", note_pollution: "bad", note_backlash: "bad", note_beast_base: "bad", note_beast_won: "bad", note_sold: "bad", note_disband: "bad", note_raided: "bad", note_taken: "bad",
+  note_built: "good", note_grew: "good", note_cleansed: "good", note_calm: "good", note_beast_lost: "good", note_took: "good", note_pod_join: "good",
+  note_capped: "warn", note_sprawl: "warn", unrest_note: "warn", note_pod_stood: "warn" };
 function noteFor(turn, kind, a, b) {
+  const n = noteFor0(turn, kind, a, b);
+  if (n && !n.cat) n.cat = NOTE_CAT[n.key] || "info";
+  return n;
+}
+// the player's base nearest to any base of another side: the one a contact note and a sprawl warning point to
+function frontierBase(other) {
+  const me = ada.ac_player_slot(), mine = listBases().filter((q) => q.faction === me), theirs = listBases().filter((q) => q.faction === other);
+  if (!mine.length) return null;
+  let best = mine[0], bd = Infinity;
+  for (const m of mine) for (const o of theirs) { const d = Math.max(Math.abs(m.x - o.x), Math.abs(m.y - o.y)); if (d < bd) { bd = d; best = m; } }
+  return best;
+}
+// v0.27.9 sprawl warning: each turn while your side has more bases than its council can run (the newest base is the one shown)
+function sprawlNoteFor(turn, excess) {   // excess: for a test; else the core's count
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
+  const me = ada.ac_player_slot(), ex = excess !== undefined ? excess : ada.ac_sprawl_excess(me); if (!(ex > 0)) return null;
+  const mine = listBases().filter((q) => q.faction === me); if (!mine.length) return null;
+  const bs = mine[mine.length - 1];
+  return { turn, key: "note_sprawl", vars: { a: ex }, base: bs.id, x: bs.x, y: bs.y, cat: "warn" };
+}
+function noteFor0(turn, kind, a, b) {
   if (!ada.ac_landed || !ada.ac_landed() || (autoRun && !autoRun.done)) return null;
   const me = ada.ac_player_slot();
   if (kind === 10) return a === me ? { turn, key: "note_learned", vars: { a: advName(b) }, adv: b } : null;
   if (kind === 21) { const bi = baseIndexById(a); if (!bi || ada.ac_base(bi, 1) !== me) return null;   // v0.26.9: a base is full
     return { turn, key: "note_capped", vars: { a: noteBaseName(bi), b: kindName(b) }, base: a, x: ada.ac_base(bi, 2), y: ada.ac_base(bi, 3) }; }
+  if (kind === 9) {   // v0.27.9: contact (a, b = the two sides); the click goes to your base nearest the other side
+    if (a !== me && b !== me) return null;
+    const other = a === me ? b : a, fb = frontierBase(other); if (!fb) return null;
+    return { turn, key: "note_met", vars: { a: sideName(other) }, base: fb.id, x: fb.x, y: fb.y };
+  }
+  if (kind === 29) {   // v0.27.9: your blight clean-up (a = side, b = the tile); the click goes to the tile
+    if (a !== me || !mapData || b < 0 || b >= mapData.n) return null;
+    return { turn, key: "note_cleansed", vars: {}, tx: mapData.x[b], ty: mapData.y[b], x: mapData.x[b], y: mapData.y[b] };
+  }
   if (kind === 16) return a === me ? { turn, key: "note_ruins" + (b >= 0 && b <= 2 ? b : 0), vars: {} } : null;   // v0.26.6: your unit searched ruins
   if (kind === 15) {   // v0.26.1: a base changed hands (a = the side that lost it, b = base id, now the taker's)
     const bi = baseIndexById(b); if (!bi) return null;
@@ -1287,32 +1332,42 @@ function noteFor(turn, kind, a, b) {
   return { turn, key: "note_raided", vars: { a: nm, b: sideName(a) }, base: id, x, y };
 }
 function renderNotes() {
-  const box = document.getElementById("turnNotes"); if (!box) return;
-  box.textContent = "";
-  const show = notesOn() && turnNotes.length > 0 && !!ada && ada.ac_landed && ada.ac_landed() && !(autoRun && !autoRun.done);
-  box.hidden = !show; if (!show) return;
-  for (const n of turnNotes.slice(-4)) {
-    const btn = document.createElement("button"); btn.type = "button"; btn.textContent = t(n.key, n.vars); btn.title = t("note_hint"); btn.dataset.key = n.key;
+  const panel = document.getElementById("conNotes"); if (!panel) return;
+  const list = document.getElementById("conNotesList"), head = document.getElementById("conNotesHead");
+  list.textContent = "";
+  const landed = !!ada && ada.ac_landed && ada.ac_landed();
+  const running = !!autoRun && !autoRun.done;
+  const show = notesOn() && landed;
+  panel.hidden = !show; if (!show) return;
+  head.textContent = t("con_notes_head", { a: ada.ac_turn() });
+  // during an Auto run the notes of your side are the Auto events of your side (the map's Auto panel has them all)
+  const items = running ? autoRun.events.filter((e) => e.mine).slice(-12).map((e) => ({ key: e.key, text: autoEventText(e), x: e.x, y: e.y, auto: true, cat: "info" }))
+    : turnNotes.map((n) => ({ key: n.key, text: t(n.key, n.vars), x: n.x, y: n.y, base: n.base, nodlg: n.nodlg, cat: n.cat || "info" }));
+  if (!items.length) { const d = document.createElement("div"); d.className = "conNotesNone"; d.textContent = t("con_notes_none"); list.appendChild(d); return; }
+  for (const n of items) {
+    const btn = document.createElement("button"); btn.type = "button"; btn.textContent = n.text; btn.title = t("note_hint"); btn.dataset.key = n.key; btn.dataset.cat = n.cat;
     btn.onclick = () => {
       hlog("ui", "note " + n.key);
-      if (n.base) { centreOn(n.x, n.y); drawMap(); }
-      else if (n.nodlg) { /* a creature note: nothing to open */ }
+      if (n.x !== undefined && n.x >= 0) { centreOn(n.x, n.y); drawMap(); }
+      else if (n.nodlg || n.auto) { /* nothing to open */ }
       else { const d = document.getElementById("resDlg"); if (!d.open) d.showModal(); renderResearch(); }
     };
-    box.appendChild(btn);
+    list.appendChild(btn);
   }
 }
 function drainEvents() {
   const n = ada.ac_event_count();
-  for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; break; }
+  let ended = false;
+  for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; ended = true; break; }
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
     const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : kind === 27 ? "pollution" : kind === 28 ? "backlash" : kind === 29 ? "cleansed" : kind === 30 ? "wild" : kind === 31 ? "beast_lost" : kind === 32 ? "beast_won" : kind === 33 ? "beast_base" : kind === 34 ? (b === 0 ? "pod_stood" : "pod_join") : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
-    else { const note = noteFor(turn, kind, a, b); if (note) { turnNotes.push(note); if (turnNotes.length > 12) turnNotes.shift(); } }
+    else { const note = noteFor(turn, kind, a, b); if (note) { turnNotes.push(note); if (turnNotes.length > 24) turnNotes.shift(); } }
   }
+  if (ended && !(autoRun && !autoRun.done) && ada.ac_landed && ada.ac_landed()) { const sn = sprawlNoteFor(ada.ac_turn()); if (sn) turnNotes.push(sn); }   // v0.27.9
   if (eventLines.length > 500) eventLines.splice(0, eventLines.length - 500);
   ada.ac_events_clear();
 }
@@ -1383,7 +1438,7 @@ function act(code, a = 0, b = 0, c = 0, who = "player") {
   if (r === 0 && (who === "player" || who === "auto-end") && (code === 1 || code === 2 || code === 3)) autoSelect(code === 1);
   drainEvents();
   // v0.27.4: a base founded by hand past the sprawl limit: every base of the side gets restless (a note, nothing is refused)
-  if (r === 0 && code === 3 && who === "player" && ada.ac_sprawl_excess(ada.ac_player_slot()) > 0) { turnNotes.push({ turn: ada.ac_turn(), key: "unrest_note", vars: {} }); if (turnNotes.length > 12) turnNotes.shift(); }
+  if (r === 0 && code === 3 && who === "player" && ada.ac_sprawl_excess(ada.ac_player_slot()) > 0) { turnNotes.push({ turn: ada.ac_turn(), key: "unrest_note", vars: {}, cat: "warn" }); if (turnNotes.length > 24) turnNotes.shift(); }
   refresh();
   if (r === 0 && who === "player" && (code === 2 || code === 3)) scheduleAutoEnd(code === 2 ? "move" : "found");
   else if (code === 1 && r === 0) { clearTimeout(autoEndTimer); autoEndTimer = 0; }
@@ -6512,7 +6567,8 @@ const CON_BOXES = {
   menuGameBtn: [10, "left", 128, "left", 8, 36], commsBtn: [886, "right", 1014, "right", 8, 36],
   conUnit: [13, "left", 133, "left", 63, 244], conTile: [145, "left", 238, "left", 63, 186],
   conStats: [271, "left", 494, "centre", 73, 164], conMI: [726, "centre", 752, "centre", 73, 164],
-  conStack: [144, "left", 761, "right", 195, 244], conTurnWrap: [772, "right", 1005, "right", 64, 246]
+  conStack: [144, "left", 761, "right", 195, 244], conTurnWrap: [772, "right", 1005, "right", 64, 246],
+  conNotes: [776, "right", 1001, "right", 92, 203]   // v0.27.9: the black panel under END TURN, which stayed empty, shows the turn notes
 };
 const CON_PANELS = [
   ["unit", 13, "left", 133, "left", 63, 244, "scan"], ["tile", 145, "left", 238, "left", 63, 186, "scan"],
@@ -7811,7 +7867,8 @@ function buildReport(exp, reason) {
       conflict: conflictInfo(),
       ruins: ada && ada.ac_ruin && ada.ac_landed && ada.ac_landed() ? { left: Array.from({ length: mapData ? mapData.n : 0 }, (_, i) => ada.ac_ruin(i) === 1 ? i : -1).filter((i) => i >= 0).length, found: Array.from({ length: ada.ac_faction_count() }, (_, s) => ada.ac_war(s, 15)) } : null,
       standings: standings().map((r) => ({ slot: r.slot, rank: r.rank, you: r.you, bases: r.bases, pop: r.pop, techs: r.techs, won: r.won, score: r.score })),
-      notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0 })) },
+      notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0, cat: n.cat || "info" })),
+        panel: { visible: !!document.getElementById("conNotes") && !document.getElementById("conNotes").hidden, count: document.querySelectorAll("#conNotesList button").length } },
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
       unrest: unrestReport(), upkeep: upkeepReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },
