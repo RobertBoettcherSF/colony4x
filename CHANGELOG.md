@@ -27,6 +27,16 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
   (native and wasm).
 - New browser test `ruins_test` (placed, stones drawn, your side searches
   one, event log, left + found constant, Auto log, notes, 4 languages).
+- Test fix after the build (page unchanged): the intro checks at 20 s
+  and 30 s now read the clock in the same tick as the opacities, and a
+  sample that lands outside its window gets a fresh page (3 tries, each
+  logged). The page was right: the splash keeps music time, and after a
+  6 s main-thread stall it draws the frame for the music time in all
+  three browsers. The three failures tonight (WebKit v0.25.8 and v0.26.5,
+  Firefox v0.26.0) were samples taken 1 to 6 s late on a loaded machine;
+  a forced 6 s late sample gives the same signature (title 0.38 at 26 s).
+  Alone: 0 of 30 probe runs failed (10 per browser), 0 of 6 under 16 busy
+  loops on WebKit.
 
 ## ac v0.26.5 - buying (2026-12-05)
 

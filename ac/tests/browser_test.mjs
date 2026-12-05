@@ -689,12 +689,26 @@ for (const name of names) {
       };
       // 2b. v0.19.2: after presents fades out there is a short gap, then the studio line (v0.22.1: logo + Carbon & Code) and COLONY4X
       // fades in in the main-menu title font and stays.
-      [ctx, page] = await mk("?introseek=20&mapseed=7919");
-      await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 15000 });
-      if (await page.evaluate(() => introSt.phase) === "wait") await page.click("#intro");
-      await page.waitForFunction(() => introSt.phase === "run", null, { timeout: 20000 });
-      await page.waitForTimeout(400);
-      const at20 = await page.evaluate(() => ({
+      // v0.26.7: the splash keeps music time (audio clock, or wall time when silent), so a loaded machine
+      // that is slow to sample lands later on the timeline; that is the test, not the page. Each sample reads
+      // the clock in the same tick as the opacities (drawn by the last frame, at most one frame earlier) and
+      // must fall inside the window it checks; a late sample gets a fresh page (3 tries, each one logged).
+      const introSample = async (seek, lo, hi, read, wait = 400) => {
+        for (let k = 1; ; k++) {
+          [ctx, page] = await mk("?introseek=" + seek + "&mapseed=7919");
+          await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 30000 });
+          if (await page.evaluate(() => introSt.phase) === "wait") await page.click("#intro");
+          await page.waitForFunction(() => introSt.phase === "run", null, { timeout: 20000 });
+          await page.waitForTimeout(wait);
+          const r = await page.evaluate(read);
+          if (r.t >= lo && r.t <= hi) return r;
+          console.log(`  ${name} intro sample for ${seek} s came at ${r.t} ms, outside ${lo}..${hi} (try ${k}; machine slow)`);
+          if (k === 3) throw new Error("intro sample at " + seek + " s late 3 times: " + JSON.stringify(r));
+          await ctx.close();
+        }
+      };
+      const at20 = await introSample(20, 18200, 25000, () => { const t = Math.round(introClock()); return {
+        t,
         pr: +document.getElementById("introPresents").style.opacity,
         ti: +document.getElementById("introTitle").style.opacity,
         by: document.querySelector("#introTitle .by").textContent,
@@ -703,24 +717,21 @@ for (const name of names) {
         font: getComputedStyle(document.querySelector("#introTitle .name")).fontFamily,
         bySize: getComputedStyle(document.querySelector("#introTitle .by")).fontSize,
         nameSize: getComputedStyle(document.querySelector("#introTitle .name")).fontSize,
-        aPr: ada.ac_intro_alpha(1, Math.round(introClock())),
-        aTi: ada.ac_intro_alpha(2, Math.round(introClock())),
-      }));
+        aPr: ada.ac_intro_alpha(1, t),
+        aTi: ada.ac_intro_alpha(2, t),
+      }; });
       if (at20.pr !== 0 || at20.ti !== 0 || at20.aPr !== 0 || at20.aTi !== 0) throw new Error("gap at ~20s " + JSON.stringify(at20));
       if (at20.name !== "COLONY4X" || at20.by.trim() !== "CARBON & CODE" || !at20.logo || !/Georgia/i.test(at20.font)) throw new Error("title typography " + JSON.stringify(at20));
       await ctx.close();
-      [ctx, page] = await mk("?introseek=30&mapseed=7919");
-      await page.waitForFunction(() => typeof introSt !== "undefined" && ["wait", "run"].includes(introSt.phase), null, { timeout: 15000 });
-      if (await page.evaluate(() => introSt.phase) === "wait") await page.click("#intro");
-      await page.waitForFunction(() => introSt.phase === "run", null, { timeout: 20000 });
-      await page.waitForTimeout(400);
-      const at30 = await page.evaluate(() => ({
+      // COLONY4X fades in from 28.0 to 30.5 s; the last frame drew it at most ~250 ms before the clock read.
+      const at30 = await introSample(30, 30000, 30450, () => { const t = Math.round(introClock()); return {
+        t,
         pr: +document.getElementById("introPresents").style.opacity,
         ti: +document.getElementById("introTitle").style.opacity,
-        aTi: ada.ac_intro_alpha(2, Math.round(introClock())),
+        aTi: ada.ac_intro_alpha(2, t),
         aEnd: ada.ac_intro_alpha(2, 199600),
         nm: +document.querySelector("#introTitle .name").style.opacity,
-      }));
+      }; }, 100);
       if (!(at30.nm > 0.3 && at30.nm < 1)) throw new Error("COLONY4X should follow the studio line by ~3 s (opacity at 30 s) " + JSON.stringify(at30));
       if (at30.pr !== 0 || at30.ti !== 1 || at30.aTi !== 1000 || at30.aEnd !== 1000) throw new Error("title should stay from 0:27.5 to the end " + JSON.stringify(at30));
       await assertIntroLayout(page, "desktop t=30s");
