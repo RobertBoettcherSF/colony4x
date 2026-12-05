@@ -4,6 +4,17 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.7 - turn notes (2026-12-05)
+
+- A short note at the map's top right when one of your bases grows,
+  finishes a build or is raided, or your side learns an advance (at most
+  four at a time, our own words in 4 languages). A click centres the map on
+  the base; a learned-advance note opens Research. The notes of a turn stay
+  until the next turn ends; none during an Auto run (its log covers it).
+- New side switch "Notes: on/off" (on by default; `localStorage ac.notes`).
+  F9 has `custom.notes`.
+- Page only; the core and its hashes are unchanged.
+
 ## ac v0.25.6 - sides find each other (2026-12-05)
 
 - Why seeds 1 and 4242 stayed empty: landing put each side on the land
