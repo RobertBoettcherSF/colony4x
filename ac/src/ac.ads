@@ -42,6 +42,7 @@ package AC with Pure is
    Act_Found    : constant := 3;  --  A = colony-pod unit id
    Act_Auto_Side : constant := 4;  --  v0.24.4: the AI plays the player's own side once (no arguments)
    Act_Research  : constant := 5;  --  v0.24.9: A = advance to study (0 .. 9), or -1 to let the AI pick
+   Act_Buy       : constant := 7;  --  v0.26.5: A = base id: spend energy to finish its current build (not a pod)
    Act_Build     : constant := 6;  --  v0.25.1: A = base id, B = unit kind (0-2, kept) or facility (3-4), or -1 to let the AI choose
    subtype Action_Code is Integer;
 

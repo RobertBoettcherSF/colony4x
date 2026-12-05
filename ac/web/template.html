@@ -67,6 +67,8 @@ small { color: #9fb8a8; }
 #baseBuild { margin-top: 4px; }
 #baseBuild button { margin: 2px 4px 0 0; }
 #baseBuild button[aria-pressed="true"] { outline: 2px solid #ffd76a; }
+#baseBuy { margin-top: 4px; font-size: 12px; }
+#baseBuy button { margin: 2px 4px 0 0; }
 #baseClose { margin-top: 5px; }
 #resList { list-style: none; padding: 0; margin: 6px 0; max-height: 60vh; overflow: auto; }
 #resList li { margin: 2px 0; }
@@ -410,7 +412,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <small data-i18n="map_help"></small>
     </div>
     <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
-    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="turnNotes" aria-live="polite" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><div id="autoSpot" hidden></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><button id="baseClose" type="button"></button></div></div>
+    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="turnNotes" aria-live="polite" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><div id="autoSpot" hidden></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><div id="baseBuy"></div><button id="baseClose" type="button"></button></div></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
 
@@ -997,13 +999,19 @@ const L26 = {   // v0.26.4 veterans (our own words)
   en: { unit_vet: "Veteran: +1 strength (won a fight)" }, de: { unit_vet: "Veteran: +1 Stärke (hat einen Kampf gewonnen)" },
   es: { unit_vet: "Veterana: +1 de fuerza (ganó un combate)" }, fr: { unit_vet: "Vétéran : +1 de force (a gagné un combat)" },
 };
+const L27 = {   // v0.26.5 buying (our own words)
+  en: { base_buy: "Buy {a} now: {b} energy", base_buy_short: "Not enough energy ({a})", base_buy_hint: "Finishes at the end of this turn", base_bought: "Paid: finishes at the end of this turn", base_energy: "Your energy: {a}" },
+  de: { base_buy: "{a} jetzt kaufen: {b} Energie", base_buy_short: "Nicht genug Energie ({a})", base_buy_hint: "Fertig am Ende dieser Runde", base_bought: "Bezahlt: fertig am Ende dieser Runde", base_energy: "Deine Energie: {a}" },
+  es: { base_buy: "Comprar {a} ya: {b} de energía", base_buy_short: "No hay energía suficiente ({a})", base_buy_hint: "Se termina al final de este turno", base_bought: "Pagado: se termina al final de este turno", base_energy: "Tu energía: {a}" },
+  fr: { base_buy: "Acheter {a} maintenant : {b} énergie", base_buy_short: "Pas assez d'énergie ({a})", base_buy_hint: "Terminé à la fin de ce tour", base_bought: "Payé : terminé à la fin de ce tour", base_energy: "Ton énergie : {a}" },
+};
 const L21 = {   // v0.25.9 standings (our own words)
   en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = population + 2 per advance + 3 per fight won", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
   de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bevölkerung + 2 je Fortschritt + 3 je gewonnenem Kampf", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
   es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = población + 2 por avance + 3 por lucha ganada", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
   fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = population + 2 par avancée + 3 par combat gagné", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k]);
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -6969,7 +6977,7 @@ function baseWorkedTiles(bi) {
 function baseInfo(bi) {
   if (!bi) return null;
   const f = (k) => ada.ac_base(bi, k), tiles = baseWorkedTiles(bi);
-  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17), works: f(18),
+  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), buy: f(19), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17), works: f(18),
     worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => tileYield(i, k)), farmed: ada.ac_farmed(i) === 1, mined: !!ada.ac_mined && ada.ac_mined(i) === 1 })) };
 }
 // v0.25.8: a tile's yield in play (the map's, capped at 9, +1 nutrients where field works improved it)
@@ -7052,6 +7060,17 @@ function renderBaseView() {
     btn.onclick = () => { const r = act(6, b.id, k, 0, "player"); hlog("ui", "base " + b.id + " builds " + k + " -> " + r); renderBaseView(); };
     bb.appendChild(btn);
   }
+  // v0.26.5: buy the current build with energy (2 per missing point; never a pod)
+  const by = document.getElementById("baseBuy"); by.textContent = "";
+  const price = ada.ac_base(bi, 19), energy = ada.ac_stock(ada.ac_player_slot(), 0);
+  if (b.faction === ada.ac_player_slot()) { const e = document.createElement("div"); e.id = "buyEnergy"; e.textContent = t("base_energy", { a: energy }); by.appendChild(e); }
+  if (price > 0 && b.faction === ada.ac_player_slot()) {
+    const btn = document.createElement("button"); btn.type = "button"; btn.id = "buyBtn";
+    btn.textContent = t("base_buy", { a: kindName(b.build), b: price }); btn.disabled = energy < price;
+    btn.title = energy < price ? t("base_buy_short", { a: energy }) : t("base_buy_hint");
+    btn.onclick = () => { const r = act(7, b.id, 0, 0, "player"); hlog("ui", "base " + b.id + " buys -> " + r); renderBaseView(); refresh(); };
+    by.appendChild(btn);
+  } else if (b.build !== 0 && b.prod >= b.cost) { const d = document.createElement("span"); d.textContent = t("base_bought"); by.appendChild(d); }
   document.getElementById("baseClose").textContent = t("base_close");
 }
 document.getElementById("baseClose").onclick = () => closeBaseView();

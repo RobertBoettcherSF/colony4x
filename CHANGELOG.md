@@ -4,6 +4,33 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.5 - buying (2026-12-05)
+
+- Energy gets a use (our own rule): a base's current build can be bought
+  now for 2 energy per missing production point; it finishes at the end
+  of the turn. Settler pods cannot be bought, so base growth stays paced.
+  The base view shows your energy and a "Buy X now: N energy" button
+  (greyed out with the reason when energy is short; "Paid" after).
+- The AI buys when the price is at most 40 and 50 energy is left over;
+  Autoplay plays your side by the same rule, so it buys for you too.
+- New action 7 (`Act_Buy`, A = base id), base field 19 (the price, -1 for
+  a pod or nothing missing), war field 14 (builds bought); ABI 12
+  additive. Native check: a pod and a bad base are refused, the price is
+  paid exactly, a second buy is refused.
+- Raw numbers (`ac_check auto`):
+
+  | seed | t50 bases | t111 bases/fights | t200 bases/bought | t300 bases/fights/taken/bought |
+  |------|----------:|------------------:|------------------:|-------------------------------:|
+  | 7919 | 14 (14) | 35/17 | 50/185 | 65/58/2/255 |
+  | 1    | 13 (12) | 37/14 | 56/235 | 73/72/7/317 |
+  | 4242 | 18 (16) | 37/27 | 55/222 | 69/95/2/307 |
+
+  (v0.26.4 turn-50 bases in brackets.) Guard: something bought by turns
+  200 and 300 on every seed (native and wasm).
+- New browser test `buy_test` (no pod buying, energy readout, price,
+  button, paid, the scout done next turn, tally, 4 languages, the AI and
+  Autoplay buy).
+
 ## ac v0.26.4 - veterans (2026-12-05)
 
 - Our own rule, for every side including yours: a unit that wins a fight

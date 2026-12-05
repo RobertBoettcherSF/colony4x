@@ -907,6 +907,28 @@ procedure AC_Check is
          AC.Game.Clear_Events (G2);
       end loop;
       pragma Assert (Scouts >= 2 and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Build) = AC.Kind_Scout);
+      --  v0.26.5: buying the kept scout with energy (2 per missing point), once
+      declare
+         P  : constant Integer := AC.Game.Base_Value (G2, Mine, AC.Game.B_Buy);
+         E0 : constant Natural := AC.Game.Stock (G2, AC.Game.Player_Of (G2), AC.Game.S_Energy);
+      begin
+         AC.Game.Act (G2, AC.Act_Buy, Mine, 1, 0, R);
+         pragma Assert (R = AC.Err_Bad_Argument);
+         AC.Game.Act (G2, AC.Act_Buy, 0, 0, 0, R);
+         pragma Assert (R = AC.Err_Bad_Argument);
+         if P > 0 and then E0 >= P then
+            AC.Game.Act (G2, AC.Act_Buy, Mine, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            pragma Assert (AC.Game.Stock (G2, AC.Game.Player_Of (G2), AC.Game.S_Energy) = E0 - P);
+            pragma Assert (AC.Game.Base_Value (G2, Mine, AC.Game.B_Buy) = -1);
+            pragma Assert (AC.Game.War (G2, AC.Game.Player_Of (G2), AC.Game.W_Bought) = 1);
+         else
+            AC.Game.Act (G2, AC.Act_Buy, Mine, 0, 0, R);
+            pragma Assert (R = AC.Err_Bad_Argument);
+         end if;
+         AC.Game.Act (G2, AC.Act_Buy, Mine, 0, 0, R);   --  nothing left to buy, or too little energy
+         pragma Assert (R = AC.Err_Bad_Argument);
+      end;
       --  v0.25.8: no field works before Soil Lore
       pragma Assert (AC.Game.Base_Value (G2, Mine, AC.Game.B_Works) = -1);
       AC.Game.Act (G2, AC.Act_Build, Mine, AC.Kind_Works, 0, R);
@@ -963,7 +985,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets : Integer;
+      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought : Integer;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -1207,6 +1229,11 @@ procedure AC_Check is
             Mined := 0;
             Taken := 0;
             Vets := 0;
+            Bought := 0;
+            for S in 0 .. AC.Game.Factions (G1) - 1 loop   --  v0.26.5
+               Bought := Bought + AC.Game.War (G1, S, AC.Game.W_Bought);
+            end loop;
+            pragma Assert (Bought >= 1);
             for U in 1 .. AC.Game.Units (G1) loop   --  v0.26.4 veterans alive
                if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Vet) = 1 then
                   Vets := Vets + 1;
@@ -1243,7 +1270,7 @@ procedure AC_Check is
                       & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
                       & " units=" & Img (AC.Game.Units (G1))
                       & " fights=" & Img (Won) & " raids=" & Img (Raided) & " maxhits=" & Img (Max_Hits)
-                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " bought=" & Img (Bought) & " hash=" & Hex (AC.Game.Hash (G1)));
          end loop;
       end loop;
    end Auto_Lines;

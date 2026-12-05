@@ -93,7 +93,8 @@ package AC.Game is
    B_Facs      : constant := 16;  --  v0.25.2: facilities built (bit 0 Greenhouse Ring, bit 1 Study Hall)
    B_Hits      : constant := 17;  --  v0.25.5: raids this base has suffered
    B_Works     : constant := 18;  --  v0.25.8: the tile field works would improve now (-1 none or not known)
-   subtype Base_Field is Integer range B_Id .. B_Works;
+   B_Buy       : constant := 19;  --  v0.26.5: energy to finish the current build now (-1: a pod, or nothing missing)
+   subtype Base_Field is Integer range B_Id .. B_Buy;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -147,7 +148,8 @@ package AC.Game is
    W_Truce : constant := 4;
    W_Planet : constant := W_Truce + Max_Factions;   --  v0.25.4: planet events at this side's bases
    W_Taken : constant := W_Planet + 1;   --  v0.26.1: rival bases this side has taken
-   subtype War_Field is Integer range W_Won .. W_Taken;
+   W_Bought : constant := W_Taken + 1;   --  v0.26.5: builds this side bought with energy
+   subtype War_Field is Integer range W_Won .. W_Bought;
    Truce_Turns : constant := 10;
 
    type State is limited private;
@@ -310,6 +312,7 @@ private
       Planets : Natural := 0;               --  v0.25.4: planet events at its bases
       Last_Raid : Natural := 0;             --  v0.25.6: the turn of its last raid (0 = never)
       Taken : Natural := 0;                 --  v0.26.1: rival bases taken
+      Bought : Natural := 0;                --  v0.26.5: builds bought with energy
       Known  : Natural range 0 .. 2 ** Advance_Count - 1 := 0;
       Current : Integer range -1 .. Advance_Count - 1 := -1;
       Progress : Natural := 0;

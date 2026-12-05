@@ -277,6 +277,23 @@ package body AC.Game is
      (Bit_Set (G.Side (G.B (Bi).Faction).Known, Fac_Adv (K)) and then not Has_Fac (G.B (Bi), K))
    with Pre => K in Fac_Greenhouse .. Fac_Study_Hall;
 
+   --  v0.26.5 buying (our own rule): energy finishes a base's build, 2 per
+   --  missing production point; never a settler pod (base growth stays paced)
+   Buy_Per_Point : constant := 2;
+   function Buy_Price (G : State; Bi : Base_Index) return Integer is
+     (if G.B (Bi).Build = Kind_Pod or else G.B (Bi).Prod >= Cost_Of (G, Bi) then -1
+      else Buy_Per_Point * (Cost_Of (G, Bi) - G.B (Bi).Prod));
+
+   procedure Do_Buy (G : in out State; Bi : Base_Index) is
+      P : constant Integer := Buy_Price (G, Bi);
+   begin
+      if P > 0 and then G.Side (G.B (Bi).Faction).Energy >= P then
+         G.Side (G.B (Bi).Faction).Energy := G.Side (G.B (Bi).Faction).Energy - P;
+         G.Side (G.B (Bi).Faction).Bought := G.Side (G.B (Bi).Faction).Bought + 1;
+         G.B (Bi).Prod := Cost_Of (G, Bi);
+      end if;
+   end Do_Buy;
+
    --  v0.25.8 field works: the best tile the base works (not its own tile)
    --  that was not improved yet and has room for more nutrients; -1 if none
    --  or its side does not know Soil Lore. v0.26.0: once the side knows Deep
@@ -622,7 +639,7 @@ package body AC.Game is
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
             Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
-            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0, Taken => 0);
+            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0, Taken => 0, Bought => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -966,6 +983,15 @@ package body AC.Game is
       if G.Side (Slot).Current < 0 then
          G.Side (Slot).Current := First_Open (G.Side (Slot).Known);
       end if;
+      --  v0.26.5: the AI buys a build when it keeps a reserve of 50 energy
+      --  and the price is at most 40
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot and then Buy_Price (G, I) in 1 .. 40
+           and then G.Side (Slot).Energy >= Buy_Price (G, I) + 50
+         then
+            Do_Buy (G, I);
+         end if;
+      end loop;
       for I in 1 .. G.U_N loop
          if G.U (I).Alive and then G.U (I).Faction = Slot then
             T := Tile (G, G.U (I).X, G.U (I).Y);
@@ -1369,6 +1395,29 @@ package body AC.Game is
                   Result := OK;
                end if;
             end;
+         when Act_Buy =>
+            declare
+               Bi : Natural := 0;
+            begin
+               if G.Ready then
+                  for I in 1 .. G.B_N loop
+                     if G.B (I).Id = A then
+                        Bi := I;
+                     end if;
+                  end loop;
+               end if;
+               if not G.Ready then
+                  Result := Err_Not_Ready;
+               elsif B /= 0 or else C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
+                 or else Buy_Price (G, Bi) <= 0
+                 or else G.Side (G.Player).Energy < Buy_Price (G, Bi)
+               then
+                  Result := Err_Bad_Argument;
+               else
+                  Do_Buy (G, Bi);
+                  Result := OK;
+               end if;
+            end;
          when Act_Research =>
             if not G.Ready then
                Result := Err_Not_Ready;
@@ -1486,6 +1535,7 @@ package body AC.Game is
          when W_Met   => return S.Met;
          when W_Planet => return S.Planets;
          when W_Taken => return S.Taken;
+         when W_Bought => return S.Bought;
          when others =>
             K := F - W_Truce;
             if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
@@ -1550,6 +1600,7 @@ package body AC.Game is
          when B_Facs      => return B.Facs;
          when B_Hits      => return B.Hits;
          when B_Works     => return Works_Tile (G, I);
+         when B_Buy       => return Buy_Price (G, I);
       end case;
    end Base_Value;
 
@@ -1643,6 +1694,7 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.Side (S).Raids);
          AC.Hash.Add_Int (H, G.Side (S).Planets);
          AC.Hash.Add_Int (H, G.Side (S).Taken);
+         AC.Hash.Add_Int (H, G.Side (S).Bought);
          AC.Hash.Add_Int (H, G.Side (S).Last_Raid);
          for K in 0 .. G.Side_N - 1 loop
             AC.Hash.Add_Char (H, ',');
