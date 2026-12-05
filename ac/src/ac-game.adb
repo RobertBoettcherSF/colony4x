@@ -384,6 +384,7 @@ package body AC.Game is
       G.Is_Land := [others => False];
       G.Farmed := [others => False];
       G.Mined := [others => False];
+      G.Ruin := [others => False];
       G.Base_At := [others => 0];
       G.Fog := [others => [others => 0]];
       G.Side := [others => <>];
@@ -639,11 +640,40 @@ package body AC.Game is
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
             Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
-            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0, Taken => 0, Bought => 0);
+            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0, Taken => 0, Bought => 0, Ruins => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
       end loop;
+      --  v0.26.6: up to 10 ruins on the landing mass, at least 5 steps from
+      --  every start, picked by a fixed rule from the tile and the seed (no
+      --  random draw, so the rest of the game is unchanged until one is found)
+      declare
+         N  : Natural := 0;
+         T  : Integer;
+         Ok : Boolean;
+      begin
+         for Y in 0 .. G.Rows - 1 loop
+            for X in 0 .. G.Width - 1 loop
+               exit when N = 10;
+               T := Tile (G, X, Y);
+               if T >= 0 and then G.Is_Land (T) and then (Big = -2 or else G.Mass (T) = Big)
+                 and then (T * 7 + (G.Seed mod 1000) * 13) mod 61 = 0
+               then
+                  Ok := True;
+                  for S in 0 .. Count - 1 loop
+                     if Dist (G, X, Y, Starts (S).X, Starts (S).Y) < 5 then
+                        Ok := False;
+                     end if;
+                  end loop;
+                  if Ok then
+                     G.Ruin (T) := True;
+                     N := N + 1;
+                  end if;
+               end if;
+            end loop;
+         end loop;
+      end;
       G.Ready := True;
       Refresh_Fog (G);
       Refresh_Yields (G);
@@ -932,6 +962,27 @@ package body AC.Game is
       U.Moves := U.Moves - 1;
       if not Quiet then   --  v0.24.4: AI steps are not listed one by one (they filled the event list)
          Push_Event (G, Ev_Moved, U.Id, I);
+      end if;
+      --  v0.26.6: the first unit on ruins searches them (the find follows from the tile)
+      if I >= 0 and then G.Ruin (I) then
+         declare
+            S    : constant Faction_Index := U.Faction;
+            Find : constant Natural := I mod 3;
+         begin
+            G.Ruin (I) := False;
+            G.Side (S).Ruins := G.Side (S).Ruins + 1;
+            case Find is
+               when Ruin_Energy =>
+                  if G.Side (S).Energy <= Natural'Last - 25 then
+                     G.Side (S).Energy := G.Side (S).Energy + 25;
+                  end if;
+               when Ruin_Lore =>
+                  G.Side (S).Progress := G.Side (S).Progress + 15;
+               when others =>
+                  Place_Unit (G, S, Kind_Scout, TX, Natural (TY));
+            end case;
+            Push_Event (G, Ev_Ruins, S, Find);
+         end;
       end if;
       Refresh_Fog (G);
       Result := OK;
@@ -1536,6 +1587,7 @@ package body AC.Game is
          when W_Planet => return S.Planets;
          when W_Taken => return S.Taken;
          when W_Bought => return S.Bought;
+         when W_Ruins => return S.Ruins;
          when others =>
             K := F - W_Truce;
             if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
@@ -1576,6 +1628,9 @@ package body AC.Game is
 
    function Mined (G : State; Tile : Integer) return Boolean is
      (Tile in 0 .. G.Tiles - 1 and then G.Mined (Tile));
+
+   function Ruin (G : State; Tile : Integer) return Boolean is
+     (Tile in 0 .. G.Tiles - 1 and then G.Ruin (Tile));
 
    function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer is
       B : constant Base_Rec := G.B (I);
@@ -1695,6 +1750,7 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.Side (S).Planets);
          AC.Hash.Add_Int (H, G.Side (S).Taken);
          AC.Hash.Add_Int (H, G.Side (S).Bought);
+         AC.Hash.Add_Int (H, G.Side (S).Ruins);
          AC.Hash.Add_Int (H, G.Side (S).Last_Raid);
          for K in 0 .. G.Side_N - 1 loop
             AC.Hash.Add_Char (H, ',');
@@ -1756,6 +1812,10 @@ package body AC.Game is
             if G.Mined (I) then   --  v0.26.0
                NF := NF + 1;
                AC.Hash.Add_Int (H, -1 - I);
+            end if;
+            if G.Ruin (I) then   --  v0.26.6
+               NF := NF + 1;
+               AC.Hash.Add_Int (H, 100_000 + I);
             end if;
          end loop;
          AC.Hash.Add_Int (H, NF);

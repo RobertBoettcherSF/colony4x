@@ -1005,13 +1005,19 @@ const L27 = {   // v0.26.5 buying (our own words)
   es: { base_buy: "Comprar {a} ya: {b} de energía", base_buy_short: "No hay energía suficiente ({a})", base_buy_hint: "Se termina al final de este turno", base_bought: "Pagado: se termina al final de este turno", base_energy: "Tu energía: {a}" },
   fr: { base_buy: "Acheter {a} maintenant : {b} énergie", base_buy_short: "Pas assez d'énergie ({a})", base_buy_hint: "Terminé à la fin de ce tour", base_bought: "Payé : terminé à la fin de ce tour", base_energy: "Ton énergie : {a}" },
 };
+const L28 = {   // v0.26.6 ruins (our own words)
+  en: { ruins0: "{a} searched ruins: +25 energy", ruins1: "{a} searched ruins: +15 study", ruins2: "{a} searched ruins: a scout joins", auto_ev_ruins0: "{a} found energy in ruins", auto_ev_ruins1: "{a} found old notes in ruins", auto_ev_ruins2: "{a} found a scout in ruins", note_ruins0: "Ruins searched: +25 energy", note_ruins1: "Ruins searched: +15 study", note_ruins2: "Ruins searched: a scout joins you" },
+  de: { ruins0: "{a} durchsucht Ruinen: +25 Energie", ruins1: "{a} durchsucht Ruinen: +15 Forschung", ruins2: "{a} durchsucht Ruinen: ein Späher schließt sich an", auto_ev_ruins0: "{a} findet Energie in Ruinen", auto_ev_ruins1: "{a} findet alte Notizen in Ruinen", auto_ev_ruins2: "{a} findet einen Späher in Ruinen", note_ruins0: "Ruinen durchsucht: +25 Energie", note_ruins1: "Ruinen durchsucht: +15 Forschung", note_ruins2: "Ruinen durchsucht: ein Späher schließt sich an" },
+  es: { ruins0: "{a} registró ruinas: +25 de energía", ruins1: "{a} registró ruinas: +15 de estudio", ruins2: "{a} registró ruinas: se une un explorador", auto_ev_ruins0: "{a} halló energía en ruinas", auto_ev_ruins1: "{a} halló notas antiguas en ruinas", auto_ev_ruins2: "{a} halló un explorador en ruinas", note_ruins0: "Ruinas registradas: +25 de energía", note_ruins1: "Ruinas registradas: +15 de estudio", note_ruins2: "Ruinas registradas: se te une un explorador" },
+  fr: { ruins0: "{a} a fouillé des ruines : +25 énergie", ruins1: "{a} a fouillé des ruines : +15 étude", ruins2: "{a} a fouillé des ruines : un éclaireur se joint", auto_ev_ruins0: "{a} trouve de l'énergie dans des ruines", auto_ev_ruins1: "{a} trouve de vieilles notes dans des ruines", auto_ev_ruins2: "{a} trouve un éclaireur dans des ruines", note_ruins0: "Ruines fouillées : +25 énergie", note_ruins1: "Ruines fouillées : +15 étude", note_ruins2: "Ruines fouillées : un éclaireur te rejoint" },
+};
 const L21 = {   // v0.25.9 standings (our own words)
   en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = population + 2 per advance + 3 per fight won", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
   de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bevölkerung + 2 je Fortschritt + 3 je gewonnenem Kampf", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
   es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = población + 2 por avance + 3 por lucha ganada", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
   fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = population + 2 par avancée + 3 par combat gagné", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k]);
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1120,6 +1126,7 @@ function noteFor(turn, kind, a, b) {
   if (!ada.ac_landed || !ada.ac_landed() || (autoRun && !autoRun.done)) return null;
   const me = ada.ac_player_slot();
   if (kind === 10) return a === me ? { turn, key: "note_learned", vars: { a: advName(b) }, adv: b } : null;
+  if (kind === 16) return a === me ? { turn, key: "note_ruins" + (b >= 0 && b <= 2 ? b : 0), vars: {} } : null;   // v0.26.6: your unit searched ruins
   if (kind === 15) {   // v0.26.1: a base changed hands (a = the side that lost it, b = base id, now the taker's)
     const bi = baseIndexById(b); if (!bi) return null;
     const owner = ada.ac_base(bi, 1); if (owner !== me && a !== me) return null;
@@ -1153,7 +1160,7 @@ function drainEvents() {
   for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; break; }
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
@@ -1244,7 +1251,7 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
@@ -1303,6 +1310,7 @@ function autoNote(turn, kind, a, b) {
   else if (kind === 12) { key = "auto_ev_lost"; slot = a; }
   else if (kind === 14) { if (b < 1 || b > ada.ac_base_count() || a < 0 || a > 2) return; key = "auto_ev_planet" + a; slot = ada.ac_base(b, 1); x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
   else if (kind === 13) { if (b < 1 || b > ada.ac_base_count()) return; key = "auto_ev_raid"; slot = a; other = ada.ac_base(b, 1); x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
+  else if (kind === 16) { key = "auto_ev_ruins" + (b >= 0 && b <= 2 ? b : 0); slot = a; }
   else if (kind === 15) { if (b < 1 || b > ada.ac_base_count()) return; key = "auto_ev_taken"; slot = ada.ac_base(b, 1); other = a; x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
   else return;
   autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
@@ -5868,6 +5876,7 @@ function paint() {
   }
   drawPlaces(g, w, h, vw, vh);
   drawFarms(g, w, h, vw, vh);
+  drawRuins(g, w, h, vw, vh);
   drawYields(g, w, h, vw, vh);
   drawPieces(g, w, h, vw, vh);
   drawSpot(g, w, h, vw, vh);
@@ -6984,6 +6993,25 @@ function baseInfo(bi) {
 // v0.26.0: +1 minerals where mine works went on an improved tile
 function tileYield(i, k) { const v = ada.ac_map_yield(i, k), on = ada.ac_landed && ada.ac_landed(); return k === 0 && on && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && on && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v; }
 // v0.25.8: improved tiles carry three short furrows (seen tiles only)
+// v0.26.6: unsearched ruins on seen tiles: three grey standing stones
+let ruinsDrawn = 0;
+function drawRuins(g, w, h, vw, vh) {
+  ruinsDrawn = 0;
+  if (!mapData || !ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_ruin) return;
+  g.save(); g.fillStyle = "rgba(190, 185, 170, 0.95)"; g.strokeStyle = "rgba(20, 20, 20, 0.9)"; g.lineWidth = 1;
+  for (let i = 0; i < mapData.n; i++) {
+    if (ada.ac_ruin(i) !== 1 || fogAt(i) === 0) continue;
+    const x = mapData.x[i], y = mapData.y[i];
+    for (const k of [-1, 0, 1]) {
+      const sx = (x * w) / 2 - camX + k * worldW(), sy = (y * h) / 2 - camY - tileLift(i, h);
+      if (sx < -w || sx > vw + w || sy < -h || sy > vh + h) continue;
+      const sw = Math.max(2, w * 0.07), sh = Math.max(4, h * 0.3);
+      for (const d of [-1, 0, 1]) { const bx = sx + d * w * 0.12 - sw / 2, by = sy - sh * (d === 0 ? 1.15 : 0.9); g.fillRect(bx, by, sw, sh * (d === 0 ? 1.15 : 0.9)); g.strokeRect(bx, by, sw, sh * (d === 0 ? 1.15 : 0.9)); }
+      ruinsDrawn++;
+    }
+  }
+  g.restore();
+}
 let farmsDrawn = 0, minesDrawn = 0;
 function drawFarms(g, w, h, vw, vh) {
   farmsDrawn = 0; minesDrawn = 0;
@@ -7410,6 +7438,7 @@ function buildReport(exp, reason) {
       autoplay: autoReport(),
       research: researchInfo(),
       conflict: conflictInfo(),
+      ruins: ada && ada.ac_ruin && ada.ac_landed && ada.ac_landed() ? { left: Array.from({ length: mapData ? mapData.n : 0 }, (_, i) => ada.ac_ruin(i) === 1 ? i : -1).filter((i) => i >= 0).length, found: Array.from({ length: ada.ac_faction_count() }, (_, s) => ada.ac_war(s, 15)) } : null,
       standings: standings().map((r) => ({ slot: r.slot, rank: r.rank, you: r.you, bases: r.bases, pop: r.pop, techs: r.techs, won: r.won, score: r.score })),
       notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0 })) },
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },

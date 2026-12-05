@@ -4,6 +4,30 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.6 - ruins (2026-12-05)
+
+- Something to find while exploring (our own): up to 10 ruins lie on the
+  land where the sides landed, at least 5 steps from every start, picked
+  by a fixed rule from the tile and the seed (no random draw). The first
+  unit of any side to step on them searches them and finds, by the tile,
+  25 energy, 15 study on the current advance, or a scout that joins.
+  Seen ruins show as three grey standing stones.
+- New event 16 (A = side, B = find), war field 15 (ruins searched),
+  export `ac_ruin(tile)`; ABI 12 additive. Event log, Auto log, your turn
+  note, F9 `custom.ruins` (left, found per side); 4 languages.
+- Raw numbers (`ac_check auto`):
+
+  | seed | t50 bases | t111 bases/fights | t200 bases/fights/ruins | t300 bases/fights/ruins |
+  |------|----------:|------------------:|------------------------:|------------------------:|
+  | 7919 | 13 | 34/13 | 50/30/10 | 63/65/10 |
+  | 1    | 12 | 36/10 | 54/20/7 | 75/41/10 |
+  | 4242 | 18 | 35/40 | 52/71/9 | 66/105/9 |
+
+  Guard: 2 to 10 ruins searched by turns 200 and 300 on every seed
+  (native and wasm).
+- New browser test `ruins_test` (placed, stones drawn, your side searches
+  one, event log, left + found constant, Auto log, notes, 4 languages).
+
 ## ac v0.26.5 - buying (2026-12-05)
 
 - Energy gets a use (our own rule): a base's current build can be bought

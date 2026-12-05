@@ -149,7 +149,12 @@ package AC.Game is
    W_Planet : constant := W_Truce + Max_Factions;   --  v0.25.4: planet events at this side's bases
    W_Taken : constant := W_Planet + 1;   --  v0.26.1: rival bases this side has taken
    W_Bought : constant := W_Taken + 1;   --  v0.26.5: builds this side bought with energy
-   subtype War_Field is Integer range W_Won .. W_Bought;
+   W_Ruins : constant := W_Bought + 1;   --  v0.26.6: ruins this side has searched
+   subtype War_Field is Integer range W_Won .. W_Ruins;
+   --  v0.26.6 ruins (our own): what a unit finds there
+   Ruin_Energy : constant := 0;   --  +25 energy
+   Ruin_Lore   : constant := 1;   --  +15 study on the current advance
+   Ruin_Scout  : constant := 2;   --  a scout joins
    Truce_Turns : constant := 10;
 
    type State is limited private;
@@ -233,6 +238,7 @@ package AC.Game is
    --  v0.25.8: whether field works improved this tile
    function Farmed (G : State; Tile : Integer) return Boolean;
    function Mined (G : State; Tile : Integer) return Boolean;   --  v0.26.0
+   function Ruin (G : State; Tile : Integer) return Boolean;    --  v0.26.6: unsearched ruins on the tile
    function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer
    with Pre => I <= Bases (G);
 
@@ -313,6 +319,7 @@ private
       Last_Raid : Natural := 0;             --  v0.25.6: the turn of its last raid (0 = never)
       Taken : Natural := 0;                 --  v0.26.1: rival bases taken
       Bought : Natural := 0;                --  v0.26.5: builds bought with energy
+      Ruins : Natural := 0;                 --  v0.26.6: ruins searched
       Known  : Natural range 0 .. 2 ** Advance_Count - 1 := 0;
       Current : Integer range -1 .. Advance_Count - 1 := -1;
       Progress : Natural := 0;
@@ -355,6 +362,7 @@ private
       Mass      : Mass_Array := [others => -1];
       Farmed    : Land_Array := [others => False];   --  v0.25.8: tiles improved by field works
       Mined     : Land_Array := [others => False];   --  v0.26.0: farmed tiles also mined
+      Ruin      : Land_Array := [others => False];   --  v0.26.6: unsearched ruins
       Yld       : Yield_Table := [others => (0, 0, 0)];
       Fog       : Fog_Sides := [others => [others => 0]];
       Base_At   : Occ_Array := [others => 0];

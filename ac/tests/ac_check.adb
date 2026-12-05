@@ -985,7 +985,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought : Integer;
+      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought, Ruins : Integer;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -1230,6 +1230,11 @@ procedure AC_Check is
             Taken := 0;
             Vets := 0;
             Bought := 0;
+            Ruins := 0;
+            for S in 0 .. AC.Game.Factions (G1) - 1 loop   --  v0.26.6
+               Ruins := Ruins + AC.Game.War (G1, S, AC.Game.W_Ruins);
+            end loop;
+            pragma Assert (Ruins >= 2 and then Ruins <= 10);
             for S in 0 .. AC.Game.Factions (G1) - 1 loop   --  v0.26.5
                Bought := Bought + AC.Game.War (G1, S, AC.Game.W_Bought);
             end loop;
@@ -1270,7 +1275,7 @@ procedure AC_Check is
                       & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
                       & " units=" & Img (AC.Game.Units (G1))
                       & " fights=" & Img (Won) & " raids=" & Img (Raided) & " maxhits=" & Img (Max_Hits)
-                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " bought=" & Img (Bought) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " bought=" & Img (Bought) & " ruins=" & Img (Ruins) & " hash=" & Hex (AC.Game.Hash (G1)));
          end loop;
       end loop;
    end Auto_Lines;

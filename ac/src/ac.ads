@@ -65,7 +65,8 @@ package AC with Pure is
    Ev_Raid           : constant := 13; --  A = raiding slot, B = base id
    Ev_Planet         : constant := 14; --  v0.25.4: A = planet event (AC.Game.Pl_*), B = base id
    Ev_Taken          : constant := 15; --  v0.26.1: A = the side that lost it, B = base id (now of the taker)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Taken;
+   Ev_Ruins          : constant := 16; --  v0.26.6: A = side, B = find (AC.Game.Ruin_*)
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Ruins;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;

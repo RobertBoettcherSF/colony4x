@@ -259,6 +259,9 @@ package AC.API is
    --  v0.26.0: 1 if mine works raised the tile's minerals, 0 if not, -1 off the map or before landing
    function Mined (Tile : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_mined";
+   --  v0.26.6: 1 if the tile holds unsearched ruins, 0 if not, -1 off the map or before landing
+   function Ruin (Tile : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_ruin";
    function War (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_war";
    function Advance_Count return Integer
