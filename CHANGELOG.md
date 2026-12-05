@@ -4,6 +4,42 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.9 - a base stops growing at its size limit (2026-12-05)
+
+- Rule (Robert's note in his v0.26.7 F9; our current values, a testing baseline to retune before release, in one
+  marked table in `ac-game.adb`): a base holds at most 7 citizens. A new facility, the Dwelling Ring (cost 60, after the new advance Stacked Housing),
+  raises its base's limit by 7, to 14. A second facility, the High Terraces (cost 120, only in a base that has a
+  ring, after the new advance Terrace Craft), lifts the limit. At its limit a base does not grow and its food
+  store stops at the next growth point (the surplus is lost); it grows at once when the limit is lifted.
+- New advances (12 in all): 10 Stacked Housing (needs Light Frames and Grid Logic), 11 Terrace Craft (needs
+  Stacked Housing and Deep Survey). New event 21 (`Ev_Capped`, once per base per limit): A = base id, B = the facility
+  that lifts the limit; the turn note reads "{base} is full: it needs a Dwelling Ring" (en, de, es, fr; the log line
+  too). The base view shows "Size limit N" and says so when the limit is reached; build buttons, map marks (gold,
+  violet) and texts in 4 languages for both facilities. `ac_base` field 20 is the limit; build kinds 6 and 7 are
+  the facilities (ABI 12, additive; the advance count is 12).
+- The AI and Autoplay build the ring in a base that is at or one short of its limit before anything else, the high
+  terraces after it, and study Stacked Housing right after Grid Logic (research order [0,1,4,7,3,6,10,2,5,8,11,9]).
+- Tuning after test (reasons): the flat size bound 12 is now 127 (no limit with High Terraces); facility upkeep is
+  not in yet, it comes with the upkeep build; a new growth formula and starvation are separate later steps (growth
+  bites); the research order puts the two housing advances early so
+  bases do not sit at 7 for long.
+- Raw numbers (`ac_check auto`, all sides together; rings and terraces = bases that have one; pop = sum of base sizes):
+
+  | seed | turn | bases | rings | terraces | pop | largest base |
+  |------|-----:|------:|------:|---------:|----:|-------------:|
+  | 7919 | 200 | 55 | 12 | 1 | 359 | 16 |
+  | 7919 | 300 | 74 | 23 | 5 | 568 | 19 |
+  | 1    | 200 | 57 | 13 | 2 | 381 | 14 |
+  | 1    | 300 | 75 | 26 | 4 | 606 | 18 |
+  | 4242 | 200 | 52 | 19 | 3 | 393 | 16 |
+  | 4242 | 300 | 65 | 33 | 7 | 606 | 20 |
+
+  About 7.7 to 9.3 a base at turn 300 (before: no limit, bases up to 12, 8 to 10 a base).
+- Checks: every end turn of 300 Auto turns on three seeds (native and wasm) has no base past its limit; a ring is
+  built on every seed by turn 200; a full event names a ring or high terraces; building either without its advance is
+  refused; browser `limit_test` (300 turns on three seeds, base view, notes and log in 4 languages). They failed first
+  (on the v0.26.8 build all 8477 base-turns of seed 7919 were past the limit).
+
 ## ac v0.26.8 - F9 keeps Auto running (2026-12-05)
 
 - Opening the feedback report (F9 or the debug button) no longer stops Auto:

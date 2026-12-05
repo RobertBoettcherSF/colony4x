@@ -94,7 +94,8 @@ package AC.Game is
    B_Hits      : constant := 17;  --  v0.25.5: raids this base has suffered
    B_Works     : constant := 18;  --  v0.25.8: the tile field works would improve now (-1 none or not known)
    B_Buy       : constant := 19;  --  v0.26.5: energy to finish the current build now (-1: a pod, or nothing missing)
-   subtype Base_Field is Integer range B_Id .. B_Buy;
+   B_Limit     : constant := 20;  --  v0.26.9: the size this base cannot grow past now
+   subtype Base_Field is Integer range B_Id .. B_Limit;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -111,12 +112,13 @@ package AC.Game is
    --  player's side under Auto or with -1) pick the first open advance in list
    --  order. Effects: 4 lets bases build rovers, 5 adds one food and 7 one
    --  production per base per turn.
-   Advance_Count : constant := 10;
+   Advance_Count : constant := 12;   --  v0.26.9: 10 Stacked Housing, 11 Terrace Craft
    subtype Advance is Integer range 0 .. Advance_Count - 1;
    type Advance_Prereqs is array (Advance, 1 .. 2) of Integer;
    Prereq : constant Advance_Prereqs :=
      [0 => [-1, -1], 1 => [-1, -1], 2 => [0, -1], 3 => [1, -1], 4 => [0, 1],
-      5 => [2, -1], 6 => [3, -1], 7 => [4, -1], 8 => [6, -1], 9 => [5, 7]];
+      5 => [2, -1], 6 => [3, -1], 7 => [4, -1], 8 => [6, -1], 9 => [5, 7],
+      10 => [4, 6], 11 => [10, 8]];
    Adv_Rover : constant := 4;
    Adv_Food  : constant := 5;
    Adv_Prod  : constant := 7;
@@ -124,6 +126,8 @@ package AC.Game is
    Adv_Study_Hall : constant := 3;   --  v0.25.2: Field Optics
    Adv_Works      : constant := 0;   --  v0.25.8: Soil Lore
    Adv_Mine       : constant := 8;   --  v0.26.0: Deep Survey (mine works)
+   Adv_Ring      : constant := 10;  --  v0.26.9: Stacked Housing (Dwelling Ring)
+   Adv_Terraces        : constant := 11;  --  v0.26.9: Terrace Craft (High Terraces)
    --  Research fields: known bits, current advance (-1 none), points stored,
    --  cost of the next advance, advances known.
    R_Known    : constant := 0;
@@ -298,7 +302,8 @@ private
       Prod    : Natural := 0;
       Build   : Build_Kind := Kind_Pod;
       Chosen  : Boolean := False;   --  v0.25.1: the player's choice, kept after each unit
-      Facs    : Natural range 0 .. 3 := 0;   --  v0.25.2
+      Facs    : Natural range 0 .. 15 := 0;   --  v0.25.2; bit 2 Dwelling Ring, bit 3 High Terraces (v0.26.9)
+      Cap_Seen : Natural := 0;  --  v0.26.9: the size limit its full notice was sent for
       Raided  : Natural := 0;   --  v0.25.3: the turn of the last raid (0 = never)
       Hits    : Natural := 0;   --  v0.25.5: raids it has suffered (each one lengthens its watch)
    end record;

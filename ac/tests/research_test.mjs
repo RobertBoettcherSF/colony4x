@@ -1,4 +1,4 @@
-// v0.24.9 browser check (dev only) for research: ten advances of our own in the core, the player picks the next
+// v0.24.9 browser check (dev only) for research: twelve advances of our own in the core, the player picks the next
 // one in the Research window (action 5), an Auto-pick switch (off by default, remembered) sends the AI's pick, Auto
 // and the rival sides pick for themselves, the Auto summary lists the advances and F9 has custom.research. Two of the
 // advances add food and production and one lets bases build rovers (two moves). Built-in data only (no zip).
@@ -44,14 +44,14 @@ for (const name of names) {
     await page.click("#autoBtn");
     await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 3, null, { timeout: 30000 });
     let r = await res();
-    need(r && r.list.length === 10 && new Set(r.list.map((a) => a.name)).size === 10, "ten named advances: " + JSON.stringify(r && r.list.map((a) => a.name)));
-    need(r.list.filter((a) => a.gives).length === 7, "seven advances say what they give");   // v0.25.8 Soil Lore, v0.26.0 Deep Survey
+    need(r && r.list.length === 12 && new Set(r.list.map((a) => a.name)).size === 12, "twelve named advances: " + JSON.stringify(r && r.list.map((a) => a.name)));
+    need(r.list.filter((a) => a.gives).length === 9, "nine advances say what they give");   // v0.25.8 Soil Lore, v0.26.0 Deep Survey
     need(r.player.current >= 0 && r.sides.every((s) => s.current >= 0), "Auto and the rival sides picked: " + JSON.stringify(r.sides.map((s) => s.current)));
     need(r.auto_pick === false, "Auto-pick is off by default");
     // the window: open advances are buttons, locked ones say what they need
     await page.click("#researchBtn");
     const w = await page.evaluate(() => ({ open: document.getElementById("resDlg").open, buttons: Array.from(document.querySelectorAll("#resList button")).map((b) => +b.dataset.adv), items: document.querySelectorAll("#resList li").length, now: document.getElementById("resNow").textContent, locked: Array.from(document.querySelectorAll("#resList li.locked")).map((l) => l.textContent) }));
-    need(w.open && w.items === 10 && w.buttons.length >= 1 && w.buttons.every((k) => r.list[k].open), "window: " + JSON.stringify(w));
+    need(w.open && w.items === 12 && w.buttons.length >= 1 && w.buttons.every((k) => r.list[k].open), "window: " + JSON.stringify(w));
     need(w.locked.length >= 1 && w.locked.every((l) => /needs/.test(l)), "locked advances name what they need: " + JSON.stringify(w.locked));
     need(w.now.includes(String(r.player.cost)), "the window shows the cost: " + w.now);
     // a locked advance is refused by the core; a click on an open one makes it the current study
@@ -84,7 +84,7 @@ for (const name of names) {
     const known1 = r.player.known.length;
     for (let i = 0; i < 80 && (await res()).player.known.length === known1; i++) await page.evaluate(() => act(1, 0, 0, 0, "test"));
     r = await res();
-    need(r.player.known.length === known1 + 1 && (r.player.current >= 0 || r.player.known.length === 10), "Auto-pick did not pick again: " + JSON.stringify(r.player));
+    need(r.player.known.length === known1 + 1 && (r.player.current >= 0 || r.player.known.length === 12), "Auto-pick did not pick again: " + JSON.stringify(r.player));
     // F9
     const f9 = await page.evaluate(() => acReport("", "research").custom.research);
     need(f9 && f9.player && f9.player.known.length === r.player.known.length && f9.sides.length >= 2 && f9.auto_pick === true && f9.picks >= 2, "F9 custom.research " + JSON.stringify(f9 && { k: f9.player.known, s: f9.sides.length, a: f9.auto_pick, p: f9.picks }));
@@ -101,7 +101,7 @@ for (const name of names) {
     achieved = `after 60 turns of Auto: you know ${s.r.player.known.length} advances, the sides ${s.r.sides.map((x) => x.known.length).join("/")}, ${s.rovers.length} rovers on the map`;
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} research: FAIL\n  ${bad.join("\n  ")}`); }
-  else console.log(`${name} research: ok (${checks} checks: ten advances, window with open and locked ones, refused locked pick, click to study, 4 languages, learned and waiting, Auto-pick remembered, F9 custom.research, Auto summary techs, rovers)\n  ${name} ${achieved}`);
+  else console.log(`${name} research: ok (${checks} checks: twelve advances, window with open and locked ones, refused locked pick, click to study, 4 languages, learned and waiting, Auto-pick remembered, F9 custom.research, Auto summary techs, rovers)\n  ${name} ${achieved}`);
   await browser.close();
 }
 server.close();

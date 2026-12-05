@@ -11,6 +11,8 @@ function spacedCheck(x, turn) {
     let dx = Math.abs(((bx[a] - bx[b]) % w + w) % w); if (dx > w - dx) dx = w - dx;
     if (Math.floor((dx + Math.abs(by[a] - by[b])) / 2) < 2) throw new Error("bases " + (a + 1) + " and " + (b + 1) + " are neighbours at turn " + turn);
   }
+  // v0.26.9: no base past its size limit (a Sky Dome, facility bit 8, lifts it)
+  for (let b = 1; b <= n; b++) if (!(x.ac_base(b, 16) & 8) && x.ac_base(b, 5) > x.ac_base(b, 20)) throw new Error("base " + b + " is past its size limit at turn " + turn);
 }
 
 const [file, mode, textFile] = process.argv.slice(2);
@@ -333,12 +335,13 @@ if (mode === "oracle") {
       if (bought < 1) throw new Error("nothing bought");
       let ruins = 0; for (let s = 0; s < x.ac_faction_count(); s++) ruins += x.ac_war(s, 15);   // v0.26.6
       if (ruins < 2 || ruins > 10) throw new Error("ruins " + ruins);
+      let terr = 0, domes = 0, popsum = 0, maxpop = 0; for (let b = 1; b <= x.ac_base_count(); b++) { const f = x.ac_base(b, 16), z = x.ac_base(b, 5); terr += (f >> 2) & 1; domes += (f >> 3) & 1; popsum += z; maxpop = Math.max(maxpop, z); }   // v0.26.9
       let pods = 0; for (let u = 1; u <= x.ac_unit_count(); u++) if (x.ac_unit(u, 7) === 1 && x.ac_unit(u, 2) === 0) pods++;   // v0.26.7
       let taken = 0; for (let s = 0; s < x.ac_faction_count(); s++) taken += x.ac_war(s, 13);   // v0.26.1
       if (hs > r || (taken === 0 && hs !== r) || mx > 6) throw new Error("raids per base");   // a taken base starts with no hits
       if (x.ac_turn() > 250 && !(taken >= 1 && taken <= 20)) throw new Error("taken " + taken);
       let works = 0, mined = 0; for (let t = 0; x.ac_farmed(t) >= 0; t++) { works += x.ac_farmed(t); mined += x.ac_mined(t); }
-      out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} works=${works} mined=${mined} taken=${taken} vets=${vets} bought=${bought} ruins=${ruins} pods=${pods} hash=${hex(x.ac_hash())}`);
+      out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} works=${works} mined=${mined} taken=${taken} vets=${vets} bought=${bought} ruins=${ruins} pods=${pods} blocks=${terr} skies=${domes} popsum=${popsum} maxpop=${maxpop} hash=${hex(x.ac_hash())}`);
     }
   }
 } else {

@@ -67,7 +67,8 @@ package AC with Pure is
    Ev_Planet         : constant := 14; --  v0.25.4: A = planet event (AC.Game.Pl_*), B = base id
    Ev_Taken          : constant := 15; --  v0.26.1: A = the side that lost it, B = base id (now of the taker)
    Ev_Ruins          : constant := 16; --  v0.26.6: A = side, B = find (AC.Game.Ruin_*)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Ruins;
+   Ev_Capped         : constant := 21; --  v0.26.9: A = base id, B = the facility that lifts its size limit (AC.Fac_*)
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Capped;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;
@@ -80,6 +81,10 @@ package AC with Pure is
    --  v0.25.8 field works: a project that improves one tile the base works
    --  (+1 nutrients, once a tile), after advance 0 (Soil Lore); repeatable
    Kind_Works : constant := 5;
-   subtype Build_Kind is Integer range Kind_Pod .. Kind_Works;
+   --  v0.26.9 size limit: a base stops growing at 7; a Dwelling Ring adds 7 (after
+   --  advance 10), a High Terraces in a base with a ring lifts the limit (after advance 11)
+   Fac_Ring : constant := 6;
+   Fac_Terraces    : constant := 7;
+   subtype Build_Kind is Integer range Kind_Pod .. Fac_Terraces;
 
 end AC;

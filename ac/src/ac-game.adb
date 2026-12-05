@@ -67,7 +67,13 @@ package body AC.Game is
    --  v0.24.4 base growth and building (our own numbers, rough on purpose).
    Spacing     : constant := 3;   --  pods look for ground this far from any base
    Min_Found_Dist : constant := 2;   --  v0.26.7: a base is never founded closer than this to another
-   Max_Size    : constant := 12;
+   Max_Size    : constant := 127;   --  v0.26.9: no size limit once a High Terraces stands; the size limit below stops a base
+   --  v0.26.9 size limit and its facilities: one table of values
+   --  TESTING BASELINE, retune before release
+   Base_Limit    : constant := 7;     --  citizens a base holds without a facility
+   Ring_Add      : constant := 7;     --  added in a base by a Dwelling Ring
+   Ring_Cost     : constant := 60;    --  production of a Dwelling Ring
+   Terraces_Cost : constant := 120;   --  production of High Terraces (they lift the limit)
    Pod_Cost    : constant := 32;
    Scout_Cost  : constant := 10;
    Rover_Cost  : constant := 14;  --  v0.24.9
@@ -94,7 +100,7 @@ package body AC.Game is
 
    --  The AI's pick: the first open advance in its order of preference
    --  (the rover and the production advances first), -1 when none is left.
-   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 7, 2, 5, 3, 6, 8, 9];
+   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 7, 3, 6, 10, 2, 5, 8, 11, 9];
 
    function First_Open (Bits : Natural) return Integer is
    begin
@@ -241,12 +247,13 @@ package body AC.Game is
    function Prod_Rate (G : State; Bi : Base_Index) return Natural is
      (Gathered (G, Bi).M + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Prod) then 1 else 0));
    function Labs_Rate (G : State; Bi : Base_Index) return Natural is
-     (Gathered (G, Bi).E + (if G.B (Bi).Facs / 2 = 1 then 2 else 0));
+     (Gathered (G, Bi).E + (if (G.B (Bi).Facs / 2) mod 2 = 1 then 2 else 0));
    Facility_Cost : constant := 30;   --  v0.25.2
    Works_Cost : constant := 20;      --  v0.25.8
    function Build_Cost (K : Build_Kind) return Natural is
      (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost,
-                when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost, when Kind_Works => Works_Cost);
+                when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost, when Fac_Ring => Ring_Cost,
+                when Fac_Terraces => Terraces_Cost, when Kind_Works => Works_Cost);
    --  v0.25.5 late-game pace, our own rule: each further settler pod costs
    --  more as its side's base count grows (Pod_Free bases at the plain price,
    --  then Pod_Step times the square of each base beyond), so the map never
@@ -267,16 +274,28 @@ package body AC.Game is
      (Pod_Cost + Pod_Step * Integer'Max (0, Own_Bases (G, Slot) - Pod_Free) ** 2);
    function Cost_Of (G : State; Bi : Base_Index) return Natural is
      (if G.B (Bi).Build = Kind_Pod then Pod_Price (G, G.B (Bi).Faction) else Build_Cost (G.B (Bi).Build));
-   function Fac_Bit (K : Build_Kind) return Natural is (if K = Fac_Greenhouse then 1 else 2)
-   with Pre => K in Fac_Greenhouse .. Fac_Study_Hall;
+   function Is_Fac (K : Integer) return Boolean is
+     (K = Fac_Greenhouse or else K = Fac_Study_Hall or else K = Fac_Ring or else K = Fac_Terraces);
+   function Fac_Bit (K : Build_Kind) return Natural is
+     (case K is when Fac_Greenhouse => 1, when Fac_Study_Hall => 2, when Fac_Ring => 4, when others => 8)
+   with Pre => Is_Fac (K);
    function Has_Fac (B : Base_Rec; K : Build_Kind) return Boolean is ((B.Facs / Fac_Bit (K)) mod 2 = 1)
-   with Pre => K in Fac_Greenhouse .. Fac_Study_Hall;
-   function Fac_Adv (K : Build_Kind) return Advance is (if K = Fac_Greenhouse then Adv_Greenhouse else Adv_Study_Hall)
-   with Pre => K in Fac_Greenhouse .. Fac_Study_Hall;
-   --  a facility this base can start: known by its side and not built yet
+   with Pre => Is_Fac (K);
+   function Fac_Adv (K : Build_Kind) return Advance is
+     (case K is when Fac_Greenhouse => Adv_Greenhouse, when Fac_Study_Hall => Adv_Study_Hall,
+                when Fac_Ring => Adv_Ring, when others => Adv_Terraces)
+   with Pre => Is_Fac (K);
+   --  a facility this base can start: known by its side and not built yet (a High Terraces needs a Dwelling Ring)
    function Can_Fac (G : State; Bi : Base_Index; K : Build_Kind) return Boolean is
-     (Bit_Set (G.Side (G.B (Bi).Faction).Known, Fac_Adv (K)) and then not Has_Fac (G.B (Bi), K))
-   with Pre => K in Fac_Greenhouse .. Fac_Study_Hall;
+     (Bit_Set (G.Side (G.B (Bi).Faction).Known, Fac_Adv (K)) and then not Has_Fac (G.B (Bi), K)
+      and then (K /= Fac_Terraces or else Has_Fac (G.B (Bi), Fac_Ring)))
+   with Pre => Is_Fac (K);
+
+   --  v0.26.9 size limit: 7; +7 with a Dwelling Ring; a High Terraces lifts it to the bound. A base at its limit grows no more and its
+   --  food store stops at the next growth.
+   function Pop_Limit (G : State; Bi : Base_Index) return Positive is
+     (if Has_Fac (G.B (Bi), Fac_Terraces) then Max_Size
+      else Base_Limit + (if Has_Fac (G.B (Bi), Fac_Ring) then Ring_Add else 0));
 
    --  v0.26.5 buying (our own rule): energy finishes a base's build, 2 per
    --  missing production point; never a settler pod (base growth stays paced)
@@ -705,6 +724,14 @@ package body AC.Game is
       if Scouts < 1 + Own / 3 or else G.B_N = Max_Bases then
          return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
       end if;
+      --  v0.26.9: a base at (or one short of) its size limit builds what lifts it first (a ring, then a high terraces)
+      if G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
+         for K in Fac_Ring .. Fac_Terraces loop
+            if Can_Fac (G, Bi, K) then
+               return K;
+            end if;
+         end loop;
+      end if;
       if G.B (Bi).Size >= 3 then
          for K in Fac_Greenhouse .. Fac_Study_Hall loop
             if Can_Fac (G, Bi, K) then
@@ -764,7 +791,7 @@ package body AC.Game is
       G.B (G.B_N) :=
         (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
          Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
-         Build => Kind_Pod, Chosen => False, Facs => 0, Raided => 0, Hits => 0);
+         Build => Kind_Pod, Chosen => False, Facs => 0, Cap_Seen => 0, Raided => 0, Hits => 0);
       G.Base_At (I) := G.B_N;
       U.Alive := False;
       U.Moves := 0;
@@ -1199,14 +1226,19 @@ package body AC.Game is
    begin
       for I in 1 .. G.B_N loop
          G.B (I).Food := G.B (I).Food + Food_Rate (G, I);
-         if G.B (I).Size < Max_Size then
+         if G.B (I).Size < Pop_Limit (G, I) then
             if G.B (I).Food >= Grow_At (G.B (I).Size) then
                G.B (I).Size := G.B (I).Size + 1;
                G.B (I).Food := 0;
                Push_Event (G, Ev_Grew, G.B (I).Id, G.B (I).Size);
             end if;
          else
-            G.B (I).Food := Natural'Min (G.B (I).Food, Grow_At (Max_Size));
+            G.B (I).Food := Natural'Min (G.B (I).Food, Grow_At (G.B (I).Size));
+            --  v0.26.9: once per size limit, tell what lifts it
+            if G.B (I).Cap_Seen /= Pop_Limit (G, I) then
+               G.B (I).Cap_Seen := Pop_Limit (G, I);
+               Push_Event (G, Ev_Capped, G.B (I).Id, (if Has_Fac (G.B (I), Fac_Ring) then Fac_Terraces else Fac_Ring));
+            end if;
          end if;
          Kind := G.B (I).Build;
          Cost := Cost_Of (G, I);
@@ -1231,7 +1263,7 @@ package body AC.Game is
                G.B (I).Chosen := False;
                G.B (I).Build := Pick_Build (G, I);
             end if;
-         elsif G.B (I).Prod = Cost and then Kind in Fac_Greenhouse .. Fac_Study_Hall then
+         elsif G.B (I).Prod = Cost and then Is_Fac (Kind) then
             --  v0.25.2: a facility is built into the base once; then the next build
             G.B (I).Prod := 0;
             if not Has_Fac (G.B (I), Kind) then
@@ -1445,9 +1477,9 @@ package body AC.Game is
                if not G.Ready then
                   Result := Err_Not_Ready;
                elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
-                 or else B < -1 or else B > Kind_Works
+                 or else B < -1 or else B > Fac_Terraces
                  or else (B = Kind_Rover and then not Bit_Set (G.Side (G.Player).Known, Adv_Rover))
-                 or else (B in Fac_Greenhouse .. Fac_Study_Hall and then not Can_Fac (G, Bi, B))
+                 or else (Is_Fac (B) and then not Can_Fac (G, Bi, B))
                  or else (B = Kind_Works and then Works_Tile (G, Bi) < 0)
                then
                   Result := Err_Bad_Argument;
@@ -1673,6 +1705,7 @@ package body AC.Game is
          when B_Hits      => return B.Hits;
          when B_Works     => return Works_Tile (G, I);
          when B_Buy       => return Buy_Price (G, I);
+         when B_Limit     => return Pop_Limit (G, I);
       end case;
    end Base_Value;
 

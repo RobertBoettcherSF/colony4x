@@ -888,6 +888,12 @@ procedure AC_Check is
       pragma Assert (R = AC.Err_Bad_Argument);
       AC.Game.Act (G2, AC.Act_Build, Mine, 5, 0, R);
       pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Fac_Ring, 0, R);   --  v0.26.9: needs advance 10
+      pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Fac_Terraces, 0, R);      --  needs advance 11 and a ring
+      pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Build, Mine, AC.Fac_Terraces + 1, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
       AC.Game.Act (G2, AC.Act_Build, Mine, AC.Kind_Scout, 0, R);
       pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Build) = AC.Kind_Scout
                      and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 1
@@ -1091,7 +1097,8 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought, Ruins, Pods : Integer;
+      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought, Ruins, Pods, Terr, Domes, Max_Pop, Pop_Sum : Integer;
+      Cap_Ev : Integer;
       --  v0.26.7: no two bases (any sides, taken ones too) are ever on neighbouring tiles
       function Tile_Dist (X1, Y1, X2, Y2 : Integer) return Integer is
          W : constant Integer := Integer'Max (1, Map_A.Width);
@@ -1102,6 +1109,22 @@ procedure AC_Check is
          end if;
          return (DX0 + abs (Y1 - Y2)) / 2;
       end Tile_Dist;
+      --  v0.26.9 size limit (our own names): 7, +7 with a Dwelling Ring (facility bit 4),
+      --  no limit with a High Terraces (facility bit 8); a base never grows past it
+      function Within_Limit return Boolean is
+      begin
+         for B in 1 .. AC.Game.Bases (G1) loop
+            declare
+               Fc : constant Integer := AC.Game.Base_Value (G1, B, AC.Game.B_Facs);
+                              Lim : constant Integer := 7 + (if (Fc / 4) mod 2 = 1 then 7 else 0);
+            begin
+               if (Fc / 8) mod 2 = 0 and then AC.Game.Base_Value (G1, B, AC.Game.B_Size) > Lim then
+                  return False;
+               end if;
+            end;
+         end loop;
+         return True;
+      end Within_Limit;
       function Spaced return Boolean is
       begin
          for A in 1 .. AC.Game.Bases (G1) loop
@@ -1188,7 +1211,7 @@ procedure AC_Check is
             pragma Assert (R = AC.OK);
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
-            pragma Assert (Spaced);
+            pragma Assert (Spaced and then Within_Limit);
             for E in 1 .. AC.Game.Events (G1) loop
                K := AC.Game.Event_Value (G1, E, 1);
                if K = AC.Ev_Built then
@@ -1273,6 +1296,7 @@ procedure AC_Check is
          --  v0.25.3: 60 more turns of Auto: the sides meet, the truce ends and
          --  they fight and raid (the W line); counts from the events agree with
          --  the sides' own tallies
+         Cap_Ev := 0;
          Fights := 0;
          Raids := 0;
          Planets := 0;
@@ -1281,7 +1305,7 @@ procedure AC_Check is
             pragma Assert (R = AC.OK);
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
-            pragma Assert (Spaced);
+            pragma Assert (Spaced and then Within_Limit);
             for E in 1 .. AC.Game.Events (G1) loop
                K := AC.Game.Event_Value (G1, E, 1);
                if K = AC.Ev_Fight then
@@ -1343,9 +1367,16 @@ procedure AC_Check is
                pragma Assert (R = AC.OK);
                AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
                pragma Assert (R = AC.OK);
-               pragma Assert (Spaced);
+               pragma Assert (Spaced and then Within_Limit);
+               for E in 1 .. AC.Game.Events (G1) loop   --  v0.26.9: a full notice names the facility that lifts the limit
+                  if AC.Game.Event_Value (G1, E, 1) = AC.Ev_Capped then
+                     Cap_Ev := Cap_Ev + 1;
+                     pragma Assert (AC.Game.Event_Value (G1, E, 3) in AC.Fac_Ring | AC.Fac_Terraces);
+                  end if;
+               end loop;
                AC.Game.Clear_Events (G1);
             end loop;
+            pragma Assert (Cap_Ev >= 1);
             Won := 0;
             Raided := 0;
             Planets := 0;
@@ -1371,6 +1402,14 @@ procedure AC_Check is
                Bought := Bought + AC.Game.War (G1, S, AC.Game.W_Bought);
             end loop;
             pragma Assert (Bought >= 1);
+            Terr := 0; Domes := 0; Max_Pop := 0; Pop_Sum := 0;   --  v0.26.9
+            for B in 1 .. AC.Game.Bases (G1) loop
+               Terr := Terr + (AC.Game.Base_Value (G1, B, AC.Game.B_Facs) / 4) mod 2;
+               Domes := Domes + (AC.Game.Base_Value (G1, B, AC.Game.B_Facs) / 8) mod 2;
+               Pop_Sum := Pop_Sum + AC.Game.Base_Value (G1, B, AC.Game.B_Size);
+               Max_Pop := Integer'Max (Max_Pop, AC.Game.Base_Value (G1, B, AC.Game.B_Size));
+            end loop;
+            pragma Assert (Terr >= 1);
             Pods := 0;
             for U in 1 .. AC.Game.Units (G1) loop   --  v0.26.7 pods still looking for a site
                if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Kind) = AC.Kind_Pod then
@@ -1414,7 +1453,7 @@ procedure AC_Check is
                       & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
                       & " units=" & Img (AC.Game.Units (G1))
                       & " fights=" & Img (Won) & " raids=" & Img (Raided) & " maxhits=" & Img (Max_Hits)
-                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " bought=" & Img (Bought) & " ruins=" & Img (Ruins) & " pods=" & Img (Pods) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " planet=" & Img (Planets) & " works=" & Img (Works) & " mined=" & Img (Mined) & " taken=" & Img (Taken) & " vets=" & Img (Vets) & " bought=" & Img (Bought) & " ruins=" & Img (Ruins) & " pods=" & Img (Pods) & " blocks=" & Img (Terr) & " skies=" & Img (Domes) & " popsum=" & Img (Pop_Sum) & " maxpop=" & Img (Max_Pop) & " hash=" & Hex (AC.Game.Hash (G1)));
          end loop;
       end loop;
    end Auto_Lines;
