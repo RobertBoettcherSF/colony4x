@@ -4,6 +4,24 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.27.0 - a base cannot stand on a standing stone (2026-12-05)
+
+- Rule: a base cannot be founded on a standing stone (a Relics landmark tile with the stone feature). The founding
+  action now returns the new result code 13 (`Err_Stone`) and the pod stays where it is; the host shows a short note
+  in en, de, es and fr. The core keeps a per-tile stone mask (filled in `Land`, no new ABI export; the result code
+  is additive, ABI stays 12).
+- Starts: no side lands on a stone. The first side's uniform pick is kept as it was; only when it falls on a stone
+  does the start move to the next free tile. The AI's founding pods never found on, and never step onto, a stone.
+- Housekeeping: the landmark identifiers in `ac-map.ads` (`LM_*`) are now `Mk_*` with neutral names (values and
+  order unchanged, so every pinned map hash is the same).
+- Tests (written first and seen failing without the refusal): `Stone_Checks` in `ac_check` (7 seeds: nobody starts on a
+  stone; a pod put on a stone is refused with 13 and survives) and the browser `stone_test.mjs` (3 seeds x 300 Auto
+  turns: no base or start on a stone, refusal note in 4 languages).
+- Raw Auto numbers (fixtures re-pinned, only the Auto fixture changed; `play` and `start` are identical):
+  seed 7919 turn 300: bases 72 (was 74), pods 7, blocks 25, skies 2, popsum 573, maxpop 19;
+  seed 4242 turn 300: bases 65, pods 34 (was 31), blocks 34, skies 8, popsum 633, maxpop 19.
+  Seed 1 is unchanged.
+
 ## ac v0.26.9 - a base stops growing at its size limit (2026-12-05)
 
 - Rule (Robert's note in his v0.26.7 F9; our current values, a testing baseline to retune before release, in one

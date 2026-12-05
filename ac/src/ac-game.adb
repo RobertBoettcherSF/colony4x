@@ -405,6 +405,7 @@ package body AC.Game is
       G.Farmed := [others => False];
       G.Mined := [others => False];
       G.Ruin := [others => False];
+      G.Stone := [others => False];
       G.Base_At := [others => 0];
       G.Fog := [others => [others => 0]];
       G.Side := [others => <>];
@@ -540,6 +541,9 @@ package body AC.Game is
       Big, Big_N : Integer;
       function Start_Ok (I : Integer) return Boolean is
         (G.Is_Land (I) and then (Big = -2 or else G.Mass (I) = Big));
+      --  v0.27.0: no side starts on a standing stone (a base cannot be founded there)
+      function Start_Free (I : Integer) return Boolean is (Start_Ok (I) and then not G.Stone (I));
+      Pending : Boolean := False;
    begin
       if G.Ready or else Count = 0 or else Player >= Count
         or else M.Count = 0 or else not AC.Map.Valid (M)
@@ -554,6 +558,7 @@ package body AC.Game is
       G.Fog := [others => [others => 0]];
       for I in 0 .. Tiles - 1 loop
          G.Is_Land (I) := AC.Map.Is_Land (M.Tiles (I));
+         G.Stone (I) := (M.Tiles (I).Features and AC.Map.F_Monolith) /= 0 and then AC.Map.Is_Land (M.Tiles (I));
          G.Base_At (I) := 0;
          G.Yld (I) := (N => Natural'Min (9, AC.Map.Yield (M, R, I, 0)),
                        M => Natural'Min (9, AC.Map.Yield (M, R, I, 1)),
@@ -594,15 +599,30 @@ package body AC.Game is
       Seen := 0;
       for I in 0 .. Tiles - 1 loop
          if Start_Ok (I) then
-            if Seen = Pick then
+            if Pending or else Seen = Pick then
+               if G.Stone (I) then
+                  Pending := True;   --  the next free tile instead (every other pick stays as it was)
+               else
+                  Tile_XY (G, I, CX, CY);
+                  Starts (0).X := CX;
+                  Starts (0).Y := CY;
+                  Pending := False;
+                  exit;
+               end if;
+            end if;
+            Seen := Seen + 1;
+         end if;
+      end loop;
+      if Pending then
+         for I in 0 .. Tiles - 1 loop
+            if Start_Free (I) then
                Tile_XY (G, I, CX, CY);
                Starts (0).X := CX;
                Starts (0).Y := CY;
                exit;
             end if;
-            Seen := Seen + 1;
-         end if;
-      end loop;
+         end loop;
+      end if;
       Have := 1;
       for S in 1 .. Count - 1 loop
          Best_D := -1;
@@ -610,7 +630,7 @@ package body AC.Game is
          SX := Starts (0).X;
          SY := Starts (0).Y;
          for I in 0 .. Tiles - 1 loop
-            if Start_Ok (I) then
+            if Start_Free (I) then
                CX := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
                CY := I / (G.Width / 2);
                D := 10_000;
@@ -633,7 +653,7 @@ package body AC.Game is
          end loop;
          --  Walk again to take the first tile at Best_D (stable).
          for I in 0 .. Tiles - 1 loop
-            if Start_Ok (I) then
+            if Start_Free (I) then
                CX := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
                CY := I / (G.Width / 2);
                D := 10_000;
@@ -768,6 +788,10 @@ package body AC.Game is
       I := Tile (G, U.X, U.Y);
       if I < 0 or else not G.Is_Land (I) then
          Result := Err_Not_Land;
+         return;
+      end if;
+      if G.Stone (I) then   --  v0.27.0
+         Result := Err_Stone;
          return;
       end if;
       if G.Base_At (I) /= 0 then
@@ -1092,7 +1116,7 @@ package body AC.Game is
             T := Tile (G, G.U (I).X, G.U (I).Y);
             if G.U (I).Kind = Kind_Pod then
                Here_D := Min_Base_Dist (G, G.U (I).X, G.U (I).Y);
-               if Here_D >= Spacing and then T >= 0 and then G.Base_At (T) = 0 then
+               if Here_D >= Spacing and then T >= 0 and then G.Base_At (T) = 0 and then not G.Stone (T) then
                   Do_Found (G, I, R);
                   if R = OK then
                      Acts := Acts + 1;
@@ -1105,7 +1129,7 @@ package body AC.Game is
                      Dir := (Pick + S) mod 8;
                      NX := G.U (I).X + DX (Dir);
                      NY := G.U (I).Y + DY (Dir);
-                     if Can_Enter (G, Slot, NX, NY) then
+                     if Can_Enter (G, Slot, NX, NY) and then not G.Stone (Tile (G, NX, NY)) then
                         V := Min_Base_Dist (G, NX, NY);
                         if V > Best then
                            Best := V;
@@ -1113,12 +1137,12 @@ package body AC.Game is
                         end if;
                      end if;
                   end loop;
-                  if Best_Dir >= 0 and then (Best > Here_D or else Here_D < Min_Found_Dist) then
+                  if Best_Dir >= 0 and then (Best > Here_D or else Here_D < Min_Found_Dist or else (T >= 0 and then G.Stone (T))) then
                      Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
                      if R = OK then
                         Acts := Acts + 1;
                      end if;
-                  elsif T >= 0 and then G.Base_At (T) = 0 and then Here_D >= Min_Found_Dist then
+                  elsif T >= 0 and then G.Base_At (T) = 0 and then Here_D >= Min_Found_Dist and then not G.Stone (T) then
                      Do_Found (G, I, R);   --  nowhere better to go: found here (if the tile is far enough from every base)
                      if R = OK then
                         Acts := Acts + 1;
@@ -1671,6 +1695,14 @@ package body AC.Game is
    end Unit_Value;
 
    function Bases (G : State) return Base_Count is (G.B_N);
+
+   function Stone_At (G : State; X, Y : Integer) return Boolean is
+     (Tile (G, X, Y) >= 0 and then G.Stone (Tile (G, X, Y)));
+
+   procedure Place_For_Test (G : in out State; Slot : Faction_Index; X, Y : Natural; Placed : out Boolean) is
+   begin
+      Place_Unit (G, Slot, Kind_Pod, X, Y, Placed);
+   end Place_For_Test;
 
    function Farmed (G : State; Tile : Integer) return Boolean is
      (Tile in 0 .. G.Tiles - 1 and then G.Farmed (Tile));

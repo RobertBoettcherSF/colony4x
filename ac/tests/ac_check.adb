@@ -988,6 +988,51 @@ procedure AC_Check is
 
    --  v0.26.7: a new base needs one empty tile around it: founding on a neighbouring tile is refused,
    --  two tiles away is fine; the start sites are well apart.
+   --  v0.27.0: a base cannot be founded on a standing stone; no side starts on one; the pod stays
+   procedure Stone_Checks is
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Sx, Sy, Last, Found : Integer;
+      Placed : Boolean;
+      Seen : Boolean;
+      type Seed_List is array (Positive range <>) of Integer;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      Found := 0;
+      Ids (1) := 1;
+      for Seed of Seed_List'[7919, 1, 4242, 5, 77, 300, 9] loop
+         AC.Map.Generate (Map_A, Rules, Seed, 2, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         AC.Game.Start (G2, Seed, AC.Setup.Standard_Rules);
+         AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+         pragma Assert (R = AC.OK);
+         for I in 1 .. AC.Game.Units (G2) loop   --  nobody starts on a stone
+            pragma Assert (not AC.Game.Stone_At (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_X), AC.Game.Unit_Value (G2, I, AC.Game.U_Y)));
+         end loop;
+         Seen := False;
+         Sx := 0;
+         Sy := 0;
+         for Y in 0 .. Map_A.Rows - 1 loop
+            for X in 0 .. Map_A.Width - 1 loop
+               if not Seen and then (X + Y) mod 2 = 0 and then AC.Game.Stone_At (G2, X, Y) then
+                  Seen := True;
+                  Sx := X;
+                  Sy := Y;
+               end if;
+            end loop;
+         end loop;
+         if Seen then
+            Found := Found + 1;
+            AC.Game.Place_For_Test (G2, 0, Sx, Sy, Placed);
+            pragma Assert (Placed);
+            Last := AC.Game.Units (G2);
+            AC.Game.Act (G2, AC.Act_Found, AC.Game.Unit_Value (G2, Last, AC.Game.U_Id), 0, 0, R);
+            pragma Assert (R = AC.Err_Stone);
+            pragma Assert (AC.Game.Bases (G2) = 0 and then AC.Game.Unit_Value (G2, Last, AC.Game.U_Alive) = 1);
+         end if;
+      end loop;
+      pragma Assert (Found >= 2);   --  the seeds above put a stone on land
+   end Stone_Checks;
+
    procedure Spacing_Checks is
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, BX, BY, PX, PY, Before, Base_Id : Integer;
@@ -1520,6 +1565,7 @@ begin
    then
       Build_Checks;
       Spacing_Checks;
+      Stone_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"

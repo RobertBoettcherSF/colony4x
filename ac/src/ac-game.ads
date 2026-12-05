@@ -241,6 +241,10 @@ package AC.Game is
    function Bases (G : State) return Base_Count;
    --  v0.25.8: whether field works improved this tile
    function Farmed (G : State; Tile : Integer) return Boolean;
+   --  v0.27.0: a standing stone on this tile (a base cannot be founded there)
+   function Stone_At (G : State; X, Y : Integer) return Boolean;
+   --  tests only (not in the ABI): put a settler pod of a side on a tile
+   procedure Place_For_Test (G : in out State; Slot : Faction_Index; X, Y : Natural; Placed : out Boolean);
    function Mined (G : State; Tile : Integer) return Boolean;   --  v0.26.0
    function Ruin (G : State; Tile : Integer) return Boolean;    --  v0.26.6: unsearched ruins on the tile
    function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer
@@ -368,6 +372,7 @@ private
       Farmed    : Land_Array := [others => False];   --  v0.25.8: tiles improved by field works
       Mined     : Land_Array := [others => False];   --  v0.26.0: farmed tiles also mined
       Ruin      : Land_Array := [others => False];   --  v0.26.6: unsearched ruins
+      Stone     : Land_Array := [others => False];   --  v0.27.0: standing stones (no base can be founded there)
       Yld       : Yield_Table := [others => (0, 0, 0)];
       Fog       : Fog_Sides := [others => [others => 0]];
       Base_At   : Occ_Array := [others => 0];

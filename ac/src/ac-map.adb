@@ -240,8 +240,8 @@ package body AC.Map is
             return False;
          end if;
          return (case K is
-                    when LM_Sargasso | LM_Fresh => T.Elev in -1999 .. -1,
-                    when LM_Geothermal => T.Elev in -999 .. -1,
+                    when Mk_Weed_Sea | Mk_Spring => T.Elev in -1999 .. -1,
+                    when Mk_Hot_Rock => T.Elev in -999 .. -1,
                     when others => T.Elev >= 0
                                    and then (T.Features and F_Monolith) = 0);
       end Fits;
@@ -252,46 +252,46 @@ package body AC.Map is
          T.Landmarks := T.Landmarks or U32 (2 ** K);
          T.Features := T.Features or F_Landmark;
          case K is
-            when LM_Crater =>
+            when Mk_Basin =>
                --  A rocky rim round a flat floor.
                T.Rock := (if First then 0 else 2);
                if not First then
                   T.Elev := Clamp (T.Elev + 600, 0, 3500);
                end if;
                T.Features := T.Features and not F_Fungus;
-            when LM_Volcano =>
+            when Mk_Vent =>
                T.Elev := (if First then 3400 else Integer'Max (T.Elev, 2200));
                T.Rock := 2;
                T.Features := T.Features and not F_Fungus;
-            when LM_Ruins =>
+            when Mk_Relics =>
                if not First then
                   T.Features := (T.Features or F_Monolith)
                     and not (F_Fungus or F_Bonus_Nutrient or F_Bonus_Mineral or F_Bonus_Energy);
                end if;
-            when LM_Jungle =>
+            when Mk_Thicket =>
                T.Rain := 2;
                T.Features := T.Features and not F_Fungus;
-            when LM_Uranium | LM_Dunes =>
+            when Mk_Rich_Ore | Mk_Sand =>
                T.Rain := 0;
                T.Rock := 0;
                T.Features := T.Features and not F_Fungus;
-            when LM_Sargasso =>
+            when Mk_Weed_Sea =>
                T.Features := T.Features or F_Fungus;
-            when LM_Mesa =>
+            when Mk_Plateau =>
                T.Elev := Integer'Max (T.Elev, 1200);
                T.Rock := 0;
-            when LM_Ridge =>
+            when Mk_Crest =>
                T.Elev := Integer'Max (T.Elev, 1600);
                T.Rock := 1;
-            when LM_Fossil =>
+            when Mk_Bones =>
                T.Elev := Integer'Max (T.Elev, 1100);
                T.Rock := 1;
-            when LM_Borehole =>
+            when Mk_Shaft =>
                T.Improvements := T.Improvements or U32 (2 ** Imp_Borehole);
                T.Features := T.Features and not F_Fungus;
-            when LM_Unity | LM_Nexus =>
+            when Mk_Wreck | Mk_Hub =>
                T.Features := T.Features and not F_Fungus;
-            when LM_Fresh | LM_Geothermal | LM_Canyon =>
+            when Mk_Spring | Mk_Hot_Rock | Mk_Gorge =>
                null;
          end case;
       end Mark;
@@ -327,14 +327,14 @@ package body AC.Map is
          Mark (Start, K, True);
          Add_Label (Start, K, 0);
          case K is
-            when LM_Crater | LM_Volcano | LM_Ruins =>
+            when Mk_Basin | Mk_Vent | Mk_Relics =>
                for E in Dir loop
                   J := Next_To (M, Start, E);
                   if J >= 0 then
                      Mark (J, K, False);
                   end if;
                end loop;
-            when LM_Ridge | LM_Fossil =>
+            when Mk_Crest | Mk_Bones =>
                Roll (8, D);
                Cur := Start;
                for Step_Nr in 2 .. Size loop
@@ -358,7 +358,7 @@ package body AC.Map is
                      if (M.Tiles (Cur).Landmarks and U32 (2 ** K)) = 0 then
                         Mark (Cur, K, False);
                         Done := Done + 1;
-                        if K in LM_Sargasso | LM_Unity and then Done mod 4 = 0 then
+                        if K in Mk_Weed_Sea | Mk_Wreck and then Done mod 4 = 0 then
                            M.Tiles (Cur).Features := M.Tiles (Cur).Features or F_Pod;
                         end if;
                      end if;
@@ -763,21 +763,21 @@ package body AC.Map is
       --  places (the canyon only comes from map files), in a fixed order
       --  so the same seed gives the same places. A random map names only its
       --  landmarks (AC labels no seas or regions there).
-      Place (LM_Volcano, 9);
-      Place (LM_Crater, 9);
-      Place (LM_Ruins, 9);
-      Place (LM_Jungle, 24);
-      Place (LM_Uranium, 16);
-      Place (LM_Dunes, 20);
-      Place (LM_Mesa, 9);
-      Place (LM_Ridge, 10);
-      Place (LM_Fossil, 8);
-      Place (LM_Borehole, 3);
-      Place (LM_Nexus, 4);
-      Place (LM_Unity, 4);
-      Place (LM_Sargasso, 30);
-      Place (LM_Fresh, 16);
-      Place (LM_Geothermal, 12);
+      Place (Mk_Vent, 9);
+      Place (Mk_Basin, 9);
+      Place (Mk_Relics, 9);
+      Place (Mk_Thicket, 24);
+      Place (Mk_Rich_Ore, 16);
+      Place (Mk_Sand, 20);
+      Place (Mk_Plateau, 9);
+      Place (Mk_Crest, 10);
+      Place (Mk_Bones, 8);
+      Place (Mk_Shaft, 3);
+      Place (Mk_Hub, 4);
+      Place (Mk_Wreck, 4);
+      Place (Mk_Weed_Sea, 30);
+      Place (Mk_Spring, 16);
+      Place (Mk_Hot_Rock, 12);
    end Generate;
 
    ------------------------------------------------------------------
@@ -833,14 +833,14 @@ package body AC.Map is
       begin
          case K is
             when 0 =>
-               V := V + Boolean'Pos (Has (LM_Jungle))
-                      + Boolean'Pos (Has (LM_Fresh) and then T.Elev < 0);
+               V := V + Boolean'Pos (Has (Mk_Thicket))
+                      + Boolean'Pos (Has (Mk_Spring) and then T.Elev < 0);
             when 1 =>
-               V := V + Boolean'Pos (Has (LM_Crater)) + Boolean'Pos (Has (LM_Volcano))
-                      + Boolean'Pos (Has (LM_Canyon)) + Boolean'Pos (Has (LM_Fossil));
+               V := V + Boolean'Pos (Has (Mk_Basin)) + Boolean'Pos (Has (Mk_Vent))
+                      + Boolean'Pos (Has (Mk_Gorge)) + Boolean'Pos (Has (Mk_Bones));
             when 2 =>
-               V := V + Boolean'Pos (Has (LM_Volcano)) + Boolean'Pos (Has (LM_Uranium))
-                      + Boolean'Pos (Has (LM_Geothermal)) + Boolean'Pos (Has (LM_Ridge));
+               V := V + Boolean'Pos (Has (Mk_Vent)) + Boolean'Pos (Has (Mk_Rich_Ore))
+                      + Boolean'Pos (Has (Mk_Hot_Rock)) + Boolean'Pos (Has (Mk_Crest));
          end case;
       end;
       return V;

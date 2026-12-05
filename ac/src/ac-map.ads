@@ -52,21 +52,22 @@ package AC.Map with Pure is
    F_Landmark       : constant := 256;   --  part of a landmark (see Landmarks)
 
    --  Landmark kinds: bit K of Tile.Landmarks. The order is the one of the
-   --  planet map files. Effects (Yield): crater +1 mineral, volcano +1
-   --  mineral +1 energy, jungle +1 nutrient, uranium +1 energy, fresh
-   --  water +1 nutrient (sea only), canyon +1 mineral, geothermal +1
-   --  energy, ridge +1 energy, fossil +1 mineral. Ruins carry monoliths,
-   --  the sargasso sea fungus and pods, the borehole cluster thermal
-   --  boreholes, the wreckage pods; dunes, mesa and nexus give no yield
-   --  (the nexus effect comes with the faction items).
-   LM_Crater     : constant := 0;   LM_Volcano    : constant := 1;
-   LM_Jungle     : constant := 2;   LM_Uranium    : constant := 3;
-   LM_Sargasso   : constant := 4;   LM_Ruins      : constant := 5;
-   LM_Dunes      : constant := 6;   LM_Fresh      : constant := 7;
-   LM_Mesa       : constant := 8;   LM_Canyon     : constant := 9;
-   LM_Geothermal : constant := 10;  LM_Ridge      : constant := 11;
-   LM_Borehole   : constant := 12;  LM_Nexus      : constant := 13;
-   LM_Unity      : constant := 14;  LM_Fossil     : constant := 15;
+   --  planet map files (it must not change, the pinned map hashes depend
+   --  on it). Effects (Yield): basin +1 mineral, vent +1 mineral +1
+   --  energy, thicket +1 nutrient, rich ore +1 energy, spring +1 nutrient
+   --  (sea only), gorge +1 mineral, hot rock +1 energy, crest +1 energy,
+   --  bones +1 mineral. Relics carry standing stones, the weed sea carries
+   --  fungus and pods, the shaft cluster thermal shafts, the wreck pods;
+   --  sand, plateau and hub give no yield (the hub effect comes with the
+   --  faction items).
+   Mk_Basin    : constant := 0;    Mk_Vent    : constant := 1;
+   Mk_Thicket  : constant := 2;    Mk_Rich_Ore : constant := 3;
+   Mk_Weed_Sea : constant := 4;    Mk_Relics  : constant := 5;
+   Mk_Sand     : constant := 6;    Mk_Spring  : constant := 7;
+   Mk_Plateau  : constant := 8;    Mk_Gorge   : constant := 9;
+   Mk_Hot_Rock : constant := 10;   Mk_Crest   : constant := 11;
+   Mk_Shaft    : constant := 12;   Mk_Hub     : constant := 13;
+   Mk_Wreck    : constant := 14;   Mk_Bones   : constant := 15;
    subtype Landmark_Kind is Natural range 0 .. 15;
 
    --  #TERRAIN rows used as improvement bits by map files and landmarks.
