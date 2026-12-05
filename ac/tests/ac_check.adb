@@ -980,12 +980,141 @@ procedure AC_Check is
       pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, Mine, AC.Game.B_Chosen) = 0);
    end Build_Checks;
 
+   --  v0.26.7: a new base needs one empty tile around it: founding on a neighbouring tile is refused,
+   --  two tiles away is fine; the start sites are well apart.
+   procedure Spacing_Checks is
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, BX, BY, PX, PY, Before, Base_Id : Integer;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      function Dist (X1, Y1, X2, Y2 : Integer) return Integer is
+         W : constant Integer := Integer'Max (1, Map_A.Width);
+         DX0 : Integer := abs (((X1 - X2) mod W + W) mod W);
+      begin
+         if DX0 > W - DX0 then
+            DX0 := W - DX0;
+         end if;
+         return (DX0 + abs (Y1 - Y2)) / 2;
+      end Dist;
+      function Ix_Of (Id : Integer) return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Id then
+               return I;
+            end if;
+         end loop;
+         return 1;
+      end Ix_Of;
+      function My_Pod return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return 0;
+      end My_Pod;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      Ids (1) := 1;
+      AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+      AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+      pragma Assert (R = AC.OK);
+      --  the sides start well apart
+      for I in 1 .. AC.Game.Units (G2) loop
+         for J in I + 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod and then AC.Game.Unit_Value (G2, J, AC.Game.U_Kind) = AC.Kind_Pod then
+               pragma Assert (Dist (AC.Game.Unit_Value (G2, I, AC.Game.U_X), AC.Game.Unit_Value (G2, I, AC.Game.U_Y),
+                                    AC.Game.Unit_Value (G2, J, AC.Game.U_X), AC.Game.Unit_Value (G2, J, AC.Game.U_Y)) >= 8);
+            end if;
+         end loop;
+      end loop;
+      Pod := My_Pod;
+      AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+      pragma Assert (R = AC.OK);
+      Base_Id := 1;
+      BX := AC.Game.Base_Value (G2, 1, AC.Game.B_X);
+      BY := AC.Game.Base_Value (G2, 1, AC.Game.B_Y);
+      AC.Game.Act (G2, AC.Act_Build, Base_Id, AC.Kind_Pod, 0, R);
+      pragma Assert (R = AC.OK);
+      for T in 1 .. 150 loop
+         exit when My_Pod /= 0;
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end loop;
+      Pod := My_Pod;
+      pragma Assert (Pod > 0);
+      --  one step away: a neighbouring tile of the base
+      Res := -1;
+      for K in 0 .. 7 loop
+         AC.Game.Act (G2, AC.Act_Move, Pod, BX + DX (K), BY + DY (K), R);
+         if R = AC.OK then
+            Res := K;
+            exit;
+         end if;
+      end loop;
+      pragma Assert (Res >= 0);
+      PX := AC.Game.Unit_Value (G2, Ix_Of (Pod), AC.Game.U_X);
+      PY := AC.Game.Unit_Value (G2, Ix_Of (Pod), AC.Game.U_Y);
+      pragma Assert (Dist (PX, PY, BX, BY) = 1);
+      Before := AC.Game.Bases (G2);
+      AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+      pragma Assert (R = AC.Err_Too_Close);
+      pragma Assert (AC.Game.Bases (G2) = Before and then AC.Game.Unit_Value (G2, Ix_Of (Pod), AC.Game.U_Alive) = 1);
+      --  and on the base's own tile it is still the old refusal
+      --  two tiles away: allowed
+      AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+      Res := -1;
+      for K in 0 .. 7 loop
+         if Dist (PX + DX (K), PY + DY (K), BX, BY) = 2 then
+            AC.Game.Act (G2, AC.Act_Move, Pod, PX + DX (K), PY + DY (K), R);
+            if R = AC.OK then
+               Res := K;
+               exit;
+            end if;
+         end if;
+      end loop;
+      pragma Assert (Res >= 0);
+      PX := AC.Game.Unit_Value (G2, Ix_Of (Pod), AC.Game.U_X);
+      PY := AC.Game.Unit_Value (G2, Ix_Of (Pod), AC.Game.U_Y);
+      pragma Assert (Dist (PX, PY, BX, BY) = 2);
+      AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+      pragma Assert (R = AC.OK and then AC.Game.Bases (G2) = Before + 1);
+   end Spacing_Checks;
+
    procedure Auto_Lines is
       type Int_Array is array (Positive range <>) of Integer;
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
       Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought, Ruins : Integer;
+      --  v0.26.7: no two bases (any sides, taken ones too) are ever on neighbouring tiles
+      function Tile_Dist (X1, Y1, X2, Y2 : Integer) return Integer is
+         W : constant Integer := Integer'Max (1, Map_A.Width);
+         DX0 : Integer := abs (((X1 - X2) mod W + W) mod W);
+      begin
+         if DX0 > W - DX0 then
+            DX0 := W - DX0;
+         end if;
+         return (DX0 + abs (Y1 - Y2)) / 2;
+      end Tile_Dist;
+      function Spaced return Boolean is
+      begin
+         for A in 1 .. AC.Game.Bases (G1) loop
+            for B in A + 1 .. AC.Game.Bases (G1) loop
+               if Tile_Dist (AC.Game.Base_Value (G1, A, AC.Game.B_X), AC.Game.Base_Value (G1, A, AC.Game.B_Y),
+                             AC.Game.Base_Value (G1, B, AC.Game.B_X), AC.Game.Base_Value (G1, B, AC.Game.B_Y)) < 2
+               then
+                  return False;
+               end if;
+            end loop;
+         end loop;
+         return True;
+      end Spaced;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -1059,6 +1188,7 @@ procedure AC_Check is
             pragma Assert (R = AC.OK);
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
+            pragma Assert (Spaced);
             for E in 1 .. AC.Game.Events (G1) loop
                K := AC.Game.Event_Value (G1, E, 1);
                if K = AC.Ev_Built then
@@ -1151,6 +1281,7 @@ procedure AC_Check is
             pragma Assert (R = AC.OK);
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
+            pragma Assert (Spaced);
             for E in 1 .. AC.Game.Events (G1) loop
                K := AC.Game.Event_Value (G1, E, 1);
                if K = AC.Ev_Fight then
@@ -1212,6 +1343,7 @@ procedure AC_Check is
                pragma Assert (R = AC.OK);
                AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
                pragma Assert (R = AC.OK);
+               pragma Assert (Spaced);
                AC.Game.Clear_Events (G1);
             end loop;
             Won := 0;
@@ -1341,6 +1473,7 @@ begin
      and then Ada.Command_Line.Argument (1) = "auto"
    then
       Build_Checks;
+      Spacing_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"

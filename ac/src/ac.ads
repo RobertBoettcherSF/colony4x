@@ -34,7 +34,8 @@ package AC with Pure is
    Err_Not_Pod       : constant := 9;
    Err_Tile_Taken    : constant := 10;
    Err_Not_Ready     : constant := 11;
-   subtype Result_Code is Integer range OK .. Err_Not_Ready;
+   Err_Too_Close     : constant := 12;   --  v0.26.7: a new base needs one empty tile around it
+   subtype Result_Code is Integer range OK .. Err_Too_Close;
 
    --  Action codes. One entry point (AC.Game.Act) takes all of them.
    Act_End_Turn : constant := 1;
