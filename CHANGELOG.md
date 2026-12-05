@@ -4,6 +4,30 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.6 - sides find each other (2026-12-05)
+
+- Why seeds 1 and 4242 stayed empty: landing put each side on the land
+  tile farthest from the others, which on these maps meant tiny islands
+  (1, 4, 12 and 40 tiles) that no land unit can leave.
+- Our own landing rule now: when the largest land mass has room (at least
+  60 tiles a side), every side lands on it, still as far apart as it
+  allows; otherwise anywhere on land as before. Exploring scouts then meet.
+- Conflict kept rare and rough: only rovers raid (from base size 3, was 2),
+  a side raids at most once in 10 turns, and the AI only starts fights with
+  rovers (scouts explore). The watch after each raid (v0.25.5) stays.
+- Guard tests: the W line (turn 111) needs at least one pair of sides met
+  on every seed, native and wasm; a browser test checks contact by turn
+  120 on seeds 7919, 1 and 4242.
+- Raw numbers (`ac_check auto`, three sides; first contact from a probe run):
+
+  | seed | first contact | pairs met by 111 | bases 50 / 110 / 200 / 300 | fights by 110 / 300 | raids by 110 / 300 | most raids on one base |
+  |---|---|---|---|---|---|---|
+  | 7919 | turn 31 | 3 | 14 / 34 / 51 / 62 | 8 / 43 | 3 / 38 | 4 |
+  | 1 | turn 23 | 2 | 12 / 37 / 50 / 65 | 5 / 43 | 7 / 40 | 4 |
+  | 4242 | turn 20 | 3 | 16 / 32 / 47 / 61 | 19 / 73 | 7 / 30 | 5 |
+
+  Before (v0.25.5): seed 1 and 4242 never fought; 7919 had 79 raids by 300.
+
 ## ac v0.25.5 - late-game pace (2026-12-05)
 
 - Our own rule for long games: a settler pod costs 32 plus 3 times the

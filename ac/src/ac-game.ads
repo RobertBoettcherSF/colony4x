@@ -299,6 +299,7 @@ private
       Met_At : Met_Turns := [others => 0];   --  v0.25.3: the turn each side was met
       Won, Lost, Raids : Natural := 0;      --  v0.25.3: fights won and lost, raids made
       Planets : Natural := 0;               --  v0.25.4: planet events at its bases
+      Last_Raid : Natural := 0;             --  v0.25.6: the turn of its last raid (0 = never)
       Known  : Natural range 0 .. 2 ** Advance_Count - 1 := 0;
       Current : Integer range -1 .. Advance_Count - 1 := -1;
       Progress : Natural := 0;
@@ -306,6 +307,9 @@ private
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 
    type Land_Array is array (AC.Map.Tile_Index) of Boolean;
+   --  v0.25.6: each land tile's land mass, named by its lowest tile index
+   --  (-1 for water); worked out from the map at landing
+   type Mass_Array is array (AC.Map.Tile_Index) of Integer range -1 .. AC.Map.Max_Tiles - 1;
    --  v0.25.0: each tile's yields (nutrients, minerals, energy), kept from
    --  the map at landing
    type Yield_Rec is record
@@ -335,6 +339,7 @@ private
       Rows      : Natural range 0 .. AC.Map.Max_Rows := 0;
       Tiles     : AC.Map.Tile_Count := 0;
       Is_Land   : Land_Array := [others => False];
+      Mass      : Mass_Array := [others => -1];
       Yld       : Yield_Table := [others => (0, 0, 0)];
       Fog       : Fog_Sides := [others => [others => 0]];
       Base_At   : Occ_Array := [others => 0];

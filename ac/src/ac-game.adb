@@ -357,23 +357,44 @@ package body AC.Game is
       return N;
    end Land_Tiles;
 
-   procedure Nth_Land (G : State; N : Natural; X, Y : out Natural) is
-      Seen : Natural := 0;
-      Count : constant Natural := Integer'Max (0, G.Width / 2 * G.Rows);
+   --  v0.25.6: name each land mass by its lowest tile index (passes until
+   --  nothing changes; the neighbours are the eight of the half-column grid)
+   procedure Find_Masses (G : in out State) is
+      DX8 : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY8 : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      Changed : Boolean := True;
+      X, Y, J : Integer;
    begin
-      X := 0;
-      Y := 0;
-      for I in 0 .. Count - 1 loop
-         if G.Is_Land (I) then
-            if Seen = N then
-               X := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
-               Y := I / (G.Width / 2);
-               return;
+      for I in 0 .. G.Tiles - 1 loop
+         G.Mass (I) := (if G.Is_Land (I) then I else -1);
+      end loop;
+      while Changed loop
+         Changed := False;
+         for I in 0 .. G.Tiles - 1 loop
+            if G.Is_Land (I) then
+               Tile_XY (G, I, X, Y);
+               for D in 0 .. 7 loop
+                  J := Tile (G, X + DX8 (D), Y + DY8 (D));
+                  if J >= 0 and then G.Is_Land (J) and then G.Mass (J) < G.Mass (I) then
+                     G.Mass (I) := G.Mass (J);
+                     Changed := True;
+                  end if;
+               end loop;
             end if;
-            Seen := Seen + 1;
+         end loop;
+      end loop;
+   end Find_Masses;
+
+   function Mass_Size (G : State; M : Integer) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 0 .. G.Tiles - 1 loop
+         if G.Mass (I) = M then
+            N := N + 1;
          end if;
       end loop;
-   end Nth_Land;
+      return N;
+   end Mass_Size;
 
    --  A new unit takes the first free slot (one whose unit is gone) or a new
    --  one at the end; ids keep counting up, so an id is never used twice.
@@ -426,6 +447,7 @@ package body AC.Game is
       end loop;
    end Scout_Tile;
 
+   Room_Per_Side : constant := 60;   --  v0.25.6
    procedure Land
      (G      : in out State;
       M      : AC.Map.Map_State;
@@ -443,6 +465,9 @@ package body AC.Game is
       N_Land, Pick, Seen, Tiles, T, CX, CY, D, Best_D, SX, SY : Integer;
       Scout_X, Scout_Y : Natural;
       Have : Natural := 0;
+      Big, Big_N : Integer;
+      function Start_Ok (I : Integer) return Boolean is
+        (G.Is_Land (I) and then (Big = -2 or else G.Mass (I) = Big));
    begin
       if G.Ready or else Count = 0 or else Player >= Count
         or else M.Count = 0 or else not AC.Map.Valid (M)
@@ -472,10 +497,40 @@ package body AC.Game is
          Result := Err_Not_Land;
          return;
       end if;
-      --  First landing: a uniform pick among land tiles. Later landings
-      --  go to the land tile farthest from those already chosen.
-      AC.Random.Below (G.Rng, N_Land, Pick);
-      Nth_Land (G, Pick, Starts (0).X, Starts (0).Y);
+      --  v0.25.6, our own rule: all sides land on the largest land mass when
+      --  it has room (at least Room_Per_Side tiles a side), so they can meet
+      --  by land; otherwise anywhere on land as before.
+      Find_Masses (G);
+      Big := -2;
+      Big_N := 0;
+      for I in 0 .. Tiles - 1 loop
+         if G.Mass (I) = I then
+            T := Mass_Size (G, I);
+            if T > Big_N then
+               Big := I;
+               Big_N := T;
+            end if;
+         end if;
+      end loop;
+      if Big_N < Room_Per_Side * Count then
+         Big := -2;
+         Big_N := N_Land;
+      end if;
+      --  First landing: a uniform pick among those tiles. Later landings
+      --  go to the one farthest from those already chosen.
+      AC.Random.Below (G.Rng, Big_N, Pick);
+      Seen := 0;
+      for I in 0 .. Tiles - 1 loop
+         if Start_Ok (I) then
+            if Seen = Pick then
+               Tile_XY (G, I, CX, CY);
+               Starts (0).X := CX;
+               Starts (0).Y := CY;
+               exit;
+            end if;
+            Seen := Seen + 1;
+         end if;
+      end loop;
       Have := 1;
       for S in 1 .. Count - 1 loop
          Best_D := -1;
@@ -483,7 +538,7 @@ package body AC.Game is
          SX := Starts (0).X;
          SY := Starts (0).Y;
          for I in 0 .. Tiles - 1 loop
-            if G.Is_Land (I) then
+            if Start_Ok (I) then
                CX := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
                CY := I / (G.Width / 2);
                D := 10_000;
@@ -506,7 +561,7 @@ package body AC.Game is
          end loop;
          --  Walk again to take the first tile at Best_D (stable).
          for I in 0 .. Tiles - 1 loop
-            if G.Is_Land (I) then
+            if Start_Ok (I) then
                CX := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
                CY := I / (G.Width / 2);
                D := 10_000;
@@ -533,7 +588,7 @@ package body AC.Game is
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
             Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
-            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0);
+            Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -681,11 +736,14 @@ package body AC.Game is
    --  an undefended rival base: it loses one size step (not below 1) and half
    --  its stored production; the raider's side gains 5 energy; the raider
    --  stays where it is and has no move left
-   --  a base can be raided from size 2; v0.25.5: after its Kth raid it keeps
-   --  watch for K times Raid_Gap turns, so one base is not raided over and over
+   --  a base can be raided from size 3 (v0.25.6; was 2) and only by a rover
+   --  (v0.25.6); v0.25.5: after its Kth raid it keeps watch for K times
+   --  Raid_Gap turns, so one base is not raided over and over
    Raid_Gap : constant := 10;
+   Side_Raid_Gap : constant := 10;   --  v0.25.6: a side raids at most once in 10 turns
    function Raidable (G : State; Slot : Faction_Index; Bi : Base_Index) return Boolean is
-     (At_War (G, Slot, G.B (Bi).Faction) and then G.B (Bi).Size >= 2
+     (At_War (G, Slot, G.B (Bi).Faction) and then G.B (Bi).Size >= 3
+      and then (G.Side (Slot).Last_Raid = 0 or else G.Turn >= G.Side (Slot).Last_Raid + Side_Raid_Gap)
       and then (G.B (Bi).Raided = 0 or else G.Turn >= G.B (Bi).Raided + Raid_Gap * G.B (Bi).Hits));
 
    procedure Raid (G : in out State; Att : Unit_Index; Bi : Base_Index) is
@@ -699,6 +757,7 @@ package body AC.Game is
          G.Side (SA).Energy := G.Side (SA).Energy + 5;
       end if;
       G.Side (SA).Raids := G.Side (SA).Raids + 1;
+      G.Side (SA).Last_Raid := G.Turn;
       G.U (Att).Moves := 0;
       Push_Event (G, Ev_Raid, SA, G.B (Bi).Id);
    end Raid;
@@ -740,7 +799,7 @@ package body AC.Game is
                Refresh_Yields (G);
                Result := OK;
                return;
-            elsif I >= 0 and then G.Base_At (I) /= 0
+            elsif I >= 0 and then G.Base_At (I) /= 0 and then U.Kind = Kind_Rover
               and then Raidable (G, U.Faction, G.Base_At (I))
             then
                Raid (G, Uix, G.Base_At (I));
@@ -862,13 +921,15 @@ package body AC.Game is
                      NX := G.U (I).X + DX (D);
                      NY := G.U (I).Y + DY (D);
                      T := Rival_At (G, Slot, NX, NY);
-                     if T /= 0 and then Defence (G, T) <= Strength (G.U (I).Kind) then
+                     if T /= 0 and then G.U (I).Kind = Kind_Rover
+                       and then Defence (G, T) <= Strength (G.U (I).Kind)
+                     then
                         Best_Dir := D;
                         exit;
                      end if;
                      V := Tile (G, NX, NY);
                      if T = 0 and then V >= 0 and then G.Base_At (V) /= 0
-                       and then Raidable (G, Slot, G.Base_At (V))
+                       and then G.U (I).Kind = Kind_Rover and then Raidable (G, Slot, G.Base_At (V))
                      then
                         Best_Dir := D;
                         exit;
@@ -898,7 +959,7 @@ package body AC.Game is
                   --  v0.25.3: a rover, or a scout with nothing left to explore
                   --  nearby, heads for the nearest rival base at war within 24 steps
                   --  (v0.25.5: only one that can be raided now, so raiders move on)
-                  if Best <= 0 or else G.U (I).Kind = Kind_Rover then
+                  if G.U (I).Kind = Kind_Rover then
                      declare
                         Goal : Natural := 0;
                         GD : Natural := 25;
@@ -1456,6 +1517,7 @@ package body AC.Game is
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Raids);
          AC.Hash.Add_Int (H, G.Side (S).Planets);
+         AC.Hash.Add_Int (H, G.Side (S).Last_Raid);
          for K in 0 .. G.Side_N - 1 loop
             AC.Hash.Add_Char (H, ',');
             AC.Hash.Add_Int (H, G.Side (S).Met_At (K));

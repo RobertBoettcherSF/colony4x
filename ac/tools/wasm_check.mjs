@@ -302,7 +302,9 @@ if (mode === "oracle") {
     let won = 0, lost = 0, raided = 0;
     for (let s = 0; s < 3; s++) { planets += x.ac_war(s, 12); won += x.ac_war(s, 0); lost += x.ac_war(s, 1); raided += x.ac_war(s, 2); }
     if (won !== lost) throw new Error("won and lost differ");
-    out.push(`W seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} met=${x.ac_war(0, 3)} fights=${won} raids=${raided} planet=${planets} won0=${x.ac_war(0, 0)} lost0=${x.ac_war(0, 1)} hash=${hex(x.ac_hash())}`);
+    let pairs = 0; for (let s = 0; s < 3; s++) for (let s2 = s + 1; s2 < 3; s2++) if ((x.ac_war(s, 3) >> s2) & 1) pairs++;
+    if (pairs < 1) throw new Error("no contact by turn 111");
+    out.push(`W seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} met=${x.ac_war(0, 3)} pairs=${pairs} fights=${won} raids=${raided} planet=${planets} won0=${x.ac_war(0, 0)} lost0=${x.ac_war(0, 1)} hash=${hex(x.ac_hash())}`);
     // v0.25.5: Auto on to turns 200 and 300, as ac_check (the L lines)
     for (const stop of [200, 300]) {
       while (x.ac_turn() < stop) {

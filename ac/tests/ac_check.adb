@@ -946,7 +946,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum : Integer;
+      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs : Integer;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -1135,7 +1135,9 @@ procedure AC_Check is
             Lost := Lost + AC.Game.War (G1, S, AC.Game.W_Lost);
             Raided := Raided + AC.Game.War (G1, S, AC.Game.W_Raids);
          end loop;
-         pragma Assert (Won = Fights and then Lost = Fights);
+         --  v0.25.6: fights can start before turn 51 now, so the tallies hold at
+         --  least the fights seen here
+         pragma Assert (Won = Lost and then Won >= Fights);
          pragma Assert (Raided >= Raids);
          --  v0.25.4: the sides' own planet tallies (events seen here can be fewer:
          --  the event list keeps 256 entries)
@@ -1145,9 +1147,19 @@ procedure AC_Check is
          end loop;
          pragma Assert (Planets in 1 .. 20);   --  about one turn in ten
          pragma Assert (AC.Game.Bases (G1) <= 45);   --  v0.25.5: late-game pace at turn 110
+         --  v0.25.6: the sides find each other: at least one pair has met by turn 111
+         Pairs := 0;
+         for S in 0 .. 2 loop
+            for S2 in S + 1 .. 2 loop
+               if (AC.Game.War (G1, S, AC.Game.W_Met) / 2 ** S2) mod 2 = 1 then
+                  Pairs := Pairs + 1;
+               end if;
+            end loop;
+         end loop;
+         pragma Assert (Pairs >= 1);
          Put_Line ("W seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1))
                    & " bases=" & Img (AC.Game.Bases (G1))
-                   & " met=" & Img (AC.Game.War (G1, 0, AC.Game.W_Met))
+                   & " met=" & Img (AC.Game.War (G1, 0, AC.Game.W_Met)) & " pairs=" & Img (Pairs)
                    & " fights=" & Img (Won) & " raids=" & Img (Raided) & " planet=" & Img (Planets)
                    & " won0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Won)) & " lost0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Lost))
                    & " hash=" & Hex (AC.Game.Hash (G1)));
