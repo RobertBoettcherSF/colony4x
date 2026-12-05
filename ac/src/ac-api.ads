@@ -256,6 +256,9 @@ package AC.API is
    --  -1 when out of range or before landing
    function Farmed (Tile : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_farmed";
+   --  v0.26.0: 1 if mine works raised the tile's minerals, 0 if not, -1 off the map or before landing
+   function Mined (Tile : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_mined";
    function War (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_war";
    function Advance_Count return Integer

@@ -316,8 +316,8 @@ if (mode === "oracle") {
       for (let s = 0; s < 3; s++) { w += x.ac_war(s, 0); r += x.ac_war(s, 2); pl += x.ac_war(s, 12); }
       for (let b = 1; b <= x.ac_base_count(); b++) { const h = x.ac_base(b, 17); mx = Math.max(mx, h); hs += h; if (x.ac_base(b, 1) === 0) mine++; }
       if (hs !== r || mx > 6) throw new Error("raids per base");
-      let works = 0; for (let t = 0; x.ac_farmed(t) >= 0; t++) works += x.ac_farmed(t);
-      out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} works=${works} hash=${hex(x.ac_hash())}`);
+      let works = 0, mined = 0; for (let t = 0; x.ac_farmed(t) >= 0; t++) { works += x.ac_farmed(t); mined += x.ac_mined(t); }
+      out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} works=${works} mined=${mined} hash=${hex(x.ac_hash())}`);
     }
   }
 } else {

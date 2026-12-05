@@ -279,7 +279,8 @@ package body AC.Game is
 
    --  v0.25.8 field works: the best tile the base works (not its own tile)
    --  that was not improved yet and has room for more nutrients; -1 if none
-   --  or its side does not know Soil Lore
+   --  or its side does not know Soil Lore. v0.26.0: once the side knows Deep
+   --  Survey, an improved tile can be worked once more for +1 minerals
    function Works_Tile (G : State; Bi : Base_Index) return Integer is
       Mask : constant Natural := Worked_Mask (G, Bi);
       Best, Best_T : Integer := -1;
@@ -291,7 +292,11 @@ package body AC.Game is
       for D in 0 .. 7 loop
          if (Mask / 2 ** (D + 1)) mod 2 = 1 then
             T := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
-            if T >= 0 and then G.Is_Land (T) and then not G.Farmed (T) and then G.Yld (T).N < 9 then
+            if T >= 0 and then G.Is_Land (T)
+              and then ((not G.Farmed (T) and then G.Yld (T).N < 9)
+                        or else (G.Farmed (T) and then not G.Mined (T) and then G.Yld (T).M < 9
+                                 and then Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Mine)))
+            then
                V := 3 * G.Yld (T).N + 2 * G.Yld (T).M + G.Yld (T).E;
                if V > Best then
                   Best := V;
@@ -361,6 +366,7 @@ package body AC.Game is
       G.Tiles := 0;
       G.Is_Land := [others => False];
       G.Farmed := [others => False];
+      G.Mined := [others => False];
       G.Base_At := [others => 0];
       G.Fog := [others => [others => 0]];
       G.Side := [others => <>];
@@ -1062,9 +1068,12 @@ package body AC.Game is
             declare
                T : constant Integer := Works_Tile (G, I);
             begin
-               if T >= 0 then
+               if T >= 0 and then not G.Farmed (T) then
                   G.Farmed (T) := True;
                   G.Yld (T).N := G.Yld (T).N + 1;
+               elsif T >= 0 then
+                  G.Mined (T) := True;
+                  G.Yld (T).M := G.Yld (T).M + 1;
                end if;
             end;
             Push_Event (G, Ev_Built, G.B (I).Id, Kind);
@@ -1457,6 +1466,9 @@ package body AC.Game is
    function Farmed (G : State; Tile : Integer) return Boolean is
      (Tile in 0 .. G.Tiles - 1 and then G.Farmed (Tile));
 
+   function Mined (G : State; Tile : Integer) return Boolean is
+     (Tile in 0 .. G.Tiles - 1 and then G.Mined (Tile));
+
    function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer is
       B : constant Base_Rec := G.B (I);
    begin
@@ -1625,6 +1637,10 @@ package body AC.Game is
             if G.Farmed (I) then
                NF := NF + 1;
                AC.Hash.Add_Int (H, I);
+            end if;
+            if G.Mined (I) then   --  v0.26.0
+               NF := NF + 1;
+               AC.Hash.Add_Int (H, -1 - I);
             end if;
          end loop;
          AC.Hash.Add_Int (H, NF);

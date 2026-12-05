@@ -121,6 +121,7 @@ package AC.Game is
    Adv_Greenhouse : constant := 2;   --  v0.25.2: Tide Reading
    Adv_Study_Hall : constant := 3;   --  v0.25.2: Field Optics
    Adv_Works      : constant := 0;   --  v0.25.8: Soil Lore
+   Adv_Mine       : constant := 8;   --  v0.26.0: Deep Survey (mine works)
    --  Research fields: known bits, current advance (-1 none), points stored,
    --  cost of the next advance, advances known.
    R_Known    : constant := 0;
@@ -227,6 +228,7 @@ package AC.Game is
    function Bases (G : State) return Base_Count;
    --  v0.25.8: whether field works improved this tile
    function Farmed (G : State; Tile : Integer) return Boolean;
+   function Mined (G : State; Tile : Integer) return Boolean;   --  v0.26.0
    function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer
    with Pre => I <= Bases (G);
 
@@ -345,6 +347,7 @@ private
       Is_Land   : Land_Array := [others => False];
       Mass      : Mass_Array := [others => -1];
       Farmed    : Land_Array := [others => False];   --  v0.25.8: tiles improved by field works
+      Mined     : Land_Array := [others => False];   --  v0.26.0: farmed tiles also mined
       Yld       : Yield_Table := [others => (0, 0, 0)];
       Fog       : Fog_Sides := [others => [others => 0]];
       Base_At   : Occ_Array := [others => 0];

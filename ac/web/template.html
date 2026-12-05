@@ -971,13 +971,19 @@ const L20 = {   // v0.25.8 field works (our own words)
   es: { kind5: "Obras de campo", auto_ev_built5: "{a} terminó obras de campo", base_works: "Las obras de campo mejorarían una casilla trabajada (+1 nutrientes)", base_farmed: "Casillas mejoradas trabajadas: {a}", adv_gives0: "las bases hacen obras de campo (+1 nutrientes en una casilla)" },
   fr: { kind5: "Travaux des champs", auto_ev_built5: "{a} a fini des travaux des champs", base_works: "Des travaux des champs amélioreraient une case exploitée (+1 nutriments)", base_farmed: "Cases améliorées exploitées : {a}", adv_gives0: "les bases font des travaux des champs (+1 nutriments sur une case)" },
 };
+const L22 = {   // v0.26.0 mine works (our own words)
+  en: { base_works_mine: "Field works would mine an improved tile (+1 minerals)", base_mined: "Mined tiles worked: {a}", adv_gives8: "field works can mine an improved tile (+1 minerals)" },
+  de: { base_works_mine: "Feldarbeiten würden ein verbessertes Feld abbauen (+1 Mineralien)", base_mined: "Abgebaute Felder in Arbeit: {a}", adv_gives8: "Feldarbeiten können ein verbessertes Feld abbauen (+1 Mineralien)" },
+  es: { base_works_mine: "Las obras de campo minarían una casilla mejorada (+1 minerales)", base_mined: "Casillas minadas trabajadas: {a}", adv_gives8: "las obras de campo pueden minar una casilla mejorada (+1 minerales)" },
+  fr: { base_works_mine: "Des travaux des champs creuseraient une case améliorée (+1 minéraux)", base_mined: "Cases creusées exploitées : {a}", adv_gives8: "les travaux des champs peuvent creuser une case améliorée (+1 minéraux)" },
+};
 const L21 = {   // v0.25.9 standings (our own words)
   en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = population + 2 per advance + 3 per fight won", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
   de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bevölkerung + 2 je Fortschritt + 3 je gewonnenem Kampf", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
   es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = población + 2 por avance + 3 por lucha ganada", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
   fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = population + 2 par avancée + 3 par combat gagné", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k]);
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -6895,14 +6901,15 @@ function baseInfo(bi) {
   if (!bi) return null;
   const f = (k) => ada.ac_base(bi, k), tiles = baseWorkedTiles(bi);
   return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17), works: f(18),
-    worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => tileYield(i, k)), farmed: ada.ac_farmed(i) === 1 })) };
+    worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => tileYield(i, k)), farmed: ada.ac_farmed(i) === 1, mined: !!ada.ac_mined && ada.ac_mined(i) === 1 })) };
 }
 // v0.25.8: a tile's yield in play (the map's, capped at 9, +1 nutrients where field works improved it)
-function tileYield(i, k) { const v = ada.ac_map_yield(i, k); return k === 0 && ada.ac_landed && ada.ac_landed() && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : v; }
+// v0.26.0: +1 minerals where mine works went on an improved tile
+function tileYield(i, k) { const v = ada.ac_map_yield(i, k), on = ada.ac_landed && ada.ac_landed(); return k === 0 && on && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && on && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v; }
 // v0.25.8: improved tiles carry three short furrows (seen tiles only)
-let farmsDrawn = 0;
+let farmsDrawn = 0, minesDrawn = 0;
 function drawFarms(g, w, h, vw, vh) {
-  farmsDrawn = 0;
+  farmsDrawn = 0; minesDrawn = 0;
   if (!mapData || !ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_farmed) return;
   g.save(); g.strokeStyle = "rgba(255, 236, 160, 0.85)"; g.lineWidth = Math.max(1, w / 40);
   for (let i = 0; i < mapData.n; i++) {
@@ -6914,6 +6921,10 @@ function drawFarms(g, w, h, vw, vh) {
       g.beginPath();
       for (const d of [-1, 0, 1]) { const ox = d * w * 0.12, oy = d * h * 0.12; g.moveTo(sx + ox - w * 0.14, sy + oy + h * 0.07); g.lineTo(sx + ox + w * 0.14, sy + oy - h * 0.07); }
       g.stroke(); farmsDrawn++;
+      if (ada.ac_mined && ada.ac_mined(i) === 1) {   // v0.26.0: a mined tile also gets a small dark shaft mark
+        g.save(); g.fillStyle = "rgba(60, 40, 30, 0.9)"; g.strokeStyle = "rgba(255, 236, 160, 0.85)";
+        g.beginPath(); g.arc(sx + w * 0.2, sy - h * 0.12, Math.max(2, w / 14), 0, Math.PI * 2); g.fill(); g.stroke(); g.restore(); minesDrawn++;
+      }
     }
   }
   g.restore();
@@ -6955,7 +6966,8 @@ function renderBaseView() {
     t("base_facs", { a: [3, 4].filter((k) => b.facs & (k === 3 ? 1 : 2)).map((k) => t("fac" + k)).join(", ") || t("base_facs_none") })];
   if (b.hits > 0) rows.push(t("base_hits", { a: b.hits, b: 10 * b.hits }));
   { const nf = b.worked.filter((q) => q.farmed).length; if (nf) rows.push(t("base_farmed", { a: nf })); }
-  if (b.works >= 0 && b.build === 5) rows.push(t("base_works"));
+  { const nm = b.worked.filter((q) => q.mined).length; if (nm) rows.push(t("base_mined", { a: nm })); }
+  if (b.works >= 0 && b.build === 5) rows.push(t(ada.ac_farmed(b.works) === 1 ? "base_works_mine" : "base_works"));
   if (b.build === 0 && b.cost > 32) rows.push(t("base_pod_price"));
   const r = document.getElementById("baseRows"); r.textContent = "";
   for (const line of rows) { const d = document.createElement("div"); d.textContent = line; r.appendChild(d); }
@@ -7174,7 +7186,7 @@ if (!edgeTimer) edgeTimer = setInterval(edgeTick, 32);
 // and its prerequisites (ac_advance). The player picks in the Research window (action 5); with Auto-pick on
 // (localStorage ac.respick = "on", off by default) the page sends action 5 with -1, the AI's own pick, whenever
 // nothing is chosen. Auto (action 4) and the rival sides pick for themselves in the core.
-const ADV_GIVES = { 0: "adv_gives0", 2: "adv_gives2", 3: "adv_gives3", 4: "adv_gives4", 5: "adv_gives5", 7: "adv_gives7" };
+const ADV_GIVES = { 0: "adv_gives0", 2: "adv_gives2", 3: "adv_gives3", 4: "adv_gives4", 5: "adv_gives5", 7: "adv_gives7", 8: "adv_gives8" };
 var resPicks = 0;
 function advName(k) { return k >= 0 && k < 10 ? t("adv" + k) : "–"; }
 function advCount() { return ada && ada.ac_advance_count ? ada.ac_advance_count() : 0; }

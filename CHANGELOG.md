@@ -4,6 +4,31 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.0 - mine works (2026-12-05)
+
+- Terraforming, our own second step: once a side knows Deep Survey, field
+  works on a tile that was already improved mine it once (+1 minerals, at
+  most 9). So each worked tile can be improved twice: nutrients first,
+  then minerals. Same 20 production, same build button; the base picks
+  the best tile either way. Mined tiles get a small shaft mark beside the
+  furrows; the base view says "Mined tiles worked: N" and what the next
+  works will do. Deep Survey now says what it gives (seven advances do).
+- ABI 12, additive: new export `ac_mined(tile)` (1/0, -1 off the map or
+  before landing). The state hash covers the mined tiles.
+- Raw numbers (`ac_check auto`, 50-turn lines unchanged):
+
+  | seed | t111 bases | t200 bases | t300 bases | t300 fights/raids | t300 improved/mined |
+  |------|-----------:|-----------:|-----------:|------------------:|--------------------:|
+  | 7919 | 35 (34) | 54 (47) | 69 (60) | 27/22 (58/37) | 90/90 |
+  | 1    | 37 (37) | 55 (53) | 73 (64) | 69/42 (50/37) | 130/130 |
+  | 4242 | 34 (34) | 54 (50) | 69 (64) | 93/38 (34/28) | 94/94 |
+
+  (v0.25.9 in brackets.) The extra minerals add 5-9 bases by turn 300,
+  still far below the 128 cap. Guard: every mined tile is an improved
+  one (native and wasm). `works_test` checks mining by turn 200 on seed
+  7919 (33 improved, 33 mined), the shaft mark, the minerals yield and
+  `ac_mined` off the map.
+
 ## ac v0.25.9 - standings (2026-12-05)
 
 - Who is ahead, at a glance (page only; core and ABI unchanged): the Comms
