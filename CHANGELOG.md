@@ -4,6 +4,41 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.25.5 - late-game pace (2026-12-05)
+
+- Our own rule for long games: a settler pod costs 32 plus 3 times the
+  square of each base its side has beyond 3 (4 bases: 35, 6: 59, 10: 179,
+  20: 899). A wide side keeps growing, only slower, so an Auto game left
+  running to the 300-turn cap no longer fills the map to the 128-base cap.
+  The base view shows the price and says why it rose.
+- Raids softened. On seed 7919 one base was raided 42 times by turn 300 (a
+  raid loop: raiders waited beside it for each cooldown). Now a base keeps
+  watch for 10 turns after its first raid, 20 after its second, and so on;
+  rovers only head for bases that can be raided now. The base view says how
+  often a base was raided. Most raids on one base by turn 300: 5.
+- The caps still fail gracefully: with the old rules both caps (128 bases,
+  256 units) were hit from about turn 110 and every turn still ended; a base
+  at a cap keeps its stored production and switches its build. Auto stops
+  by itself at the 300-turn cap; pressing Auto again there does nothing.
+- Core: base field 17 (raids suffered). ABI 12, additive.
+- Guard tests: `ac_check auto` runs Auto to turn 300 on three seeds (every
+  turn must end; bases at most 45 at turn 110, 25 to 60 at 200, 35 to 80 at
+  300; units below 256; at most 6 raids on one base) and the wasm build
+  repeats it; a browser test runs Auto to the 300 cap.
+- Raw numbers (total bases, all three sides; raids):
+
+  | seed | turn 50 | turn 110 | turn 200 | turn 300 | raids by 300 | most on one base |
+  |---|---|---|---|---|---|---|
+  | 7919 old (v0.25.4) | 21 | 128 | 128 | 128 | 655 | 42 |
+  | 7919 | 18 | 33 | 41 | 49 | 79 | 5 |
+  | 1 old | 19 | 128 | 128 | 128 | 0 | 0 |
+  | 1 | 14 | 28 | 37 | 48 | 0 | 0 |
+  | 4242 old | 11 | 128 | 128 | 128 | 0 | 0 |
+  | 4242 | 11 | 31 | 45 | 55 | 0 | 0 |
+
+  (Turn 50 and 110 columns of the new rule come from the A and W lines at
+  turns 51 and 111.) Your side at turn 300: 23, 27, 24 bases.
+
 ## ac v0.25.4 - planet events (2026-12-05)
 
 - Planet events of our own. At the end of each turn the game's dice give a

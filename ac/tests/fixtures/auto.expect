@@ -1,6 +1,12 @@
-A seed=7919 turn=51 bases=21 mine=12 pop=28 units=9 built=32 grew=44 met=0 fog=634 techs=8/5 rovers=10 food=57 facs=0 energy=421 actions=106 hash=93179bc1 replay=ok
-W seed=7919 turn=111 bases=128 met=2 fights=79 raids=11 planet=13 won0=49 lost0=30 hash=80dab653
-A seed=1 turn=51 bases=20 mine=8 pop=13 units=5 built=28 grew=35 met=1 fog=580 techs=6/5 rovers=7 food=25 facs=1 energy=298 actions=106 hash=6a11c5f2 replay=ok
-W seed=1 turn=111 bases=128 met=2 fights=0 raids=0 planet=7 won0=0 lost0=0 hash=c2fdf228
-A seed=4242 turn=51 bases=13 mine=7 pop=13 units=5 built=14 grew=19 met=0 fog=567 techs=6/3 rovers=2 food=30 facs=0 energy=253 actions=106 hash=7838ff75 replay=ok
-W seed=4242 turn=111 bases=128 met=0 fights=0 raids=0 planet=6 won0=0 lost0=0 hash=72988ff0
+A seed=7919 turn=51 bases=18 mine=9 pop=24 units=6 built=25 grew=38 met=0 fog=623 techs=7/5 rovers=8 food=51 facs=1 energy=398 actions=106 hash=64c89225 replay=ok
+W seed=7919 turn=111 bases=33 met=2 fights=1 raids=6 planet=6 won0=0 lost0=1 hash=7c94a690
+L seed=7919 turn=200 bases=41 mine=19 units=51 fights=13 raids=47 maxhits=4 planet=19 hash=a36a6dab
+L seed=7919 turn=300 bases=49 mine=23 units=78 fights=26 raids=79 maxhits=5 planet=27 hash=60f755ca
+A seed=1 turn=51 bases=14 mine=6 pop=12 units=4 built=20 grew=30 met=1 fog=611 techs=6/5 rovers=5 food=19 facs=1 energy=294 actions=106 hash=45b2aaca replay=ok
+W seed=1 turn=111 bases=28 met=2 fights=0 raids=0 planet=6 won0=0 lost0=0 hash=4beb5c8e
+L seed=1 turn=200 bases=37 mine=20 units=26 fights=0 raids=0 maxhits=0 planet=12 hash=6d431084
+L seed=1 turn=300 bases=48 mine=27 units=36 fights=0 raids=0 maxhits=0 planet=25 hash=3560ca0d
+A seed=4242 turn=51 bases=11 mine=5 pop=12 units=5 built=12 grew=18 met=0 fog=553 techs=6/3 rovers=2 food=24 facs=0 energy=256 actions=106 hash=109632d5 replay=ok
+W seed=4242 turn=111 bases=31 met=0 fights=0 raids=0 planet=10 won0=0 lost0=0 hash=4ea87c77
+L seed=4242 turn=200 bases=45 mine=19 units=22 fights=0 raids=0 maxhits=0 planet=21 hash=91b2daf
+L seed=4242 turn=300 bases=55 mine=24 units=33 fights=0 raids=0 maxhits=0 planet=36 hash=34553f67

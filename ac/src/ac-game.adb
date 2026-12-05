@@ -245,6 +245,26 @@ package body AC.Game is
    function Build_Cost (K : Build_Kind) return Natural is
      (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost,
                 when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost);
+   --  v0.25.5 late-game pace, our own rule: each further settler pod costs
+   --  more as its side's base count grows (Pod_Free bases at the plain price,
+   --  then Pod_Step times the square of each base beyond), so the map never
+   --  fills to the base cap in a long game
+   Pod_Free : constant := 3;
+   Pod_Step : constant := 3;
+   function Own_Bases (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Own_Bases;
+   function Pod_Price (G : State; Slot : Faction_Index) return Natural is
+     (Pod_Cost + Pod_Step * Integer'Max (0, Own_Bases (G, Slot) - Pod_Free) ** 2);
+   function Cost_Of (G : State; Bi : Base_Index) return Natural is
+     (if G.B (Bi).Build = Kind_Pod then Pod_Price (G, G.B (Bi).Faction) else Build_Cost (G.B (Bi).Build));
    function Fac_Bit (K : Build_Kind) return Natural is (if K = Fac_Greenhouse then 1 else 2)
    with Pre => K >= Fac_Greenhouse;
    function Has_Fac (B : Base_Rec; K : Build_Kind) return Boolean is ((B.Facs / Fac_Bit (K)) mod 2 = 1)
@@ -586,7 +606,7 @@ package body AC.Game is
       G.B (G.B_N) :=
         (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
          Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
-         Build => Kind_Pod, Chosen => False, Facs => 0, Raided => 0);
+         Build => Kind_Pod, Chosen => False, Facs => 0, Raided => 0, Hits => 0);
       G.Base_At (I) := G.B_N;
       U.Alive := False;
       U.Moves := 0;
@@ -661,11 +681,12 @@ package body AC.Game is
    --  an undefended rival base: it loses one size step (not below 1) and half
    --  its stored production; the raider's side gains 5 energy; the raider
    --  stays where it is and has no move left
-   --  a base can be raided from size 2, once in Raid_Gap turns
-   Raid_Gap : constant := 5;
+   --  a base can be raided from size 2; v0.25.5: after its Kth raid it keeps
+   --  watch for K times Raid_Gap turns, so one base is not raided over and over
+   Raid_Gap : constant := 10;
    function Raidable (G : State; Slot : Faction_Index; Bi : Base_Index) return Boolean is
      (At_War (G, Slot, G.B (Bi).Faction) and then G.B (Bi).Size >= 2
-      and then (G.B (Bi).Raided = 0 or else G.Turn >= G.B (Bi).Raided + Raid_Gap));
+      and then (G.B (Bi).Raided = 0 or else G.Turn >= G.B (Bi).Raided + Raid_Gap * G.B (Bi).Hits));
 
    procedure Raid (G : in out State; Att : Unit_Index; Bi : Base_Index) is
       SA : constant Faction_Index := G.U (Att).Faction;
@@ -673,6 +694,7 @@ package body AC.Game is
       G.B (Bi).Size := Positive'Max (1, G.B (Bi).Size - 1);
       G.B (Bi).Prod := G.B (Bi).Prod / 2;
       G.B (Bi).Raided := G.Turn;
+      G.B (Bi).Hits := G.B (Bi).Hits + 1;
       if G.Side (SA).Energy <= Natural'Last - 5 then
          G.Side (SA).Energy := G.Side (SA).Energy + 5;
       end if;
@@ -875,6 +897,7 @@ package body AC.Game is
                   end loop;
                   --  v0.25.3: a rover, or a scout with nothing left to explore
                   --  nearby, heads for the nearest rival base at war within 24 steps
+                  --  (v0.25.5: only one that can be raided now, so raiders move on)
                   if Best <= 0 or else G.U (I).Kind = Kind_Rover then
                      declare
                         Goal : Natural := 0;
@@ -882,7 +905,7 @@ package body AC.Game is
                         Here : Natural;
                      begin
                         for B in 1 .. G.B_N loop
-                           if At_War (G, Slot, G.B (B).Faction)
+                           if Raidable (G, Slot, B)
                              and then Dist (G, G.U (I).X, G.U (I).Y, G.B (B).X, G.B (B).Y) < GD
                            then
                               Goal := B;
@@ -936,7 +959,7 @@ package body AC.Game is
             G.B (I).Food := Natural'Min (G.B (I).Food, Grow_At (Max_Size));
          end if;
          Kind := G.B (I).Build;
-         Cost := Build_Cost (Kind);
+         Cost := Cost_Of (G, I);
          G.B (I).Prod := Natural'Min (G.B (I).Prod + Prod_Rate (G, I), Cost);
          if G.B (I).Prod = Cost and then Kind >= Fac_Greenhouse then
             --  v0.25.2: a facility is built into the base once; then the next build
@@ -1050,7 +1073,7 @@ package body AC.Game is
       begin
          case Kind is
             when Pl_Seam =>
-               B.Prod := Natural'Min (B.Prod + 8, Build_Cost (B.Build));
+               B.Prod := Natural'Min (B.Prod + 8, Cost_Of (G, Pick + 1));
             when Pl_Bloom =>
                B.Food := B.Food / 2;
             when others =>
@@ -1165,7 +1188,7 @@ package body AC.Game is
                   --  the stored production is kept (up to the new cost)
                   G.B (Bi).Chosen := True;
                   G.B (Bi).Build := B;
-                  G.B (Bi).Prod := Natural'Min (G.B (Bi).Prod, Build_Cost (B));
+                  G.B (Bi).Prod := Natural'Min (G.B (Bi).Prod, Cost_Of (G, Bi));
                   Result := OK;
                end if;
             end;
@@ -1335,11 +1358,12 @@ package body AC.Game is
          when B_Food_Rate => return Food_Rate (G, I);
          when B_Prod_Rate => return Prod_Rate (G, I);
          when B_Grow_At   => return Grow_At (B.Size);
-         when B_Cost      => return Build_Cost (B.Build);
+         when B_Cost      => return Cost_Of (G, I);
          when B_Worked    => return Worked_Mask (G, I);
          when B_Labs_Rate => return Labs_Rate (G, I);
          when B_Chosen    => return Boolean'Pos (B.Chosen);
          when B_Facs      => return B.Facs;
+         when B_Hits      => return B.Hits;
       end case;
    end Base_Value;
 
@@ -1474,6 +1498,8 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.B (I).Build);
          AC.Hash.Add_Char (H, (if G.B (I).Chosen then 'c' else 'a'));
          AC.Hash.Add_Int (H, G.B (I).Facs);
+         AC.Hash.Add_Int (H, G.B (I).Raided);
+         AC.Hash.Add_Int (H, G.B (I).Hits);
       end loop;
       if G.Ready then
          AC.Hash.Add_Char (H, ',');

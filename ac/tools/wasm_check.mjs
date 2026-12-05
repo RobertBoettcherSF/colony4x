@@ -303,6 +303,19 @@ if (mode === "oracle") {
     for (let s = 0; s < 3; s++) { planets += x.ac_war(s, 12); won += x.ac_war(s, 0); lost += x.ac_war(s, 1); raided += x.ac_war(s, 2); }
     if (won !== lost) throw new Error("won and lost differ");
     out.push(`W seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} met=${x.ac_war(0, 3)} fights=${won} raids=${raided} planet=${planets} won0=${x.ac_war(0, 0)} lost0=${x.ac_war(0, 1)} hash=${hex(x.ac_hash())}`);
+    // v0.25.5: Auto on to turns 200 and 300, as ac_check (the L lines)
+    for (const stop of [200, 300]) {
+      while (x.ac_turn() < stop) {
+        if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (L)");
+        if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (L)");
+        x.ac_events_clear();
+      }
+      let w = 0, r = 0, pl = 0, mx = 0, hs = 0, mine = 0;
+      for (let s = 0; s < 3; s++) { w += x.ac_war(s, 0); r += x.ac_war(s, 2); pl += x.ac_war(s, 12); }
+      for (let b = 1; b <= x.ac_base_count(); b++) { const h = x.ac_base(b, 17); mx = Math.max(mx, h); hs += h; if (x.ac_base(b, 1) === 0) mine++; }
+      if (hs !== r || mx > 6) throw new Error("raids per base");
+      out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} hash=${hex(x.ac_hash())}`);
+    }
   }
 } else {
   const runs = seeds.map((s) => [s, x.ac_rules_standard_bits()]).concat([[7919, 0], [7919, 2 ** x.ac_rules_option_count() - 1]]);

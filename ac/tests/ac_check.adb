@@ -946,7 +946,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Fights, Raids, Won, Lost, Raided, Planets : Integer;
+      Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum : Integer;
       --  v0.25.0: a base's food a turn worked out here from the map's own yields
       function Food_Check (Bi : Positive) return Integer is
          DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
@@ -1144,12 +1144,53 @@ procedure AC_Check is
             Planets := Planets + AC.Game.War (G1, S, AC.Game.W_Planet);
          end loop;
          pragma Assert (Planets in 1 .. 20);   --  about one turn in ten
+         pragma Assert (AC.Game.Bases (G1) <= 45);   --  v0.25.5: late-game pace at turn 110
          Put_Line ("W seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1))
                    & " bases=" & Img (AC.Game.Bases (G1))
                    & " met=" & Img (AC.Game.War (G1, 0, AC.Game.W_Met))
                    & " fights=" & Img (Won) & " raids=" & Img (Raided) & " planet=" & Img (Planets)
                    & " won0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Won)) & " lost0=" & Img (AC.Game.War (G1, 0, AC.Game.W_Lost))
                    & " hash=" & Hex (AC.Game.Hash (G1)));
+         --  v0.25.5 late-game pace: Auto on to turn 300 (the page's Auto cap); every
+         --  turn ends, the map stays well below the base and unit caps, and no base
+         --  is raided over and over
+         for Stop of Int_Array'[200, 300] loop
+            while AC.Game.Turn (G1) < Stop loop
+               AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+               pragma Assert (R = AC.OK);
+               AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+               pragma Assert (R = AC.OK);
+               AC.Game.Clear_Events (G1);
+            end loop;
+            Won := 0;
+            Raided := 0;
+            Planets := 0;
+            Max_Hits := 0;
+            for S in 0 .. 2 loop
+               Won := Won + AC.Game.War (G1, S, AC.Game.W_Won);
+               Raided := Raided + AC.Game.War (G1, S, AC.Game.W_Raids);
+               Planets := Planets + AC.Game.War (G1, S, AC.Game.W_Planet);
+            end loop;
+            Hit_Sum := 0;
+            Mine := 0;
+            for B in 1 .. AC.Game.Bases (G1) loop
+               Max_Hits := Integer'Max (Max_Hits, AC.Game.Base_Value (G1, B, AC.Game.B_Hits));
+               Hit_Sum := Hit_Sum + AC.Game.Base_Value (G1, B, AC.Game.B_Hits);
+               if AC.Game.Base_Value (G1, B, AC.Game.B_Faction) = 0 then
+                  Mine := Mine + 1;
+               end if;
+            end loop;
+            pragma Assert (Hit_Sum = Raided);
+            pragma Assert (Max_Hits <= 6);
+            pragma Assert (AC.Game.Bases (G1) <= (if Stop = 200 then 60 else 80));
+            pragma Assert (AC.Game.Bases (G1) >= (if Stop = 200 then 25 else 35));
+            pragma Assert (AC.Game.Units (G1) < AC.Game.Max_Units);
+            Put_Line ("L seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1))
+                      & " bases=" & Img (AC.Game.Bases (G1)) & " mine=" & Img (Mine)
+                      & " units=" & Img (AC.Game.Units (G1))
+                      & " fights=" & Img (Won) & " raids=" & Img (Raided) & " maxhits=" & Img (Max_Hits)
+                      & " planet=" & Img (Planets) & " hash=" & Hex (AC.Game.Hash (G1)));
+         end loop;
       end loop;
    end Auto_Lines;
 

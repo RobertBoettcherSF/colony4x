@@ -90,7 +90,8 @@ package AC.Game is
    B_Labs_Rate : constant := 14;
    B_Chosen    : constant := 15;  --  v0.25.1: 1 when the player chose the build
    B_Facs      : constant := 16;  --  v0.25.2: facilities built (bit 0 Greenhouse Ring, bit 1 Study Hall)
-   subtype Base_Field is Integer range B_Id .. B_Facs;
+   B_Hits      : constant := 17;  --  v0.25.5: raids this base has suffered
+   subtype Base_Field is Integer range B_Id .. B_Hits;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -282,6 +283,7 @@ private
       Chosen  : Boolean := False;   --  v0.25.1: the player's choice, kept after each unit
       Facs    : Natural range 0 .. 3 := 0;   --  v0.25.2
       Raided  : Natural := 0;   --  v0.25.3: the turn of the last raid (0 = never)
+      Hits    : Natural := 0;   --  v0.25.5: raids it has suffered (each one lengthens its watch)
    end record;
    type Base_Array is array (Base_Index) of Base_Rec;
 

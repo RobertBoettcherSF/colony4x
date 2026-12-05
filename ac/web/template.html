@@ -943,7 +943,13 @@ const L17 = {   // v0.25.4 planet events (our own words)
   es: { planet0: "Veta de mineral en la base {a} ({b}): +8 producción", planet1: "Floración de esporas en la base {a} ({b}): se pierde la mitad de la comida guardada", planet2: "Resplandor celeste sobre la base {a} ({b}): +5 estudio", auto_ev_planet0: "{a}: una veta de mineral en una base", auto_ev_planet1: "{a}: una floración de esporas come provisiones", auto_ev_planet2: "{a}: un resplandor celeste ayuda al estudio" },
   fr: { planet0: "Filon de minerai à la base {a} ({b}) : +8 production", planet1: "Floraison de spores à la base {a} ({b}) : la moitié des vivres perdue", planet2: "Lueur céleste sur la base {a} ({b}) : +5 étude", auto_ev_planet0: "{a} : un filon de minerai dans une base", auto_ev_planet1: "{a} : une floraison de spores mange les vivres", auto_ev_planet2: "{a} : une lueur céleste aide l'étude" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k]);
+const L18 = {   // v0.25.5 late-game pace (our own words)
+  en: { base_hits: "Raided {a} times; after the last raid it keeps watch for {b} turns", base_pod_price: "A settler pod costs more for each base beyond 3 your side has" },
+  de: { base_hits: "{a}-mal überfallen; nach dem letzten Überfall {b} Runden auf der Hut", base_pod_price: "Eine Siedlerkapsel kostet mehr für jede Basis über 3" },
+  es: { base_hits: "Asaltada {a} veces; tras el último asalto queda en guardia {b} turnos", base_pod_price: "Una cápsula de colonos cuesta más por cada base de tu bando por encima de 3" },
+  fr: { base_hits: "Pillée {a} fois ; après le dernier raid, sur ses gardes {b} tours", base_pod_price: "Une capsule de colons coûte plus cher pour chaque base au-delà de 3" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -6821,7 +6827,7 @@ function baseWorkedTiles(bi) {
 function baseInfo(bi) {
   if (!bi) return null;
   const f = (k) => ada.ac_base(bi, k), tiles = baseWorkedTiles(bi);
-  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16),
+  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17),
     worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => ada.ac_map_yield(i, k)) })) };
 }
 function drawYields(g, w, h, vw, vh) {
@@ -6859,6 +6865,8 @@ function renderBaseView() {
   const rows = [b.size >= 12 ? t("base_food_full", { a: b.food }) : t("base_food", { a: b.food, b: b.grow_at, c: b.food_rate }),
     t("base_prod", { a: b.prod, b: b.cost, c: b.prod_rate, d: kindName(b.build) }), t("base_labs", { a: b.labs_rate }), t("base_tiles", { a: b.worked.length }),
     t("base_facs", { a: [3, 4].filter((k) => b.facs & (k === 3 ? 1 : 2)).map((k) => t("fac" + k)).join(", ") || t("base_facs_none") })];
+  if (b.hits > 0) rows.push(t("base_hits", { a: b.hits, b: 10 * b.hits }));
+  if (b.build === 0 && b.cost > 32) rows.push(t("base_pod_price"));
   const r = document.getElementById("baseRows"); r.textContent = "";
   for (const line of rows) { const d = document.createElement("div"); d.textContent = line; r.appendChild(d); }
   // v0.25.1 production choice: the one unit kind this base builds (kept after each unit), or Auto (the AI's choice)
