@@ -41,7 +41,7 @@ for (const name of names) {
       });
       need(r.open && r.why === "over" && !r.autoOn && !r.timer && r.turn === 300 && r.year === 150 && (r.reason === 1 || r.reason === 2) && r.winner >= 0 && r.rows === r.scores.length, `seed ${sd}: no result screen: ${JSON.stringify(r)}`);
       // the finished game saves and loads back to the same hash
-      const rt = await p.evaluate(async () => { const ok = await saveNow("manual"); const h = hex(ada.ac_hash()); const okLoad = await saveLoadSlot("manual"); return { ok, okLoad, h, h2: hex(ada.ac_hash()), over: ada.ac_over(), winner: ada.ac_end(1), r: act(1, 0, 0, 0, "player") }; });
+      const rt = await p.evaluate(async () => { for (let k = 0; k < 400 && (saveBusy || autosaveTimer); k++) await new Promise((r) => setTimeout(r, 25)); /* an autosave of the last turn may still be packing */ const ok = await saveNow("manual"); const h = hex(ada.ac_hash()); const okLoad = await saveLoadSlot("manual"); return { ok, okLoad, last: lastLoad, errs: errors.slice(-2), h, h2: hex(ada.ac_hash()), over: ada.ac_over(), winner: ada.ac_end(1), r: act(1, 0, 0, 0, "player") }; });
       need(rt.ok && rt.okLoad && rt.h === rt.h2 && rt.over === 1 && rt.winner === r.winner && rt.r === 16, `seed ${sd}: save/load of the finished game: ${JSON.stringify(rt)}`);
       lines.push(`seed ${sd}: turn ${r.turn} (year ${r.year}), ${r.cls === "win" ? "YOU WON" : "you lost"}: winner slot ${r.winner}${r.winner === r.me ? " (you)" : ""}, ${WHY[r.reason]}, scores ${r.scores.join("/")}, hash ${r.hash}, save/load ok`);
       await ctx.close();
