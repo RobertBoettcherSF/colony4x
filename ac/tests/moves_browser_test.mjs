@@ -65,10 +65,15 @@ for (const name of names) {
     await page.mouse.move(fx, fy); await page.mouse.down(); await page.mouse.move((fx + tx) / 2, (fy + ty) / 2, { steps: 6 }); await page.mouse.move(tx, ty, { steps: 6 });
     if (hold) await hold(); await page.mouse.up();
   }
+  let seedA = 0, seedB = 0;
   try {
-    // ---------- seed 7919: open land around both units ----------
-    await start(7919);
-    let s = await mine();
+    // ---------- open land around the scout (v0.25.6: landings moved, so the first seed of a list that has it) ----------
+    const landAround = (u) => page.evaluate((u) => [[0, -2], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1]].map(([dx, dy]) => { const i = ada_index(u.x + dx, u.y + dy); return i >= 0 && mapData.level[i] >= 0; }), u);
+    let s;
+    for (const sd of [7919, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+      await start(sd); s = await mine();
+      if ((await landAround(s.units.find((u) => u.kind === 1))).every(Boolean)) { seedA = sd; break; }
+    }
     const pod0 = s.units.find((u) => u.kind === 0), sc0 = s.units.find((u) => u.kind === 1);
     need(pod0 && sc0 && pod0.moves === 1 && sc0.moves === 1, "start units " + JSON.stringify(s.units));
     const around = await page.evaluate((u) => [[0, -2], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1]].map(([dx, dy]) => { const i = ada_index(u.x + dx, u.y + dy); return i >= 0 && mapData.level[i] >= 0; }), sc0);
@@ -185,14 +190,16 @@ for (const name of names) {
     await noteGone();
     need(errs.length === 0, "page errors " + errs.join("; "));
 
-    // ---------- seed 2: the scout has sea to its N, NE and E ----------
-    await start(2);
-    s = await mine();
-    const sc2 = s.units.find((q) => q.kind === 1);
-    const seaN = await page.evaluate((q) => ["N", "NE", "E"].map((_, k) => { const [dx, dy] = [[0, -2], [1, -1], [2, 0]][k]; const i = ada_index(q.x + dx, q.y + dy); return i >= 0 && mapData.level[i] < 0; }), sc2);
-    need(seaN.every(Boolean), "seed 2: no sea north-east of the scout " + JSON.stringify(seaN));
+    // ---------- the scout has sea to its N, NE and E (v0.25.6: the first seed of a list that has it) ----------
+    const seaOf = (q) => page.evaluate((q) => ["N", "NE", "E"].map((_, k) => { const [dx, dy] = [[0, -2], [1, -1], [2, 0]][k]; const i = ada_index(q.x + dx, q.y + dy); return i >= 0 && mapData.level[i] < 0; }), q);
+    let sc2, seaN;
+    for (const sd of [91, 93, 159, 2, 43, 65, 81]) {   // found by a search over seeds 2-500 with v0.25.6 landings
+      await start(sd); s = await mine(); sc2 = s.units.find((q) => q.kind === 1); seaN = await seaOf(sc2);
+      if (seaN.every(Boolean)) { seedB = sd; break; }
+    }
+    need(seaN.every(Boolean), "sea seed: no sea north-east of the scout " + JSON.stringify(seaN));
     [cx, cy] = await centreOf(sc2.x, sc2.y); await page.mouse.click(cx, cy);
-    need((await mine()).sel === sc2.id, "seed 2: scout not selected");
+    need((await mine()).sel === sc2.id, "sea seed: scout not selected");
     // a refused step, with Num Lock off (arrives as ArrowUp): refused by the game, nothing moves, the view does not pan
     const c2 = await cam(), a5 = (await mine()).actions;
     const taken = await pressOff("Numpad8");
@@ -236,7 +243,7 @@ for (const name of names) {
     need(errs.length === 0, "page errors " + errs.join("; "));
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} moves: FAIL\n  ${bad.join("\n  ")}`); }
-  else console.log(`${name} moves: ok (8 numpad keys on and off Num Lock, drag with preview, no-moves, own-tile release, empty-ground pan, refused drag (far, sea), refused numpad step, Escape, click-to-move, F9 history with sources, notes in en/de/es/fr)`);
+  else console.log(`${name} moves: ok (8 numpad keys on and off Num Lock, drag with preview, no-moves, own-tile release, empty-ground pan, refused drag (far, sea), refused numpad step, Escape, click-to-move, F9 history with sources, notes in en/de/es/fr; land seed ${seedA}, sea seed ${seedB})`);
   await browser.close();
 }
 server.close();

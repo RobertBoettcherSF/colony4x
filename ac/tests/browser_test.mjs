@@ -1075,7 +1075,10 @@ for (const name of names) {
       if (v.picks.length || !v.rejected.includes("metal") || !v.rejected.includes("button")) bad.push("unverified interface regions used " + JSON.stringify([v.picks, v.rejected]));
       if (!/^own/.test(v.endArt || "") || !/^own/.test(v.mArt || "") || v.body !== "own" || v.turn !== "own" || v.m !== "own") bad.push("console must keep our look " + JSON.stringify(v));
       // controls: drag pans (and selects no text even when it ends over the console), wheel zooms, click picks
-      const box = await page.evaluate(() => { const r = mapCanvas.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + (r.height - viewInsetBottom()) * 0.4, con: document.getElementById("console").getBoundingClientRect().top + 60 }; });
+      // v0.25.6: the press must start on empty ground (a press on one of your units drags the unit, not the map)
+      const box = await page.evaluate(() => { const r = mapCanvas.getBoundingClientRect(), vis = r.height - viewInsetBottom(); let px = r.width / 2, py = vis * 0.4;
+        for (const [fx, fy] of [[0.5, 0.4], [0.3, 0.4], [0.7, 0.4], [0.5, 0.25], [0.3, 0.25], [0.7, 0.25]]) if (!ownUnitAt(r.width * fx, vis * fy)) { px = r.width * fx; py = vis * fy; break; }
+        return { x: r.left + px, y: r.top + py, con: document.getElementById("console").getBoundingClientRect().top + 60 }; });
       const cam1 = await page.evaluate(() => acMap().cam.slice());
       await page.mouse.move(box.x, box.y); await page.mouse.down(); await page.mouse.move(box.x + 120, box.y - 90, { steps: 5 }); await page.mouse.move(box.x - 60, box.con, { steps: 5 }); await page.mouse.up();
       const ctl = await page.evaluate(() => ({ cam: acMap().cam.slice(), sel: String(window.getSelection ? window.getSelection() : "") }));
