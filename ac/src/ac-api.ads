@@ -234,6 +234,24 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_size_cut";
    function Size_Cut_Set (Slot, Value : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_size_cut_set";
+   --  v0.27.4 unrest: the level (0 easiest .. 5 hardest; 2 when never set) sets the content citizens of a base (6 - level, at
+   --  least 1); the host passes the game setup's level. The sprawl limit is how many bases a side runs before every base gets
+   --  restless citizens. A slot's unrest traits (which: 0 one more restless per N citizens, 1 one more inspired per N, 2 restless
+   --  ones calmed in every base) are set from the faction's rules at landing; in zip mode the host sets them from the file.
+   function Difficulty return Integer
+   with Export, Convention => C, External_Name => "ac_difficulty";
+   function Difficulty_Set (Level : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_difficulty_set";
+   function Content_Citizens return Integer
+   with Export, Convention => C, External_Name => "ac_content_citizens";
+   function Sprawl_Limit return Integer
+   with Export, Convention => C, External_Name => "ac_sprawl_limit";
+   function Sprawl_Excess (Slot : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_sprawl_excess";
+   function Unrest_Trait (Slot, Which : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_unrest_trait";
+   function Unrest_Trait_Set (Slot, Which, Value : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_unrest_trait_set";
    function Stock (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_stock";
    function Unit_Count return Integer

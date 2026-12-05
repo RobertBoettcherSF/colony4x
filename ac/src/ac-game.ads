@@ -99,7 +99,13 @@ package AC.Game is
    B_Works     : constant := 18;  --  v0.25.8: the tile field works would improve now (-1 none or not known)
    B_Buy       : constant := 19;  --  v0.26.5: energy to finish the current build now (-1: a pod, or nothing missing)
    B_Limit     : constant := 20;  --  v0.26.9: the size this base cannot grow past now
-   subtype Base_Field is Integer range B_Id .. B_Limit;
+   B_Restless  : constant := 21;  --  v0.27.4: restless citizens now (after what calms them and the specialists)
+   B_Inspired  : constant := 22;  --  v0.27.4: inspired citizens (a faction trait; they outweigh as many restless)
+   B_Riot      : constant := 23;  --  v0.27.4: 1 while the base is rioting (it adds no production)
+   B_Spec      : constant := 24;  --  v0.27.4: citizens taken off the tiles (never restless, they eat but work nothing)
+   B_Calm      : constant := 25;  --  v0.27.4: restless citizens its Lantern Hall, a unit at home and its side's trait calm
+   B_Riot_Run  : constant := 26;  --  v0.27.4: turns it has rioted in a row
+   subtype Base_Field is Integer range B_Id .. B_Riot_Run;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -131,6 +137,7 @@ package AC.Game is
    Adv_Works      : constant := 0;   --  v0.25.8: Soil Lore
    Adv_Mine       : constant := 8;   --  v0.26.0: Deep Survey (mine works)
    Adv_Ring      : constant := 10;  --  v0.26.9: Stacked Housing (Dwelling Ring)
+   Adv_Hall      : constant := 9;   --  v0.27.4: Commons Charter (Lantern Hall)
    Adv_Terraces        : constant := 11;  --  v0.26.9: Terrace Craft (High Terraces)
    --  Research fields: known bits, current advance (-1 none), points stored,
    --  cost of the next advance, advances known.
@@ -158,7 +165,8 @@ package AC.Game is
    W_Taken : constant := W_Planet + 1;   --  v0.26.1: rival bases this side has taken
    W_Bought : constant := W_Taken + 1;   --  v0.26.5: builds this side bought with energy
    W_Ruins : constant := W_Bought + 1;   --  v0.26.6: ruins this side has searched
-   subtype War_Field is Integer range W_Won .. W_Ruins;
+   W_Riots : constant := W_Ruins + 1;   --  v0.27.4: base-turns this side's bases spent rioting
+   subtype War_Field is Integer range W_Won .. W_Riots;
    --  v0.26.6 ruins (our own): what a unit finds there
    Ruin_Energy : constant := 0;   --  +25 energy
    Ruin_Lore   : constant := 1;   --  +15 study on the current advance
@@ -232,6 +240,19 @@ package AC.Game is
    with Pre => Slot < Factions (G);
    procedure Set_Size_Cut (G : in out State; Slot : Faction_Index; Value : Integer)
    with Pre => Slot < Factions (G);
+   --  v0.27.4 unrest. The level (0 easiest .. 5 hardest) sets how many citizens of a base are content; the host sets it from the
+   --  game setup (2 when it does not). The sprawl limit is how many bases a side runs without extra restlessness.
+   function Difficulty (G : State) return Natural;
+   procedure Set_Difficulty (G : in out State; Level : Integer);
+   function Content_Citizens (G : State) return Positive;
+   function Sprawl_Limit_For (Level, Width, Rows : Natural) return Positive;   --  pure: the formula on a map size
+   function Sprawl_Limit (G : State) return Positive;
+   function Sprawl_Excess (G : State; Slot : Faction_Index) return Natural;
+   --  a side's trait: 0 one more restless per N citizens, 1 one more inspired per N (rounded up), 2 restless fewer in every base
+   function Unrest_Trait (G : State; Slot : Faction_Index; Which : Natural) return Natural
+   with Pre => Slot < Factions (G) and then Which <= 2;
+   procedure Set_Unrest_Trait (G : in out State; Slot : Faction_Index; Which : Natural; Value : Integer)
+   with Pre => Slot < Factions (G) and then Which <= 2;
    function Stock (G : State; Slot : Faction_Index; F : Stock_Field) return Natural
    with Pre => Slot < Factions (G);
    --  Research (v0.24.9). Open: not known yet and its prerequisites are known.
@@ -264,6 +285,11 @@ package AC.Game is
    --  v0.27.3, tests only: a base's size and food store; a tile's yield (growth and field works ignored)
    procedure Set_Base_For_Test (G : in out State; Bi : Base_Index; Size : Positive; Food : Natural);
    procedure Set_Yield_For_Test (G : in out State; Tile : Integer; N, M, E : Natural);
+   --  v0.27.4, tests only: a base's facility bits
+   procedure Set_Facs_For_Test (G : in out State; Bi : Base_Index; Facs : Natural)
+   with Pre => Facs <= 31;
+   procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural)
+   with Pre => Slot < Factions (G) and then Known < 2 ** Advance_Count;
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean);
    function Mined (G : State; Tile : Integer) return Boolean;   --  v0.26.0
    function Ruin (G : State; Tile : Integer) return Boolean;    --  v0.26.6: unsearched ruins on the tile
@@ -326,10 +352,13 @@ private
       Prod    : Natural := 0;
       Build   : Build_Kind := Kind_Pod;
       Chosen  : Boolean := False;   --  v0.25.1: the player's choice, kept after each unit
-      Facs    : Natural range 0 .. 15 := 0;   --  v0.25.2; bit 2 Dwelling Ring, bit 3 High Terraces (v0.26.9)
+      Facs    : Natural range 0 .. 31 := 0;   --  v0.25.2; bit 2 Dwelling Ring, bit 3 High Terraces (v0.26.9), bit 4 Lantern Hall (v0.27.4)
       Cap_Seen : Natural := 0;  --  v0.26.9: the size limit its full notice was sent for
       Raided  : Natural := 0;   --  v0.25.3: the turn of the last raid (0 = never)
       Hits    : Natural := 0;   --  v0.25.5: raids it has suffered (each one lengthens its watch)
+      Spec    : Natural := 0;   --  v0.27.4: citizens taken off the tiles
+      Rioting : Boolean := False;   --  v0.27.4: it rioted at the last turn
+      Riot_Run : Natural := 0;  --  v0.27.4: turns it has rioted in a row
    end record;
    type Base_Array is array (Base_Index) of Base_Rec;
 
@@ -353,6 +382,10 @@ private
       Current : Integer range -1 .. Advance_Count - 1 := -1;
       Progress : Natural := 0;
       Cut    : Integer range -6 .. 6 := 0;                 --  v0.27.2: citizens taken off the size limit of its bases (a faction trait)
+      Drone_Per  : Natural range 0 .. 99 := 0;   --  v0.27.4: one more restless citizen per this many citizens of a base (0 = none)
+      Talent_Per : Natural range 0 .. 99 := 0;   --  v0.27.4: one more inspired citizen per this many, rounded up (0 = none)
+      Calm_Trait : Natural range 0 .. 9 := 0;    --  v0.27.4: restless citizens fewer in every base of the side
+      Riots  : Natural := 0;                       --  v0.27.4: base-turns its bases spent rioting
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 
@@ -400,6 +433,7 @@ private
       Fog       : Fog_Sides := [others => [others => 0]];
       Base_At   : Occ_Array := [others => 0];
       Side      : Faction_Array := [others => <>];
+      Level     : Natural range 0 .. 5 := 2;   --  v0.27.4: difficulty level (content citizens per base = 6 - level, at least 1)
       Side_N    : Faction_Count := 0;
       Player    : Faction_Index := 0;
       U         : Unit_Array := [others => <>];

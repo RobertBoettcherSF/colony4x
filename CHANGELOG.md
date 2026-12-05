@@ -4,6 +4,70 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.27.4 - unrest: content and restless citizens, riots, specialists, the Lantern Hall (2026-12-05)
+
+- Rules (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`): a base has
+  6 less its difficulty level content citizens (level 0 easiest to 5 hardest, never below 1; 4 at the default level 2);
+  the citizens past them are restless. The sprawl limit is (8 - level) x 4 x the map's root / 20 bases (the root is that of
+  width x rows / 3200, in tenths; 10 bases at level 3 on a 3200-tile map); every base a side has past it is one more restless
+  citizen, handed out one each in base order, round and round. A Lantern Hall (new build kind 8, cost 40, after the advance
+  Commons Charter) calms 2 restless citizens of its base; an armed unit of the side at home (a scout or rover) calms 1;
+  the faction rules for extra restless citizens per N citizens (rule 6, rounded down), extra inspired per N (rule 7, rounded
+  up) and restless ones calmed in every base (rule 34) are read from the built-in table or, in zip mode, from the faction
+  file. Specialists are citizens off the tiles: never restless, they eat 2 and work nothing. A base riots when its restless
+  citizens outnumber its inspired ones; a rioting base adds no production that turn (its food counts as usual). Events
+  `Ev_Riot` 23 (A = base, B = restless) on the first riot turn and `Ev_Calm` 24 (A = base, B = turns it lasted) when it ends.
+  Unrest is judged at the start of a base's turn, at its size before it grows.
+- The governor and the AI (every side, and the player's side on Auto): turn as many citizens into specialists as stop the riot,
+  unless the base would starve on the food left (a riot costs only production, a starving base loses citizens); a base that
+  would riot builds a Lantern Hall before anything else, and the AI buys that hall at once whatever its energy reserve (a
+  rioting base makes no production); well past the sprawl limit (2 bases or more) a base nobody told to build settlers holds its
+  pod back and builds what it can use instead; research takes Commons Charter after Hydro Culture. The player has a new action
+  (code 8, A = base, B = specialists) and two buttons in the base view; a base founded by hand past the limit gets a turn note.
+- The page: the setup's difficulty level is passed to the game (`ac_difficulty_set`, 2 when never set); the base view shows
+  content / restless / inspired / specialists, what calms them, the sprawl past the limit and a riot marker; the riot and
+  the calm are in the log, the turn notes and the Auto panel, with the Lantern Hall's name, build button and advance text, in
+  4 languages; F9 has an `unrest` block (level, content, sprawl limit and excess, riot base-turns by side, bases rioting now,
+  restless and specialists now, halls, the faction traits) and each base's restless, inspired, riot and specialists.
+- ABI 12, additive: `ac_difficulty`, `ac_difficulty_set`, `ac_content_citizens`, `ac_sprawl_limit`, `ac_sprawl_excess`,
+  `ac_unrest_trait`, `ac_unrest_trait_set`; base fields 21 to 26 (restless, inspired, riot, specialists, calmed, riot run), war
+  field 16 (riot base-turns), act code 8, events 23 and 24, build kind 8, facility bit 16 (base field 16 now holds 0 to 31).
+  The state hash carries the new base and side values (every pinned hash changed), the level when it is not 2 and the faction
+  traits when they are not 0.
+- Not yet (logged for later): the faction codes for the other base-view rules, a captured base's extra restless citizens, mood
+  (energy spent on calm and inspired citizens), police units that stay home, the Lantern Hall's upkeep, golden ages, the map
+  riot marker. Unmapped faction rules stay parsed and ignored as before.
+- Tests (the core was written first and the tests were checked against it by breaking three rules one at a time (production kept
+  in a riot, the unit at home, the governor's specialists): each was caught): `Unrest_Checks` in `ac_check` (content by level,
+  the sprawl formula, the four acceptance cases: a size 7 base at level 0 has 1 restless and 0 inspired, riots and adds no
+  production while food counts, a scout at home calms it, a Lantern Hall calms it at size 8, the 11th base past the limit
+  adds 1 restless to base 1 and the next ones to bases 2 and 3; the events once and the calm length, specialists and their
+  refusals and food, the hall's build and refusals, the governor's pick and its starvation guard, the three faction rules,
+  the built-in trait), the `economy` lines now with riot and sprawl counts, a new `unrest` mode (levels 0 and 5, native = wasm,
+  fixture `unrest.expect`), and the browser `unrest_test.mjs` (`research_test` now counts ten advances that say what they give).
+- Raw numbers, the economy faction as the player's Auto side against kinds 0 and 1, bases at turn 51 / 111 / 300 (the player's,
+  its largest base, riot base-turns of the player's bases of its base-turns, then of all sides):
+  level 2 (default; fixture `economy.expect`): seed 7919 9 / 26 / 56 bases (5 / 11 / 19 mine), largest 2 / 5 / 10, riots 59 of 3757 (all
+  111 of 9591), starved 0 / 0 / 1; seed 1 8 / 28 / 55 (3 / 10 / 16), largest 2 / 3 / 6, riots 3 of 2927 (all 152 of 9532),
+  starved 10; seed 4242 15 / 31 / 54 (8 / 9 / 18), largest 2 / 4 / 10, riots 1 of 3392 (all 129 of 9750), starved 4.
+  Sprawl limit 15, excess at turn 300 4 / 1 / 3; Lantern Halls built 35 / 30 / 42 (all sides), specialists at turn 300 39 / 35 / 68.
+  Level 0: 9 / 26 / 61, 8 / 28 / 58, 15 / 31 / 59 bases, largest 11 / 6 / 11, no riot at all (limit 20).
+  Level 5 (hardest, 1 content): 7 / 21 / 31, 7 / 22 / 29, 8 / 24 / 34 bases (3 / 10 / 10, 3 / 9 / 10, 3 / 9 / 9 mine), largest 7 / 6 / 7,
+  riots of the player's base-turns by turn 300 1091 of 2404, 613 of 2247, 850 of 2166 (45 %, 27 %, 39 %), limit 7, excess 3 / 3 / 2.
+  Before this build (v0.27.3): 62 / 53 / 55 bases, largest 11 / 7 / 11. The Auto lineup (`auto.expect`) at turn 300: 58 / 54 / 54 bases (18 / 19 / 17 the player's).
+  At the default level riots are 1.6 %, 0.1 % and 0.03 % of the player's base-turns (1.2 %, 1.6 %, 1.3 % of all sides').
+- Tuning after test: (1) the first sprawl brake only chose another build when a base finished something, and the bases kept
+  founding (16 of the player's at level 5 against a limit of 7); a base nobody told to build settlers now also holds a finished
+  pod back while its side is 2 or more past the limit. (2) The governor takes specialists only when they stop the riot completely
+  (a partial one costs food and work for nothing) and never when the base would starve; at level 5 the sprawl bases of size 1
+  cannot feed a specialist, so they riot until a hall is bought: that is what the riot counts at level 5 show, left as it is.
+  (3) Commons Charter moved ahead of Deep Survey and Terrace Craft in the AI's research order so halls come when the first bases
+  pass 4 citizens. (4) The AI buys a hall in a rioting base whatever its reserve (it had been waiting for a reserve of 50).
+  (5) The test games that pin the pace of other rules (the Auto lineup, play, start and economy fixtures) were re-pinned: the
+  state hash carries the new values, and the bases' count after turn 100 is lower with the brake.
+- Open points: the setup's default level is 0 (6 content) while the core's own default, with no host call, is 2; a game started with a level
+  passes it through.
+
 ## ac v0.27.3 - faithful growth: citizens eat 2, bases can starve (2026-12-05)
 
 - Rules (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`):

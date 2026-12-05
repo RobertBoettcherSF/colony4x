@@ -43,6 +43,8 @@ node tools/wasm_check.mjs obj/wasm/ac.wasm auto > obj/wasm-auto.txt
 cmp -s obj/native-auto.txt obj/wasm-auto.txt || { echo "native and wasm auto play differ" >&2; diff obj/native-auto.txt obj/wasm-auto.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm economy > obj/wasm-economy.txt
 cmp -s obj/native-economy.txt obj/wasm-economy.txt || { echo "native and wasm economy faction play differ" >&2; diff obj/native-economy.txt obj/wasm-economy.txt | head -5 >&2; exit 1; }
+node tools/wasm_check.mjs obj/wasm/ac.wasm unrest > obj/wasm-unrest.txt
+cmp -s obj/native-unrest.txt obj/wasm-unrest.txt || { echo "native and wasm unrest play differ" >&2; diff obj/native-unrest.txt obj/wasm-unrest.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm builtin > obj/wasm-builtin.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-rules.txt > obj/wasm-sample.txt
 cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm built-in rules differ" >&2; exit 1; }

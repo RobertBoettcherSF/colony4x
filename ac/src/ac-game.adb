@@ -89,6 +89,19 @@ package body AC.Game is
    Food_Weight   : constant := 3;     --  how much a worked tile's nutrients weigh against 2 x minerals + energy
    Hungry_Weight : constant := 9;     --  the same when the base would not feed itself (the governor works food tiles)
    Food_Margin   : constant := 1;     --  a base is hungry while its nutrients less what it eats are below this
+   --  v0.27.4 unrest: one table of values
+   --  TESTING BASELINE, retune before release
+   Content_Top   : constant := 6;     --  citizens of a base that are content at level 0; one fewer per level
+   Min_Content   : constant := 1;     --  never fewer content than this
+   Default_Level : constant := 2;     --  the level when the host sets none (4 content)
+   Hall_Cost     : constant := 40;    --  production of a Lantern Hall
+   Hall_Calm     : constant := 2;     --  restless citizens a Lantern Hall calms in its base
+   Police_Calm   : constant := 1;     --  restless citizens an armed unit of the side at home calms (at most one counts)
+   Sprawl_Level  : constant := 8;     --  sprawl limit = (this - level) x Sprawl_Mult x map root / Sprawl_Den, the root in tenths
+   Sprawl_Mult   : constant := 4;
+   Sprawl_Den    : constant := 20;
+   Sprawl_Area   : constant := 3200;  --  the map size (width x rows) whose root is 1.0
+   Sprawl_Brake  : constant := 2;     --  the AI sends no more settlers once its bases are this far past the sprawl limit
    Pod_Cost    : constant := 32;
    Scout_Cost  : constant := 10;
    Rover_Cost  : constant := 14;  --  v0.24.9
@@ -115,7 +128,7 @@ package body AC.Game is
 
    --  The AI's pick: the first open advance in its order of preference
    --  (the rover and the production advances first), -1 when none is left.
-   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 7, 3, 6, 10, 2, 5, 8, 11, 9];
+   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 7, 3, 6, 10, 2, 5, 9, 8, 11];
 
    --  v0.27.2: a side whose bases hold fewer citizens (Ring_First) goes for the advance of the Dwelling Ring
    --  (and the ones it needs) before anything else
@@ -214,12 +227,15 @@ package body AC.Game is
    function Centre (Y : Yield_Rec) return Yield_Rec is
      ((N => Natural'Max (1, Y.N), M => Natural'Max (1, Y.M), E => Natural'Max (1, Y.E)));
 
-   function Pick_Mask (G : State; Bi : Base_Index; Wn : Integer) return Natural is
+   --  v0.27.4: a citizen taken off the tiles (a specialist) works none; never more than the base holds
+   function Spec_Of (B : Base_Rec) return Natural is (Natural'Min (B.Spec, B.Size));
+
+   function Pick_Mask (G : State; Bi : Base_Index; Wn : Integer; Spec : Natural) return Natural is
       B : constant Base_Rec := G.B (Bi);
       Mask : Natural := 1;
       Best, Best_Dir, T, V : Integer;
    begin
-      for Step in 1 .. Integer'Min (B.Size, 8) loop
+      for Step in 1 .. Integer'Min (B.Size - Spec, 8) loop
          Best := -1;
          Best_Dir := -1;
          for D in 0 .. 7 loop
@@ -262,8 +278,8 @@ package body AC.Game is
 
    --  v0.27.3: the governor (every side's bases) works the best tiles by 3 x nutrients + 2 x minerals + energy, but a base that
    --  would not feed itself that way works food tiles first
-   function Worked_Mask (G : State; Bi : Base_Index) return Natural is
-      Std : constant Natural := Pick_Mask (G, Bi, Food_Weight);
+   function Worked_Mask_S (G : State; Bi : Base_Index; Spec : Natural) return Natural is
+      Std : constant Natural := Pick_Mask (G, Bi, Food_Weight, Spec);
       Eat : constant Integer := Food_Eat * G.B (Bi).Size;
       Fed : constant Integer := Mask_Nutrients (G, Bi, Std) + Food_Bonus (G, Bi) - Eat;
    begin
@@ -271,19 +287,21 @@ package body AC.Game is
          return Std;
       end if;
       declare
-         Hungry : constant Natural := Pick_Mask (G, Bi, Hungry_Weight);
+         Hungry : constant Natural := Pick_Mask (G, Bi, Hungry_Weight, Spec);
       begin
          return (if Mask_Nutrients (G, Bi, Hungry) > Mask_Nutrients (G, Bi, Std) then Hungry else Std);
       end;
-   end Worked_Mask;
+   end Worked_Mask_S;
+
+   function Worked_Mask (G : State; Bi : Base_Index) return Natural is (Worked_Mask_S (G, Bi, Spec_Of (G.B (Bi))));
 
    type Sums is record
       N, M, E : Natural := 0;
    end record;
 
-   function Gathered (G : State; Bi : Base_Index) return Sums is
+   function Gathered_S (G : State; Bi : Base_Index; Spec : Natural) return Sums is
       B : constant Base_Rec := G.B (Bi);
-      Mask : constant Natural := Worked_Mask (G, Bi);
+      Mask : constant Natural := Worked_Mask_S (G, Bi, Spec);
       T : Integer;
       C : Yield_Rec;
       N, M, E : Natural;
@@ -304,11 +322,15 @@ package body AC.Game is
          end if;
       end loop;
       return (N => N, M => M, E => E);
-   end Gathered;
+   end Gathered_S;
+
+   function Gathered (G : State; Bi : Base_Index) return Sums is (Gathered_S (G, Bi, Spec_Of (G.B (Bi))));
 
    --  v0.27.3: each citizen eats 2 nutrients; the rate is what is left, and it can be below 0
    function Food_Rate (G : State; Bi : Base_Index) return Integer is
      (Gathered (G, Bi).N + Food_Bonus (G, Bi) - Food_Eat * G.B (Bi).Size);
+   function Food_Rate_S (G : State; Bi : Base_Index; Spec : Natural) return Integer is
+     (Gathered_S (G, Bi, Spec).N + Food_Bonus (G, Bi) - Food_Eat * G.B (Bi).Size);
    function Prod_Rate (G : State; Bi : Base_Index) return Natural is
      (Gathered (G, Bi).M + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Prod) then 1 else 0));
    function Labs_Rate (G : State; Bi : Base_Index) return Natural is
@@ -318,7 +340,7 @@ package body AC.Game is
    function Build_Cost (K : Build_Kind) return Natural is
      (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost,
                 when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost, when Fac_Ring => Ring_Cost,
-                when Fac_Terraces => Terraces_Cost, when Kind_Works => Works_Cost);
+                when Fac_Terraces => Terraces_Cost, when Fac_Hall => Hall_Cost, when Kind_Works => Works_Cost);
    --  v0.25.5 late-game pace, our own rule: each further settler pod costs
    --  more as its side's base count grows (Pod_Free bases at the plain price,
    --  then Pod_Step times the square of each base beyond), so the map never
@@ -340,15 +362,15 @@ package body AC.Game is
    function Cost_Of (G : State; Bi : Base_Index) return Natural is
      (if G.B (Bi).Build = Kind_Pod then Pod_Price (G, G.B (Bi).Faction) else Build_Cost (G.B (Bi).Build));
    function Is_Fac (K : Integer) return Boolean is
-     (K = Fac_Greenhouse or else K = Fac_Study_Hall or else K = Fac_Ring or else K = Fac_Terraces);
+     (K = Fac_Greenhouse or else K = Fac_Study_Hall or else K = Fac_Ring or else K = Fac_Terraces or else K = Fac_Hall);
    function Fac_Bit (K : Build_Kind) return Natural is
-     (case K is when Fac_Greenhouse => 1, when Fac_Study_Hall => 2, when Fac_Ring => 4, when others => 8)
+     (case K is when Fac_Greenhouse => 1, when Fac_Study_Hall => 2, when Fac_Ring => 4, when Fac_Terraces => 8, when others => 16)
    with Pre => Is_Fac (K);
    function Has_Fac (B : Base_Rec; K : Build_Kind) return Boolean is ((B.Facs / Fac_Bit (K)) mod 2 = 1)
    with Pre => Is_Fac (K);
    function Fac_Adv (K : Build_Kind) return Advance is
      (case K is when Fac_Greenhouse => Adv_Greenhouse, when Fac_Study_Hall => Adv_Study_Hall,
-                when Fac_Ring => Adv_Ring, when others => Adv_Terraces)
+                when Fac_Ring => Adv_Ring, when Fac_Terraces => Adv_Terraces, when others => Adv_Hall)
    with Pre => Is_Fac (K);
    --  a facility this base can start: known by its side and not built yet (a High Terraces needs a Dwelling Ring)
    function Can_Fac (G : State; Bi : Base_Index; K : Build_Kind) return Boolean is
@@ -361,6 +383,91 @@ package body AC.Game is
    function Pop_Limit (G : State; Bi : Base_Index) return Positive is
      (if Has_Fac (G.B (Bi), Fac_Terraces) then Max_Size
       else Base_Limit - G.Side (G.B (Bi).Faction).Cut + (if Has_Fac (G.B (Bi), Fac_Ring) then Ring_Add else 0));
+
+   --  v0.27.4 unrest. A base has Content_Citizens(level) content citizens; the rest are restless, and the sprawl past the limit
+   --  adds more (one each, in base order, round and round). A Lantern Hall, an armed unit of the side at home and the side's
+   --  trait calm some; specialists are never restless. A base riots when its restless citizens outnumber its inspired ones, and
+   --  a rioting base adds no production that turn (its food and energy count as usual).
+   function Content_Citizens (G : State) return Positive is (Integer'Max (Min_Content, Content_Top - G.Level));
+
+   function Isqrt (N : Natural) return Natural is
+      R : Natural := 0;
+   begin
+      while (R + 1) * (R + 1) <= N loop
+         R := R + 1;
+      end loop;
+      return R;
+   end Isqrt;
+
+   function Sprawl_Limit_For (Level, Width, Rows : Natural) return Positive is
+     (Integer'Max (1, (Sprawl_Level - Integer'Min (Level, 5)) * Sprawl_Mult * Isqrt (Width * Rows * 100 / Sprawl_Area) / Sprawl_Den));
+   function Sprawl_Limit (G : State) return Positive is (Sprawl_Limit_For (G.Level, G.Width, G.Rows));
+   function Sprawl_Excess (G : State; Slot : Faction_Index) return Natural is
+     (Integer'Max (0, Own_Bases (G, Slot) - Sprawl_Limit (G)));
+
+   --  the share of the side's excess bases this base carries: one each in base order, round and round
+   function Sprawl_Share (G : State; Bi : Base_Index) return Natural is
+      Ex : constant Natural := Sprawl_Excess (G, G.B (Bi).Faction);
+      N, K : Natural := 0;
+   begin
+      if Ex = 0 then
+         return 0;
+      end if;
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = G.B (Bi).Faction then
+            if I < Bi then
+               K := K + 1;
+            end if;
+            N := N + 1;
+         end if;
+      end loop;
+      return Ex / N + (if K < Ex mod N then 1 else 0);
+   end Sprawl_Share;
+
+   function Police_At (G : State; Bi : Base_Index) return Natural is
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Faction = G.B (Bi).Faction and then G.U (I).Kind /= Kind_Pod
+           and then G.U (I).X = G.B (Bi).X and then G.U (I).Y = G.B (Bi).Y
+         then
+            return Police_Calm;
+         end if;
+      end loop;
+      return 0;
+   end Police_At;
+
+   function Calm_Of (G : State; Bi : Base_Index) return Natural is
+     ((if Has_Fac (G.B (Bi), Fac_Hall) then Hall_Calm else 0) + Police_At (G, Bi) + G.Side (G.B (Bi).Faction).Calm_Trait);
+
+   --  the restless citizens before any specialist: those past the content ones, the sprawl and a faction's extra drones, never
+   --  more than the base holds, less what calms them
+   function Restless_Bare (G : State; Bi : Base_Index) return Natural is
+      B : constant Base_Rec := G.B (Bi);
+      Dp : constant Natural := G.Side (B.Faction).Drone_Per;
+      Raw : constant Natural := Natural'Min (B.Size, Integer'Max (0, B.Size - Content_Citizens (G)) + Sprawl_Share (G, Bi)
+                                                     + (if Dp > 0 then B.Size / Dp else 0));
+   begin
+      return Integer'Max (0, Raw - Calm_Of (G, Bi));
+   end Restless_Bare;
+
+   function Restless_Of (G : State; Bi : Base_Index) return Natural is
+     (Integer'Max (0, Restless_Bare (G, Bi) - Spec_Of (G.B (Bi))));
+
+   function Inspired_Of (G : State; Bi : Base_Index) return Natural is
+      B : constant Base_Rec := G.B (Bi);
+      Tp : constant Natural := G.Side (B.Faction).Talent_Per;
+   begin
+      return (if Tp > 0 then Natural'Min (B.Size, (B.Size + Tp - 1) / Tp) else 0);
+   end Inspired_Of;
+
+   function Riots_Now (G : State; Bi : Base_Index) return Boolean is (Restless_Of (G, Bi) > Inspired_Of (G, Bi));
+
+   --  the governor's specialists: as many as stop a riot, unless the base would starve on its food then (a riot costs only its production)
+   function Governor_Spec (G : State; Bi : Base_Index) return Natural is
+      Want : constant Integer := Integer'Min (Restless_Bare (G, Bi) - Inspired_Of (G, Bi), G.B (Bi).Size);
+   begin
+      return (if Want >= 1 and then Food_Rate_S (G, Bi, Want) >= 0 then Want else 0);
+   end Governor_Spec;
 
    --  v0.26.5 buying (our own rule): energy finishes a base's build, 2 per
    --  missing production point; never a settler pod (base growth stays paced)
@@ -464,6 +571,7 @@ package body AC.Game is
       G.Rules := Rules;
       AC.Random.Reset (G.Rng, Seed);
       G.Turn := 1;
+      G.Level := Default_Level;
       G.Log := [others => <>];
       G.Log_Used := 0;
       G.Ev := [others => <>];
@@ -806,7 +914,10 @@ package body AC.Game is
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
             Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
             Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0, Taken => 0, Bought => 0, Ruins => 0,
-            Cut => AC.Faction_File.Builtin.Size_Cut (Ids (S)));
+            Cut => AC.Faction_File.Builtin.Size_Cut (Ids (S)),
+            Drone_Per => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Drone, 99),
+            Talent_Per => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Talent, 99),
+            Calm_Trait => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Nodrone, 9), Riots => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -867,6 +978,10 @@ package body AC.Game is
             Own := Own + 1;
          end if;
       end loop;
+      --  v0.27.4: a base whose citizens would riot builds a Lantern Hall before anything else
+      if Can_Fac (G, Bi, Fac_Hall) and then Restless_Bare (G, Bi) > Inspired_Of (G, Bi) then
+         return Fac_Hall;
+      end if;
       --  v0.27.2: where a faction trait lowers the limit the ring comes before the extra scouts
       if G.Side (Slot).Cut > 0 and then G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
          for K in Fac_Ring .. Fac_Terraces loop
@@ -906,6 +1021,20 @@ package body AC.Game is
       --  are out already, the base improves its tiles instead of sending more
       if Pods >= 1 + Own / 3 and then Works_Tile (G, Bi) >= 0 then
          return Kind_Works;
+      end if;
+      --  v0.27.4: well past the sprawl limit the AI sends no more settlers: it builds what its bases can use
+      if Sprawl_Excess (G, Slot) >= Sprawl_Brake then
+         for K in Fac_Greenhouse .. Fac_Hall loop
+            if Is_Fac (K) and then Can_Fac (G, Bi, K) then
+               return K;
+            end if;
+         end loop;
+         if Works_Tile (G, Bi) >= 0 then
+            return Kind_Works;
+         end if;
+         if Scouts < 2 + Own / 2 then
+            return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
+         end if;
       end if;
       return Kind_Pod;
    end Pick_Build;
@@ -953,7 +1082,7 @@ package body AC.Game is
       G.B (G.B_N) :=
         (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
          Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
-         Build => Kind_Pod, Chosen => False, Facs => 0, Cap_Seen => 0, Raided => 0, Hits => 0);
+         Build => Kind_Pod, Chosen => False, Facs => 0, Cap_Seen => 0, Raided => 0, Hits => 0, Spec => 0, Rioting => False, Riot_Run => 0);
       G.Base_At (I) := G.B_N;
       U.Alive := False;
       U.Moves := 0;
@@ -1314,6 +1443,10 @@ package body AC.Game is
            and then G.Side (Slot).Energy >= Buy_Price (G, I) + 50
          then
             Do_Buy (G, I);
+         elsif G.B (I).Faction = Slot and then G.B (I).Build = Fac_Hall and then Buy_Price (G, I) > 0
+           and then G.Side (Slot).Energy >= Buy_Price (G, I) and then Riots_Now (G, I)
+         then
+            Do_Buy (G, I);   --  v0.27.4: a rioting base adds no production, so its Lantern Hall is bought whatever the reserve
          end if;
       end loop;
       for I in 1 .. G.U_N loop
@@ -1494,6 +1627,12 @@ package body AC.Game is
             end if;
          end if;
       end loop;
+      --  v0.27.4: the governor turns the citizens that would riot into specialists
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot then
+            G.B (I).Spec := Governor_Spec (G, I);
+         end if;
+      end loop;
       Push_Event (G, Ev_AI_Turn, Slot, Acts);
    end AI_Side;
 
@@ -1505,8 +1644,23 @@ package body AC.Game is
       Placed : Boolean;
       Kind : Build_Kind;
       Rate : Integer;
+      Riot : Boolean;
    begin
       for I in 1 .. G.B_N loop
+         --  v0.27.4: the unrest of the base as it stands (before it grows)
+         Riot := Riots_Now (G, I);
+         if Riot then
+            G.Side (G.B (I).Faction).Riots := G.Side (G.B (I).Faction).Riots + 1;
+            G.B (I).Riot_Run := G.B (I).Riot_Run + 1;
+            if not G.B (I).Rioting then
+               G.B (I).Rioting := True;
+               Push_Event (G, Ev_Riot, G.B (I).Id, Restless_Of (G, I));
+            end if;
+         elsif G.B (I).Rioting then
+            Push_Event (G, Ev_Calm, G.B (I).Id, G.B (I).Riot_Run);
+            G.B (I).Rioting := False;
+            G.B (I).Riot_Run := 0;
+         end if;
          Rate := Food_Rate (G, I);
          if G.B (I).Food + Rate < 0 then
             --  v0.27.3: the store ran out; the base shrinks by one (a size 1 base stays)
@@ -1538,6 +1692,9 @@ package body AC.Game is
            and then Works_Tile (G, I) >= 0
          then
             G.B (I).Build := Kind_Works;
+         end if;
+         if Riot then
+            goto Next_Base;   --  a rioting base adds no production
          end if;
          Kind := G.B (I).Build;
          Cost := Cost_Of (G, I);
@@ -1577,7 +1734,10 @@ package body AC.Game is
             G.B (I).Chosen := False;
             G.B (I).Build := Pick_Build (G, I);
          elsif G.B (I).Prod = Cost
-           and then (Kind /= Kind_Pod or else (G.B (I).Size >= 2 and then G.B_N < Max_Bases))
+           and then (Kind /= Kind_Pod
+                     or else (G.B (I).Size >= 2 and then G.B_N < Max_Bases
+                              --  v0.27.4: a base nobody told to build settlers holds the pod back once its side is well past the sprawl limit
+                              and then (G.B (I).Chosen or else Sprawl_Excess (G, G.B (I).Faction) < Sprawl_Brake)))
          then
             Place_Unit (G, G.B (I).Faction, Kind, G.B (I).X, G.B (I).Y, Placed);
             if Placed then
@@ -1591,6 +1751,7 @@ package body AC.Game is
                end if;
             end if;
          end if;
+         <<Next_Base>>
       end loop;
       Refresh_Yields (G);
    end Base_Turn;
@@ -1781,7 +1942,7 @@ package body AC.Game is
                if not G.Ready then
                   Result := Err_Not_Ready;
                elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
-                 or else B < -1 or else B > Fac_Terraces
+                 or else B < -1 or else B > Fac_Hall
                  or else (B = Kind_Rover and then not Bit_Set (G.Side (G.Player).Known, Adv_Rover))
                  or else (Is_Fac (B) and then not Can_Fac (G, Bi, B))
                  or else (B = Kind_Works and then Works_Tile (G, Bi) < 0)
@@ -1796,6 +1957,25 @@ package body AC.Game is
                   G.B (Bi).Chosen := True;
                   G.B (Bi).Build := B;
                   G.B (Bi).Prod := Natural'Min (G.B (Bi).Prod, Cost_Of (G, Bi));
+                  Result := OK;
+               end if;
+            end;
+         when Act_Specialists =>
+            --  v0.27.4: the player's own base: B citizens leave the tiles (0 .. its size)
+            declare
+               Bi : Integer := 0;
+            begin
+               for I in 1 .. G.B_N loop
+                  if G.B (I).Id = A then
+                     Bi := I;
+                  end if;
+               end loop;
+               if not G.Ready then
+                  Result := Err_Not_Ready;
+               elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player or else B < 0 or else B > G.B (Bi).Size then
+                  Result := Err_Bad_Argument;
+               else
+                  G.B (Bi).Spec := B;
                   Result := OK;
                end if;
             end;
@@ -1941,6 +2121,7 @@ package body AC.Game is
          when W_Taken => return S.Taken;
          when W_Bought => return S.Bought;
          when W_Ruins => return S.Ruins;
+         when W_Riots => return S.Riots;
          when others =>
             K := F - W_Truce;
             if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
@@ -1977,6 +2158,23 @@ package body AC.Game is
    end Unit_Value;
 
    function Size_Cut (G : State; Slot : Faction_Index) return Integer is (G.Side (Slot).Cut);
+
+   function Difficulty (G : State) return Natural is (G.Level);
+   procedure Set_Difficulty (G : in out State; Level : Integer) is
+   begin
+      G.Level := Integer'Max (0, Integer'Min (5, Level));
+   end Set_Difficulty;
+
+   function Unrest_Trait (G : State; Slot : Faction_Index; Which : Natural) return Natural is
+     (case Which is when 0 => G.Side (Slot).Drone_Per, when 1 => G.Side (Slot).Talent_Per, when others => G.Side (Slot).Calm_Trait);
+   procedure Set_Unrest_Trait (G : in out State; Slot : Faction_Index; Which : Natural; Value : Integer) is
+   begin
+      case Which is
+         when 0 => G.Side (Slot).Drone_Per := Integer'Max (0, Integer'Min (99, Value));
+         when 1 => G.Side (Slot).Talent_Per := Integer'Max (0, Integer'Min (99, Value));
+         when others => G.Side (Slot).Calm_Trait := Integer'Max (0, Integer'Min (9, Value));
+      end case;
+   end Set_Unrest_Trait;
 
    procedure Set_Size_Cut (G : in out State; Slot : Faction_Index; Value : Integer) is
    begin
@@ -2024,6 +2222,16 @@ package body AC.Game is
          G.Under (Tile) := (N => N, M => M, E => E);
       end if;
    end Set_Yield_For_Test;
+
+   procedure Set_Facs_For_Test (G : in out State; Bi : Base_Index; Facs : Natural) is
+   begin
+      G.B (Bi).Facs := Facs;
+   end Set_Facs_For_Test;
+
+   procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural) is
+   begin
+      G.Side (Slot).Known := Known;
+   end Set_Known_For_Test;
 
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean) is
       Placed : Boolean;
@@ -2084,6 +2292,12 @@ package body AC.Game is
          when B_Works     => return Works_Tile (G, I);
          when B_Buy       => return Buy_Price (G, I);
          when B_Limit     => return Pop_Limit (G, I);
+         when B_Restless  => return Restless_Of (G, I);
+         when B_Inspired  => return Inspired_Of (G, I);
+         when B_Riot      => return Boolean'Pos (Riots_Now (G, I));
+         when B_Spec      => return Spec_Of (B);
+         when B_Calm      => return Calm_Of (G, I);
+         when B_Riot_Run  => return B.Riot_Run;
       end case;
    end Base_Value;
 
@@ -2150,9 +2364,20 @@ package body AC.Game is
       AC.Hash.Add_Int (H, G.U_N);
       AC.Hash.Add_Char (H, ',');
       AC.Hash.Add_Int (H, G.B_N);
+      if G.Level /= Default_Level then   --  v0.27.4
+         AC.Hash.Add_Char (H, 'L');
+         AC.Hash.Add_Int (H, G.Level);
+      end if;
       for S in 0 .. G.Side_N - 1 loop
          AC.Hash.Add_Char (H, ',');
          AC.Hash.Add_Int (H, G.Side (S).Kind);
+         if G.Side (S).Drone_Per /= 0 or else G.Side (S).Talent_Per /= 0 or else G.Side (S).Calm_Trait /= 0 then   --  v0.27.4
+            AC.Hash.Add_Char (H, 'u');
+            AC.Hash.Add_Int (H, G.Side (S).Drone_Per);
+            AC.Hash.Add_Int (H, G.Side (S).Talent_Per);
+            AC.Hash.Add_Int (H, G.Side (S).Calm_Trait);
+         end if;
+         AC.Hash.Add_Int (H, G.Side (S).Riots);
          if G.Side (S).Cut /= 0 then   --  v0.27.2
             AC.Hash.Add_Char (H, 'c');
             AC.Hash.Add_Int (H, G.Side (S).Cut);
@@ -2232,6 +2457,8 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.B (I).Facs);
          AC.Hash.Add_Int (H, G.B (I).Raided);
          AC.Hash.Add_Int (H, G.B (I).Hits);
+         AC.Hash.Add_Int (H, G.B (I).Spec);   --  v0.27.4
+         AC.Hash.Add_Int (H, G.B (I).Riot_Run);
       end loop;
       declare
          NF : Natural := 0;   --  v0.25.8: improved tiles (where, through the yields below)

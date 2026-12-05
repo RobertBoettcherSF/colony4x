@@ -1,9 +1,9 @@
-E seed=7919 turn=51 bases=9 mine=5 maxsize=2 rings=0 terraces=0 pop=7 others_max=2 starved=0 starved_all=0 hash=e080d586
-E seed=7919 turn=111 bases=26 mine=11 maxsize=5 rings=2 terraces=0 pop=35 others_max=3 starved=0 starved_all=0 hash=e1588d15
-E seed=7919 turn=300 bases=62 mine=22 maxsize=11 rings=12 terraces=0 pop=117 others_max=10 starved=2 starved_all=4 hash=58adaed
-E seed=1 turn=51 bases=8 mine=3 maxsize=2 rings=0 terraces=0 pop=5 others_max=2 starved=0 starved_all=0 hash=582d623f
-E seed=1 turn=111 bases=27 mine=10 maxsize=3 rings=0 terraces=0 pop=20 others_max=3 starved=0 starved_all=0 hash=7d27971d
-E seed=1 turn=300 bases=53 mine=17 maxsize=7 rings=11 terraces=0 pop=60 others_max=12 starved=10 starved_all=17 hash=a0041ea3
-E seed=4242 turn=51 bases=15 mine=8 maxsize=2 rings=0 terraces=0 pop=10 others_max=3 starved=0 starved_all=0 hash=3c4d1bdd
-E seed=4242 turn=111 bases=28 mine=10 maxsize=4 rings=2 terraces=0 pop=31 others_max=7 starved=0 starved_all=0 hash=386b2acd
-E seed=4242 turn=300 bases=55 mine=20 maxsize=11 rings=12 terraces=1 pop=113 others_max=11 starved=6 starved_all=10 hash=ab46cd4
+E seed=7919 turn=51 bases=9 mine=5 maxsize=2 rings=0 terraces=0 pop=7 others_max=2 starved=0 starved_all=0 riots=0 bt=112 riots_all=0 bt_all=243 halls=0 specs=0 limit=15 excess=0 hash=36847ad6
+E seed=7919 turn=111 bases=26 mine=11 maxsize=5 rings=2 terraces=0 pop=35 others_max=3 starved=0 starved_all=0 riots=0 bt=620 riots_all=0 bt_all=1308 halls=0 specs=1 limit=15 excess=0 hash=bd2132ea
+E seed=7919 turn=300 bases=56 mine=19 maxsize=10 rings=12 terraces=7 pop=113 others_max=10 starved=1 starved_all=10 riots=59 bt=3757 riots_all=111 bt_all=9591 halls=35 specs=39 limit=15 excess=4 hash=741306d8
+E seed=1 turn=51 bases=8 mine=3 maxsize=2 rings=0 terraces=0 pop=5 others_max=2 starved=0 starved_all=0 riots=0 bt=76 riots_all=0 bt_all=213 halls=0 specs=0 limit=15 excess=0 hash=9c57aa9b
+E seed=1 turn=111 bases=28 mine=10 maxsize=3 rings=0 terraces=0 pop=20 others_max=3 starved=0 starved_all=0 riots=0 bt=452 riots_all=0 bt_all=1332 halls=0 specs=0 limit=15 excess=0 hash=bb9fcc02
+E seed=1 turn=300 bases=55 mine=16 maxsize=6 rings=8 terraces=0 pop=55 others_max=10 starved=10 starved_all=15 riots=3 bt=2927 riots_all=152 bt_all=9532 halls=30 specs=35 limit=15 excess=1 hash=a20b3980
+E seed=4242 turn=51 bases=15 mine=8 maxsize=2 rings=0 terraces=0 pop=10 others_max=3 starved=0 starved_all=0 riots=0 bt=126 riots_all=0 bt_all=290 halls=0 specs=0 limit=15 excess=0 hash=14a1aaf
+E seed=4242 turn=111 bases=31 mine=9 maxsize=4 rings=1 terraces=0 pop=26 others_max=6 starved=0 starved_all=1 riots=0 bt=660 riots_all=0 bt_all=1564 halls=2 specs=2 limit=15 excess=0 hash=13ba4dd1
+E seed=4242 turn=300 bases=54 mine=18 maxsize=10 rings=15 terraces=8 pop=112 others_max=11 starved=4 starved_all=16 riots=1 bt=3392 riots_all=129 bt_all=9750 halls=42 specs=68 limit=15 excess=3 hash=e51ff8a5

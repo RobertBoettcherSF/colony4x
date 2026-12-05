@@ -68,4 +68,18 @@ package body AC.Faction_File.Builtin is
       return 0;
    end Size_Cut;
 
+   function Trait (Id : Natural; Code : Natural; Max : Natural) return Natural is
+      P : Natural := Start (Id) + Value_Id'Last + 1;
+      N : constant Natural := Natural'Min (Data (P), Max_Rules);
+   begin
+      P := P + 1;
+      for I in 1 .. N loop
+         if Data (P) = Code then
+            return Natural'Min (Max, Natural'Max (0, Data (P + 1)));
+         end if;
+         P := P + 5;
+      end loop;
+      return 0;
+   end Trait;
+
 end AC.Faction_File.Builtin;

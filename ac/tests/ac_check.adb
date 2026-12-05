@@ -1347,22 +1347,274 @@ procedure AC_Check is
       pragma Assert (Size = 4 and then Store = 0 and then Grew = 2 and then Starved = 3);
    end Food_Checks;
 
+   --  v0.27.4 unrest: content citizens by level, restless ones past them and from the sprawl, what calms them, the riot and
+   --  its events, specialists, the governor, a faction's unrest rules
+   procedure Unrest_Checks is
+      Ids : constant AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, BX, BY, Riots, Calms, Calm_Len, Prod0, Count : Integer;
+      Placed : Boolean;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      function My_Pod return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return 0;
+      end My_Pod;
+      procedure Flat (N : Natural) is
+      begin
+         AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), N, 1, 1);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX + DX (K), BY + DY (K)), N, 1, 1);
+         end loop;
+      end Flat;
+      function V (F : Integer) return Integer is (AC.Game.Base_Value (G2, 1, F));
+      procedure Set_Size (S : Positive) is
+      begin
+         AC.Game.Set_Base_For_Test (G2, 1, S, 0);
+      end Set_Size;
+      --  a game with one base, its side's other units put away from it
+      procedure Fresh (Level : Natural; Ids_In : AC.Game.Faction_Id_Array := Ids) is
+         Far : Integer;
+      begin
+         AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+         AC.Game.Land (G2, Map_A, Rules, 0, Ids_In, 2, R);
+         pragma Assert (R = AC.OK);
+         Pod := My_Pod;
+         AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         BX := V (AC.Game.B_X);
+         BY := V (AC.Game.B_Y);
+         AC.Game.Set_Difficulty (G2, Level);
+         Far := (if BX >= 6 then BX - 6 else BX + 6);
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
+               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), Far, BY, 3);
+            end if;
+         end loop;
+         AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Kind_Pod, 0, R);
+         pragma Assert (R = AC.OK);
+         Flat (2);
+      end Fresh;
+      procedure Turn is
+      begin
+         AC.Game.Clear_Events (G2);
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         Riots := 0; Calms := 0; Calm_Len := 0;
+         for E in 1 .. AC.Game.Events (G2) loop
+            if AC.Game.Event_Value (G2, E, 2) = V (AC.Game.B_Id) then
+               if AC.Game.Event_Value (G2, E, 1) = AC.Ev_Riot then
+                  Riots := Riots + 1;
+               elsif AC.Game.Event_Value (G2, E, 1) = AC.Ev_Calm then
+                  Calms := Calms + 1;
+                  Calm_Len := AC.Game.Event_Value (G2, E, 3);
+               end if;
+            end if;
+         end loop;
+      end Turn;
+      function Found_Here (X, Y : Integer) return Boolean is
+         P : Boolean;
+      begin
+         AC.Game.Place_For_Test (G2, 0, X, Y, P);
+         if not P then
+            return False;
+         end if;
+         for I in reverse 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod and then AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G2, I, AC.Game.U_X) = X
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Y) = Y
+            then
+               AC.Game.Act (G2, AC.Act_Found, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), 0, 0, R);
+               return R = AC.OK;
+            end if;
+         end loop;
+         return False;
+      end Found_Here;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      --  content citizens: 6 at level 0, one fewer a level, never below 1; 2 (four content) when the host sets none
+      Fresh (2);
+      Fresh (0);
+      AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+      pragma Assert (AC.Game.Difficulty (G2) = 2 and then AC.Game.Content_Citizens (G2) = 4);
+      for L in 0 .. 5 loop
+         AC.Game.Set_Difficulty (G2, L);
+         pragma Assert (AC.Game.Content_Citizens (G2) = (if L = 5 then 1 else 6 - L));
+      end loop;
+      AC.Game.Set_Difficulty (G2, 9);
+      pragma Assert (AC.Game.Difficulty (G2) = 5);
+      --  the sprawl limit formula: level 3 on a 3200-tile map is 10 bases
+      pragma Assert (AC.Game.Sprawl_Limit_For (3, 80, 40) = 10 and then AC.Game.Sprawl_Limit_For (0, 80, 40) = 16
+                     and then AC.Game.Sprawl_Limit_For (5, 80, 40) = 6 and then AC.Game.Sprawl_Limit_For (2, 80, 40) = 12);
+      pragma Assert (AC.Game.Sprawl_Limit_For (3, 160, 80) = 20 and then AC.Game.Sprawl_Limit_For (5, 1, 1) = 1);
+      --  at the easiest level a size 7 base has one restless citizen and no one inspired: it riots
+      Fresh (0);
+      for S in 1 .. 6 loop
+         Set_Size (S);
+         pragma Assert (V (AC.Game.B_Restless) = 0 and then V (AC.Game.B_Riot) = 0);
+      end loop;
+      Set_Size (7);
+      pragma Assert (V (AC.Game.B_Restless) = 1 and then V (AC.Game.B_Inspired) = 0 and then V (AC.Game.B_Riot) = 1
+                     and then V (AC.Game.B_Calm) = 0 and then V (AC.Game.B_Spec) = 0);
+      --  a rioting base adds no production (its food counts as usual); the event comes once, then the riot goes on
+      Prod0 := V (AC.Game.B_Prod);
+      Turn;
+      pragma Assert (Riots = 1 and then Calms = 0 and then V (AC.Game.B_Prod) = Prod0 and then V (AC.Game.B_Food) = 2);
+      pragma Assert (V (AC.Game.B_Riot_Run) = 1 and then AC.Game.War (G2, 0, AC.Game.W_Riots) = 1);
+      Turn;
+      pragma Assert (Riots = 0 and then V (AC.Game.B_Prod) = Prod0 and then V (AC.Game.B_Riot_Run) = 2
+                     and then AC.Game.War (G2, 0, AC.Game.W_Riots) = 2);
+      --  size 6 is calm: the calm event tells how long the riot lasted, and production counts again
+      Set_Size (6);
+      Turn;
+      pragma Assert (Calms = 1 and then Calm_Len = 2 and then V (AC.Game.B_Prod) > Prod0 and then V (AC.Game.B_Riot_Run) = 0);
+      --  an armed unit of the side at home calms one citizen
+      Fresh (0);
+      Set_Size (7);
+      AC.Game.Place_For_Test (G2, 0, BX, BY, Placed, AC.Kind_Scout);
+      pragma Assert (Placed);
+      pragma Assert (V (AC.Game.B_Restless) = 0 and then V (AC.Game.B_Calm) = 1 and then V (AC.Game.B_Riot) = 0);
+      Prod0 := V (AC.Game.B_Prod);
+      Turn;
+      pragma Assert (Riots = 0 and then V (AC.Game.B_Prod) > Prod0);
+      Set_Size (8);   --  two restless, one calmed
+      pragma Assert (V (AC.Game.B_Restless) = 1 and then V (AC.Game.B_Riot) = 1);
+      --  a Lantern Hall calms two: calm at size 8, one restless at size 9
+      Fresh (0);
+      AC.Game.Set_Facs_For_Test (G2, 1, 16);
+      Set_Size (8);
+      pragma Assert (V (AC.Game.B_Restless) = 0 and then V (AC.Game.B_Calm) = 2 and then V (AC.Game.B_Facs) = 16 and then V (AC.Game.B_Riot) = 0);
+      Set_Size (9);
+      pragma Assert (V (AC.Game.B_Restless) = 1 and then V (AC.Game.B_Riot) = 1);
+      --  the hall is a build of its own kind, once the advance is known, once a base
+      Fresh (0);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Fac_Hall, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Set_Known_For_Test (G2, 0, 2 ** 9);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Fac_Hall, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Fac_Hall and then V (AC.Game.B_Cost) = 40);
+      AC.Game.Set_Facs_For_Test (G2, 1, 16);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Fac_Hall, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      --  the governor's pick: a base that would riot builds the hall first, a calm one does not
+      AC.Game.Set_Facs_For_Test (G2, 1, 0);
+      Set_Size (7);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Fac_Hall);
+      Set_Size (6);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) /= AC.Fac_Hall);
+      --  a faction's rules: extra restless per N citizens, extra inspired per N (rounded up), restless ones calmed
+      Fresh (0);
+      Set_Size (7);
+      AC.Game.Set_Unrest_Trait (G2, 0, 2, 1);
+      pragma Assert (V (AC.Game.B_Restless) = 0 and then V (AC.Game.B_Calm) = 1 and then AC.Game.Unrest_Trait (G2, 0, 2) = 1);
+      AC.Game.Set_Unrest_Trait (G2, 0, 0, 4);   --  7 / 4 = 1 more restless
+      pragma Assert (V (AC.Game.B_Restless) = 1 and then V (AC.Game.B_Riot) = 1);
+      AC.Game.Set_Unrest_Trait (G2, 0, 1, 4);   --  (7 + 3) / 4 = 2 inspired outweigh one restless
+      pragma Assert (V (AC.Game.B_Inspired) = 2 and then V (AC.Game.B_Riot) = 0);
+      AC.Game.Set_Unrest_Trait (G2, 0, 2, 0);
+      pragma Assert (V (AC.Game.B_Restless) = 2 and then V (AC.Game.B_Riot) = 0);   --  two restless, two inspired: no riot
+      Set_Size (8);
+      pragma Assert (V (AC.Game.B_Restless) = 4 and then V (AC.Game.B_Inspired) = 2 and then V (AC.Game.B_Riot) = 1);
+      --  the built-in faction table carries one of them (the faction of kind 9 calms one citizen in each base)
+      declare
+         Ids9 : AC.Game.Faction_Id_Array := [others => 0];
+      begin
+         Ids9 (0) := 9;
+         Fresh (0, Ids9);
+         pragma Assert (AC.Game.Unrest_Trait (G2, 0, 2) = 1 and then AC.Game.Unrest_Trait (G2, 1, 2) = 0
+                        and then AC.Game.Unrest_Trait (G2, 0, 0) = 0 and then AC.Game.Unrest_Trait (G2, 0, 1) = 0);
+         Set_Size (7);
+         pragma Assert (V (AC.Game.B_Restless) = 0);
+      end;
+      --  specialists: never restless, they work no tile (and still eat)
+      Fresh (0);
+      Set_Size (7);
+      pragma Assert (V (AC.Game.B_Food_Rate) = 2);
+      AC.Game.Act (G2, AC.Act_Specialists, V (AC.Game.B_Id), 1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Spec) = 1 and then V (AC.Game.B_Restless) = 0 and then V (AC.Game.B_Riot) = 0
+                     and then V (AC.Game.B_Food_Rate) = 0);
+      AC.Game.Act (G2, AC.Act_Specialists, V (AC.Game.B_Id), 8, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Specialists, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      AC.Game.Act (G2, AC.Act_Specialists, 99, 1, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      Prod0 := V (AC.Game.B_Prod);
+      Turn;
+      pragma Assert (Riots = 0 and then V (AC.Game.B_Prod) > Prod0);
+      AC.Game.Act (G2, AC.Act_Specialists, V (AC.Game.B_Id), 7, 0, R);
+      Set_Size (3);
+      pragma Assert (V (AC.Game.B_Spec) = 3);   --  never more than the base holds
+      --  the governor of the Auto side: specialists as many as stop the riot
+      Fresh (0);
+      Set_Size (7);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Riot) = 0 and then V (AC.Game.B_Spec) + V (AC.Game.B_Calm) >= 1);
+      --  ... but never so many that the base would starve: with poor land it rather riots
+      Fresh (0);
+      Flat (1);
+      Set_Size (7);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Spec) = 0 and then V (AC.Game.B_Riot) = 1);
+      --  the sprawl: past the limit every extra base is a restless citizen, one each in base order
+      Fresh (5);
+      pragma Assert (V (AC.Game.B_Restless) = 0 and then AC.Game.Sprawl_Excess (G2, 0) = 0);
+      declare
+         X, Y : Integer;
+         Lim : constant Integer := AC.Game.Sprawl_Limit (G2);
+      begin
+         Y := 2;
+         Count := 1;
+         while Y < Map_A.Rows - 2 and then Count < Lim + 3 loop
+            X := (if Y mod 2 = 0 then 0 else 1);
+            while X < Map_A.Width - 2 and then Count < Lim + 3 loop
+               if (X + Y) mod 2 = 0 and then Found_Here (X, Y) then
+                  Count := Count + 1;
+               end if;
+               X := X + 6;
+            end loop;
+            Y := Y + 4;
+         end loop;
+         pragma Assert (Count = Lim + 3 and then AC.Game.Bases (G2) = Lim + 3 and then AC.Game.Sprawl_Excess (G2, 0) = 3);
+         for B in 1 .. AC.Game.Bases (G2) loop
+            pragma Assert (AC.Game.Base_Value (G2, B, AC.Game.B_Restless) = (if B <= 3 then 1 else 0));
+            pragma Assert (AC.Game.Base_Value (G2, B, AC.Game.B_Riot) = (if B <= 3 then 1 else 0));
+         end loop;
+         --  the AI sends no more settlers past the limit (it builds field works instead)
+         AC.Game.Act (G2, AC.Act_Build, AC.Game.Base_Value (G2, 4, AC.Game.B_Id), -1, 0, R);
+         pragma Assert (R = AC.OK and then AC.Game.Base_Value (G2, 4, AC.Game.B_Build) /= AC.Kind_Pod);
+      end;
+   end Unrest_Checks;
+
    --  v0.27.2: Auto plays the economy faction (kind 5) for 300 turns against two others; its bases never pass
    --  4 (11 with a ring, no bound with terraces), the others 7 (14); the lines carry the numbers
-   procedure Economy_Lines is
+   procedure Economy_Lines (Level : Natural := 2; Tag : String := "E") is
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res : Integer;
       type Seed_List is array (Positive range <>) of Integer;
       Mine_Max, Other_Max, Mine_N, Mine_Ring, Mine_Top, Pop_Mine : Integer;
       Starved_Mine, Starved_All : Integer;
       Fx : Integer;
+      Bt_Mine, Bt_All, Halls, Specs, Riot_Mine, Riot_All : Integer;
       procedure Scan (Turn : Integer) is
          F, S, L : Integer;
       begin
-         Mine_Max := 0; Other_Max := 0; Mine_N := 0; Mine_Ring := 0; Mine_Top := 0; Pop_Mine := 0;
+         Mine_Max := 0; Other_Max := 0; Mine_N := 0; Mine_Ring := 0; Mine_Top := 0; Pop_Mine := 0; Halls := 0; Specs := 0;
          for B in 1 .. AC.Game.Bases (G1) loop
             F := AC.Game.Base_Value (G1, B, AC.Game.B_Facs);
             S := AC.Game.Base_Value (G1, B, AC.Game.B_Size);
+            Halls := Halls + (F / 16) mod 2;
+            Specs := Specs + AC.Game.Base_Value (G1, B, AC.Game.B_Spec);
             L := AC.Game.Base_Value (G1, B, AC.Game.B_Limit);
             if AC.Game.Base_Value (G1, B, AC.Game.B_Faction) = 0 then
                pragma Assert (L = (if (F / 8) mod 2 = 1 then 127 elsif (F / 4) mod 2 = 1 then 11 else 4));
@@ -1390,7 +1642,8 @@ procedure AC_Check is
          AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
          AC.Game.Land (G1, Map_A, Rules, 0, Ids, 3, R);
          pragma Assert (R = AC.OK);
-         Starved_Mine := 0; Starved_All := 0;
+         AC.Game.Set_Difficulty (G1, Level);
+         Starved_Mine := 0; Starved_All := 0; Bt_Mine := 0; Bt_All := 0;
          for Stop of Seed_List'[51, 111, 300] loop
             while AC.Game.Turn (G1) < Stop loop
                AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
@@ -1398,6 +1651,8 @@ procedure AC_Check is
                AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
                pragma Assert (R = AC.OK);
                Scan (AC.Game.Turn (G1));
+               Bt_Mine := Bt_Mine + Mine_N;
+               Bt_All := Bt_All + AC.Game.Bases (G1);
                for E in 1 .. AC.Game.Events (G1) loop
                   if AC.Game.Event_Value (G1, E, 1) = AC.Ev_Starved then
                      Starved_All := Starved_All + 1;
@@ -1416,11 +1671,17 @@ procedure AC_Check is
                AC.Game.Clear_Events (G1);
             end loop;
             Scan (Stop);
-            Put_Line ("E seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1)) & " bases=" & Img (AC.Game.Bases (G1))
+            Riot_Mine := AC.Game.War (G1, 0, AC.Game.W_Riots);
+            Riot_All := Riot_Mine + AC.Game.War (G1, 1, AC.Game.W_Riots) + AC.Game.War (G1, 2, AC.Game.W_Riots);
+            Put_Line (Tag & (if Tag = "U" then " level=" & Img (Level) else "") & " seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1)) & " bases=" & Img (AC.Game.Bases (G1))
                       & " mine=" & Img (Mine_N) & " maxsize=" & Img (Mine_Max) & " rings=" & Img (Mine_Ring) & " terraces=" & Img (Mine_Top)
                       & " pop=" & Img (Pop_Mine) & " others_max=" & Img (Other_Max)
-                      & " starved=" & Img (Starved_Mine) & " starved_all=" & Img (Starved_All) & " hash=" & Hex (AC.Game.Hash (G1)));
+                      & " starved=" & Img (Starved_Mine) & " starved_all=" & Img (Starved_All)
+                      & " riots=" & Img (Riot_Mine) & " bt=" & Img (Bt_Mine) & " riots_all=" & Img (Riot_All) & " bt_all=" & Img (Bt_All)
+                      & " halls=" & Img (Halls) & " specs=" & Img (Specs) & " limit=" & Img (AC.Game.Sprawl_Limit (G1))
+                      & " excess=" & Img (AC.Game.Sprawl_Excess (G1, 0)) & " hash=" & Hex (AC.Game.Hash (G1)));
             pragma Assert (Mine_Max <= 4 or else Mine_Ring + Mine_Top >= 1);
+            pragma Assert (Level > 2 or else (Riot_Mine * 10 < Bt_Mine and then Riot_All * 10 < Bt_All));   --  riots stay rare while the economy is not choked
          end loop;
       end loop;
    end Economy_Lines;
@@ -1967,11 +2228,17 @@ begin
       Growth_Checks;
       Cut_Checks;
       Food_Checks;
+      Unrest_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "economy"
    then
       Economy_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "unrest"
+   then
+      Economy_Lines (0, "U");
+      Economy_Lines (5, "U");
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"
    then

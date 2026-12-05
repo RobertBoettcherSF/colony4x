@@ -603,6 +603,36 @@ package body AC.API is
       return OK;
    end Size_Cut_Set;
 
+   function Difficulty return Integer is (AC.Game.Difficulty (The_Game));
+
+   function Difficulty_Set (Level : Integer) return Integer is
+   begin
+      if Level < 0 or else Level > 5 then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Set_Difficulty (The_Game, Level);
+      return OK;
+   end Difficulty_Set;
+
+   function Content_Citizens return Integer is (AC.Game.Content_Citizens (The_Game));
+   function Sprawl_Limit return Integer is (if AC.Game.Landed (The_Game) then AC.Game.Sprawl_Limit (The_Game) else -1);
+   function Sprawl_Excess (Slot : Integer) return Integer is
+     (if not AC.Game.Landed (The_Game) or else Slot < 0 or else Slot >= AC.Game.Factions (The_Game) then -1
+      else AC.Game.Sprawl_Excess (The_Game, Slot));
+
+   function Unrest_Trait (Slot, Which : Integer) return Integer is
+     (if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) or else Which not in 0 .. 2 then -1
+      else AC.Game.Unrest_Trait (The_Game, Slot, Which));
+
+   function Unrest_Trait_Set (Slot, Which, Value : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) or else Which not in 0 .. 2 then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Set_Unrest_Trait (The_Game, Slot, Which, Value);
+      return OK;
+   end Unrest_Trait_Set;
+
    function Stock (Slot, Fld : Integer) return Integer is
    begin
       if Slot < 0 or else Slot >= AC.Game.Factions (The_Game)

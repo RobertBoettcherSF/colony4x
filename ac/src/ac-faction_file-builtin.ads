@@ -21,4 +21,9 @@ package AC.Faction_File.Builtin with Pure is
    function Size_Cut (Id : Natural) return Integer
    with Pre => Id < Factions, Post => Size_Cut'Result in -6 .. 6;
 
+   --  v0.27.4: the value of a rule code in a faction's rules (the first one), clamped to 0 .. Max; 0 when it has none or a
+   --  negative value. The unrest rules (extra restless citizens, extra inspired ones, restless ones calmed) read it.
+   function Trait (Id : Natural; Code : Natural; Max : Natural) return Natural
+   with Pre => Id < Factions, Post => Trait'Result <= Max;
+
 end AC.Faction_File.Builtin;

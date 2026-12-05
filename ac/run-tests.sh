@@ -50,6 +50,13 @@ if ! cmp -s obj/native-economy.txt tests/fixtures/economy.expect; then
   exit 1
 fi
 echo "economy faction ok: $(grep -c '^E ' obj/native-economy.txt) lines (size limit 4 / 11 / none for the trait faction, 7 / 14 for the others, 300 turns x 3 seeds)"
+./obj/native/ac_check unrest > obj/native-unrest.txt
+if ! cmp -s obj/native-unrest.txt tests/fixtures/unrest.expect; then
+  echo "unrest play differs from tests/fixtures/unrest.expect:" >&2
+  diff tests/fixtures/unrest.expect obj/native-unrest.txt | head -6 >&2
+  exit 1
+fi
+echo "unrest ok: $(grep -c '^U ' obj/native-unrest.txt) lines (levels 0 and 5, 300 turns x 3 seeds, riot counts)"
 ./obj/native/ac_check oracle > obj/native-oracle.txt
 if command -v node >/dev/null 2>&1; then
   node tools/js_oracle.mjs > obj/js-oracle.txt

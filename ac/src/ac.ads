@@ -46,6 +46,7 @@ package AC with Pure is
    Act_Auto_Side : constant := 4;  --  v0.24.4: the AI plays the player's own side once (no arguments)
    Act_Research  : constant := 5;  --  v0.24.9: A = advance to study (0 .. 9), or -1 to let the AI pick
    Act_Buy       : constant := 7;  --  v0.26.5: A = base id: spend energy to finish its current build (not a pod)
+   Act_Specialists : constant := 8;  --  v0.27.4: A = base id, B = citizens taken off the tiles (0 .. its size); the Auto side sets them itself
    Act_Build     : constant := 6;  --  v0.25.1: A = base id, B = unit kind (0-2, kept) or facility (3-4), or -1 to let the AI choose
    subtype Action_Code is Integer;
 
@@ -73,7 +74,9 @@ package AC with Pure is
    Ev_Cleared        : constant := 18; --  v0.27.1: A = base id, B = the tile whose growth its field works cleared
    Ev_Capped         : constant := 21; --  v0.26.9: A = base id, B = the facility that lifts its size limit (AC.Fac_*)
    Ev_Starved        : constant := 22; --  v0.27.3: A = base id, B = its new size (its food store ran out and it shrank)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Starved;
+   Ev_Riot           : constant := 23;  --  v0.27.4: A = base id, B = restless citizens; the base riots from this turn on
+   Ev_Calm           : constant := 24;  --  v0.27.4: A = base id, B = turns the riot lasted
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Calm;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;
@@ -90,6 +93,8 @@ package AC with Pure is
    --  advance 10), a High Terraces in a base with a ring lifts the limit (after advance 11)
    Fac_Ring : constant := 6;
    Fac_Terraces    : constant := 7;
-   subtype Build_Kind is Integer range Kind_Pod .. Fac_Terraces;
+   --  v0.27.4 unrest: a Lantern Hall calms two restless citizens in its base (after advance 9)
+   Fac_Hall        : constant := 8;
+   subtype Build_Kind is Integer range Kind_Pod .. Fac_Hall;
 
 end AC;
