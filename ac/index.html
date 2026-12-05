@@ -46,6 +46,9 @@ small { color: #9fb8a8; }
 #moveNote[hidden] { display: none; }
 #hintLine { position: absolute; z-index: 4; left: 50%; top: 8px; transform: translateX(-50%); max-width: 92%; pointer-events: none; text-align: center; background: rgba(10, 18, 30, 0.82); color: #e6f0ff; border: 1px solid #5a7fb0; border-radius: 4px; padding: 3px 10px; font: 600 13px system-ui, sans-serif; }
 #hintLine[hidden] { display: none; }
+#turnNotes { position: absolute; z-index: 4; right: 8px; top: 8px; display: flex; flex-direction: column; align-items: flex-end; gap: 3px; max-width: min(40%, 320px); }
+#turnNotes button { background: rgba(8, 14, 24, 0.78); color: #ffe9a8; border: 1px solid #5a7fb0; border-radius: 4px; padding: 2px 8px; font: 12px/1.3 system-ui, sans-serif; text-align: right; cursor: pointer; min-width: 0; }
+#turnNotes button:hover { background: rgba(30, 50, 80, 0.9); }
 #autoPanel { position: absolute; z-index: 4; left: 8px; top: 8px; max-width: min(46%, 420px); pointer-events: none; background: rgba(8, 14, 24, 0.84); color: #e6f0ff; border: 1px solid #5a7fb0; border-radius: 4px; padding: 4px 8px; font: 12px/1.35 system-ui, sans-serif; }
 #autoPanel[hidden], #autoSummary[hidden] { display: none; }
 #autoTurn { font-weight: 700; font-size: 13px; }
@@ -275,11 +278,12 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="autoEndBtn" aria-pressed="true"></button>
   <button id="researchBtn" hidden></button>
   <button id="yieldsBtn" aria-pressed="false"></button>
+  <button id="notesBtn" aria-pressed="true"></button>
   <button id="introBtn"></button>
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.25.6 b20261205-0120 0ad5f22</span>
+  <span id="stamp">v0.25.7 b20261205-0140 9f4a3af</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -398,7 +402,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <small data-i18n="map_help"></small>
     </div>
     <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
-    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><button id="baseClose" type="button"></button></div></div>
+    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="turnNotes" aria-live="polite" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><button id="baseClose" type="button"></button></div></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
 
@@ -484,7 +488,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "0ad5f22da0d8d97fc2be038d68b1ab0dca1a88ab";
+const COMMIT = "9f4a3af4aa6d85e340adf2bd2851e029e1d885a3";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -949,7 +953,13 @@ const L18 = {   // v0.25.5 late-game pace (our own words)
   es: { base_hits: "Asaltada {a} veces; tras el último asalto queda en guardia {b} turnos", base_pod_price: "Una cápsula de colonos cuesta más por cada base de tu bando por encima de 3" },
   fr: { base_hits: "Pillée {a} fois ; après le dernier raid, sur ses gardes {b} tours", base_pod_price: "Une capsule de colons coûte plus cher pour chaque base au-delà de 3" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k]);
+const L19 = {   // v0.25.7 turn notes (our own words)
+  en: { notes_on: "Notes: on", notes_off: "Notes: off", note_grew: "{a} grew to size {b}", note_built: "{a} finished: {b}", note_learned: "Learned: {a}", note_raided: "{a} was raided by {b}", note_hint: "click to centre" },
+  de: { notes_on: "Hinweise: an", notes_off: "Hinweise: aus", note_grew: "{a} wächst auf Größe {b}", note_built: "{a} fertig: {b}", note_learned: "Gelernt: {a}", note_raided: "{a} wurde von {b} überfallen", note_hint: "klicken zum Zentrieren" },
+  es: { notes_on: "Avisos: sí", notes_off: "Avisos: no", note_grew: "{a} creció a tamaño {b}", note_built: "{a} terminó: {b}", note_learned: "Aprendido: {a}", note_raided: "{b} asaltó {a}", note_hint: "clic para centrar" },
+  fr: { notes_on: "Avis : oui", notes_off: "Avis : non", note_grew: "{a} passe à la taille {b}", note_built: "{a} a terminé : {b}", note_learned: "Appris : {a}", note_raided: "{a} a été pillée par {b}", note_hint: "cliquer pour centrer" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1045,17 +1055,52 @@ function unitFacing(u) {
 function unitPicture(u, zc) { return zc && zc.facings ? zc.facings[(unitFacing(u) + (zc.front || 0)) % 8] : zc ? zc.image : null; }
 function newGame(s) {
   unitFace.clear(); unitSeen.clear(); inputMoves.length = 0; moveDrag = null; moveNote = null;
-  seed = s | 0; ada.ac_start(seed, gameRules); eventLines = []; planetCount = [0, 0, 0]; turnSummaries = []; refusedCount = 0; autoTurns = 0; autoRun = null;
+  seed = s | 0; ada.ac_start(seed, gameRules); eventLines = []; turnNotes = []; planetCount = [0, 0, 0]; turnSummaries = []; refusedCount = 0; autoTurns = 0; autoRun = null;
   hlog("game", "new seed " + seed + " mode " + mode); drainEvents(); refresh();
+}
+// v0.25.7 turn notes: a short note at the map's top right when one of your bases grows, finishes a build or is
+// raided, or your side learns an advance; a click centres on the base (or opens Research). Notes from the last turn
+// stay until the next turn ends; not during an Auto run (its log says it all). localStorage ac.notes = "off" hides them.
+let turnNotes = [];
+function notesOn() { try { return localStorage.getItem("ac.notes") !== "off"; } catch (e) { return true; } }
+function noteBaseName(bi) { const f = ada.ac_base(bi, 1); return playName(f, factionKind(f)) + " " + ada.ac_base(bi, 4); }
+function noteFor(turn, kind, a, b) {
+  if (!ada.ac_landed || !ada.ac_landed() || (autoRun && !autoRun.done)) return null;
+  const me = ada.ac_player_slot();
+  if (kind === 10) return a === me ? { turn, key: "note_learned", vars: { a: advName(b) }, adv: b } : null;
+  const id = kind === 13 ? b : a;
+  if (kind !== 7 && kind !== 8 && kind !== 13) return null;
+  const bi = baseIndexById(id); if (!bi || ada.ac_base(bi, 1) !== me) return null;
+  const nm = noteBaseName(bi), x = ada.ac_base(bi, 2), y = ada.ac_base(bi, 3);
+  if (kind === 8) return { turn, key: "note_grew", vars: { a: nm, b }, base: id, x, y };
+  if (kind === 7) return { turn, key: "note_built", vars: { a: nm, b: kindName(b) }, base: id, x, y };
+  return { turn, key: "note_raided", vars: { a: nm, b: sideName(a) }, base: id, x, y };
+}
+function renderNotes() {
+  const box = document.getElementById("turnNotes"); if (!box) return;
+  box.textContent = "";
+  const show = notesOn() && turnNotes.length > 0 && !!ada && ada.ac_landed && ada.ac_landed() && !(autoRun && !autoRun.done);
+  box.hidden = !show; if (!show) return;
+  for (const n of turnNotes.slice(-4)) {
+    const btn = document.createElement("button"); btn.type = "button"; btn.textContent = t(n.key, n.vars); btn.title = t("note_hint"); btn.dataset.key = n.key;
+    btn.onclick = () => {
+      hlog("ui", "note " + n.key);
+      if (n.base) { centreOn(n.x, n.y); drawMap(); }
+      else { const d = document.getElementById("resDlg"); if (!d.open) d.showModal(); renderResearch(); }
+    };
+    box.appendChild(btn);
+  }
 }
 function drainEvents() {
   const n = ada.ac_event_count();
+  for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; break; }
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
     const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
+    else { const note = noteFor(turn, kind, a, b); if (note) { turnNotes.push(note); if (turnNotes.length > 12) turnNotes.shift(); } }
   }
   if (eventLines.length > 500) eventLines.splice(0, eventLines.length - 500);
   ada.ac_events_clear();
@@ -1146,7 +1191,7 @@ function refresh() {
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
-  renderAutoPanel(); renderResearch(); renderBaseView(); renderComms();
+  renderAutoPanel(); renderResearch(); renderBaseView(); renderComms(); renderNotes();
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
@@ -1155,6 +1200,8 @@ function refreshButtons() {
   document.getElementById("autoEndBtn").textContent = t(autoEndOn() ? "autoend_on" : "autoend_off");
   document.getElementById("autoEndBtn").setAttribute("aria-pressed", String(autoEndOn()));
   document.getElementById("yieldsBtn").textContent = t(yieldsOn() ? "yields_on" : "yields_off");
+  document.getElementById("notesBtn").textContent = t(notesOn() ? "notes_on" : "notes_off");
+  document.getElementById("notesBtn").setAttribute("aria-pressed", String(notesOn()));
   document.getElementById("yieldsBtn").setAttribute("aria-pressed", String(yieldsOn()));
   document.getElementById("introBtn").textContent = t(localStorage.getItem("ac.intro") === "off" ? "intro_off" : "intro_on");
   document.getElementById("introBtn").setAttribute("aria-pressed", String(localStorage.getItem("ac.intro") !== "off"));
@@ -6884,6 +6931,7 @@ function renderBaseView() {
   document.getElementById("baseClose").textContent = t("base_close");
 }
 document.getElementById("baseClose").onclick = () => closeBaseView();
+document.getElementById("notesBtn").onclick = () => { const on = !notesOn(); try { if (on) localStorage.removeItem("ac.notes"); else localStorage.setItem("ac.notes", "off"); } catch (e) { /* no storage */ } hlog("ui", "notes " + (on ? "on" : "off")); refreshButtons(); renderNotes(); };
 document.getElementById("yieldsBtn").onclick = () => { const on = !yieldsOn(); try { if (on) localStorage.setItem("ac.yields", "on"); else localStorage.removeItem("ac.yields"); } catch (e) { /* no storage */ } hlog("ui", "yields " + (on ? "on" : "off")); refreshButtons(); drawMap(); };
 document.addEventListener("keydown", (e) => {
   if (e.repeat || e.ctrlKey || e.altKey || e.metaKey) return;
@@ -7178,6 +7226,7 @@ function buildReport(exp, reason) {
       autoplay: autoReport(),
       research: researchInfo(),
       conflict: conflictInfo(),
+      notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0 })) },
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
