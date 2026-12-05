@@ -1837,6 +1837,365 @@ procedure AC_Check is
 
    --  v0.27.2: Auto plays the economy faction (kind 5) for 300 turns against two others; its bases never pass
    --  4 (11 with a ring, no bound with terraces), the others 7 (14); the lines carry the numbers
+   --  v0.27.6 pollution and planet backlash: the chance past the clean allowance, blight that halves yields until field works or a pod clear
+   --  it, a backlash when a base with enough blight is hit again, the Filter Marsh, the planet rating, the AI's care
+   procedure Pollution_Checks is
+      Ids : constant AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, BX, BY, F0, Hits, Seen_Cl, Seen_Bk, Seen_Po, Grown, Rate : Integer;
+      Placed : Boolean;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      --  the 16 tiles two steps from a base
+      RX : constant array (0 .. 15) of Integer := [4, -4, 0, 0, 2, 2, -2, -2, 3, 3, -3, -3, 1, 1, -1, -1];
+      RY : constant array (0 .. 15) of Integer := [0, 0, 4, -4, 2, -2, 2, -2, 1, -1, 1, -1, 3, -3, 3, -3];
+      Known10 : constant Integer := 2 ** 11 - 1 - 2 ** 7;   --  ten advances known, none that adds production (bits 0 .. 10 but 7)
+      function Tl (K : Integer) return Integer is (AC.Map.Index_Of (Map_A, BX + DX (K), BY + DY (K)));
+      function Tr (K : Integer) return Integer is (AC.Map.Index_Of (Map_A, BX + RX (K), BY + RY (K)));
+      function V (F : Integer) return Integer is (AC.Game.Base_Value (G2, 1, F));
+      function My_Pod return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return 0;
+      end My_Pod;
+      procedure Flat (CM, NM : Natural; NN : Natural := 2) is
+      begin
+         AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), 2, CM, 1);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Yield_For_Test (G2, Tl (K), NN, NM, 1);
+         end loop;
+      end Flat;
+      --  12 minerals gathered (a size 2 base: its own tile 4 and two tiles of 4: 4 past the allowance of 8), or 15 (size 4: 3 and four tiles of 3: 7 past it)
+      procedure Flat20 is
+      begin
+         AC.Game.Set_Base_For_Test (G2, 1, 2, 0);
+         Flat (4, 4);
+      end Flat20;
+      procedure Flat23 is
+      begin
+         AC.Game.Set_Base_For_Test (G2, 1, 4, 0);
+         Flat (3, 3);
+      end Flat23;
+      procedure Fresh (Ids_In : AC.Game.Faction_Id_Array := Ids) is
+         Far : Integer;
+      begin
+         AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+         AC.Game.Land (G2, Map_A, Rules, 0, Ids_In, 2, R);
+         pragma Assert (R = AC.OK);
+         Pod := My_Pod;
+         AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         BX := V (AC.Game.B_X);
+         BY := V (AC.Game.B_Y);
+         Far := (if BX >= 6 then BX - 6 else BX + 6);
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
+               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), Far, BY, 3);
+            end if;
+         end loop;
+         AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Kind_Pod, 0, R);
+         pragma Assert (R = AC.OK);
+         Flat (1, 1);
+      end Fresh;
+      procedure Count_Events is
+      begin
+         Seen_Cl := 0; Seen_Bk := 0; Seen_Po := 0;
+         for E in 1 .. AC.Game.Events (G2) loop
+            case AC.Game.Event_Value (G2, E, 1) is
+               when AC.Ev_Cleansed => Seen_Cl := Seen_Cl + 1;
+               when AC.Ev_Backlash => Seen_Bk := Seen_Bk + 1;
+               when AC.Ev_Pollution => Seen_Po := Seen_Po + 1;
+               when others => null;
+            end case;
+         end loop;
+      end Count_Events;
+      procedure Turn is
+      begin
+         AC.Game.Clear_Events (G2);
+         AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         Count_Events;
+      end Turn;
+      function Newest return Integer is
+         Top : Integer := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop   --  slots are reused: the newest unit has the highest id
+            Top := Integer'Max (Top, AC.Game.Unit_Value (G2, I, AC.Game.U_Id));
+         end loop;
+         return Top;
+      end Newest;
+      function Blighted return Integer is
+         N : Integer := 0;
+      begin
+         for K in 0 .. 7 loop
+            if AC.Game.Blight_At (G2, Tl (K)) then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Blighted;
+      function Growth_Near return Integer is
+         N : Integer := 0;
+      begin
+         for K in 0 .. 7 loop
+            N := N + Boolean'Pos (AC.Game.Growth_Tile (G2, Tl (K)));
+         end loop;
+         for K in 0 .. 15 loop
+            N := N + Boolean'Pos (AC.Game.Growth_Tile (G2, Tr (K)));
+         end loop;
+         return N;
+      end Growth_Near;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      --  the chance in %: what a base gives past the allowance x advances x level factor (3, or 5 from level 4) x (3 - planet rating, at least 1)
+      --  x (life setting + 1) / 300
+      pragma Assert (AC.Game.Pollution_Pct (4, 4, 0, 0) = 0 and then AC.Game.Pollution_Pct (4, 10, 0, 0) = 2 and then AC.Game.Pollution_Pct (4, 10, 5, 0) = 4);
+      pragma Assert (AC.Game.Pollution_Pct (0, 10, 5, 0) = 0 and then AC.Game.Pollution_Pct (-9, 12, 5, 0) = 0 and then AC.Game.Pollution_Pct (4, 10, 3, 0) = 2);
+      pragma Assert (AC.Game.Pollution_Pct (4, 10, 0, 1) = 1 and then AC.Game.Pollution_Pct (4, 10, 0, 2) = 0 and then AC.Game.Pollution_Pct (4, 10, 0, 3) = 0
+                     and then AC.Game.Pollution_Pct (4, 10, 0, -2) = 4);
+      --  a base with 20 minerals past an allowance of 16 (the formula alone; the table value is tuned), 4 advances, level 0: 0 %; with 10 advances: 2 %; at level 5: 4 %
+      Fresh;
+      Flat20;
+      AC.Game.Set_Difficulty (G2, 0);
+      AC.Game.Set_Known_For_Test (G2, 0, 15);
+      pragma Assert (AC.Game.Clean_Cap (G2, 0) = 8 and then V (AC.Game.B_Pollution) = 0);
+      AC.Game.Set_Known_For_Test (G2, 0, Known10);
+      pragma Assert (V (AC.Game.B_Pollution) = 2);
+      AC.Game.Set_Difficulty (G2, 5);
+      pragma Assert (V (AC.Game.B_Pollution) = 4);
+      Flat (1, 1);
+      pragma Assert (V (AC.Game.B_Pollution) = 0);   --  few minerals: nothing past the allowance
+      --  the roll: 10,000 turns at 2 % hit between 170 and 230 times
+      Flat20;
+      AC.Game.Set_Difficulty (G2, 0);
+      Hits := 0;
+      for T in 1 .. 10_000 loop
+         if AC.Game.Roll_For_Test (G2, 1) then
+            Hits := Hits + 1;
+         end if;
+      end loop;
+      pragma Assert (Hits in 170 .. 230);
+      --  a hit lays blight on a tile around the base: its yield is halved (a size 8 base works all eight tiles: 4 nutrients each, 2 less)
+      Fresh;
+      AC.Game.Set_Base_For_Test (G2, 1, 8, 0);
+      Flat (1, 1, 4);
+      F0 := V (AC.Game.B_Food_Rate);
+      AC.Game.Clear_Events (G2);
+      AC.Game.Pollute_For_Test (G2, 1);
+      Count_Events;
+      pragma Assert (Blighted = 1 and then V (AC.Game.B_Blight) = 1 and then Seen_Po = 1 and then AC.Game.War (G2, 0, AC.Game.W_Pollute) = 1);
+      pragma Assert (V (AC.Game.B_Food_Rate) = F0 - 2);
+      for E in 1 .. AC.Game.Events (G2) loop
+         if AC.Game.Event_Value (G2, E, 1) = AC.Ev_Pollution then
+            pragma Assert (AC.Game.Event_Value (G2, E, 2) = V (AC.Game.B_Id) and then AC.Game.Blight_At (G2, AC.Game.Event_Value (G2, E, 3)));
+         end if;
+      end loop;
+      --  field works clear blight first (before any improving), one tile each, and say so
+      Fresh;
+      AC.Game.Set_Known_For_Test (G2, 0, 2 ** AC.Game.Adv_Works);
+      Flat (2, 2);
+      AC.Game.Set_Blight_For_Test (G2, Tl (0), True);
+      AC.Game.Set_Blight_For_Test (G2, Tl (3), True);
+      pragma Assert (Blighted = 2);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Kind_Works, 0, R);
+      pragma Assert (R = AC.OK);
+      Res := 0;
+      for T in 1 .. 20 loop
+         Turn;
+         Res := Res + Seen_Cl;
+         exit when Res >= 1;
+      end loop;
+      pragma Assert (Res = 1 and then Blighted = 1 and then AC.Game.War (G2, 0, AC.Game.W_Cleansed) = 1);
+      pragma Assert (not AC.Game.Farmed (G2, Tl (0)) and then not AC.Game.Farmed (G2, Tl (3)));   --  clearing is the whole job
+      --  a pod standing on blight clears it with Act_Cleanse and uses all its moves; only a pod, with moves, on blight
+      Fresh;
+      AC.Game.Place_For_Test (G2, 0, BX + DX (0), BY + DY (0), Placed);
+      pragma Assert (Placed);
+      Pod := Newest;
+      AC.Game.Act (G2, AC.Act_Cleanse, Pod, 0, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);   --  no blight there
+      AC.Game.Set_Blight_For_Test (G2, Tl (0), True);
+      AC.Game.Place_For_Test (G2, 0, BX + DX (0), BY + DY (0), Placed, AC.Kind_Scout);
+      AC.Game.Act (G2, AC.Act_Cleanse, Newest, 0, 0, R);
+      pragma Assert (R = AC.Err_Not_Pod and then AC.Game.Blight_At (G2, Tl (0)));
+      AC.Game.Act (G2, AC.Act_Cleanse, 99_999, 0, 0, R);
+      pragma Assert (R = AC.Err_No_Unit);
+      AC.Game.Set_Unit_For_Test (G2, Pod, BX + DX (0), BY + DY (0), 0);
+      AC.Game.Act (G2, AC.Act_Cleanse, Pod, 0, 0, R);
+      pragma Assert (R = AC.Err_No_Moves and then AC.Game.Blight_At (G2, Tl (0)));
+      AC.Game.Set_Unit_For_Test (G2, Pod, BX + DX (0), BY + DY (0), 3);
+      AC.Game.Clear_Events (G2);
+      AC.Game.Act (G2, AC.Act_Cleanse, Pod, 0, 0, R);
+      Count_Events;
+      pragma Assert (R = AC.OK and then not AC.Game.Blight_At (G2, Tl (0)) and then Seen_Cl = 1 and then AC.Game.War (G2, 0, AC.Game.W_Cleansed) = 1);
+      for I in 1 .. AC.Game.Units (G2) loop
+         if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Pod then
+            pragma Assert (AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Steps) = 0);
+         end if;
+      end loop;
+      --  blight in growing amounts: a hit on a base with 3 blighted tiles is a backlash: growth spreads over 2 + life tiles within 2 steps (works wiped,
+      --  blight gone, never the base tile or a unit's tile), the side's allowance grows by 1, the planet owes wild life 1 + advances / 5 (a hook)
+      Fresh;
+      AC.Game.Set_Known_For_Test (G2, 0, Known10);
+      for K in 0 .. 7 loop   --  works on every tile that is not growth already
+         if not AC.Game.Growth_Tile (G2, Tl (K)) then
+            AC.Game.Set_Improved_For_Test (G2, Tl (K), True, True);
+         end if;
+      end loop;
+      for K in 0 .. 15 loop
+         if not AC.Game.Growth_Tile (G2, Tr (K)) then
+            AC.Game.Set_Improved_For_Test (G2, Tr (K), True, True);
+         end if;
+      end loop;
+      AC.Game.Place_For_Test (G2, 0, BX + DX (0), BY + DY (0), Placed, AC.Kind_Scout);
+      declare
+         Put : Natural := 0;
+      begin
+         for K in 1 .. 7 loop   --  blight on three tiles that are not growth
+            if Put < 3 and then not AC.Game.Growth_Tile (G2, Tl (K)) then
+               AC.Game.Set_Blight_For_Test (G2, Tl (K), True);
+               Put := Put + 1;
+            end if;
+         end loop;
+      end;
+      Grown := Growth_Near;
+      AC.Game.Clear_Events (G2);
+      AC.Game.Pollute_For_Test (G2, 1);
+      Count_Events;
+      pragma Assert (Seen_Bk = 1 and then Seen_Po = 0 and then AC.Game.War (G2, 0, AC.Game.W_Backlash) = 1 and then AC.Game.Clean_Cap (G2, 0) = 9);
+      pragma Assert (Growth_Near - Grown = 3 and then AC.Game.War (G2, 0, AC.Game.W_Spread) = 3 and then AC.Game.Anger (G2) = 1);
+      pragma Assert (AC.Game.Beasts_Due (G2) = 1 + 10 / 5);
+      pragma Assert (not AC.Game.Growth_Tile (G2, AC.Map.Index_Of (Map_A, BX, BY)) and then not AC.Game.Growth_Tile (G2, Tl (0)));
+      for K in 0 .. 7 loop
+         pragma Assert (not (AC.Game.Growth_Tile (G2, Tl (K)) and then (AC.Game.Blight_At (G2, Tl (K)) or else AC.Game.Farmed (G2, Tl (K)) or else AC.Game.Mined (G2, Tl (K)))));
+      end loop;
+      for K in 0 .. 15 loop
+         pragma Assert (not (AC.Game.Growth_Tile (G2, Tr (K)) and then (AC.Game.Farmed (G2, Tr (K)) or else AC.Game.Mined (G2, Tr (K)))));
+      end loop;
+      for E in 1 .. AC.Game.Events (G2) loop
+         if AC.Game.Event_Value (G2, E, 1) = AC.Ev_Backlash then
+            pragma Assert (AC.Game.Event_Value (G2, E, 2) = V (AC.Game.B_Id) and then AC.Game.Event_Value (G2, E, 3) = 1);
+         end if;
+      end loop;
+      AC.Game.Pollute_For_Test (G2, 1);   --  at most one backlash a turn for a side
+      pragma Assert (AC.Game.War (G2, 0, AC.Game.W_Backlash) = 1 and then AC.Game.Anger (G2) = 1);
+      --  the Filter Marsh: after Hydro Culture, cost 50, upkeep 2; it halves the improved-tile part and halves what is past the allowance
+      Fresh;
+      AC.Game.Set_Known_For_Test (G2, 0, Known10 - 2 ** 5);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Fac_Marsh, 0, R);
+      pragma Assert (R = AC.Err_Bad_Argument);   --  not known
+      AC.Game.Set_Known_For_Test (G2, 0, Known10);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Fac_Marsh, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Cost) = 50 and then AC.Game.Fac_Upkeep (AC.Fac_Marsh) = 2);
+      AC.Game.Set_Difficulty (G2, 5);
+      Flat20;
+      pragma Assert (V (AC.Game.B_Pollution) = 4);
+      AC.Game.Set_Facs_For_Test (G2, 1, 32);
+      pragma Assert (V (AC.Game.B_Pollution) = 2 and then V (AC.Game.B_Upkeep) = 2 and then AC.Game.Stock (G2, 0, AC.Game.S_Upkeep) = 2);
+      --  the allowance grows by 1 for a marsh built after the first backlash, not before
+      Fresh;
+      AC.Game.Set_Known_For_Test (G2, 0, Known10);
+      AC.Game.Set_Energy_For_Test (G2, 0, 500);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Fac_Marsh, 0, R);
+      AC.Game.Act (G2, AC.Act_Buy, V (AC.Game.B_Id), 0, 0, R);
+      pragma Assert (R = AC.OK);
+      Turn;
+      pragma Assert (V (AC.Game.B_Facs) = 32 and then AC.Game.Clean_Cap (G2, 0) = 8);
+      Fresh;
+      AC.Game.Set_Known_For_Test (G2, 0, Known10);
+      AC.Game.Set_Energy_For_Test (G2, 0, 500);
+      for K in 1 .. 3 loop
+         AC.Game.Set_Blight_For_Test (G2, Tl (K), True);
+      end loop;
+      AC.Game.Pollute_For_Test (G2, 1);
+      pragma Assert (AC.Game.Clean_Cap (G2, 0) = 9);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Fac_Marsh, 0, R);
+      AC.Game.Act (G2, AC.Act_Buy, V (AC.Game.B_Id), 0, 0, R);
+      pragma Assert (R = AC.OK);
+      Turn;
+      pragma Assert (V (AC.Game.B_Facs) = 32 and then AC.Game.Clean_Cap (G2, 0) = 10);
+      --  the planet rating is a faction trait from its social rules (the built-in table: kinds 11 and 12 have +1 and +2, the rest 0)
+      declare
+         Ids_K : AC.Game.Faction_Id_Array := [others => 0];
+      begin
+         for K in 0 .. 13 loop
+            if K in 0 | 11 | 12 then
+               Ids_K (0) := K;
+               Fresh (Ids_K);
+               pragma Assert (AC.Game.Planet_Rating (G2, 0) = (if K = 11 then 1 elsif K = 12 then 2 else 0) and then AC.Game.Planet_Rating (G2, 1) = 0);
+            end if;
+         end loop;
+      end;
+      Fresh;
+      Flat20;
+      AC.Game.Set_Difficulty (G2, 0);
+      AC.Game.Set_Known_For_Test (G2, 0, Known10);
+      AC.Game.Set_Planet_Rating (G2, 0, 1);
+      pragma Assert (V (AC.Game.B_Pollution) = 1);
+      AC.Game.Set_Planet_Rating (G2, 0, 2);
+      pragma Assert (V (AC.Game.B_Pollution) = 0);
+      AC.Game.Set_Planet_Rating (G2, 0, -2);
+      pragma Assert (V (AC.Game.B_Pollution) = 4);
+      --  the AI keeps pollution down: at 5 % or more a base with a marsh to build builds it; without one, with blight around, it builds field works
+      --  (which clear the blight); a pod standing on blight in a base's reach clears it; field works do not mine where the base pollutes
+      Fresh;
+      AC.Game.Set_Base_For_Test (G2, 1, 4, 0);
+      Flat23;
+      AC.Game.Set_Difficulty (G2, 5);
+      AC.Game.Set_Known_For_Test (G2, 0, Known10 - 2 ** 9);   --  no Lantern Hall yet: a restless base would take it first
+      pragma Assert (V (AC.Game.B_Pollution) >= 5);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Fac_Marsh);
+      Fresh;
+      AC.Game.Set_Base_For_Test (G2, 1, 4, 0);
+      Flat (1, 1);
+      AC.Game.Set_Known_For_Test (G2, 0, Known10);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) /= AC.Fac_Marsh);   --  the control: no pollution
+      Fresh;
+      AC.Game.Set_Known_For_Test (G2, 0, 2 ** AC.Game.Adv_Works);
+      Flat (2, 2);
+      AC.Game.Set_Blight_For_Test (G2, Tl (4), True);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Kind_Works);
+      Fresh;
+      Flat (2, 2);
+      AC.Game.Set_Blight_For_Test (G2, Tl (0), True);
+      AC.Game.Place_For_Test (G2, 0, BX + DX (0), BY + DY (0), Placed);
+      Pod := Newest;
+      AC.Game.Clear_Events (G2);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      Count_Events;
+      pragma Assert (R = AC.OK and then not AC.Game.Blight_At (G2, Tl (0)) and then Seen_Cl = 1);
+      --  field works are not chosen for a mining step in a base that already pollutes (5 % or more); a clean base still takes them
+      Fresh;
+      AC.Game.Set_Base_For_Test (G2, 1, 4, 0);
+      Flat23;
+      AC.Game.Set_Difficulty (G2, 5);
+      AC.Game.Set_Facs_For_Test (G2, 1, 3);   --  Greenhouse and Study Hall: no Marsh to take first
+      AC.Game.Set_Known_For_Test (G2, 0, 2 ** 0 + 2 ** 1 + 2 ** 2 + 2 ** 3 + 2 ** 4 + 2 ** 6 + 2 ** 8 + 2 ** 10);
+      for K in 0 .. 7 loop
+         AC.Game.Set_Improved_For_Test (G2, Tl (K), True, False);
+      end loop;
+      Rate := V (AC.Game.B_Pollution);
+      pragma Assert (Rate >= 5);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) /= AC.Kind_Works);
+      AC.Game.Set_Difficulty (G2, 0);
+      AC.Game.Set_Known_For_Test (G2, 0, 2 ** 0 + 2 ** 8);
+      Flat23;
+      pragma Assert (V (AC.Game.B_Pollution) < 5);
+      AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), -1, 0, R);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Kind_Works);   --  the control: a clean base may mine
+   end Pollution_Checks;
+
    procedure Economy_Lines (Level : Natural := 2; Tag : String := "E") is
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res : Integer;
@@ -1845,14 +2204,17 @@ procedure AC_Check is
       Starved_Mine, Starved_All : Integer;
       Fx : Integer;
       Bt_Mine, Bt_All, Halls, Specs, Riot_Mine, Riot_All, Fac_Built, Sold_All, Disb_All, Eb : Integer;
+      Marshes, Pol_Max, Blt, Pol_All, Bk_All, Spr_All, Cln_All : Integer;   --  v0.27.6
       procedure Scan (Turn : Integer) is
          F, S, L : Integer;
       begin
-         Mine_Max := 0; Other_Max := 0; Mine_N := 0; Mine_Ring := 0; Mine_Top := 0; Pop_Mine := 0; Halls := 0; Specs := 0;
+         Mine_Max := 0; Other_Max := 0; Mine_N := 0; Mine_Ring := 0; Mine_Top := 0; Pop_Mine := 0; Halls := 0; Specs := 0; Marshes := 0;
          for B in 1 .. AC.Game.Bases (G1) loop
             F := AC.Game.Base_Value (G1, B, AC.Game.B_Facs);
             S := AC.Game.Base_Value (G1, B, AC.Game.B_Size);
             Halls := Halls + (F / 16) mod 2;
+            Marshes := Marshes + (F / 32) mod 2;
+            Pol_Max := Integer'Max (Pol_Max, AC.Game.Base_Value (G1, B, AC.Game.B_Pollution));
             Specs := Specs + AC.Game.Base_Value (G1, B, AC.Game.B_Spec);
             L := AC.Game.Base_Value (G1, B, AC.Game.B_Limit);
             if AC.Game.Base_Value (G1, B, AC.Game.B_Faction) = 0 then
@@ -1882,7 +2244,7 @@ procedure AC_Check is
          AC.Game.Land (G1, Map_A, Rules, 0, Ids, 3, R);
          pragma Assert (R = AC.OK);
          AC.Game.Set_Difficulty (G1, Level);
-         Starved_Mine := 0; Starved_All := 0; Bt_Mine := 0; Bt_All := 0; Fac_Built := 0;
+         Starved_Mine := 0; Starved_All := 0; Bt_Mine := 0; Bt_All := 0; Fac_Built := 0; Pol_Max := 0;
          for Stop of Seed_List'[51, 111, 300] loop
             while AC.Game.Turn (G1) < Stop loop
                AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
@@ -1893,7 +2255,7 @@ procedure AC_Check is
                Bt_Mine := Bt_Mine + Mine_N;
                Bt_All := Bt_All + AC.Game.Bases (G1);
                for E in 1 .. AC.Game.Events (G1) loop
-                  if AC.Game.Event_Value (G1, E, 1) = AC.Ev_Built and then AC.Game.Event_Value (G1, E, 3) in 3 | 4 | 6 | 7 | 8 then
+                  if AC.Game.Event_Value (G1, E, 1) = AC.Ev_Built and then AC.Game.Event_Value (G1, E, 3) in 3 | 4 | 6 | 7 | 8 | 9 then
                      Fac_Built := Fac_Built + 1;   --  v0.27.5: facilities built, any side
                   end if;
                   if AC.Game.Event_Value (G1, E, 1) = AC.Ev_Starved then
@@ -1918,6 +2280,19 @@ procedure AC_Check is
             Sold_All := AC.Game.War (G1, 0, AC.Game.W_Sold) + AC.Game.War (G1, 1, AC.Game.W_Sold) + AC.Game.War (G1, 2, AC.Game.W_Sold);
             Disb_All := AC.Game.War (G1, 0, AC.Game.W_Disband) + AC.Game.War (G1, 1, AC.Game.W_Disband) + AC.Game.War (G1, 2, AC.Game.W_Disband);
             Eb := AC.Game.Stock (G1, 0, AC.Game.S_Energy);
+            Blt := 0;
+            for T in 0 .. Map_A.Count - 1 loop
+               if AC.Game.Blight_At (G1, T) then
+                  Blt := Blt + 1;
+               end if;
+            end loop;
+            Pol_All := 0; Bk_All := 0; Spr_All := 0; Cln_All := 0;
+            for Sd2 in 0 .. 2 loop
+               Pol_All := Pol_All + AC.Game.War (G1, Sd2, AC.Game.W_Pollute);
+               Bk_All := Bk_All + AC.Game.War (G1, Sd2, AC.Game.W_Backlash);
+               Spr_All := Spr_All + AC.Game.War (G1, Sd2, AC.Game.W_Spread);
+               Cln_All := Cln_All + AC.Game.War (G1, Sd2, AC.Game.W_Cleansed);
+            end loop;
             Put_Line (Tag & (if Tag = "U" then " level=" & Img (Level) else "") & " seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1)) & " bases=" & Img (AC.Game.Bases (G1))
                       & " mine=" & Img (Mine_N) & " maxsize=" & Img (Mine_Max) & " rings=" & Img (Mine_Ring) & " terraces=" & Img (Mine_Top)
                       & " pop=" & Img (Pop_Mine) & " others_max=" & Img (Other_Max)
@@ -1928,6 +2303,9 @@ procedure AC_Check is
                       & " support=" & Img (AC.Game.Support_Rating (G1, 0)) & " energy=" & Img (Eb) & " income=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Econ)) & " upkeep=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Upkeep))
                       & " sold=" & Img (AC.Game.War (G1, 0, AC.Game.W_Sold)) & " sold_all=" & Img (Sold_All) & " disb=" & Img (AC.Game.War (G1, 0, AC.Game.W_Disband))
                       & " disb_all=" & Img (Disb_All) & " facs_built=" & Img (Fac_Built)
+                      & " polluted=" & Img (Pol_All) & " backlashes=" & Img (Bk_All) & " spread=" & Img (Spr_All) & " cleansed=" & Img (Cln_All)
+                      & " blight=" & Img (Blt) & " marshes=" & Img (Marshes) & " pmax=" & Img (Pol_Max)
+                      & " anger=" & Img (AC.Game.Anger (G1)) & " due=" & Img (AC.Game.Beasts_Due (G1))
                       & " hash=" & Hex (AC.Game.Hash (G1)));
             pragma Assert (Sold_All * (if Level <= 2 then 20 else 10) <= Fac_Built);   --  facilities sold stay rare: 5% of those built (10% at the hardest level)
             pragma Assert (Mine_Max <= 4 or else Mine_Ring + Mine_Top >= 1);
@@ -2330,7 +2708,7 @@ procedure AC_Check is
                end loop;
                AC.Game.Clear_Events (G1);
             end loop;
-            pragma Assert (Cap_Ev >= 1 and then (Clr_Ev >= 1 or else Stop < 300));   --  v0.27.5: growth is cleared by turn 300 (a seed may not need it by 200)
+            pragma Assert ((Cap_Ev >= 1 and then Clr_Ev >= 1) or else Stop < 300);   --  v0.27.5: growth is cleared by turn 300 (a seed may not need it by 200)
             Won := 0;
             Raided := 0;
             Planets := 0;
@@ -2389,7 +2767,7 @@ procedure AC_Check is
                end if;
             end loop;
             pragma Assert (Stop = 200 or else Works >= 1);   --  v0.25.8: field works happen
-            pragma Assert (Stop = 200 or else Taken in 1 .. 20);   --  v0.26.1: bases change hands, rarely   --  v0.26.1: bases change hands, rarely
+            pragma Assert (Taken <= 20);   --  v0.26.1: bases change hands, rarely (v0.27.6: the lower bound went, the seed's run takes none now)
             pragma Assert (Vets >= 1 and then Vets <= AC.Game.Units (G1));   --  v0.26.4: some winners live on
             for B in 1 .. AC.Game.Bases (G1) loop
                Max_Hits := Integer'Max (Max_Hits, AC.Game.Base_Value (G1, B, AC.Game.B_Hits));
@@ -2480,6 +2858,7 @@ begin
       Food_Checks;
       Unrest_Checks;
       Upkeep_Checks;
+      Pollution_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "economy"

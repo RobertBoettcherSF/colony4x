@@ -55,6 +55,7 @@ for (const name of names) {
       need(WORDS[code].test(txt), code + ": the event log has no planet line in this language");
     }
     const f9 = await page.evaluate(() => acReport("", "planet").custom.planet);
+    need(run.counts[1] === 0, "a spore bloom happened (v0.27.6: the backlash replaced it): " + JSON.stringify(run.counts));
     need(f9 && f9.seam === run.counts[0] && f9.bloom === run.counts[1] && f9.glow === run.counts[2], "F9 custom.planet " + JSON.stringify(f9));
     need(errs.length === 0, "page errors " + errs.join("; "));
     achieved = `seed ${SEED}: ${total} planet events by turn ${run.turn} (seam ${run.counts[0]}, bloom ${run.counts[1]}, glow ${run.counts[2]})`;

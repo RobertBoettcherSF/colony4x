@@ -30,7 +30,7 @@ for (const name of names) {
   const need = (ok, what) => { checks++; if (!ok) bad.push(what); };
   let got = "";
   try {
-    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=300");
+    await page.goto(base + "?mapseed=4242&menudelay=20&autocap=300");
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
     await page.evaluate(() => { speedIx = SPEEDS.length - 1; refreshButtons(); });
     await page.click("#autoBtn");

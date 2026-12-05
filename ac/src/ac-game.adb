@@ -111,6 +111,19 @@ package body AC.Game is
    Upkeep_Terraces   : constant := 4;
    Sale_Div          : constant := 2;
    Hall_Turns        : constant := 10;  --  turns of shortfall the reserve must carry for a Lantern Hall past the income   --  a sold facility brings back its cost / this
+   --  v0.27.6 pollution: one table of values
+   --  TESTING BASELINE, retune before release
+   Upkeep_Marsh      : constant := 2;   --  Filter Marsh
+   Marsh_Cost        : constant := 50;
+   Clean_Base        : constant := 8;   --  a side's clean allowance at the start (+1 per backlash, +1 per marsh after the first); tuned down from 16 after test
+   Impr_Div          : constant := 8;   --  improved tiles around a base (worked ones twice) count 1 in this many
+   Pollute_Scale     : constant := 300;
+   Level_Factor_Easy : constant := 3;   --  levels 0 to 3
+   Level_Factor_Hard : constant := 5;   --  levels 4 and 5
+   Life_Setting      : constant := 1;   --  the native-life setting (no setup item yet): the chance is times (this + 1)
+   Blight_Limit      : constant := 3;   --  blighted tiles around a base that turn its next hit into a backlash
+   Spread_Tiles      : constant := 2;   --  tiles a backlash turns to growth: this + the life setting
+   Pollute_Care      : constant := 5;   --  the AI prefers clean-up and food work from this chance (%)
    Pod_Cost    : constant := 32;
    Scout_Cost  : constant := 10;
    Rover_Cost  : constant := 14;  --  v0.24.9
@@ -324,9 +337,15 @@ package body AC.Game is
          if (Mask / 2 ** (D + 1)) mod 2 = 1 then
             T := Tile (G, B.X + DX (D), B.Y + DY (D));
             if T >= 0 then
-               N := N + G.Yld (T).N;
-               M := M + G.Yld (T).M;
-               E := E + G.Yld (T).E;
+               if G.Blight (T) then   --  v0.27.6: blight halves what the tile gives
+                  N := N + G.Yld (T).N / 2;
+                  M := M + G.Yld (T).M / 2;
+                  E := E + G.Yld (T).E / 2;
+               else
+                  N := N + G.Yld (T).N;
+                  M := M + G.Yld (T).M;
+                  E := E + G.Yld (T).E;
+               end if;
             end if;
          end if;
       end loop;
@@ -374,7 +393,7 @@ package body AC.Game is
    function Build_Cost (K : Build_Kind) return Natural is
      (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost,
                 when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost, when Fac_Ring => Ring_Cost,
-                when Fac_Terraces => Terraces_Cost, when Fac_Hall => Hall_Cost, when Kind_Works => Works_Cost);
+                when Fac_Terraces => Terraces_Cost, when Fac_Hall => Hall_Cost, when Fac_Marsh => Marsh_Cost, when Kind_Works => Works_Cost);
    --  v0.25.5 late-game pace, our own rule: each further settler pod costs
    --  more as its side's base count grows (Pod_Free bases at the plain price,
    --  then Pod_Step times the square of each base beyond), so the map never
@@ -396,15 +415,16 @@ package body AC.Game is
    function Cost_Of (G : State; Bi : Base_Index) return Natural is
      (if G.B (Bi).Build = Kind_Pod then Pod_Price (G, G.B (Bi).Faction) else Build_Cost (G.B (Bi).Build));
    function Is_Fac (K : Integer) return Boolean is
-     (K = Fac_Greenhouse or else K = Fac_Study_Hall or else K = Fac_Ring or else K = Fac_Terraces or else K = Fac_Hall);
+     (K = Fac_Greenhouse or else K = Fac_Study_Hall or else K = Fac_Ring or else K = Fac_Terraces or else K = Fac_Hall
+      or else K = Fac_Marsh);
    function Fac_Bit (K : Build_Kind) return Natural is
-     (case K is when Fac_Greenhouse => 1, when Fac_Study_Hall => 2, when Fac_Ring => 4, when Fac_Terraces => 8, when others => 16)
+     (case K is when Fac_Greenhouse => 1, when Fac_Study_Hall => 2, when Fac_Ring => 4, when Fac_Terraces => 8, when Fac_Hall => 16, when others => 32)
    with Pre => Is_Fac (K);
    function Has_Fac (B : Base_Rec; K : Build_Kind) return Boolean is ((B.Facs / Fac_Bit (K)) mod 2 = 1)
    with Pre => Is_Fac (K);
    function Fac_Adv (K : Build_Kind) return Advance is
      (case K is when Fac_Greenhouse => Adv_Greenhouse, when Fac_Study_Hall => Adv_Study_Hall,
-                when Fac_Ring => Adv_Ring, when Fac_Terraces => Adv_Terraces, when others => Adv_Hall)
+                when Fac_Ring => Adv_Ring, when Fac_Terraces => Adv_Terraces, when Fac_Marsh => Adv_Food, when others => Adv_Hall)
    with Pre => Is_Fac (K);
    --  a facility this base can start: known by its side and not built yet (a High Terraces needs a Dwelling Ring)
    function Can_Fac (G : State; Bi : Base_Index; K : Build_Kind) return Boolean is
@@ -512,12 +532,12 @@ package body AC.Game is
 
    function Fac_Upkeep (Kind : Integer) return Natural is
      (case Kind is when Fac_Greenhouse => Upkeep_Greenhouse, when Fac_Study_Hall => Upkeep_Study_Hall, when Fac_Hall => Upkeep_Hall,
-                   when Fac_Ring => Upkeep_Ring, when Fac_Terraces => Upkeep_Terraces, when others => 0);
+                   when Fac_Ring => Upkeep_Ring, when Fac_Terraces => Upkeep_Terraces, when Fac_Marsh => Upkeep_Marsh, when others => 0);
 
    function Base_Upkeep (B : Base_Rec) return Natural is
       N : Natural := 0;
    begin
-      for K in Fac_Greenhouse .. Fac_Hall loop
+      for K in Fac_Greenhouse .. Fac_Marsh loop
          if Is_Fac (K) and then Has_Fac (B, K) then
             N := N + Fac_Upkeep (K);
          end if;
@@ -535,6 +555,200 @@ package body AC.Game is
       end loop;
       return N;
    end Upkeep_Bill;
+
+   function Pollution_Pct (Over, Known, Level, Planet : Integer) return Natural is
+     (if Over <= 0 then 0
+      else Over * Known * (if Level <= 3 then Level_Factor_Easy else Level_Factor_Hard) * Integer'Max (1, 3 - Planet) * (Life_Setting + 1)
+           / Pollute_Scale);
+   function Clean_Cap (G : State; Slot : Faction_Index) return Natural is
+     (Clean_Base + G.Side (Slot).Blooms + G.Side (Slot).Clean_Extra);
+   function Planet_Rating (G : State; Slot : Faction_Index) return Integer is (G.Side (Slot).Planet);
+   procedure Set_Planet_Rating (G : in out State; Slot : Faction_Index; Value : Integer) is
+   begin
+      G.Side (Slot).Planet := Integer'Max (-3, Integer'Min (3, Value));
+   end Set_Planet_Rating;
+   function Blight_At (G : State; Tile : Integer) return Boolean is (Tile in 0 .. G.Tiles - 1 and then G.Blight (Tile));
+   function Beasts_Due (G : State) return Natural is (G.Beasts_Due);
+   function Anger (G : State) return Natural is
+      N : Natural := 0;
+   begin
+      for S in 0 .. G.Side_N - 1 loop
+         N := N + G.Side (S).Blooms;
+      end loop;
+      return N;
+   end Anger;
+   procedure Set_Blight_For_Test (G : in out State; Tile : Integer; On : Boolean) is
+   begin
+      if Tile in 0 .. G.Tiles - 1 then
+         G.Blight (Tile) := On;
+      end if;
+   end Set_Blight_For_Test;
+   procedure Set_Improved_For_Test (G : in out State; Tile : Integer; Farmed, Mined : Boolean) is
+   begin
+      if Tile in 0 .. G.Tiles - 1 then
+         G.Farmed (Tile) := Farmed;
+         G.Mined (Tile) := Mined;
+      end if;
+   end Set_Improved_For_Test;
+   --  v0.27.6: the improved tiles around a base (the eight it can work; each field or mine work counts 1, a worked tile twice) over
+   --  Impr_Div, halved by a Filter Marsh; what it gives past its side's clean allowance (halved again by the marsh) is Over
+   function Impr_Of (G : State; Bi : Base_Index) return Natural is
+      Mask : constant Natural := Worked_Mask (G, Bi);
+      N : Natural := 0;
+      T : Integer;
+   begin
+      for D in 0 .. 7 loop
+         T := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
+         if T >= 0 and then G.Is_Land (T) then
+            N := N + (Boolean'Pos (G.Farmed (T)) + Boolean'Pos (G.Mined (T))) * (if (Mask / 2 ** (D + 1)) mod 2 = 1 then 2 else 1);
+         end if;
+      end loop;
+      return N / Impr_Div / (if Has_Fac (G.B (Bi), Fac_Marsh) then 2 else 1);
+   end Impr_Of;
+
+   function Pollution_Chance (G : State; Bi : Base_Index) return Natural is
+      Over : constant Integer := Impr_Of (G, Bi) + Gross_Prod (G, Bi) - Clean_Cap (G, G.B (Bi).Faction);
+   begin
+      return Pollution_Pct ((if Has_Fac (G.B (Bi), Fac_Marsh) then Over / 2 else Over), Known_Count (G.Side (G.B (Bi).Faction).Known),
+                            G.Level, G.Side (G.B (Bi).Faction).Planet);
+   end Pollution_Chance;
+
+   function Blighted_Around (G : State; Bi : Base_Index) return Natural is
+      N : Natural := 0;
+      T : Integer;
+   begin
+      for D in 0 .. 7 loop
+         T := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
+         if T >= 0 and then G.Blight (T) then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Blighted_Around;
+
+   function Roll_Pollution (G : in out State; Bi : Base_Index) return Boolean is
+      Chance : constant Natural := Pollution_Chance (G, Bi);
+      Roll : Natural;
+   begin
+      if Chance = 0 then
+         return False;
+      end if;
+      AC.Random.Below (G.Rng, 100, Roll);
+      return Roll < Chance;
+   end Roll_Pollution;
+
+   --  the tiles two steps from a base (the eight around it are DX / DY)
+   Ring_X : constant array (0 .. 15) of Integer := [4, -4, 0, 0, 2, 2, -2, -2, 3, 3, -3, -3, 1, 1, -1, -1];
+   Ring_Y : constant array (0 .. 15) of Integer := [0, 0, 4, -4, 2, -2, 2, -2, 1, -1, 1, -1, 3, -3, 3, -3];
+
+   function Unit_On (G : State; T : Integer) return Boolean is
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then Tile (G, G.U (I).X, G.U (I).Y) = T then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Unit_On;
+
+   --  a backlash: growth spreads over Spread_Tiles + life tiles near the base (not its own tile, a unit's or a stone), wiping works and blight
+   --  there; the side's allowance grows by 1 and the planet owes wild life (nothing spawns yet). At most one a turn for a side.
+   procedure Backlash (G : in out State; Bi : Base_Index) is
+      S : constant Faction_Index := G.B (Bi).Faction;
+      Cand : array (0 .. 23) of Integer;
+      N : Natural := 0;
+      Want : constant Natural := Spread_Tiles + Life_Setting;
+      Pick : Natural;
+      T : Integer;
+   begin
+      if G.Side (S).Last_Backlash = G.Turn + 1 then
+         return;
+      end if;
+      for K in 0 .. 23 loop
+         T := (if K < 8 then Tile (G, G.B (Bi).X + DX (K), G.B (Bi).Y + DY (K))
+               else Tile (G, G.B (Bi).X + Ring_X (K - 8), G.B (Bi).Y + Ring_Y (K - 8)));
+         if T >= 0 and then G.Is_Land (T) and then not G.Fungus (T) and then not G.Stone (T) and then G.Base_At (T) = 0
+           and then not Unit_On (G, T)
+         then
+            Cand (N) := T;
+            N := N + 1;
+         end if;
+      end loop;
+      for W in 1 .. Natural'Min (Want, N) loop
+         AC.Random.Below (G.Rng, N, Pick);
+         T := Cand (Pick);
+         Cand (Pick) := Cand (N - 1);
+         N := N - 1;
+         G.Fungus (T) := True;
+         G.Farmed (T) := False;
+         G.Mined (T) := False;
+         G.Blight (T) := False;
+         G.Yld (T) := (0, 0, 0);
+         G.Side (S).Spread := G.Side (S).Spread + 1;
+      end loop;
+      G.Side (S).Blooms := G.Side (S).Blooms + 1;
+      G.Side (S).Last_Backlash := G.Turn + 1;
+      G.Beasts_Due := G.Beasts_Due + 1 + Known_Count (G.Side (S).Known) / 5;
+      Push_Event (G, Ev_Backlash, G.B (Bi).Id, G.Side (S).Blooms);
+   end Backlash;
+
+   --  a pollution hit: blight on one more tile around the base, or a backlash when it has Blight_Limit already (or no tile to take it)
+   procedure Pollute (G : in out State; Bi : Base_Index) is
+      S : constant Faction_Index := G.B (Bi).Faction;
+      Cand : array (0 .. 7) of Integer;
+      N : Natural := 0;
+      Pick : Natural;
+      T : Integer;
+   begin
+      if Blighted_Around (G, Bi) < Blight_Limit then
+         for D in 0 .. 7 loop
+            T := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
+            if T >= 0 and then G.Is_Land (T) and then not G.Fungus (T) and then not G.Stone (T) and then G.Base_At (T) = 0
+              and then not G.Blight (T)
+            then
+               Cand (N) := T;
+               N := N + 1;
+            end if;
+         end loop;
+      end if;
+      if N = 0 then
+         Backlash (G, Bi);
+      else
+         AC.Random.Below (G.Rng, N, Pick);
+         G.Blight (Cand (Pick)) := True;
+         G.Side (S).Polluted := G.Side (S).Polluted + 1;
+         Push_Event (G, Ev_Pollution, G.B (Bi).Id, Cand (Pick));
+      end if;
+   end Pollute;
+
+   procedure Pollute_For_Test (G : in out State; Bi : Base_Index) is
+   begin
+      Pollute (G, Bi);
+   end Pollute_For_Test;
+   function Roll_For_Test (G : in out State; Bi : Base_Index) return Boolean is
+     (Roll_Pollution (G, Bi));
+
+   --  a pod on blight clears it with all its moves
+   procedure Do_Cleanse (G : in out State; Uix : Unit_Index; Result : out Result_Code) is
+      U : Unit_Rec renames G.U (Uix);
+      T : constant Integer := Tile (G, U.X, U.Y);
+   begin
+      if not U.Alive then
+         Result := Err_No_Unit;
+      elsif U.Kind /= Kind_Pod then
+         Result := Err_Not_Pod;
+      elsif U.Moves = 0 then
+         Result := Err_No_Moves;
+      elsif T < 0 or else not G.Blight (T) then
+         Result := Err_Bad_Argument;
+      else
+         G.Blight (T) := False;
+         U.Moves := 0;
+         G.Side (U.Faction).Cleansed := G.Side (U.Faction).Cleansed + 1;
+         Push_Event (G, Ev_Cleansed, U.Faction, T);
+         Result := OK;
+      end if;
+   end Do_Cleanse;
 
    function Support_Rating (G : State; Slot : Faction_Index) return Integer is (G.Side (Slot).Support);
    procedure Set_Support_Rating (G : in out State; Slot : Faction_Index; Value : Integer) is
@@ -567,7 +781,14 @@ package body AC.Game is
       for D in 0 .. 7 loop
          if (Mask / 2 ** (D + 1)) mod 2 = 1 then
             T := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
-            if T >= 0 and then G.Is_Land (T) and then G.Fungus (T) then
+            if T >= 0 and then G.Is_Land (T) and then G.Blight (T) and then not G.Fungus (T) then
+               --  v0.27.6: blight is cleared before anything is improved, the richest tile first
+               V := 1000 + 3 * G.Yld (T).N + 2 * G.Yld (T).M + G.Yld (T).E;
+               if V > Best then
+                  Best := V;
+                  Best_T := T;
+               end if;
+            elsif T >= 0 and then G.Is_Land (T) and then G.Fungus (T) then
                --  v0.27.1: a growth tile counts as unimproved, valued by what lies under it; the job clears it
                V := 3 * G.Under (T).N + 2 * G.Under (T).M + G.Under (T).E;
                if V > Best then
@@ -650,6 +871,8 @@ package body AC.Game is
       G.Is_Land := [others => False];
       G.Farmed := [others => False];
       G.Mined := [others => False];
+      G.Blight := [others => False];   --  v0.27.6
+      G.Beasts_Due := 0;
       G.Ruin := [others => False];
       G.Stone := [others => False];
       G.Fungus := [others => False];
@@ -985,7 +1208,9 @@ package body AC.Game is
             Talent_Per => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Talent, 99),
             Calm_Trait => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Nodrone, 9), Riots => 0,
             Support => Integer'Max (-4, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Support))), Sold => 0,
-            Disbanded => 0);
+            Disbanded => 0,
+            Planet => Integer'Max (-3, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Planet))), Blooms => 0, Clean_Extra => 0,
+            Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0);
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -1052,6 +1277,16 @@ package body AC.Game is
      (Gross_Prod (G, Bi)
       >= Integer'Max (0, Supported (G, Bi) + 1 - Free_Of (G, Bi)) * Unit_Price (G.Side (G.B (Bi).Faction).Support) + 1);
 
+   --  v0.27.6: the AI does not mine where the base already pollutes (the care chance or more): that field works tile counts as none
+   function Works_Pick (G : State; Bi : Base_Index) return Integer is
+      T : constant Integer := Works_Tile (G, Bi);
+   begin
+      if T >= 0 and then not G.Blight (T) and then not G.Fungus (T) and then G.Farmed (T) and then Pollution_Chance (G, Bi) >= Pollute_Care then
+         return -1;
+      end if;
+      return T;
+   end Works_Pick;
+
    function Pick_Build (G : State; Bi : Base_Index) return Build_Kind is
       Slot : constant Faction_Index := G.B (Bi).Faction;
       Scouts, Own, Pods : Natural := 0;
@@ -1076,6 +1311,13 @@ package body AC.Game is
       then
          return Fac_Hall;
       end if;
+      --  v0.27.6: a base that pollutes (the care chance or more) builds its Filter Marsh; blight around it calls for field works
+      if Can_Fac (G, Bi, Fac_Marsh) and then Pollution_Chance (G, Bi) >= Pollute_Care and then Fac_Ok (G, Slot, Fac_Marsh) then
+         return Fac_Marsh;
+      end if;
+      if Blighted_Around (G, Bi) > 0 and then Works_Tile (G, Bi) >= 0 then
+         return Kind_Works;
+      end if;
       --  v0.27.2: where a faction trait lowers the limit the ring comes before the extra scouts
       if G.Side (Slot).Cut > 0 and then G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
          for K in Fac_Ring .. Fac_Terraces loop
@@ -1085,7 +1327,7 @@ package body AC.Game is
          end loop;
       end if;
       --  v0.27.3: a base that would not feed its citizens (or never grow) improves its food tiles first
-      if Food_Rate (G, Bi) < Food_Margin and then Works_Tile (G, Bi) >= 0 then
+      if Food_Rate (G, Bi) < Food_Margin and then Works_Pick (G, Bi) >= 0 then
          return Kind_Works;
       end if;
       if (Scouts < 1 + Own / 3 or else G.B_N = Max_Bases) and then Room_For_Unit (G, Bi) then
@@ -1108,12 +1350,12 @@ package body AC.Game is
       end if;
       --  v0.25.8: from size 4 a base improves the tiles it works before it
       --  sends out more pods
-      if G.B (Bi).Size >= 4 and then Works_Tile (G, Bi) >= 0 then
+      if G.B (Bi).Size >= 4 and then Works_Pick (G, Bi) >= 0 then
          return Kind_Works;
       end if;
       --  v0.26.7: pods look for a site with one empty tile around it; while enough of them
       --  are out already, the base improves its tiles instead of sending more
-      if Pods >= 1 + Own / 3 and then Works_Tile (G, Bi) >= 0 then
+      if Pods >= 1 + Own / 3 and then Works_Pick (G, Bi) >= 0 then
          return Kind_Works;
       end if;
       --  v0.27.4: well past the sprawl limit the AI sends no more settlers: it builds what its bases can use
@@ -1123,14 +1365,14 @@ package body AC.Game is
                return K;
             end if;
          end loop;
-         if Works_Tile (G, Bi) >= 0 then
+         if Works_Pick (G, Bi) >= 0 then
             return Kind_Works;
          end if;
          if Scouts < 2 + Own / 2 and then Room_For_Unit (G, Bi) then
             return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
          end if;
       end if;
-      if not Room_For_Unit (G, Bi) and then Works_Tile (G, Bi) >= 0 then
+      if not Room_For_Unit (G, Bi) and then Works_Pick (G, Bi) >= 0 then
          return Kind_Works;   --  v0.27.5: no room to support another unit
       end if;
       return Kind_Pod;
@@ -1181,6 +1423,7 @@ package body AC.Game is
          Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
          Build => Kind_Pod, Chosen => False, Facs => 0, Cap_Seen => 0, Raided => 0, Hits => 0, Spec => 0, Rioting => False, Riot_Run => 0);
       G.Base_At (I) := G.B_N;
+      G.Blight (I) := False;   --  v0.27.6
       U.Alive := False;
       U.Moves := 0;
       G.B (G.B_N).Build := Pick_Build (G, G.B_N);
@@ -1617,7 +1860,11 @@ package body AC.Game is
       for I in 1 .. G.U_N loop
          if G.U (I).Alive and then G.U (I).Faction = Slot then
             T := Tile (G, G.U (I).X, G.U (I).Y);
-            if G.U (I).Kind = Kind_Pod then
+            if G.U (I).Kind = Kind_Pod and then T >= 0 and then G.Blight (T) and then G.U (I).Moves > 0
+              and then Min_Base_Dist (G, G.U (I).X, G.U (I).Y) < Spacing
+            then
+               Do_Cleanse (G, I, R);   --  v0.27.6: a pod on blight in a base's reach clears it first
+            elsif G.U (I).Kind = Kind_Pod then
                Here_D := Min_Base_Dist (G, G.U (I).X, G.U (I).Y);
                if Here_D >= Spacing and then T >= 0 and then G.Base_At (T) = 0 and then not G.Stone (T) then
                   --  v0.27.3: on a site that would not feed a new base the pod looks for a better one within 2 steps first
@@ -1872,7 +2119,12 @@ package body AC.Game is
             declare
                T : constant Integer := Works_Tile (G, I);
             begin
-               if T >= 0 and then G.Fungus (T) then
+               if T >= 0 and then G.Blight (T) and then not G.Fungus (T) then
+                  --  v0.27.6: field works clear blight (the whole job)
+                  G.Blight (T) := False;
+                  G.Side (G.B (I).Faction).Cleansed := G.Side (G.B (I).Faction).Cleansed + 1;
+                  Push_Event (G, Ev_Cleansed, G.B (I).Faction, T);
+               elsif T >= 0 and then G.Fungus (T) then
                   --  v0.27.1: field works on native growth clear it first: the tile goes back to the yield under it, no bonus
                   G.Fungus (T) := False;
                   G.Yld (T) := G.Under (T);
@@ -1895,6 +2147,9 @@ package body AC.Game is
             G.B (I).Prod := 0;
             if not Has_Fac (G.B (I), Kind) then
                G.B (I).Facs := G.B (I).Facs + Fac_Bit (Kind);
+               if Kind = Fac_Marsh and then G.Side (G.B (I).Faction).Blooms >= 1 then   --  v0.27.6: a marsh after the first backlash raises the allowance
+                  G.Side (G.B (I).Faction).Clean_Extra := G.Side (G.B (I).Faction).Clean_Extra + 1;
+               end if;
             end if;
             Push_Event (G, Ev_Built, G.B (I).Id, Kind);
             G.B (I).Chosen := False;
@@ -1999,7 +2254,8 @@ package body AC.Game is
       if Roll /= 0 then
          return;
       end if;
-      AC.Random.Below (G.Rng, 3, Kind);
+      AC.Random.Below (G.Rng, 2, Kind);   --  v0.27.6: a seam or a glow (the spore bloom went when pollution brought the backlash)
+      Kind := (if Kind = 0 then Pl_Seam else Pl_Glow);
       AC.Random.Below (G.Rng, G.B_N, Pick);
       declare
          B : Base_Rec renames G.B (Pick + 1);
@@ -2028,7 +2284,7 @@ package body AC.Game is
             Count := 0;
             for I in 1 .. G.B_N loop
                if G.B (I).Faction = S then
-                  for K in Fac_Greenhouse .. Fac_Hall loop
+                  for K in Fac_Greenhouse .. Fac_Marsh loop
                      if Is_Fac (K) and then Has_Fac (G.B (I), K) then
                         Count := Count + 1;
                      end if;
@@ -2041,7 +2297,7 @@ package body AC.Game is
             Done := False;
             for I in 1 .. G.B_N loop
                if G.B (I).Faction = S and then not Done then
-                  for K in Fac_Greenhouse .. Fac_Hall loop
+                  for K in Fac_Greenhouse .. Fac_Marsh loop
                      if not Done and then Is_Fac (K) and then Has_Fac (G.B (I), K) then
                         if Seen = Pick then
                            G.B (I).Facs := G.B (I).Facs - Fac_Bit (K);
@@ -2059,6 +2315,16 @@ package body AC.Game is
          G.Side (S).Energy := G.Side (S).Energy - Upkeep_Bill (G, S);
       end loop;
    end Upkeep_Turn;
+
+   --  v0.27.6: each base rolls its pollution chance once a turn
+   procedure Pollution_Turn (G : in out State) is
+   begin
+      for I in 1 .. G.B_N loop
+         if Roll_Pollution (G, I) then
+            Pollute (G, I);
+         end if;
+      end loop;
+   end Pollution_Turn;
 
    procedure Do_End_Turn (G : in out State; Result : out Result_Code) is
       S : Faction_Index;
@@ -2085,6 +2351,7 @@ package body AC.Game is
             end if;
          end loop;
          Upkeep_Turn (G);   --  v0.27.5
+         Pollution_Turn (G);   --  v0.27.6
          Reset_Moves (G);
       end if;
       G.Turn := G.Turn + 1;
@@ -2152,7 +2419,7 @@ package body AC.Game is
                if not G.Ready then
                   Result := Err_Not_Ready;
                elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
-                 or else B < -1 or else B > Fac_Hall
+                 or else B < -1 or else B > Fac_Marsh
                  or else (B = Kind_Rover and then not Bit_Set (G.Side (G.Player).Known, Adv_Rover))
                  or else (Is_Fac (B) and then not Can_Fac (G, Bi, B))
                  or else (B = Kind_Works and then Works_Tile (G, Bi) < 0)
@@ -2229,6 +2496,19 @@ package body AC.Game is
             else
                G.Side (G.Player).Current := A;
                Result := OK;
+            end if;
+         when Act_Cleanse =>
+            if not G.Ready then
+               Result := Err_Not_Ready;
+            elsif B /= 0 or else C /= 0 then
+               Result := Err_Bad_Argument;
+            else
+               Uix := Find_Unit (G, A);
+               if Uix = 0 or else not G.U (Uix).Alive or else G.U (Uix).Faction /= G.Player then
+                  Result := Err_No_Unit;
+               else
+                  Do_Cleanse (G, Uix, Result);
+               end if;
             end if;
          when Act_Found =>
             if not G.Ready then
@@ -2335,6 +2615,10 @@ package body AC.Game is
          when W_Riots => return S.Riots;
          when W_Sold => return S.Sold;
          when W_Disband => return S.Disbanded;
+         when W_Pollute => return S.Polluted;
+         when W_Backlash => return S.Blooms;
+         when W_Cleansed => return S.Cleansed;
+         when W_Spread => return S.Spread;
          when others =>
             K := F - W_Truce;
             if K >= G.Side_N or else K = Slot or else (S.Met / 2 ** K) mod 2 = 0 then
@@ -2528,6 +2812,8 @@ package body AC.Game is
          when B_Free      => return Free_Of (G, I);
          when B_Support_Cost => return Support_Cost (G, I);
          when B_Upkeep    => return Base_Upkeep (B);
+         when B_Pollution => return Pollution_Chance (G, I);
+         when B_Blight    => return Blighted_Around (G, I);
       end case;
    end Base_Value;
 
@@ -2594,6 +2880,10 @@ package body AC.Game is
       AC.Hash.Add_Int (H, G.U_N);
       AC.Hash.Add_Char (H, ',');
       AC.Hash.Add_Int (H, G.B_N);
+      if G.Beasts_Due /= 0 then   --  v0.27.6
+         AC.Hash.Add_Char (H, 'w');
+         AC.Hash.Add_Int (H, G.Beasts_Due);
+      end if;
       if G.Level /= Default_Level then   --  v0.27.4
          AC.Hash.Add_Char (H, 'L');
          AC.Hash.Add_Int (H, G.Level);
@@ -2608,6 +2898,18 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Calm_Trait);
          end if;
          AC.Hash.Add_Int (H, G.Side (S).Riots);
+         if G.Side (S).Planet /= 0 or else G.Side (S).Polluted /= 0 or else G.Side (S).Blooms /= 0 or else G.Side (S).Clean_Extra /= 0
+           or else G.Side (S).Cleansed /= 0 or else G.Side (S).Spread /= 0 or else G.Side (S).Last_Backlash /= 0   --  v0.27.6
+         then
+            AC.Hash.Add_Char (H, 'p');
+            AC.Hash.Add_Int (H, G.Side (S).Planet);
+            AC.Hash.Add_Int (H, G.Side (S).Polluted);
+            AC.Hash.Add_Int (H, G.Side (S).Blooms);
+            AC.Hash.Add_Int (H, G.Side (S).Clean_Extra);
+            AC.Hash.Add_Int (H, G.Side (S).Cleansed);
+            AC.Hash.Add_Int (H, G.Side (S).Spread);
+            AC.Hash.Add_Int (H, G.Side (S).Last_Backlash);
+         end if;
          if G.Side (S).Support /= 0 or else G.Side (S).Sold /= 0 or else G.Side (S).Disbanded /= 0 then   --  v0.27.5
             AC.Hash.Add_Char (H, 's');
             AC.Hash.Add_Int (H, G.Side (S).Support);
@@ -2719,6 +3021,10 @@ package body AC.Game is
             if G.Fungus (I) then   --  v0.27.1
                NF := NF + 1;
                AC.Hash.Add_Int (H, 200_000 + I);
+            end if;
+            if G.Blight (I) then   --  v0.27.6
+               NF := NF + 1;
+               AC.Hash.Add_Int (H, 300_000 + I);
             end if;
          end loop;
          AC.Hash.Add_Int (H, NF);

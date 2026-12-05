@@ -110,7 +110,9 @@ package AC.Game is
    B_Free      : constant := 28;  --  v0.27.5: units it supports for free (its side's support rating, or its size)
    B_Support_Cost : constant := 29;  --  v0.27.5: minerals a turn its supported units cost (before its production)
    B_Upkeep    : constant := 30;  --  v0.27.5: energy a turn its facilities cost
-   subtype Base_Field is Integer range B_Id .. B_Upkeep;
+   B_Pollution : constant := 31;  --  v0.27.6: its chance in % a turn to pollute
+   B_Blight    : constant := 32;  --  v0.27.6: blighted tiles around it
+   subtype Base_Field is Integer range B_Id .. B_Blight;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -174,7 +176,11 @@ package AC.Game is
    W_Riots : constant := W_Ruins + 1;   --  v0.27.4: base-turns this side's bases spent rioting
    W_Sold : constant := W_Riots + 1;      --  v0.27.5: facilities sold to pay upkeep
    W_Disband : constant := W_Sold + 1;    --  v0.27.5: units disbanded for lack of support
-   subtype War_Field is Integer range W_Won .. W_Disband;
+   W_Pollute : constant := W_Disband + 1;     --  v0.27.6: pollution hits (blight laid) by this side's bases
+   W_Backlash : constant := W_Pollute + 1;    --  v0.27.6: backlashes this side has had (its blooms)
+   W_Cleansed : constant := W_Backlash + 1;   --  v0.27.6: blighted tiles this side cleared
+   W_Spread : constant := W_Cleansed + 1;     --  v0.27.6: tiles turned to native growth by this side's backlashes
+   subtype War_Field is Integer range W_Won .. W_Spread;
    --  v0.26.6 ruins (our own): what a unit finds there
    Ruin_Energy : constant := 0;   --  +25 energy
    Ruin_Lore   : constant := 1;   --  +15 study on the current advance
@@ -274,6 +280,24 @@ package AC.Game is
    with Pre => Slot < Factions (G);
    function Upkeep_Bill (G : State; Slot : Faction_Index) return Natural
    with Pre => Slot < Factions (G);
+   --  v0.27.6 pollution and planet backlash. A base's chance a turn (in %) is Pollution_Pct (what it gives past its side's clean
+   --  allowance, advances known, level, planet rating). A hit lays blight on a tile around the base (its yields are halved) until
+   --  field works or a pod clear it; a hit on a base with Blight_Limit blighted tiles is a backlash: growth spreads over tiles
+   --  near it, the side's allowance grows by 1 and the planet owes wild life (a hook, nothing spawns). A Filter Marsh cuts it.
+   function Pollution_Pct (Over, Known, Level, Planet : Integer) return Natural;
+   function Clean_Cap (G : State; Slot : Faction_Index) return Natural
+   with Pre => Slot < Factions (G);
+   function Planet_Rating (G : State; Slot : Faction_Index) return Integer
+   with Pre => Slot < Factions (G);
+   procedure Set_Planet_Rating (G : in out State; Slot : Faction_Index; Value : Integer)
+   with Pre => Slot < Factions (G);
+   function Blight_At (G : State; Tile : Integer) return Boolean;
+   function Beasts_Due (G : State) return Natural;
+   function Anger (G : State) return Natural;   --  the backlashes of all sides
+   procedure Set_Blight_For_Test (G : in out State; Tile : Integer; On : Boolean);
+   procedure Set_Improved_For_Test (G : in out State; Tile : Integer; Farmed, Mined : Boolean);
+   procedure Pollute_For_Test (G : in out State; Bi : Base_Index);   --  one pollution hit at the base, as if the roll hit
+   function Roll_For_Test (G : in out State; Bi : Base_Index) return Boolean;   --  the base's roll for one turn
    function Stock (G : State; Slot : Faction_Index; F : Stock_Field) return Natural
    with Pre => Slot < Factions (G);
    --  Research (v0.24.9). Open: not known yet and its prerequisites are known.
@@ -313,7 +337,7 @@ package AC.Game is
    procedure Set_Yield_For_Test (G : in out State; Tile : Integer; N, M, E : Natural);
    --  v0.27.4, tests only: a base's facility bits
    procedure Set_Facs_For_Test (G : in out State; Bi : Base_Index; Facs : Natural)
-   with Pre => Facs <= 31;
+   with Pre => Facs <= 63;
    procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural)
    with Pre => Slot < Factions (G) and then Known < 2 ** Advance_Count;
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean);
@@ -379,7 +403,7 @@ private
       Prod    : Natural := 0;
       Build   : Build_Kind := Kind_Pod;
       Chosen  : Boolean := False;   --  v0.25.1: the player's choice, kept after each unit
-      Facs    : Natural range 0 .. 31 := 0;   --  v0.25.2; bit 2 Dwelling Ring, bit 3 High Terraces (v0.26.9), bit 4 Lantern Hall (v0.27.4)
+      Facs    : Natural range 0 .. 63 := 0;   --  v0.25.2; bit 2 Dwelling Ring, bit 3 High Terraces (v0.26.9), bit 4 Lantern Hall (v0.27.4)
       Cap_Seen : Natural := 0;  --  v0.26.9: the size limit its full notice was sent for
       Raided  : Natural := 0;   --  v0.25.3: the turn of the last raid (0 = never)
       Hits    : Natural := 0;   --  v0.25.5: raids it has suffered (each one lengthens its watch)
@@ -413,6 +437,13 @@ private
       Talent_Per : Natural range 0 .. 99 := 0;   --  v0.27.4: one more inspired citizen per this many, rounded up (0 = none)
       Calm_Trait : Natural range 0 .. 9 := 0;    --  v0.27.4: restless citizens fewer in every base of the side
       Riots  : Natural := 0;                       --  v0.27.4: base-turns its bases spent rioting
+      Planet : Integer range -3 .. 3 := 0;         --  v0.27.6: planet rating (a faction trait): the harmony factor of the pollution chance
+      Blooms : Natural := 0;                       --  v0.27.6: backlashes it has had (each raises its clean allowance)
+      Clean_Extra : Natural := 0;                  --  v0.27.6: Filter Marshes it built after its first backlash (each raises the allowance)
+      Polluted : Natural := 0;                     --  v0.27.6: pollution hits
+      Cleansed : Natural := 0;                     --  v0.27.6: blight tiles cleared
+      Spread : Natural := 0;                       --  v0.27.6: tiles its backlashes turned to growth
+      Last_Backlash : Natural := 0;                --  v0.27.6: the turn of its last backlash (at most one a turn)
       Support : Integer range -4 .. 3 := 0;        --  v0.27.5: support rating (a faction trait): units free per base and the price of the rest
       Sold   : Natural := 0;                       --  v0.27.5: facilities sold for upkeep
       Disbanded : Natural := 0;                    --  v0.27.5: units disbanded for lack of support
@@ -459,6 +490,8 @@ private
       Fungus    : Land_Array := [others => False];   --  v0.27.1: native growth on the tile (costs steps to enter, +50% defence)
       Under     : Yield_Table := [others => (0, 0, 0)];   --  v0.27.1: the tile's yield once its growth is cleared
       Stone     : Land_Array := [others => False];   --  v0.27.0: standing stones (no base can be founded there)
+      Blight    : Land_Array := [others => False];   --  v0.27.6: blighted tiles (their yields are halved until cleared)
+      Beasts_Due : Natural := 0;                      --  v0.27.6: wild life the backlashes owe the planet (a hook: nothing spawns yet)
       Yld       : Yield_Table := [others => (0, 0, 0)];
       Fog       : Fog_Sides := [others => [others => 0]];
       Base_At   : Occ_Array := [others => 0];

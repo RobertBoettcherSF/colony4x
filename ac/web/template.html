@@ -64,6 +64,7 @@ small { color: #9fb8a8; }
 #basePanel[hidden] { display: none; }
 #baseHead { font-weight: 700; margin-bottom: 3px; }
 #baseRows div { margin: 1px 0; }
+#baseRiot, #basePollution { color: #ff7b6b; }
 #baseBuild { margin-top: 4px; }
 #baseBuild button { margin: 2px 4px 0 0; }
 #baseBuild button[aria-pressed="true"] { outline: 2px solid #ffd76a; }
@@ -1069,7 +1070,41 @@ const L41 = {   // v0.27.5 upkeep and unit support: facilities cost energy, unit
     base_supports: "Entretient {a} unités : {b} gratuites, le reste coûte {c} de production par tour", base_upkeep: "Entretien : {a} d'énergie par tour",
     side_balance: "Énergie : {a} en réserve, +{b} de revenu, −{c} d'entretien par tour" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k]);
+const L42 = {   // v0.27.6 pollution and planet backlash: a Filter Marsh, blight, clean-up (our own words)
+  en: { fac9: "Filter Marsh", auto_ev_built9: "{a} built a Filter Marsh", adv_gives5: "+1 food in every base; bases build a Filter Marsh (halves their pollution)",
+    pollution: "Base {a}: pollution blighted a nearby tile", backlash: "Backlash at base {a}: the native growth spreads (backlash {b})", cleansed: "A blighted tile was cleared",
+    note_pollution: "{a}: pollution blighted a nearby tile (its yields are halved)", note_backlash: "{a}: the planet strikes back, native growth spreads around it",
+    auto_ev_pollution: "{a} had pollution blight a tile", auto_ev_backlash: "{a} suffered a planet backlash: native growth spread", auto_ev_cleansed: "{a} cleared a blighted tile",
+    base_pollution: "Pollution: {a} % a turn", base_blight: "Blighted tiles around: {a} (their yields are halved)", pollution_mark: "Pollution",
+    tile_blight: "blight (yields halved)", clean_done: "Blight cleared", clean_none: "No blight here to clear", clean_pod: "Select a settler pod first",
+    clean_hint: "C clears blight under a selected pod",
+    anger_line: "Planet anger: {a} backlashes; wild life due: {b}" },
+  de: { fac9: "Filtermarsch", auto_ev_built9: "{a} baut eine Filtermarsch", adv_gives5: "+1 Nahrung in jeder Basis; Basen bauen eine Filtermarsch (halbiert ihre Verschmutzung)",
+    pollution: "Basis {a}: Verschmutzung hat ein Feld in der Nähe verseucht", backlash: "Rückschlag bei Basis {a}: der einheimische Bewuchs breitet sich aus (Rückschlag {b})", cleansed: "Ein verseuchtes Feld wurde gesäubert",
+    note_pollution: "{a}: Verschmutzung hat ein Feld in der Nähe verseucht (Erträge halbiert)", note_backlash: "{a}: der Planet schlägt zurück, einheimischer Bewuchs breitet sich aus",
+    auto_ev_pollution: "{a}: Verschmutzung hat ein Feld verseucht", auto_ev_backlash: "{a} erlitt einen Rückschlag des Planeten: Bewuchs breitet sich aus", auto_ev_cleansed: "{a} säuberte ein verseuchtes Feld",
+    base_pollution: "Verschmutzung: {a} % pro Runde", base_blight: "Verseuchte Felder ringsum: {a} (Erträge halbiert)", pollution_mark: "Verschmutzung",
+    tile_blight: "verseucht (Erträge halbiert)", clean_done: "Verseuchung beseitigt", clean_none: "Hier gibt es nichts zu säubern", clean_pod: "Zuerst eine Siedlerkapsel wählen",
+    clean_hint: "C säubert verseuchte Felder unter der gewählten Kapsel",
+    anger_line: "Zorn des Planeten: {a} Rückschläge; Wildtiere fällig: {b}" },
+  es: { fac9: "Marisma filtrante", auto_ev_built9: "{a} construye una marisma filtrante", adv_gives5: "+1 de comida en cada base; las bases construyen una marisma filtrante (reduce su contaminación a la mitad)",
+    pollution: "Base {a}: la contaminación ha dañado una casilla cercana", backlash: "Reacción en la base {a}: la vegetación nativa se extiende (reacción {b})", cleansed: "Se limpió una casilla dañada",
+    note_pollution: "{a}: la contaminación dañó una casilla cercana (su rendimiento se reduce a la mitad)", note_backlash: "{a}: el planeta reacciona y la vegetación nativa se extiende a su alrededor",
+    auto_ev_pollution: "{a} sufrió contaminación en una casilla", auto_ev_backlash: "{a} sufrió una reacción del planeta: la vegetación se extendió", auto_ev_cleansed: "{a} limpió una casilla dañada",
+    base_pollution: "Contaminación: {a} % por turno", base_blight: "Casillas dañadas alrededor: {a} (rendimiento a la mitad)", pollution_mark: "Contaminación",
+    tile_blight: "dañada (rendimiento a la mitad)", clean_done: "Casilla limpiada", clean_none: "Aquí no hay nada que limpiar", clean_pod: "Elige primero una cápsula colona",
+    clean_hint: "C limpia la casilla dañada bajo la cápsula elegida",
+    anger_line: "Ira del planeta: {a} reacciones; fauna salvaje pendiente: {b}" },
+  fr: { fac9: "Marais filtrant", auto_ev_built9: "{a} construit un marais filtrant", adv_gives5: "+1 nourriture dans chaque base ; les bases construisent un marais filtrant (réduit de moitié leur pollution)",
+    pollution: "Base {a} : la pollution a gâté une case voisine", backlash: "Retour de flamme à la base {a} : la végétation indigène s'étend (retour {b})", cleansed: "Une case gâtée a été nettoyée",
+    note_pollution: "{a} : la pollution a gâté une case voisine (rendement réduit de moitié)", note_backlash: "{a} : la planète riposte, la végétation indigène s'étend autour",
+    auto_ev_pollution: "{a} a vu la pollution gâter une case", auto_ev_backlash: "{a} a subi une riposte de la planète : la végétation s'est étendue", auto_ev_cleansed: "{a} a nettoyé une case gâtée",
+    base_pollution: "Pollution : {a} % par tour", base_blight: "Cases gâtées autour : {a} (rendement réduit de moitié)", pollution_mark: "Pollution",
+    tile_blight: "gâtée (rendement réduit de moitié)", clean_done: "Case nettoyée", clean_none: "Rien à nettoyer ici", clean_pod: "Choisissez d'abord une capsule de colons",
+    clean_hint: "C nettoie la case gâtée sous la capsule choisie",
+    anger_line: "Colère de la planète : {a} ripostes ; faune sauvage due : {b}" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1187,7 +1222,7 @@ function noteFor(turn, kind, a, b) {
     return { turn, key: owner === me ? "note_took" : "note_taken", vars: { a: noteBaseName(bi), b: sideName(owner === me ? a : owner) }, base: b, x: ada.ac_base(bi, 2), y: ada.ac_base(bi, 3) };
   }
   const id = kind === 13 ? b : a;
-  if (kind !== 7 && kind !== 8 && kind !== 13 && kind !== 22 && kind !== 23 && kind !== 24 && kind !== 25 && kind !== 26) return null;
+  if (kind !== 7 && kind !== 8 && kind !== 13 && kind !== 22 && kind !== 23 && kind !== 24 && kind !== 25 && kind !== 26 && kind !== 27 && kind !== 28) return null;
   const bi = baseIndexById(id); if (!bi || ada.ac_base(bi, 1) !== me) return null;
   const nm = noteBaseName(bi), x = ada.ac_base(bi, 2), y = ada.ac_base(bi, 3);
   if (kind === 8) return { turn, key: "note_grew", vars: { a: nm, b }, base: id, x, y };
@@ -1195,6 +1230,8 @@ function noteFor(turn, kind, a, b) {
   if (kind === 23) return { turn, key: "note_riot", vars: { a: nm, b }, base: id, x, y };   // v0.27.4
   if (kind === 24) return { turn, key: "note_calm", vars: { a: nm }, base: id, x, y };
   if (kind === 25) return { turn, key: "note_disband", vars: { a: nm, b: kindName(b) }, base: id, x, y };   // v0.27.5
+  if (kind === 27) return { turn, key: "note_pollution", vars: { a: nm }, base: id, x, y };   // v0.27.6
+  if (kind === 28) return { turn, key: "note_backlash", vars: { a: nm }, base: id, x, y };
   if (kind === 26) return { turn, key: "note_sold", vars: { a: nm, b: kindName(b) }, base: id, x, y };
   if (kind === 7) return { turn, key: "note_built", vars: { a: nm, b: kindName(b) }, base: id, x, y };
   return { turn, key: "note_raided", vars: { a: nm, b: sideName(a) }, base: id, x, y };
@@ -1219,7 +1256,7 @@ function drainEvents() {
   for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; break; }
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : kind === 27 ? "pollution" : kind === 28 ? "backlash" : kind === 29 ? "cleansed" : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
@@ -1313,7 +1350,7 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 21 || e.kind === 25 || e.kind === 26 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 27 || e.kind === 28 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: e.b } : e.kind === 21 || e.kind === 25 || e.kind === 26 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
@@ -1365,7 +1402,7 @@ function autoSnapshot() {
 function autoNote(turn, kind, a, b) {
   let key = null, slot = -1, other = -1, x = -1, y = -1;
   if (kind === 5 || kind === 7 || kind === 8) { if (a < 1 || a > ada.ac_base_count()) return; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3);
-    key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b >= 0 && b <= 8 ? b : 1) : "auto_ev_grew"; }
+    key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b >= 0 && b <= 9 ? b : 1) : "auto_ev_grew"; }
   else if (kind === 9) { key = "auto_ev_met"; slot = a; other = b; }
   else if (kind === 10) { key = "auto_ev_learned"; slot = a; }
   else if (kind === 11) { key = "auto_ev_fight"; slot = a; other = b; }
@@ -1375,6 +1412,8 @@ function autoNote(turn, kind, a, b) {
   else if (kind === 16) { key = "auto_ev_ruins" + (b >= 0 && b <= 2 ? b : 0); slot = a; }
   else if (kind === 15) { if (b < 1 || b > ada.ac_base_count()) return; key = "auto_ev_taken"; slot = ada.ac_base(b, 1); other = a; x = ada.ac_base(b, 2); y = ada.ac_base(b, 3); }
   else if (kind === 23) { if (a < 1 || a > ada.ac_base_count()) return; key = "auto_ev_riot"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.4
+  else if (kind === 27 || kind === 28) { if (a < 1 || a > ada.ac_base_count()) return; key = kind === 27 ? "auto_ev_pollution" : "auto_ev_backlash"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.6
+  else if (kind === 29) { key = "auto_ev_cleansed"; slot = a; if (mapData && b >= 0 && b < mapData.n) { x = mapData.x[b]; y = mapData.y[b]; } }
   else if (kind === 25 || kind === 26) { if (a < 1 || a > ada.ac_base_count()) return; key = kind === 25 ? "auto_ev_disband" : "auto_ev_sold"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.5
   else return;
   autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
@@ -5947,6 +5986,7 @@ function paint() {
   drawPlaces(g, w, h, vw, vh);
   drawFarms(g, w, h, vw, vh);
   drawRuins(g, w, h, vw, vh);
+  drawBlight(g, w, h, vw, vh);
   drawYields(g, w, h, vw, vh);
   drawPieces(g, w, h, vw, vh);
   drawSpot(g, w, h, vw, vh);
@@ -6022,6 +6062,7 @@ function showTile() {
   if (lv >= 0) parts.push(t(["arid", "moist", "rainy"][d.rain[i]]), t(["flat", "rolling", "rocky"][d.rock[i]]));
   if (d.feat[i] & F_RIVER) parts.push(t("river"));
   if (d.feat[i] & F_FUNGUS) parts.push(t("fungus"));
+  if (ada && ada.ac_blight && ada.ac_landed && ada.ac_landed()) { if (ada.ac_blight(i) === 1) parts.push(t("tile_blight")); else if (ada.ac_growth(i) === 1 && !(d.feat[i] & F_FUNGUS)) parts.push(t("fungus")); }   // v0.27.6
   if (d.feat[i] & F_MONOLITH) parts.push(rulesText || (mode === "ac" && zipNames) ? rowName(2, 19) : t("monolith"));
   if (d.feat[i] & F_BN) parts.push(t("bonus_n")); if (d.feat[i] & F_BM) parts.push(t("bonus_m")); if (d.feat[i] & F_BE) parts.push(t("bonus_e"));
   if (d.feat[i] & F_POD) parts.push(t("pod"));
@@ -6186,6 +6227,7 @@ mapCanvas.addEventListener("keydown", (e) => {
   if (k === "ArrowLeft") camX -= step; else if (k === "ArrowRight") camX += step; else if (k === "ArrowUp") camY -= step; else if (k === "ArrowDown") camY += step;
   else if (k === "+" || k === "=") zoomAt(1); else if (k === "-") zoomAt(-1);
   else if (k === "b" || k === "B") { foundBase(); return; }
+  else if (k === "c" || k === "C") { cleanBlight(); return; }
   else return;
   e.preventDefault(); clampCam(); drawMap();
 });
@@ -6193,6 +6235,7 @@ document.addEventListener("keydown", (e) => {
   if (e.repeat || document.getElementById("play").hidden) return;
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
   if (e.key === "b" || e.key === "B") { foundBase(); e.preventDefault(); }
+  if ((e.key === "c" || e.key === "C") && !e.ctrlKey && !e.metaKey && !e.altKey) { cleanBlight(); e.preventDefault(); }   // v0.27.6
   if ((e.key === "h" || e.key === "H") && selUnit && ada && ada.ac_landed && ada.ac_landed()) { toggleHold(selUnit); e.preventDefault(); }
 });
 // v0.24.0: numpad 1-9 move the selected unit one tile (8 N, 9 NE, 6 E, 3 SE, 2 S, 1 SW, 4 W, 7 NW; 5 does nothing yet).
@@ -6251,7 +6294,7 @@ function kindName(k) {
   if (k === 5) return t("kind5");   // v0.25.8 field works
   if (curMode() === "ac" && zipNames && zipNames.rows[11] && k < 3) { const n = zipNames.rows[11][k === 0 ? 0 : 2]; if (n) return n; }
   if (k === 2) return t("unit_rover");
-  if (k === 3 || k === 4 || k === 6 || k === 7 || k === 8) return t("fac" + k);   // v0.25.2 facilities, v0.26.9 Terrace Hall and Sky Dome
+  if (k === 3 || k === 4 || k === 6 || k === 7 || k === 8 || k === 9) return t("fac" + k);   // v0.25.2 facilities, v0.26.9 Terrace Hall and Sky Dome
   return k === 0 ? t("unit_pod") : t("unit_scout");
 }
 function factionKind(slot) { return ada && ada.ac_landed() ? ada.ac_faction_kind(slot) : 0; }
@@ -6303,6 +6346,14 @@ async function beginPlay(st) {
       if (info && info.rules) ada.ac_support_set(i, Math.max(-4, Math.min(3, info.rules.filter((x) => x.code === 17 && x.effect === 2).reduce((a, x) => a + (x.delta || 0), 0))));
     }
   }
+  // v0.27.6: the planet rating is the sum of the faction's social rules that change it (code 17, effect 7)
+  if (!clean && zipNames && zipNames.facFiles) {
+    for (let i = 0; i < count; i++) {
+      const info = facFile(ids[i]);
+      if (info && info.rules) ada.ac_planet_set(i, Math.max(-3, Math.min(3, info.rules.filter((x) => x.code === 17 && x.effect === 7).reduce((a, x) => a + (x.delta || 0), 0))));
+    }
+  }
+  hlog("game", "planet " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_planet(i))));
   hlog("game", "support " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_support(i))));
   hlog("game", "unrest level " + ada.ac_difficulty() + " content " + ada.ac_content_citizens() + " sprawl limit " + ada.ac_sprawl_limit());
   const pod = listUnits().find((u) => u.faction === player && u.kind === 0 && u.alive);
@@ -6900,6 +6951,19 @@ function foundBase() {
   if (r === 0 && !unitById(selUnit)) selUnit = (listUnits().find((x) => x.alive && x.faction === ada.ac_player_slot()) || {}).id || 0;
 }
 
+// v0.27.6: a settler pod on a blighted tile clears it with all its moves (act 9)
+function cleanBlight() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
+  let u = unitById(selUnit);
+  if (!u || u.kind !== 0) u = listUnits().find((x) => x.alive && x.kind === 0 && x.faction === ada.ac_player_slot() && ada.ac_blight(ada_index(x.x, x.y)) === 1);
+  if (!u) { showMoveNote(0, "clean_pod", 0); return; }
+  selUnit = u.id;
+  const r = act(9, u.id);
+  hlog("act", "clean up with unit " + u.id + " -> " + r);
+  showMoveNote(u.id, r === 0 ? "clean_done" : r === 6 ? "mv_no_moves" : "clean_none", r);
+  refresh();
+}
+
 function tileLabel(i) {
   if (i < 0 || !mapData) return t("tile_none");
   const d = mapData, lv = d.level[i], y = [0, 1, 2].map((k) => ada.ac_map_yield(i, k));
@@ -6909,6 +6973,7 @@ function tileLabel(i) {
   if (b) bits.push(t("base_named", { a: playName(b.faction, factionKind(b.faction)) + " " + b.name }));
   const us = unitsAt(d.x[i], d.y[i]);
   for (const u of us) bits.push(kindName(u.kind));
+  if (ada.ac_landed && ada.ac_landed() && ada.ac_blight(i) === 1) bits.push(t("tile_blight"));   // v0.27.6
   bits.push(t("yields", { a: y.join(" / ") }));
   return bits.join(" · ");
 }
@@ -7066,6 +7131,7 @@ function tileLabelZip(i, withXY) {
   if (d.level[i] >= 0) bits.push(t("rock_rain", { a: rock, b: rain }));
   else bits.push(t("lv" + d.level[i]));
   if (withXY !== false) bits.push("(" + d.x[i] + ", " + d.y[i] + ")");
+  if (ada && ada.ac_landed && ada.ac_landed() && ada.ac_blight(i) === 1) bits.push(t("tile_blight"));   // v0.27.6
   return bits.join("\n");
 }
 
@@ -7085,7 +7151,7 @@ function baseWorkedTiles(bi) {
   BASE_DIRS.forEach(([dx, dy], d) => { if ((m >> (d + 1)) & 1) out.push(ada_index(x + dx, y + dy)); });
   return out.filter((i) => i >= 0);
 }
-const FAC_BIT = { 3: 1, 4: 2, 6: 4, 7: 8, 8: 16 };   // v0.26.9 facility bits in ac_base field 16
+const FAC_BIT = { 3: 1, 4: 2, 6: 4, 7: 8, 8: 16, 9: 32 };   // v0.26.9 facility bits in ac_base field 16
 // v0.27.4: the unrest numbers of the game for the F9 report: the level and what it makes of a base, the sprawl limit, and the riots
 // (base-turns spent rioting since the start, by side) and the player's bases rioting now
 function unrestReport() {
@@ -7096,6 +7162,19 @@ function unrestReport() {
   return { level: ada.ac_difficulty(), content: ada.ac_content_citizens(), sprawl_limit: ada.ac_sprawl_limit(), sprawl_excess: ada.ac_sprawl_excess(me),
     riot_turns_by_side: riots, rioting_now: mine.filter((q) => q.riot).length, restless_now: mine.reduce((a, q) => a + q.restless, 0),
     specialists_now: mine.reduce((a, q) => a + q.spec, 0), halls: mine.filter((q) => q.facs & 16).length, traits_by_side: traits };
+}
+// v0.27.6: the pollution numbers for the F9 report: hits, backlashes, tiles cleansed and spread by side, the blight now, the planet's anger and
+// the wild life it owes (a hook; none spawns yet), the planet rating by side and the pollution chance of the player's bases
+function pollutionReport() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_blight) return null;
+  const me = ada.ac_player_slot(), n = ada.ac_faction_count(), polluted = [], backlashes = [], cleansed = [], spread = [], rating = [];
+  for (let s = 0; s < n; s++) { polluted.push(ada.ac_war(s, 19)); backlashes.push(ada.ac_war(s, 20)); cleansed.push(ada.ac_war(s, 21)); spread.push(ada.ac_war(s, 22)); rating.push(ada.ac_planet(s)); }
+  let blight = 0, growth = 0; for (let i = 0; i < ada.ac_map_tiles(); i++) { blight += ada.ac_blight(i) === 1 ? 1 : 0; growth += ada.ac_growth(i) === 1 ? 1 : 0; }
+  const mine = listBases().filter((b) => b.faction === me).map((b) => baseInfo(baseIndexById(b.id)));
+  return { polluted_by_side: polluted, backlashes_by_side: backlashes, tiles_cleansed_by_side: cleansed, growth_spread_by_side: spread, planet_rating_by_side: rating,
+    blight_now: blight, growth_tiles_now: growth, anger: ada.ac_anger(), wild_life_due: ada.ac_beasts_due(), marshes: mine.filter((q) => q.facs & 32).length,
+    my_pollution_max: mine.reduce((a, q) => Math.max(a, q.pollution), 0), my_polluting_bases: mine.filter((q) => q.pollution > 0).length,
+    my_blight_around: mine.reduce((a, q) => a + q.blight, 0), blight_drawn: blightDrawn, spread_drawn: spreadDrawn };
 }
 // v0.27.5: the upkeep numbers for the F9 report: the support rating by side, the energy balance of the player, and what upkeep has cost so far
 function upkeepReport() {
@@ -7110,12 +7189,13 @@ function upkeepReport() {
 function baseInfo(bi) {
   if (!bi) return null;
   const f = (k) => ada.ac_base(bi, k), tiles = baseWorkedTiles(bi);
-  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), buy: f(19), limit: f(20), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17), works: f(18), restless: f(21), inspired: f(22), riot: f(23) === 1, spec: f(24), calm: f(25), riot_run: f(26), supports: f(27), free: f(28), support_cost: f(29), upkeep: f(30),
+  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), buy: f(19), limit: f(20), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), hits: f(17), works: f(18), restless: f(21), inspired: f(22), riot: f(23) === 1, spec: f(24), calm: f(25), riot_run: f(26), supports: f(27), free: f(28), support_cost: f(29), upkeep: f(30), pollution: f(31), blight: f(32),
     worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => tileYield(i, k)), farmed: ada.ac_farmed(i) === 1, mined: !!ada.ac_mined && ada.ac_mined(i) === 1 })) };
 }
 // v0.25.8: a tile's yield in play (the map's, capped at 9, +1 nutrients where field works improved it)
 // v0.26.0: +1 minerals where mine works went on an improved tile
-function tileYield(i, k) { const v = ada.ac_map_yield(i, k), on = ada.ac_landed && ada.ac_landed(); return k === 0 && on && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && on && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v; }
+function tileYield(i, k) { const v = ada.ac_map_yield(i, k), on = ada.ac_landed && ada.ac_landed(); if (on && ada.ac_blight && ada.ac_blight(i) === 1) return Math.floor((k === 0 && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v) / 2);   // v0.27.6: blight halves a tile
+  return k === 0 && on && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && on && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v; }
 // v0.25.8: improved tiles carry three short furrows (seen tiles only)
 // v0.26.6: unsearched ruins on seen tiles: three grey standing stones
 let ruinsDrawn = 0;
@@ -7132,6 +7212,27 @@ function drawRuins(g, w, h, vw, vh) {
       const sw = Math.max(2, w * 0.07), sh = Math.max(4, h * 0.3);
       for (const d of [-1, 0, 1]) { const bx = sx + d * w * 0.12 - sw / 2, by = sy - sh * (d === 0 ? 1.15 : 0.9); g.fillRect(bx, by, sw, sh * (d === 0 ? 1.15 : 0.9)); g.strokeRect(bx, by, sw, sh * (d === 0 ? 1.15 : 0.9)); }
       ruinsDrawn++;
+    }
+  }
+  g.restore();
+}
+// v0.27.6: blighted tiles get a sickly brown-green wash with a cross; growth that spread later (not in the map file) a violet wash
+let blightDrawn = 0, spreadDrawn = 0;
+function drawBlight(g, w, h, vw, vh) {
+  blightDrawn = 0; spreadDrawn = 0;
+  if (!mapData || !ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_blight) return;
+  g.save();
+  for (let i = 0; i < mapData.n; i++) {
+    const bl = ada.ac_blight(i) === 1, sp = !bl && ada.ac_growth(i) === 1 && !(mapData.feat[i] & F_FUNGUS);
+    if ((!bl && !sp) || fogAt(i) === 0) continue;
+    const x = mapData.x[i], y = mapData.y[i];
+    for (const k of [-1, 0, 1]) {
+      const sx = (x * w) / 2 - camX + k * worldW(), sy = (y * h) / 2 - camY - tileLift(i, h);
+      if (sx < -w || sx > vw + w || sy < -h || sy > vh + h) continue;
+      g.beginPath(); g.moveTo(sx, sy - h / 2); g.lineTo(sx + w / 2, sy); g.lineTo(sx, sy + h / 2); g.lineTo(sx - w / 2, sy); g.closePath();
+      g.fillStyle = bl ? "rgba(120, 100, 30, 0.45)" : "rgba(170, 60, 200, 0.40)"; g.fill();
+      if (bl) { g.strokeStyle = "rgba(60, 40, 10, 0.9)"; g.lineWidth = Math.max(1, w / 30); g.beginPath(); g.moveTo(sx - w * 0.12, sy - h * 0.12); g.lineTo(sx + w * 0.12, sy + h * 0.12); g.moveTo(sx + w * 0.12, sy - h * 0.12); g.lineTo(sx - w * 0.12, sy + h * 0.12); g.stroke(); blightDrawn++; }
+      else spreadDrawn++;
     }
   }
   g.restore();
@@ -7192,9 +7293,11 @@ function renderBaseView() {
   document.getElementById("baseHead").textContent = t("base_title", { a: b.name, b: b.size }) + " · " + sideName(b.faction);
   const rows = [b.size >= b.limit ? t("base_food_full", { a: b.food }) : t("base_food", { a: b.food, b: b.grow_at, c: (b.food_rate > 0 ? "+" : "") + b.food_rate }), t("base_limit", { a: b.limit }),
     t("base_prod", { a: b.prod, b: b.cost, c: b.prod_rate, d: kindName(b.build) }), t("base_labs", { a: b.labs_rate }), t("base_tiles", { a: b.worked.length }),
-    t("base_facs", { a: [3, 4, 6, 7, 8].filter((k) => b.facs & FAC_BIT[k]).map((k) => t("fac" + k)).join(", ") || t("base_facs_none") })];
+    t("base_facs", { a: [3, 4, 6, 7, 8, 9].filter((k) => b.facs & FAC_BIT[k]).map((k) => t("fac" + k)).join(", ") || t("base_facs_none") })];
   rows.push(t("base_supports", { a: b.supports, b: b.free, c: b.support_cost }));   // v0.27.5
   rows.push(t("base_upkeep", { a: b.upkeep }));
+  rows.push((b.pollution > 0 ? "⚠ " : "") + t("base_pollution", { a: b.pollution }));   // v0.27.6
+  if (b.blight > 0) rows.push(t("base_blight", { a: b.blight }));
   if (b.faction === ada.ac_player_slot()) rows.push(t("side_balance", { a: ada.ac_stock(b.faction, 0), b: ada.ac_stock(b.faction, 1), c: ada.ac_stock(b.faction, 4) }));
   rows.push(t("base_unrest", { a: Math.max(0, b.size - b.spec - b.restless - b.inspired), b: b.restless, c: b.inspired, d: b.spec }));   // v0.27.4
   if (b.calm > 0) rows.push(t("base_calmed", { a: b.calm }));
@@ -7206,7 +7309,7 @@ function renderBaseView() {
   if (b.works >= 0 && b.build === 5) rows.push(t(ada.ac_farmed(b.works) === 1 ? "base_works_mine" : "base_works"));
   if (b.build === 0 && b.cost > 32) rows.push(t("base_pod_price"));
   const r = document.getElementById("baseRows"); r.textContent = "";
-  for (const line of rows) { const d = document.createElement("div"); d.textContent = line; if (line.startsWith("⚠")) d.id = "baseRiot"; r.appendChild(d); }
+  for (const line of rows) { const d = document.createElement("div"); d.textContent = line; if (line.startsWith("⚠") && line.includes(t("pollution_mark"))) d.id = "basePollution"; else if (line.startsWith("⚠")) d.id = "baseRiot"; r.appendChild(d); }
   // v0.27.4: the player's own bases: citizens off the tiles (specialists are never restless; they eat and work nothing)
   if (b.faction === ada.ac_player_slot()) {
     const sp = document.createElement("div"); sp.id = "baseSpec";
@@ -7223,7 +7326,7 @@ function renderBaseView() {
   const bb = document.getElementById("baseBuild"); bb.textContent = "";
   const lab = document.createElement("span"); lab.textContent = t("base_build") + " "; bb.appendChild(lab);
   const known = ada.ac_research(ada.ac_player_slot(), 0);
-  const kinds = [0, 1].concat((known >> 4) & 1 ? [2] : [], (known >> 2) & 1 && !(b.facs & 1) ? [3] : [], (known >> 3) & 1 && !(b.facs & 2) ? [4] : [], b.works >= 0 ? [5] : [], (known >> 10) & 1 && !(b.facs & 4) ? [6] : [], (known >> 11) & 1 && (b.facs & 4) && !(b.facs & 8) ? [7] : [], (known >> 9) & 1 && !(b.facs & 16) ? [8] : []);
+  const kinds = [0, 1].concat((known >> 4) & 1 ? [2] : [], (known >> 2) & 1 && !(b.facs & 1) ? [3] : [], (known >> 3) & 1 && !(b.facs & 2) ? [4] : [], b.works >= 0 ? [5] : [], (known >> 10) & 1 && !(b.facs & 4) ? [6] : [], (known >> 11) & 1 && (b.facs & 4) && !(b.facs & 8) ? [7] : [], (known >> 9) & 1 && !(b.facs & 16) ? [8] : [], (known >> 5) & 1 && !(b.facs & 32) ? [9] : []);
   for (const k of kinds.concat([-1])) {
     const btn = document.createElement("button"); btn.type = "button"; btn.dataset.kind = k;
     btn.textContent = k < 0 ? t("base_auto") : kindName(k);
@@ -7594,7 +7697,7 @@ function buildReport(exp, reason) {
       standings: standings().map((r) => ({ slot: r.slot, rank: r.rank, you: r.you, bases: r.bases, pop: r.pop, techs: r.techs, won: r.won, score: r.score })),
       notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0 })) },
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
-      unrest: unrestReport(), upkeep: upkeepReport(),
+      unrest: unrestReport(), upkeep: upkeepReport(), pollution: pollutionReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],

@@ -47,6 +47,7 @@ package AC with Pure is
    Act_Research  : constant := 5;  --  v0.24.9: A = advance to study (0 .. 9), or -1 to let the AI pick
    Act_Buy       : constant := 7;  --  v0.26.5: A = base id: spend energy to finish its current build (not a pod)
    Act_Specialists : constant := 8;  --  v0.27.4: A = base id, B = citizens taken off the tiles (0 .. its size); the Auto side sets them itself
+   Act_Cleanse   : constant := 9;  --  v0.27.6: A = pod unit id standing on blight: it clears the blight and uses all its moves
    Act_Build     : constant := 6;  --  v0.25.1: A = base id, B = unit kind (0-2, kept) or facility (3-4), or -1 to let the AI choose
    subtype Action_Code is Integer;
 
@@ -78,7 +79,10 @@ package AC with Pure is
    Ev_Calm           : constant := 24;  --  v0.27.4: A = base id, B = turns the riot lasted
    Ev_Disband        : constant := 25;  --  v0.27.5: A = home base id, B = unit kind; a unit its base could not support
    Ev_Sold           : constant := 26;  --  v0.27.5: A = base id, B = facility kind; sold to pay the side's upkeep
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Sold;
+   Ev_Pollution      : constant := 27;  --  v0.27.6: A = base id, B = tile that took blight
+   Ev_Backlash       : constant := 28;  --  v0.27.6: A = base id, B = the side's backlashes so far; growth spread around the base
+   Ev_Cleansed       : constant := 29;  --  v0.27.6: A = side slot, B = tile whose blight was cleared (field works or a pod)
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Cleansed;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;
@@ -97,6 +101,7 @@ package AC with Pure is
    Fac_Terraces    : constant := 7;
    --  v0.27.4 unrest: a Lantern Hall calms two restless citizens in its base (after advance 9)
    Fac_Hall        : constant := 8;
-   subtype Build_Kind is Integer range Kind_Pod .. Fac_Hall;
+   Fac_Marsh       : constant := 9;   --  v0.27.6: Filter Marsh, the clean-up facility (after Hydro Culture)
+   subtype Build_Kind is Integer range Kind_Pod .. Fac_Marsh;
 
 end AC;

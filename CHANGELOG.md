@@ -4,6 +4,77 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.27.6 - pollution and planet backlash: mineral output past a clean limit blights nearby tiles, blight in growing amounts makes the growth spread (2026-12-05)
+
+- Rules (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`): each turn every base
+  rolls a pollution chance. Its measure is what the base gathers in minerals (centre and worked tiles, with the Production advance's
+  bonus) plus its improved tiles around it (each field or mine work counts 1, a worked tile twice, in eights, halved by a Filter Marsh),
+  less its side's clean allowance (8 at the start; +1 for every backlash of the side, +1 for every Filter Marsh built after the
+  first backlash); a Filter Marsh halves what is left. Chance in per cent = measure x advances known x level factor (3 up to level 3,
+  5 at levels 4 and 5) x max(1, 3 - the side's planet rating) x 2 (the life setting) / 300, rounded down; 0 when the measure is 0 or
+  less. A hit blights one more tile among the eight around the base (land, not growth, not a base, not already blighted); a base that
+  has 3 blighted tiles around it already (or no tile to take) has a backlash instead. A blighted tile gives half of each yield (rounded
+  down) until it is cleared.
+- Backlash: native growth spreads over 2 + the life setting (1) = 3 tiles within two steps of the base (land, not already growth,
+  not a base, not a stone, not under a unit), wiping their field and mine works and their blight and giving them no yield; the side's
+  clean allowance grows by 1; the planet owes wild life 1 + advances known / 5 (a hook: `ac_beasts_due`, nothing spawns yet); the
+  planet's anger is the number of backlashes of all sides (`ac_anger`). At most one backlash a turn for a side.
+- Clearing: field works on a blighted tile clear it as the whole job (before they improve anything; the richest blighted tile first),
+  or a settler pod standing on it clears it with all its moves (new act 9, key C on the page). A new base clears the blight on its tile.
+- A new building, the Filter Marsh (our own name; needs Hydro Culture, cost 50, upkeep 2 energy), halves the pollution as above. The
+  spore bloom of the planet events is gone (a seam or a glow now, one turn in ten as before): the backlash is the planet's bad side.
+- The planet rating is a faction trait from the social rules that change it (code 17, effect 7): the built-in table has kinds 11 and
+  12 at +1 and +2, the rest 0 (the economy faction (kind 5) has none); with your own game files the page takes the same sum from the
+  faction file's rules, clamped to -3 .. 3. The other social choices' effects on the planet are not modelled (no choices yet).
+- The AI and Auto: a base whose chance is 5 % or more builds a Filter Marsh if it can (Hydro Culture known, the upkeep carried);
+  a base with blight around it builds field works to clear it; field works are not chosen for a mining step in a base that already
+  pollutes at 5 % or more; a pod standing on blight within a base's reach clears it before it does anything else.
+- The page: the base view has a red pollution line (the chance a turn) and the blighted tiles around; blighted tiles are washed
+  brown-green with a cross on the map, growth that spread (not in the map file) violet; the tile label says blight; the Filter Marsh
+  is in the build menu; the log, the turn notes and the Auto panel say when pollution blights a tile, a backlash happens or a tile is
+  cleared, in 4 languages; F9 has a `pollution` block (hits, backlashes, tiles cleared and growth spread by side, the planet rating
+  by side, the blight and growth now, the anger, the wild life due, marshes, the player's highest chance).
+- ABI 12, additive: `ac_planet`, `ac_planet_set`, `ac_blight`, `ac_growth`, `ac_anger`, `ac_beasts_due`; base fields 31 and 32
+  (pollution chance, blighted tiles around), war fields 19 to 22 (hits, backlashes, tiles cleared, growth spread), act 9, events 27
+  to 29, facility kind 9 with bit 32; `ac_map_yield` gives 0 on growth that spread later. The state hash carries the blight, the
+  wild life due and each side's counts when they are not 0 (the pinned Auto, economy and unrest hashes changed; play, start and game
+  hashes did not).
+- Not yet (logged for later): wild life itself (only the hook), no peak-season or season effect on pollution, the life and
+  difficulty settings are fixed values (the life setting 1), the planet effects of social choices, blight that spreads by itself, a
+  worker (pod) that clears blight on the move, a Filter Marsh for a rioting base's sake, the page's cleanup without a keyboard (key C
+  only).
+- Tuning after test (the integer-only core and the Auto games): the allowance began at 16 and gave no pollution at our base sizes (the
+  highest chance in any base over 300 turns was 2 %, 4 hits in all, no backlash); at 8 it gives 22 to 84 hits in 300 turns and the
+  AI keeps nearly all of it cleared. The spore bloom's removal and the new RNG draws moved every Auto game, so two statistical asserts
+  of the Auto check were loosened: bases taken by force at turn 200 and 300 now `<= 20` (was `1 .. 20`: seeds 7919 took none this time)
+  and the capped-base notice and cleared-growth events are asserted at turn 300 only (seed 1 had none by turn 200). Sales stay under 5 %
+  of the facilities built (seed 1 level 2: 6 of 199) but are more than before (the Filter Marsh's upkeep of 2 weighs on a
+  small income: the player's reserve at turn 300 is about 50 to 80 at level 2 against 90 to 3460 before). The AI's field-works rule is
+  AI-only (the player's build menu still offers mining on a polluting base). Two browser tests moved with it: `spot_test` now plays seed 4242 (seed 7919 has no raid before turn 250 any more; the spotlight shows on turn 91 there), and `works_test` skips the +1 mineral check on blighted tiles (blight halves them).
+- Tests (written first for the core: `Pollution_Checks` in `ac_check` failed on the old core; the browser test was written with the
+  page): the chance table (by measure, advances, level, rating), 10,000 rolls at 2 % (170 to 230 hits), blight halving the food rate,
+  field works clearing blight, act 9 with all its refusals, the backlash (3 tiles, allowance 8 to 9, anger 1, wild life due 3, one a
+  turn), the marsh (cost 50, upkeep 2, halves the chance, allowance only after a first backlash), the planet ratings and their effect,
+  the AI's marsh, works and pod rules. The `economy` and `unrest` lines carry the pollution counts (hits, backlashes, spread, cleansed,
+  blight now, marshes, highest chance, anger, wild life due); native = wasm; fixtures re-pinned; `pollution_test.mjs` checks the
+  blight counts of every base each turn on three seeds at levels 2 and 5, blight yields, events against counts, growth only by backlash,
+  the F9 block, the base view, the tile label and the 4 languages.
+- Raw numbers, the economy faction as the player's Auto side against kinds 0 and 1, at turn 51 / 111 / 300 (bases, the player's, its
+  largest base, energy, income, upkeep):
+  level 2: seed 7919 8 / 28 / 59 bases (4 / 11 / 21 mine), largest 2 / 7 / 10, energy 100 / 273 / 52, income 6 / 40 / 125, upkeep 0 / 17 / 124;
+  seed 1 9 / 25 / 56 (3 / 8 / 18), largest 2 / 3 / 8, energy 113 / 525 / 54, income 5 / 20 / 84, upkeep 0 / 1 / 82;
+  seed 4242 12 / 28 / 55 (5 / 12 / 20), largest 3 / 7 / 11, energy 151 / 489 / 79, income 8 / 47 / 139, upkeep 0 / 12 / 129.
+  level 5: seed 7919 7 / 21 / 31 (3 / 9 / 11), largest 2 / 4 / 7, energy 124 / 169 / 101, income 5 / 26 / 53, upkeep 0 / 14 / 51;
+  seed 1 8 / 26 / 32 (3 / 9 / 12), largest 2 / 2 / 6, energy 109 / 443 / 19, income 4 / 12 / 47, upkeep 0 / 0 / 44;
+  seed 4242 8 / 26 / 35 (3 / 8 / 8), largest 2 / 4 / 5, energy 140 / 73 / 59, income 5 / 15 / 22, upkeep 0 / 6 / 16.
+  Pollution by turn 300 (all sides: hits / backlashes / growth tiles spread / tiles cleared / blight left / marshes / highest chance in %;
+  the planet's anger, wild life due): level 2: seed 7919 69 / 0 / 0 / 53 / 16 / 11 / 6, anger 0, due 0; seed 1 84 / 2 / 6 / 71 / 13 / 7 / 6,
+  anger 2, due 6; seed 4242 64 / 1 / 3 / 58 / 6 / 16 / 6, anger 1, due 3. level 5: seed 7919 25 / 0 / 0 / 12 / 13 / 0 / 4, 0, 0;
+  seed 1 22 / 0 / 0 / 11 / 11 / 0 / 6, 0, 0; seed 4242 23 / 3 / 9 / 14 / 7 / 0 / 9, anger 3, due 9. By turn 111 one hit in all
+  (seed 4242 level 2). Facilities sold, any side, by turn 300: level 2 2 / 6 / 3, level 5 2 / 3 / 1; units disbanded 0 except 1 (seed 7919
+  level 5).
+  Before this build (v0.27.5) at turn 300: level 2 53 / 57 / 55 bases, largest 10 / 5 / 11; level 5 33 / 30 / 32 bases, largest 7 / 5 / 6.
+
 ## ac v0.27.5 - upkeep and unit support: facilities cost energy, units past the free count cost their base production (2026-12-05)
 
 - Rules (our current values, a testing baseline to retune before release, in the marked table in `ac-game.adb`): a facility costs

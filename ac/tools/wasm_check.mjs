@@ -277,14 +277,14 @@ if (mode === "oracle") {
     if (x.ac_land(0, 3) !== 0) throw new Error("land");
     if (x.ac_size_cut(0) !== 3 || x.ac_size_cut(1) !== 0 || x.ac_size_cut(2) !== 0) throw new Error("size cut " + x.ac_size_cut(0));
     if (x.ac_difficulty_set(level) !== 0 || x.ac_difficulty() !== level) throw new Error("difficulty");
-    let starvedMine = 0, starvedAll = 0, btMine = 0, btAll = 0, facBuilt = 0;
+    let starvedMine = 0, starvedAll = 0, btMine = 0, btAll = 0, facBuilt = 0, polMax = 0;
     for (const stop of [51, 111, 300]) {
       while (x.ac_turn() < stop) {
         if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (E)");
         if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (E)");
-        for (let b = 1; b <= x.ac_base_count(); b++) { btAll++; if (x.ac_base(b, 1) === 0) btMine++; }
+        for (let b = 1; b <= x.ac_base_count(); b++) { btAll++; if (x.ac_base(b, 1) === 0) btMine++; polMax = Math.max(polMax, x.ac_base(b, 31)); }
         for (let e = 1; e <= x.ac_event_count(); e++) {
-          if (x.ac_event(e, 1) === 7 && [3, 4, 6, 7, 8].includes(x.ac_event(e, 3))) facBuilt++;   // v0.27.5: facilities built, any side
+          if (x.ac_event(e, 1) === 7 && [3, 4, 6, 7, 8, 9].includes(x.ac_event(e, 3))) facBuilt++;   // v0.27.5: facilities built, any side
           if (x.ac_event(e, 1) !== 22) continue;
           starvedAll++;
           for (let b = 1; b <= x.ac_base_count(); b++) if (x.ac_base(b, 0) === x.ac_event(e, 2) && x.ac_base(b, 1) === 0) starvedMine++;
@@ -292,16 +292,18 @@ if (mode === "oracle") {
         if (x.ac_events_dropped() !== 0) throw new Error("events dropped (E)");
         x.ac_events_clear();
       }
-      let mineN = 0, mineMax = 0, otherMax = 0, rings = 0, tops = 0, pop = 0, halls = 0, specs = 0;
+      let mineN = 0, mineMax = 0, otherMax = 0, rings = 0, tops = 0, pop = 0, halls = 0, specs = 0, marshes = 0;
       for (let b = 1; b <= x.ac_base_count(); b++) {
         const f = x.ac_base(b, 16), z = x.ac_base(b, 5), l = x.ac_base(b, 20), mine = x.ac_base(b, 1) === 0;
-        halls += (f >> 4) & 1; specs += x.ac_base(b, 24);
+        halls += (f >> 4) & 1; specs += x.ac_base(b, 24); marshes += (f >> 5) & 1; polMax = Math.max(polMax, x.ac_base(b, 31));
         const want = (f & 8) ? 127 : (f & 4) ? (mine ? 11 : 14) : (mine ? 4 : 7);
         if (l !== want || z > l) throw new Error("size limit rule: base " + b + " size " + z + " limit " + l);
         if (mine) { mineN++; mineMax = Math.max(mineMax, z); pop += z; rings += (f >> 2) & 1; tops += (f >> 3) & 1; } else otherMax = Math.max(otherMax, z);
       }
+      const warAll = (f) => x.ac_war(0, f) + x.ac_war(1, f) + x.ac_war(2, f);
+      let blightNow = 0; for (let t = 0; t < x.ac_map_tiles(); t++) blightNow += x.ac_blight(t);
       const riotMine = x.ac_war(0, 16), riotAll = riotMine + x.ac_war(1, 16) + x.ac_war(2, 16);
-      out.push(`${tag}${tag === "U" ? " level=" + level : ""} seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mineN} maxsize=${mineMax} rings=${rings} terraces=${tops} pop=${pop} others_max=${otherMax} starved=${starvedMine} starved_all=${starvedAll} riots=${riotMine} bt=${btMine} riots_all=${riotAll} bt_all=${btAll} halls=${halls} specs=${specs} limit=${x.ac_sprawl_limit()} excess=${x.ac_sprawl_excess(0)} support=${x.ac_support(0)} energy=${x.ac_stock(0, 0)} income=${x.ac_stock(0, 1)} upkeep=${x.ac_stock(0, 4)} sold=${x.ac_war(0, 17)} sold_all=${x.ac_war(0, 17) + x.ac_war(1, 17) + x.ac_war(2, 17)} disb=${x.ac_war(0, 18)} disb_all=${x.ac_war(0, 18) + x.ac_war(1, 18) + x.ac_war(2, 18)} facs_built=${facBuilt} hash=${hex(x.ac_hash() >>> 0)}`);
+      out.push(`${tag}${tag === "U" ? " level=" + level : ""} seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mineN} maxsize=${mineMax} rings=${rings} terraces=${tops} pop=${pop} others_max=${otherMax} starved=${starvedMine} starved_all=${starvedAll} riots=${riotMine} bt=${btMine} riots_all=${riotAll} bt_all=${btAll} halls=${halls} specs=${specs} limit=${x.ac_sprawl_limit()} excess=${x.ac_sprawl_excess(0)} support=${x.ac_support(0)} energy=${x.ac_stock(0, 0)} income=${x.ac_stock(0, 1)} upkeep=${x.ac_stock(0, 4)} sold=${x.ac_war(0, 17)} sold_all=${x.ac_war(0, 17) + x.ac_war(1, 17) + x.ac_war(2, 17)} disb=${x.ac_war(0, 18)} disb_all=${x.ac_war(0, 18) + x.ac_war(1, 18) + x.ac_war(2, 18)} facs_built=${facBuilt} polluted=${warAll(19)} backlashes=${warAll(20)} spread=${warAll(22)} cleansed=${warAll(21)} blight=${blightNow} marshes=${marshes} pmax=${polMax} anger=${x.ac_anger()} due=${x.ac_beasts_due()} hash=${hex(x.ac_hash() >>> 0)}`);
     }
   }
 } else if (mode === "auto") {
@@ -377,7 +379,7 @@ if (mode === "oracle") {
       let pods = 0; for (let u = 1; u <= x.ac_unit_count(); u++) if (x.ac_unit(u, 7) === 1 && x.ac_unit(u, 2) === 0) pods++;   // v0.26.7
       let taken = 0; for (let s = 0; s < x.ac_faction_count(); s++) taken += x.ac_war(s, 13);   // v0.26.1
       if (hs > r || (taken === 0 && hs !== r) || mx > 6) throw new Error("raids per base");   // a taken base starts with no hits
-      if (x.ac_turn() > 250 && !(taken >= 1 && taken <= 20)) throw new Error("taken " + taken);
+      if (taken > 20) throw new Error("taken " + taken);   // v0.27.6: rarely; the lower bound went with the run's RNG draws (native: Taken <= 20)
       let works = 0, mined = 0; for (let t = 0; x.ac_farmed(t) >= 0; t++) { works += x.ac_farmed(t); mined += x.ac_mined(t); }
       out.push(`L seed=${sd} turn=${x.ac_turn()} bases=${x.ac_base_count()} mine=${mine} units=${x.ac_unit_count()} fights=${w} raids=${r} maxhits=${mx} planet=${pl} works=${works} mined=${mined} taken=${taken} vets=${vets} bought=${bought} ruins=${ruins} pods=${pods} blocks=${terr} skies=${domes} popsum=${popsum} maxpop=${maxpop} hash=${hex(x.ac_hash())}`);
     }

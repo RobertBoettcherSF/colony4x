@@ -246,8 +246,9 @@ package body AC.API is
 
    function Map_Yield (I, K : Integer) return Integer is
      (if I in 0 .. The_Map.Count - 1 and then K in AC.Map.Yield_Kind
-      then AC.Map.Yield (The_Map, The_Rules, I, K,
-                         Cleared => AC.Game.Landed (The_Game) and then not AC.Game.Growth_Tile (The_Game, I))   --  v0.27.3: cleared growth shows what lies under it
+      then (if AC.Game.Landed (The_Game) and then AC.Game.Growth_Tile (The_Game, I) then 0   --  v0.27.6: growth that spread later gives nothing either
+            else AC.Map.Yield (The_Map, The_Rules, I, K,
+                         Cleared => AC.Game.Landed (The_Game)))   --  v0.27.3: cleared growth shows what lies under it
       else 0);
 
    function Map_Count (Class : Integer) return Integer is
@@ -635,6 +636,29 @@ package body AC.API is
 
    function Support (Slot : Integer) return Integer is
      (if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) then Err_Bad_Argument else AC.Game.Support_Rating (The_Game, Slot));
+
+   function Planet (Slot : Integer) return Integer is
+     (if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) then Err_Bad_Argument else AC.Game.Planet_Rating (The_Game, Slot));
+
+   function Planet_Set (Slot, Value : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) or else Value not in -3 .. 3 then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Set_Planet_Rating (The_Game, Slot, Value);
+      return OK;
+   end Planet_Set;
+
+   function Blight (Tile : Integer) return Integer is
+     (if not AC.Game.Landed (The_Game) or else Tile not in 0 .. The_Map.Count - 1 then -1
+      else Boolean'Pos (AC.Game.Blight_At (The_Game, Tile)));
+
+   function Growth (Tile : Integer) return Integer is
+     (if not AC.Game.Landed (The_Game) or else Tile not in 0 .. The_Map.Count - 1 then -1
+      else Boolean'Pos (AC.Game.Growth_Tile (The_Game, Tile)));
+
+   function Anger return Integer is (AC.Game.Anger (The_Game));
+   function Beasts_Due return Integer is (AC.Game.Beasts_Due (The_Game));
 
    function Support_Set (Slot, Value : Integer) return Integer is
    begin

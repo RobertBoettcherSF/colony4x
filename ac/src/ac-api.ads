@@ -262,6 +262,23 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_support_set";
    function Stock (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_stock";
+   --  v0.27.6 pollution: a slot's planet rating (-3 .. 3, from the faction's social rules; the higher the less pollution), 1 if the
+   --  map tile is blighted (-1 off the map), the planet's anger (backlashes of all sides) and the wild life it owes (a hook; nothing
+   --  spawns yet). Base fields 31 and 32 are the base's pollution chance in per cent and the blighted tiles around it, war fields 19 ..
+   --  22 the pollution hits, backlashes, tiles cleansed and growth tiles spread.
+   function Planet (Slot : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_planet";
+   function Planet_Set (Slot, Value : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_planet_set";
+   function Blight (Tile : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_blight";
+   --  1 if native growth is on the tile now (the map's, or spread by a backlash, minus what field works cleared), -1 off the map
+   function Growth (Tile : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_growth";
+   function Anger return Integer
+   with Export, Convention => C, External_Name => "ac_anger";
+   function Beasts_Due return Integer
+   with Export, Convention => C, External_Name => "ac_beasts_due";
    function Unit_Count return Integer
    with Export, Convention => C, External_Name => "ac_unit_count";
    function Unit (I, Fld : Integer) return Integer
