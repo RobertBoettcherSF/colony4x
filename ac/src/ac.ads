@@ -36,7 +36,8 @@ package AC with Pure is
    Err_Not_Ready     : constant := 11;
    Err_Too_Close     : constant := 12;   --  v0.26.7: a new base needs one empty tile around it
    Err_Stone         : constant := 13;   --  v0.27.0: a base cannot stand on a standing stone
-   subtype Result_Code is Integer range OK .. Err_Stone;
+   Err_Bogged        : constant := 14;   --  v0.27.1: the unit tried to enter native growth and stuck (it stays, no steps left)
+   subtype Result_Code is Integer range OK .. Err_Bogged;
 
    --  Action codes. One entry point (AC.Game.Act) takes all of them.
    Act_End_Turn : constant := 1;
@@ -68,6 +69,8 @@ package AC with Pure is
    Ev_Planet         : constant := 14; --  v0.25.4: A = planet event (AC.Game.Pl_*), B = base id
    Ev_Taken          : constant := 15; --  v0.26.1: A = the side that lost it, B = base id (now of the taker)
    Ev_Ruins          : constant := 16; --  v0.26.6: A = side, B = find (AC.Game.Ruin_*)
+   Ev_Bogged         : constant := 17; --  v0.27.1: A = unit id, B = the growth tile it failed to enter
+   Ev_Cleared        : constant := 18; --  v0.27.1: A = base id, B = the tile whose growth its field works cleared
    Ev_Capped         : constant := 21; --  v0.26.9: A = base id, B = the facility that lifts its size limit (AC.Fac_*)
    subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Capped;
 

@@ -1033,6 +1033,136 @@ procedure AC_Check is
       pragma Assert (Found >= 2);   --  the seeds above put a stone on land
    end Stone_Checks;
 
+   --  v0.27.1 growth bites: entering native growth costs 3 moves (kept in thirds of a move); a unit with fewer steps
+   --  left gets one chance try (steps / 9) and is out of steps either way; a growth tile with a friendly unit can
+   --  always be entered; a defender in growth is 50 % stronger; plain tiles cost one move as before
+   procedure Growth_Checks is
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      R, Res : Integer;
+      FX, FY, NX, NY, PX, PY, QX, QY : Integer := -1;
+      Id, Ent, Won : Integer;
+      Placed : Boolean;
+      Att_Won : Boolean;
+      W : Integer;
+      DXs : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DYs : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      function Free (X, Y : Integer) return Boolean is
+        (Y in 0 .. Map_A.Rows - 1 and then AC.Map.Index_Of (Map_A, X, Y) >= 0
+         and then AC.Map.Is_Land (Map_A.Tiles (AC.Map.Index_Of (Map_A, X, Y))) and then not AC.Game.Stone_At (G2, X, Y));
+      function Last_Id return Integer is (AC.Game.Unit_Value (G2, AC.Game.Units (G2), AC.Game.U_Id));
+      function Moves_Of (Uid : Integer) return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Uid then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Moves);
+            end if;
+         end loop;
+         return -1;
+      end Moves_Of;
+      --  tries to enter (FX, FY) from (NX, NY) with a unit that has Steps left; the number of entries
+      procedure Tries (Uid, Trials, Steps : Integer; Entered : out Integer) is
+         Pos_X : Integer;
+      begin
+         Entered := 0;
+         for T in 1 .. Trials loop
+            AC.Game.Set_Unit_For_Test (G2, Uid, NX, NY, Steps);
+            AC.Game.Act (G2, AC.Act_Move, Uid, FX, FY, R);
+            Pos_X := -1;
+            for I in 1 .. AC.Game.Units (G2) loop
+               if AC.Game.Unit_Value (G2, I, AC.Game.U_Id) = Uid then
+                  Pos_X := AC.Game.Unit_Value (G2, I, AC.Game.U_X) * 1000 + AC.Game.Unit_Value (G2, I, AC.Game.U_Y);
+               end if;
+            end loop;
+            pragma Assert (Moves_Of (Uid) = 0);   --  out of steps after every try
+            if Pos_X = FX * 1000 + FY then
+               Entered := Entered + 1;
+               pragma Assert (R = AC.OK);
+            else
+               pragma Assert (R = AC.Err_Bogged);
+            end if;
+         end loop;
+      end Tries;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      Ids (1) := 1;
+      AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+      AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+      pragma Assert (R = AC.OK);
+      W := Map_A.Width;
+      for Y in 0 .. Map_A.Rows - 1 loop
+         for X in 0 .. W - 1 loop
+            if (X + Y) mod 2 = 0 and then Free (X, Y) then
+               for D in 0 .. 7 loop
+                  declare
+                     AX : constant Integer := (X + DXs (D) + W) mod W;
+                     AY : constant Integer := Y + DYs (D);
+                  begin
+                     if Free (AX, AY) then
+                        if FX < 0 and then AC.Game.Growth_At (G2, X, Y) and then not AC.Game.Growth_At (G2, AX, AY) then
+                           FX := X;
+                           FY := Y;
+                           NX := AX;
+                           NY := AY;
+                        end if;
+                        if PX < 0 and then not AC.Game.Growth_At (G2, X, Y) and then not AC.Game.Growth_At (G2, AX, AY) then
+                           PX := X;
+                           PY := Y;
+                           QX := AX;
+                           QY := AY;
+                        end if;
+                     end if;
+                  end;
+               end loop;
+            end if;
+         end loop;
+      end loop;
+      pragma Assert (FX >= 0 and then PX >= 0);
+      --  a scout (3 steps): it enters one time in three; a rover (6 steps) two times in three
+      AC.Game.Place_For_Test (G2, 0, NX, NY, Placed, AC.Kind_Scout);
+      pragma Assert (Placed);
+      Id := Last_Id;
+      Tries (Id, 900, 3, Ent);
+      pragma Assert (Ent in 270 .. 330);
+      Tries (Id, 900, 6, Ent);   --  the same unit with 6 steps (a rover's turn)
+      pragma Assert (Ent in 570 .. 630);
+      --  a friendly unit on the growth tile: always enter
+      AC.Game.Place_For_Test (G2, 0, FX, FY, Placed, AC.Kind_Scout);
+      pragma Assert (Placed);
+      Tries (Id, 100, 3, Ent);
+      pragma Assert (Ent = 100);
+      --  a plain tile costs one move: a rover keeps one of two
+      AC.Game.Place_For_Test (G2, 0, PX, PY, Placed, AC.Kind_Rover);
+      Id := Last_Id;
+      AC.Game.Set_Unit_For_Test (G2, Id, PX, PY, 6);
+      AC.Game.Act (G2, AC.Act_Move, Id, QX, QY, R);
+      pragma Assert (R = AC.OK and then Moves_Of (Id) = 1);
+      --  a defender in growth is 50 % stronger (2 : 3 odds), on plain ground it is even
+      Won := 0;
+      for T in 1 .. 10_000 loop
+         AC.Game.Duel_For_Test (G2, NX, NY, FX, FY, Att_Won);
+         if Att_Won then
+            Won := Won + 1;
+         end if;
+         if T mod 100 = 0 then
+            AC.Game.Clear_Events (G2);
+         end if;
+      end loop;
+      pragma Assert (Won in 3_800 .. 4_200);
+      Won := 0;
+      for T in 1 .. 10_000 loop
+         AC.Game.Duel_For_Test (G2, PX, PY, QX, QY, Att_Won);
+         if Att_Won then
+            Won := Won + 1;
+         end if;
+         if T mod 100 = 0 then
+            AC.Game.Clear_Events (G2);
+         end if;
+      end loop;
+      pragma Assert (Won in 4_700 .. 5_300);
+   end Growth_Checks;
+
    procedure Spacing_Checks is
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, BX, BY, PX, PY, Before, Base_Id : Integer;
@@ -1144,6 +1274,7 @@ procedure AC_Check is
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
       Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought, Ruins, Pods, Terr, Domes, Max_Pop, Pop_Sum : Integer;
       Cap_Ev : Integer;
+      Clr_Ev : Integer;
       --  v0.26.7: no two bases (any sides, taken ones too) are ever on neighbouring tiles
       function Tile_Dist (X1, Y1, X2, Y2 : Integer) return Integer is
          W : constant Integer := Integer'Max (1, Map_A.Width);
@@ -1201,7 +1332,8 @@ procedure AC_Check is
             if (Mask / 2 ** (D + 1)) mod 2 = 1 then
                T := Ix (BX + DX (D), BY + DY (D));
                pragma Assert (T >= 0);
-               N := N + Integer'Min (9, AC.Map.Yield (Map_A, Rules, T, 0))
+               N := N + Integer'Min (9, AC.Map.Yield (Map_A, Rules, T, 0, Cleared => not AC.Game.Growth_Tile (G1, T)))   --  v0.27.1: cleared growth shows what lies under it
+
                  + (if AC.Game.Farmed (G1, T) then 1 else 0);   --  v0.25.8 field works
                Cnt := Cnt + 1;
             end if;
@@ -1342,6 +1474,7 @@ procedure AC_Check is
          --  they fight and raid (the W line); counts from the events agree with
          --  the sides' own tallies
          Cap_Ev := 0;
+         Clr_Ev := 0;
          Fights := 0;
          Raids := 0;
          Planets := 0;
@@ -1417,11 +1550,14 @@ procedure AC_Check is
                   if AC.Game.Event_Value (G1, E, 1) = AC.Ev_Capped then
                      Cap_Ev := Cap_Ev + 1;
                      pragma Assert (AC.Game.Event_Value (G1, E, 3) in AC.Fac_Ring | AC.Fac_Terraces);
+                  elsif AC.Game.Event_Value (G1, E, 1) = AC.Ev_Cleared then   --  v0.27.1: field works clear growth first
+                     Clr_Ev := Clr_Ev + 1;
+                     pragma Assert (not AC.Game.Growth_Tile (G1, AC.Game.Event_Value (G1, E, 3)));   --  and Food_Check: no bonus that time
                   end if;
                end loop;
                AC.Game.Clear_Events (G1);
             end loop;
-            pragma Assert (Cap_Ev >= 1);
+            pragma Assert (Cap_Ev >= 1 and then Clr_Ev >= 1);
             Won := 0;
             Raided := 0;
             Planets := 0;
@@ -1461,7 +1597,7 @@ procedure AC_Check is
                   Pods := Pods + 1;
                end if;
             end loop;
-            pragma Assert (Pods <= 40);
+            pragma Assert (Pods <= 60);   --  v0.27.1: was 40; growth slows the pods, idle pods get their own build next
             for U in 1 .. AC.Game.Units (G1) loop   --  v0.26.4 veterans alive
                if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Vet) = 1 then
                   Vets := Vets + 1;
@@ -1566,6 +1702,7 @@ begin
       Build_Checks;
       Spacing_Checks;
       Stone_Checks;
+      Growth_Checks;
       Auto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "builtin"

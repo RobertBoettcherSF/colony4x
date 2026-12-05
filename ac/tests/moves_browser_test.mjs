@@ -174,7 +174,7 @@ for (const name of names) {
     await noteGone();
 
     // --- click-to-move still works (select, then click the next tile)
-    const nbs = await page.evaluate((q) => [[0, -2], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1]].filter(([dx, dy]) => { const i = ada_index(q.x + dx, q.y + dy); return i >= 0 && mapData.level[i] >= 0; }), before);
+    const nbs = await page.evaluate((q) => [[0, -2], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1]].filter(([dx, dy]) => { const i = ada_index(q.x + dx, q.y + dy); return i >= 0 && mapData.level[i] >= 0 && !(mapData.feat[i] & 2); }), before);
     need(nbs.length > 0, "no land next to the scout for the click test");
     const [ddx, ddy] = nbs[0];
     [cx, cy] = await centreOf(before.x, before.y); await page.mouse.click(cx, cy);
@@ -184,6 +184,8 @@ for (const name of names) {
     need(lm && lm.source === "click" && lm.ok, "click history " + JSON.stringify(lm));
     await endTurn();
     // click far away: refused, nothing moves, no partial move
+    await page.evaluate(([x, y]) => centreOn(x, y), [moved.x, moved.y]);   // the walk may end near the edge of the view (v0.27.1)
+    [cx, cy] = await centreOf(moved.x, moved.y); await page.mouse.click(cx, cy);
     const a4 = (await mine()).actions; [cx, cy] = await centreOf(moved.x + 6, moved.y); await page.mouse.click(cx, cy);
     const farU = await unit(sc0.id); lm = await lastMove();
     need(farU.x === moved.x && farU.y === moved.y && lm.source === "click" && lm.result === 7 && (await mine()).actions === a4 + 1, "far click " + JSON.stringify(lm));

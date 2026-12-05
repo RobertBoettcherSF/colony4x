@@ -4,6 +4,41 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.27.1 - native growth bites (2026-12-05)
+
+- Rules (our current values, a testing baseline to retune before release, in one marked table in `ac-game.adb`):
+  - Moves are kept in thirds ("steps", 3 to a move). A scout and a pod have 3 steps a turn, a rover 6. The host
+    still reads whole moves (`U_Moves`, `U_Max`); two new unit fields give the steps (`U_Steps` 9, `U_Steps_Max` 10;
+    ABI stays 12, additive).
+  - Entering a tile with native growth costs 3 moves (9 steps). A unit with fewer steps left gets one chance try
+    (steps left out of 9, so a scout 1 in 3, a rover 2 in 3) and is out of steps either way; a failed try leaves it
+    where it was (new result code 14, event kind 17 "stuck", a note in en, de, es and fr). A growth tile that holds a
+    friendly unit or a friendly base can always be entered (it takes the steps that are left). Plain ground costs one
+    move as before; an attack costs one move.
+  - A defender standing in growth is 50 % stronger against another side (2 : 3 odds in the single roll; fights
+    elsewhere roll exactly as before).
+  - Field works on a growth tile clear it first (event kind 18 "cleared"): the tile goes back to the yield that lies
+    under it, with no nutrient bonus that time; a second job improves it as usual. Works now choose a growth tile by
+    that underlying yield. The core keeps the growth mask and the underlying yield per tile (`Fungus`, `Under`) and
+    hashes the mask.
+  - AI and Auto: growth weighs 3. A pod scores a step by the distance it gains from the nearest base, times 3 on
+    plain ground and times 1 in growth (a tie goes to plain ground, and a pod with no gain from any plain step may
+    still cross growth); scouts and rovers weigh unexplored tiles the same way; a rover chasing a rival base does
+    not path through growth.
+- Tests (written first and seen failing against the unchanged moves): `Growth_Checks` in `ac_check` (900 tries a
+  scout, 900 a rover on seed 7919: 270-330 and 570-630 entries, out of steps after every try; a friendly unit on the
+  tile: 100 of 100; a plain step leaves a rover one of two moves; 10,000 duels each way: 38-42 % for the attacker
+  into growth, 47-53 % on plain ground), the clear check in the Auto run (every "cleared" tile has no growth, and the
+  food check counts the underlying yield with no bonus) and the browser `growth_test.mjs`.
+- Tuning after test: with growth costing steps the pods-in-flight bound in the Auto check goes from 40 to 60 (seed
+  4242 holds 49 pods at turn 300, idle pods get their own build next); the AI's first pod scoring (growth weighed
+  3 on the raw distance) left 28 pods bouncing between two tiles next to bases, so the weight is on the distance
+  gained and growth may be crossed when no plain step gains.
+- Raw Auto numbers (fixtures re-pinned; every game hash changes because the growth mask and the steps are hashed;
+  `play` and `start` differ only in their hashes):
+  bases at turn 51 / 111 / 300: seed 7919 10 / 29 / 71 (v0.27.0: 10 / 35 / 72); seed 1 12 / 32 / 79 (12 / 33 / 75);
+  seed 4242 12 / 29 / 62 (14 / 34 / 65). Pods at turn 300: 20, 17, 49 (7, 11, 34).
+
 ## ac v0.27.0 - a base cannot stand on a standing stone (2026-12-05)
 
 - Rule: a base cannot be founded on a standing stone (a Relics landmark tile with the stone feature). The founding

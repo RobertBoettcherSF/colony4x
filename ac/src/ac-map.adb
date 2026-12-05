@@ -801,9 +801,10 @@ package body AC.Map is
    --  before the fungus techs. Until the "allow 3" techs (#RULES), a
    --  square gives at most 2 of each.
    function Yield (M : Map_State; R : Rule_Set; I : Tile_Index;
-                   K : Yield_Kind) return Natural
+                   K : Yield_Kind; Cleared : Boolean := False) return Natural
    is
-      T : constant Tile := M.Tiles (I);
+      T : constant Tile :=
+        (if Cleared then (M.Tiles (I) with delta Features => M.Tiles (I).Features and not F_Fungus) else M.Tiles (I));
       V : Natural := 0;
       Bonus : constant U32 :=
         (case K is when 0 => F_Bonus_Nutrient, when 1 => F_Bonus_Mineral,

@@ -196,8 +196,9 @@ package AC.Map with Pure is
    --  Yields of a tile before any improvement: 0 nutrients, 1 minerals,
    --  2 energy. Uses #RESOURCEINFO for ocean, bonus and monolith squares.
    subtype Yield_Kind is Natural range 0 .. 2;
+   --  Cleared (v0.27.1): the yield as if the tile had no native growth
    function Yield (M : Map_State; R : AC.Rules.Rule_Set; I : Tile_Index;
-                   K : Yield_Kind) return Natural
+                   K : Yield_Kind; Cleared : Boolean := False) return Natural
    with Pre  => Valid (M) and then I < M.Count and then AC.Rules.Well_Formed (R),
         Post => Yield'Result <= 99;
 

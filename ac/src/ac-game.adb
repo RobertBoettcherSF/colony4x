@@ -74,6 +74,12 @@ package body AC.Game is
    Ring_Add      : constant := 7;     --  added in a base by a Dwelling Ring
    Ring_Cost     : constant := 60;    --  production of a Dwelling Ring
    Terraces_Cost : constant := 120;   --  production of High Terraces (they lift the limit)
+   --  v0.27.1 native growth: one table of values
+   --  TESTING BASELINE, retune before release
+   Steps_Per_Move : constant := 3;     --  a move is kept in thirds
+   Growth_Moves   : constant := 3;     --  moves it costs to enter a growth tile (9 steps); fewer left: one chance try
+   Growth_Def_Num : constant := 3;     --  a defender in growth: strength x 3 / 2 against another side
+   Growth_Def_Den : constant := 2;
    Pod_Cost    : constant := 32;
    Scout_Cost  : constant := 10;
    Rover_Cost  : constant := 14;  --  v0.24.9
@@ -329,7 +335,14 @@ package body AC.Game is
       for D in 0 .. 7 loop
          if (Mask / 2 ** (D + 1)) mod 2 = 1 then
             T := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
-            if T >= 0 and then G.Is_Land (T)
+            if T >= 0 and then G.Is_Land (T) and then G.Fungus (T) then
+               --  v0.27.1: a growth tile counts as unimproved, valued by what lies under it; the job clears it
+               V := 3 * G.Under (T).N + 2 * G.Under (T).M + G.Under (T).E;
+               if V > Best then
+                  Best := V;
+                  Best_T := T;
+               end if;
+            elsif T >= 0 and then G.Is_Land (T)
               and then ((not G.Farmed (T) and then G.Yld (T).N < 9)
                         or else (G.Farmed (T) and then not G.Mined (T) and then G.Yld (T).M < 9
                                  and then Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Mine)))
@@ -406,6 +419,8 @@ package body AC.Game is
       G.Mined := [others => False];
       G.Ruin := [others => False];
       G.Stone := [others => False];
+      G.Fungus := [others => False];
+      G.Under := [others => (0, 0, 0)];
       G.Base_At := [others => 0];
       G.Fog := [others => [others => 0]];
       G.Side := [others => <>];
@@ -491,7 +506,7 @@ package body AC.Game is
       end if;
       G.U (Ix) :=
         (Id => G.Next_Id, Faction => Slot, Kind => Kind, X => X, Y => Y,
-         Moves => (if Kind = Kind_Rover then 2 else 1), Max => (if Kind = Kind_Rover then 2 else 1), Alive => True, Wins => 0);
+         Moves => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Max => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Alive => True, Wins => 0);
       G.Next_Id := G.Next_Id + 1;
       Placed := True;
    end Place_Unit;
@@ -559,6 +574,10 @@ package body AC.Game is
       for I in 0 .. Tiles - 1 loop
          G.Is_Land (I) := AC.Map.Is_Land (M.Tiles (I));
          G.Stone (I) := (M.Tiles (I).Features and AC.Map.F_Monolith) /= 0 and then AC.Map.Is_Land (M.Tiles (I));
+         G.Fungus (I) := (M.Tiles (I).Features and AC.Map.F_Fungus) /= 0;   --  sea growth too (it gives nothing; nobody enters it)
+         G.Under (I) := (N => Natural'Min (9, AC.Map.Yield (M, R, I, 0, Cleared => True)),
+                         M => Natural'Min (9, AC.Map.Yield (M, R, I, 1, Cleared => True)),
+                         E => Natural'Min (9, AC.Map.Yield (M, R, I, 2, Cleared => True)));
          G.Base_At (I) := 0;
          G.Yld (I) := (N => Natural'Min (9, AC.Map.Yield (M, R, I, 0)),
                        M => Natural'Min (9, AC.Map.Yield (M, R, I, 1)),
@@ -865,6 +884,13 @@ package body AC.Game is
         + (if T >= 0 and then G.Base_At (T) /= 0 and then G.B (G.Base_At (T)).Faction = G.U (D).Faction then 1 else 0);
    end Defence;
 
+   --  v0.27.1: the defender stands in native growth
+   function In_Growth (G : State; D : Unit_Index) return Boolean is
+      T : constant Integer := Tile (G, G.U (D).X, G.U (D).Y);
+   begin
+      return T >= 0 and then G.Fungus (T);
+   end In_Growth;
+
    procedure Fight (G : in out State; Att, Def : Unit_Index) is
       A : constant Natural := Strength (G, Att);
       D : constant Natural := Defence (G, Def);
@@ -872,7 +898,13 @@ package body AC.Game is
       SA : constant Faction_Index := G.U (Att).Faction;
       SD : constant Faction_Index := G.U (Def).Faction;
    begin
-      AC.Random.Below (G.Rng, A + D, P);
+      --  in growth the defender is Growth_Def_Num / Growth_Def_Den stronger (odds scaled so no number is fractional)
+      if In_Growth (G, Def) then
+         AC.Random.Below (G.Rng, A * Growth_Def_Den + D * Growth_Def_Num, P);
+         P := (if P < A * Growth_Def_Den then 0 else A);
+      else
+         AC.Random.Below (G.Rng, A + D, P);
+      end if;
       Push_Event (G, Ev_Fight, SA, SD);
       if P < A then
          G.U (Def).Alive := False;
@@ -881,7 +913,7 @@ package body AC.Game is
          G.Side (SD).Lost := G.Side (SD).Lost + 1;
          G.U (Att).Wins := G.U (Att).Wins + 1;
          Push_Event (G, Ev_Lost, SD, G.U (Def).Kind);
-         G.U (Att).Moves := G.U (Att).Moves - 1;
+         G.U (Att).Moves := G.U (Att).Moves - Natural'Min (G.U (Att).Moves, Steps_Per_Move);
       else
          G.U (Att).Alive := False;
          G.U (Att).Moves := 0;
@@ -1025,9 +1057,44 @@ package body AC.Game is
          return;
       end if;
       TX := Wrap_X (G, X);
+      --  v0.27.1: native growth bites. Entering it takes Growth_Moves moves; with fewer steps left there is one
+      --  chance try (steps left out of that many) and the unit is out of steps either way; a growth tile with a
+      --  friendly unit or base on it can always be entered (it takes all the steps, up to the full cost)
+      if I >= 0 and then G.Fungus (I) then
+         declare
+            Cost : constant Natural := Growth_Moves * Steps_Per_Move;
+            Friendly : Boolean := G.Base_At (I) /= 0 and then G.B (G.Base_At (I)).Faction = U.Faction;
+            Roll : Natural;
+            Left : constant Natural := U.Moves;
+         begin
+            for K in 1 .. G.U_N loop
+               if K /= Uix and then G.U (K).Alive and then G.U (K).Faction = U.Faction
+                 and then G.U (K).X = TX and then G.U (K).Y = Natural (TY)
+               then
+                  Friendly := True;
+               end if;
+            end loop;
+            if Friendly then
+               U.Moves := (if Left <= Cost then 0 else Left - Cost);
+            elsif Left >= Cost then
+               U.Moves := Left - Cost;
+            else
+               AC.Random.Below (G.Rng, Cost, Roll);
+               U.Moves := 0;
+               if Roll >= Left then
+                  if not Quiet then
+                     Push_Event (G, Ev_Bogged, U.Id, I);
+                  end if;
+                  Result := Err_Bogged;
+                  return;
+               end if;
+            end if;
+         end;
+      else
+         U.Moves := U.Moves - Natural'Min (U.Moves, Steps_Per_Move);
+      end if;
       U.X := TX;
       U.Y := Natural (TY);
-      U.Moves := U.Moves - 1;
       if not Quiet then   --  v0.24.4: AI steps are not listed one by one (they filled the event list)
          Push_Event (G, Ev_Moved, U.Id, I);
       end if;
@@ -1082,6 +1149,25 @@ package body AC.Game is
       return N;
    end Unexplored_Near;
 
+   --  v0.27.1: how the AI and Auto value a step: plain ground weighs Walk_Weight, growth 1, so a growth tile only
+   --  wins when it is more than Walk_Weight times as good (the cost of entering it)
+   Walk_Weight : constant := Growth_Moves;
+   function Step_Weight (G : State; X, Y : Integer) return Natural is
+     (if Growth_At (G, X, Y) then 1 else Walk_Weight);
+
+   --  a pod's step: the distance it gains from the nearest base, times Walk_Weight on plain ground and times 1 in
+   --  growth (so growth wins only when it gains more than Walk_Weight times as much); a step that gains nothing
+   --  scores the same either way, minus 1 in growth (plain wins ties). Negative: no gain.
+   function Pod_Score (G : State; X, Y, Here_D : Integer) return Integer is
+      Gain : constant Integer := Min_Base_Dist (G, X, Y) - Here_D;
+   begin
+      if Gain > 0 then
+         return Gain * Step_Weight (G, X, Y);
+      else
+         return Walk_Weight * Gain - (if Growth_At (G, X, Y) then 1 else 0);
+      end if;
+   end Pod_Score;
+
    function Can_Enter (G : State; Slot : Faction_Index; X, Y : Integer) return Boolean is
       I : constant Integer := Tile (G, X, Y);
    begin
@@ -1123,21 +1209,21 @@ package body AC.Game is
                   end if;
                elsif G.U (I).Moves > 0 then
                   AC.Random.Below (G.Rng, 8, Pick);
-                  Best := -1;
+                  Best := -1000;
                   Best_Dir := -1;
                   for S in 0 .. 7 loop
                      Dir := (Pick + S) mod 8;
                      NX := G.U (I).X + DX (Dir);
                      NY := G.U (I).Y + DY (Dir);
                      if Can_Enter (G, Slot, NX, NY) and then not G.Stone (Tile (G, NX, NY)) then
-                        V := Min_Base_Dist (G, NX, NY);
+                        V := Pod_Score (G, NX, NY, Here_D);   --  v0.27.1: growth weighs 3
                         if V > Best then
                            Best := V;
                            Best_Dir := Dir;
                         end if;
                      end if;
                   end loop;
-                  if Best_Dir >= 0 and then (Best > Here_D or else Here_D < Min_Found_Dist or else (T >= 0 and then G.Stone (T))) then
+                  if Best_Dir >= 0 and then (Best > 0 or else Here_D < Min_Found_Dist or else (T >= 0 and then G.Stone (T))) then
                      Do_Move (G, I, G.U (I).X + DX (Best_Dir), G.U (I).Y + DY (Best_Dir), R, Quiet => True);
                      if R = OK then
                         Acts := Acts + 1;
@@ -1151,7 +1237,7 @@ package body AC.Game is
                end if;
             else
                --  a scout steps once, a rover (v0.24.9) up to twice
-               for Step in 1 .. G.U (I).Max loop
+               for Step in 1 .. G.U (I).Max / Steps_Per_Move loop
                   exit when G.U (I).Moves = 0 or else not G.U (I).Alive;
                   --  v0.25.3: a rival unit at war next to it that is no stronger, or an
                   --  undefended rival base at war next to it, is attacked first
@@ -1189,7 +1275,7 @@ package body AC.Game is
                      NX := G.U (I).X + DX (Dir);
                      NY := G.U (I).Y + DY (Dir);
                      if Can_Enter (G, Slot, NX, NY) then
-                        V := Unexplored_Near (G, Slot, NX, NY);
+                        V := Step_Weight (G, NX, NY) * (Unexplored_Near (G, Slot, NX, NY) + 1);   --  v0.27.1: growth weighs 3
                         if V > Best then
                            Best := V;
                            Best_Dir := Dir;
@@ -1218,7 +1304,7 @@ package body AC.Game is
                            for D in 0 .. 7 loop
                               NX := G.U (I).X + DX (D);
                               NY := G.U (I).Y + DY (D);
-                              if Can_Enter (G, Slot, NX, NY)
+                              if Can_Enter (G, Slot, NX, NY) and then not Growth_At (G, NX, NY)   --  v0.27.1: not through growth
                                 and then Dist (G, NX, NY, G.B (Goal).X, G.B (Goal).Y) < Here
                               then
                                  Here := Dist (G, NX, NY, G.B (Goal).X, G.B (Goal).Y);
@@ -1274,7 +1360,12 @@ package body AC.Game is
             declare
                T : constant Integer := Works_Tile (G, I);
             begin
-               if T >= 0 and then not G.Farmed (T) then
+               if T >= 0 and then G.Fungus (T) then
+                  --  v0.27.1: field works on native growth clear it first: the tile goes back to the yield under it, no bonus
+                  G.Fungus (T) := False;
+                  G.Yld (T) := G.Under (T);
+                  Push_Event (G, Ev_Cleared, G.B (I).Id, T);
+               elsif T >= 0 and then not G.Farmed (T) then
                   G.Farmed (T) := True;
                   G.Yld (T).N := G.Yld (T).N + 1;
                elsif T >= 0 then
@@ -1687,8 +1778,10 @@ package body AC.Game is
          when U_Kind    => return U.Kind;
          when U_X       => return U.X;
          when U_Y       => return U.Y;
-         when U_Moves   => return U.Moves;
-         when U_Max     => return U.Max;
+         when U_Moves   => return (U.Moves + Steps_Per_Move - 1) / Steps_Per_Move;
+         when U_Max     => return U.Max / Steps_Per_Move;
+         when U_Steps   => return U.Moves;
+         when U_Steps_Max => return U.Max;
          when U_Alive   => return (if U.Alive then 1 else 0);
          when U_Vet     => return (if U.Wins >= 1 then 1 else 0);
       end case;
@@ -1699,10 +1792,53 @@ package body AC.Game is
    function Stone_At (G : State; X, Y : Integer) return Boolean is
      (Tile (G, X, Y) >= 0 and then G.Stone (Tile (G, X, Y)));
 
-   procedure Place_For_Test (G : in out State; Slot : Faction_Index; X, Y : Natural; Placed : out Boolean) is
+   procedure Place_For_Test (G : in out State; Slot : Faction_Index; X, Y : Natural; Placed : out Boolean;
+                             Kind : Unit_Kind := Kind_Pod) is
    begin
-      Place_Unit (G, Slot, Kind_Pod, X, Y, Placed);
+      Place_Unit (G, Slot, Kind, X, Y, Placed);
    end Place_For_Test;
+
+   function Growth_At (G : State; X, Y : Integer) return Boolean is
+     (Tile (G, X, Y) >= 0 and then G.Fungus (Tile (G, X, Y)));
+
+   function Growth_Tile (G : State; Tile : Integer) return Boolean is
+     (Tile in 0 .. G.Tiles - 1 and then G.Fungus (Tile));
+
+   procedure Set_Unit_For_Test (G : in out State; Id : Natural; X, Y : Natural; Steps : Natural) is
+      Ix : constant Natural := Find_Unit (G, Id);
+   begin
+      if Ix /= 0 then
+         G.U (Ix).X := X;
+         G.U (Ix).Y := Y;
+         G.U (Ix).Moves := Steps;
+         G.U (Ix).Alive := True;
+      end if;
+   end Set_Unit_For_Test;
+
+   procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean) is
+      Placed : Boolean;
+      A, D : Natural;
+   begin
+      Att_Won := False;
+      Place_Unit (G, 0, Kind_Scout, AX, AY, Placed);
+      A := G.U_N;
+      for I in 1 .. G.U_N loop   --  the unit just placed: the highest id
+         if G.U (I).Alive and then G.U (I).Id = G.Next_Id - 1 then
+            A := I;
+         end if;
+      end loop;
+      Place_Unit (G, 1, Kind_Scout, DX, DY, Placed);
+      D := G.U_N;
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Id = G.Next_Id - 1 then
+            D := I;
+         end if;
+      end loop;
+      Fight (G, A, D);
+      Att_Won := not G.U (D).Alive;
+      G.U (A).Alive := False;
+      G.U (D).Alive := False;
+   end Duel_For_Test;
 
    function Farmed (G : State; Tile : Integer) return Boolean is
      (Tile in 0 .. G.Tiles - 1 and then G.Farmed (Tile));
@@ -1898,6 +2034,10 @@ package body AC.Game is
             if G.Ruin (I) then   --  v0.26.6
                NF := NF + 1;
                AC.Hash.Add_Int (H, 100_000 + I);
+            end if;
+            if G.Fungus (I) then   --  v0.27.1
+               NF := NF + 1;
+               AC.Hash.Add_Int (H, 200_000 + I);
             end if;
          end loop;
          AC.Hash.Add_Int (H, NF);

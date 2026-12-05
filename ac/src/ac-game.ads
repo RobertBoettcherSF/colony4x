@@ -66,7 +66,11 @@ package AC.Game is
    U_Max     : constant := 6;
    U_Alive   : constant := 7;
    U_Vet     : constant := 8;   --  v0.26.4: 1 once the unit has won a fight (veteran: +1 strength)
-   subtype Unit_Field is Integer range U_Id .. U_Vet;
+   --  v0.27.1: moves are kept in thirds ("steps"): U_Moves is the whole moves left (rounded up),
+   --  U_Max the whole moves a turn, U_Steps and U_Steps_Max the same in steps
+   U_Steps   : constant := 9;
+   U_Steps_Max : constant := 10;
+   subtype Unit_Field is Integer range U_Id .. U_Steps_Max;
 
    --  Base fields: id, faction slot, x, y, name index (1 + slot's found count);
    --  since v0.24.4 also size, food store, build store and the unit kind being built.
@@ -244,7 +248,14 @@ package AC.Game is
    --  v0.27.0: a standing stone on this tile (a base cannot be founded there)
    function Stone_At (G : State; X, Y : Integer) return Boolean;
    --  tests only (not in the ABI): put a settler pod of a side on a tile
-   procedure Place_For_Test (G : in out State; Slot : Faction_Index; X, Y : Natural; Placed : out Boolean);
+   procedure Place_For_Test (G : in out State; Slot : Faction_Index; X, Y : Natural; Placed : out Boolean;
+                             Kind : Unit_Kind := Kind_Pod);
+   --  v0.27.1: native growth on a tile (by position, by tile index); tests only: put a unit back with some steps,
+   --  and a one-off fight (scouts of sides 0 and 1; both are gone afterwards)
+   function Growth_At (G : State; X, Y : Integer) return Boolean;
+   function Growth_Tile (G : State; Tile : Integer) return Boolean;
+   procedure Set_Unit_For_Test (G : in out State; Id : Natural; X, Y : Natural; Steps : Natural);
+   procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean);
    function Mined (G : State; Tile : Integer) return Boolean;   --  v0.26.0
    function Ruin (G : State; Tile : Integer) return Boolean;    --  v0.26.6: unsearched ruins on the tile
    function Base_Value (G : State; I : Base_Index; F : Base_Field) return Integer
@@ -372,6 +383,8 @@ private
       Farmed    : Land_Array := [others => False];   --  v0.25.8: tiles improved by field works
       Mined     : Land_Array := [others => False];   --  v0.26.0: farmed tiles also mined
       Ruin      : Land_Array := [others => False];   --  v0.26.6: unsearched ruins
+      Fungus    : Land_Array := [others => False];   --  v0.27.1: native growth on the tile (costs steps to enter, +50% defence)
+      Under     : Yield_Table := [others => (0, 0, 0)];   --  v0.27.1: the tile's yield once its growth is cleared
       Stone     : Land_Array := [others => False];   --  v0.27.0: standing stones (no base can be founded there)
       Yld       : Yield_Table := [others => (0, 0, 0)];
       Fog       : Fog_Sides := [others => [others => 0]];
