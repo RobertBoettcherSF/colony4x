@@ -34,13 +34,12 @@ for (const name of names) {
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
     await page.evaluate(() => { speedIx = SPEEDS.length - 1; refreshButtons(); });
     await page.click("#autoBtn");
-    await page.waitForFunction(() => typeof spotOn === "function" && spotOn() && !document.getElementById("autoSpot").hidden && spotsDrawn >= 1, null, { timeout: 240000, polling: 20 });
-    const names0 = await page.evaluate(() => Array.from({ length: ada.ac_faction_count() }, (_, s) => sideName(s)));
-    const sideName0 = (s) => names0[s];
-    const s1 = await page.evaluate(() => { const sp = autoRun.spot, cv = document.getElementById("mapCanvas"); return { sp, turn: ada.ac_turn(), text: document.getElementById("autoSpot").textContent, seen: fogAt(ada_index(sp.x, sp.y)) !== 0, drawn: spotsDrawn, running: !autoRun.done }; });
+    // read everything in the same tick the condition holds (Auto keeps running and moves the view on)
+    const h1 = await page.waitForFunction(() => { if (!(typeof spotOn === "function" && spotOn() && !document.getElementById("autoSpot").hidden && spotsDrawn >= 1)) return null; const sp = autoRun.spot; return { sp, turn: ada.ac_turn(), text: document.getElementById("autoSpot").textContent, seen: fogAt(ada_index(sp.x, sp.y)) !== 0, drawn: spotsDrawn, running: !autoRun.done, names: Array.from({ length: ada.ac_faction_count() }, (_, k) => sideName(k)) }; }, null, { timeout: 240000, polling: 20 });
+    const s1 = await h1.jsonValue();
     need(["auto_ev_raid", "auto_ev_taken"].includes(s1.sp.key) && s1.seen, "spot kind / seen tile: " + JSON.stringify(s1));
     need(/^Spotlight: .+ (raided a base of|took a base from) /.test(s1.text), "panel line: " + s1.text);
-    need(s1.sp.slot !== s1.sp.other && s1.text.includes(sideName0(s1.sp.slot)) && s1.text.includes(sideName0(s1.sp.other)), "panel line names both sides: " + s1.text);
+    need(s1.sp.slot !== s1.sp.other && s1.text.includes(s1.names[s1.sp.slot]) && s1.text.includes(s1.names[s1.sp.other]), "panel line names both sides: " + s1.text);
     need(s1.drawn >= 1 && s1.turn - s1.sp.turn <= 3, "ring: " + JSON.stringify(s1));
     await page.waitForFunction(() => autoRun && autoRun.done, null, { timeout: 300000 });
     const s2 = await page.evaluate(() => { const r = acReport().custom.autoplay; return { spot: r.spot, spots: r.spots, turn: ada.ac_turn() }; });

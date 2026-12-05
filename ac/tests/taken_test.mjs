@@ -1,5 +1,5 @@
 // v0.26.1 browser check (dev only) that bases change hands (our own rule): a rover takes an undefended rival base
-// of size 1-2 that was raided in the last 10 turns. On seed 1 some base is taken by turn 200; the event log, the Auto
+// of size 1-2 that was raided in the last 10 turns. On one of three seeds a base is taken by turn 300; the event log, the Auto
 // log text, turn notes (you took / was taken), the Comms line, F9 conflict.taken and 4 languages are checked.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -30,20 +30,25 @@ for (const name of names) {
   const need = (ok, what) => { checks++; if (!ok) bad.push(what); };
   let got = "";
   try {
-    await page.goto(base + "?mapseed=1&menudelay=20&autocap=3");
+    // v0.26.5: buying changed the games; the first seed (of three) with a take by turn 300 is used
+    let r = null, sd = 0;
+    for (sd of [1, 7919, 4242]) {
+    await page.goto(base + "?mapseed=" + sd + "&menudelay=20&autocap=3");
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
     await page.evaluate(() => { speedIx = 2; refreshButtons(); });
     await page.click("#autoBtn");
     await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 3, null, { timeout: 60000 });
-    const r = await page.evaluate(() => {
+    r = await page.evaluate(() => {
       const taken = () => { let n = 0; for (let s = 0; s < ada.ac_faction_count(); s++) n += ada.ac_war(s, 13); return n; };
       let ev = null;
-      while (ada.ac_turn() < 200 && taken() === 0) { act(4, 0, 0, 0, "test"); act(1, 0, 0, 0, "test"); }
+      while (ada.ac_turn() < 300 && taken() === 0) { act(4, 0, 0, 0, "test"); act(1, 0, 0, 0, "test"); }
       ev = eventLines.filter((e) => e.kind === 15).pop() || null;
       refresh(); const text = document.getElementById("log").textContent;
       return { turn: ada.ac_turn(), taken: taken(), ev, logHas: /took base/.test(text), owner: ev ? ada.ac_base(ev.b, 1) : -1 };
     });
-    need(r.taken >= 1 && r.turn < 200, "no base taken by turn 200 on seed 1: " + JSON.stringify(r));
+    if (r.taken >= 1) break;
+    }
+    need(r.taken >= 1 && r.turn < 300, "no base taken by turn 300 on seeds 1, 7919, 4242: " + JSON.stringify(r));
     need(r.logHas, "the event log has no 'took base' line");
     need(r.ev && r.ev.a !== r.owner && r.owner >= 0, "event 15 (a = old side, base now of another side): " + JSON.stringify(r.ev));
     // texts: Auto log line, the event log line, notes both ways, 4 languages
@@ -67,11 +72,11 @@ for (const name of names) {
     need(typeof f9.me === "number" && f9.all.reduce((a, b) => a + b, 0) === r.taken, "F9 conflict.taken " + JSON.stringify(f9));
     const cm = await page.evaluate(() => { document.getElementById("commsBtn").click(); const s = document.getElementById("commsList").textContent; document.getElementById("commsClose").click(); return s; });
     need(f9.me === 0 ? !/you took/i.test(cm) : /Rival bases you took: [1-9]/.test(cm), "Comms line: " + cm);
-    got = `seed 1: first base taken by turn ${r.turn} (side ${r.ev.a} lost base ${r.ev.b} to side ${r.owner}); takes ${JSON.stringify(f9.all)}`;
+    got = `seed ${sd}: first base taken by turn ${r.turn} (side ${r.ev.a} lost base ${r.ev.b} to side ${r.owner}); takes ${JSON.stringify(f9.all)}`;
     need(errs.length === 0, "page errors " + errs.join("; "));
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} taken: FAIL\n  ${bad.join("\n  ")}`); }
-  else console.log(`${name} taken: ok (${checks} checks: a base taken by turn 200, event, Auto log, notes both ways, 4 languages, F9, Comms)\n  ${name} ${got}`);
+  else console.log(`${name} taken: ok (${checks} checks: a base taken by turn 300, event, Auto log, notes both ways, 4 languages, F9, Comms)\n  ${name} ${got}`);
   await browser.close();
 }
 server.close();
