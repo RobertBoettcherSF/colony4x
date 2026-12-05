@@ -365,6 +365,31 @@ package body AC.API is
    function Year return Integer is (AC.Setup.Year (AC.Game.Turn (The_Game)));
    function Retire_Year return Integer is (AC.Setup.Retire_Year (The_Flow.Setup.Difficulty));
 
+   function Term_Set (Years : Integer) return Integer is
+   begin
+      if Years < 1 or else Years > 1000 then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Set_Term_Year (The_Game, Years);
+      return OK;
+   end Term_Set;
+
+   function Term_Year return Integer is (AC.Game.Term_Year (The_Game));
+   function Is_Over return Integer is (Boolean'Pos (AC.Game.Over (The_Game)));
+
+   function End_Info (Field : Integer) return Integer is
+     (case Field is
+         when 0 => AC.Game.End_Reason (The_Game),
+         when 1 => AC.Game.Winner (The_Game),
+         when 2 => AC.Game.Turn (The_Game),
+         when 3 => AC.Game.Term_Year (The_Game),
+         when 4 => Boolean'Pos (AC.Setup.Has_Rule (AC.Game.Rules_Of (The_Game), AC.Setup.Rule_Win_Conquest)),
+         when others => -1);
+
+   function Score_Of (Slot, Field : Integer) return Integer is
+     (if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) or else Field < 0 or else Field > 7 then -1
+      else AC.Game.Score (The_Game, Slot, Field));
+
    function Setup_Effective_Rules return Integer is (AC.Setup.Effective_Rules (The_Flow.Setup));
    function Setup_Numbers_From_File (Caps : Integer) return Integer is
      (if Caps in AC.Setup.Caps and then AC.Setup.Numbers_From_File (The_Flow.Setup, Caps)

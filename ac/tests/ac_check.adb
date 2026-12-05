@@ -3641,6 +3641,7 @@ procedure AC_Check is
             AC.Game.Land (G1, Map_A, Rules, 0, Ids, 3, R);
             pragma Assert (R = AC.OK);
             AC.Game.Set_Difficulty (G1, Lv);
+            AC.Game.Set_Term_Year (G1, 200);   --  v0.28.1: these runs play on past turn 300
             Pod := 0;
             for I in 1 .. AC.Game.Units (G1) loop
                if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
@@ -3709,6 +3710,218 @@ procedure AC_Check is
       Put_Line (Standard_Error, "save blob: largest " & Img (Big) & " bytes of " & Img (AC.Save.Capacity));
    end Save_Lines;
 
+
+   --  v0.28.1 victory and end of term. Term lines: three seeds, a short term (20 years = 40 turns), Auto plays every side until the game
+   --  is over; pinned (and the same in wasm). The game ends on the last turn of the term, the best score wins, nothing is accepted
+   --  afterwards, and the end state survives a save and a load.
+   procedure Fresh_Game (G : in out AC.Game.State; Sd : Integer; Bits : AC.Setup.Rule_Bits; Found_First : Boolean := True) is
+      Ids : constant AC.Game.Faction_Id_Array := [0 => 0, 1 => 1, 2 => 2, others => 0];
+      Res, R, Pod : Integer;
+   begin
+      AC.Map.Generate (Save_Objs.Map_L, Rules, Sd, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      AC.Game.Start (G, Sd, Bits);
+      AC.Game.Land (G, Save_Objs.Map_L, Rules, 0, Ids, 3, R);
+      pragma Assert (R = AC.OK);
+      if Found_First then
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         AC.Game.Act (G, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end if;
+   end Fresh_Game;
+
+   procedure Step_Turn (G : in out AC.Game.State) is
+      R : Integer;
+   begin
+      AC.Game.Act (G, AC.Act_Auto_Side, 0, 0, 0, R);
+      pragma Assert (R = AC.OK);
+      AC.Game.Act (G, AC.Act_End_Turn, 0, 0, 0, R);
+      pragma Assert (R = AC.OK);
+   end Step_Turn;
+
+   procedure Victory_Lines is
+      use Save_Objs;
+      type Int_Array is array (Positive range <>) of Integer;
+      Sds : constant Int_Array := [7919, 1, 4242];
+      Codes : constant Int_Array := [AC.Act_End_Turn, AC.Act_Auto_Side, AC.Act_Move, AC.Act_Found, AC.Act_Research, AC.Act_Build];
+      Ids : constant AC.Game.Faction_Id_Array := [0 => 0, 1 => 1, 2 => 2, others => 0];
+      R, Len, Code, Count : Integer;
+      Line : String (1 .. 200);
+      Last : Natural;
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      --  the retire year is clamped
+      Fresh_Game (G1, 1, AC.Setup.Standard_Rules);
+      AC.Game.Set_Term_Year (G1, 0);
+      pragma Assert (AC.Game.Term_Year (G1) = 1);
+      AC.Game.Set_Term_Year (G1, 5000);
+      pragma Assert (AC.Game.Term_Year (G1) = 1000);
+      pragma Assert (AC.Game.Term_Year (G1) /= AC.Game.Default_Term_Year and then not AC.Game.Over (G1) and then AC.Game.Winner (G1) = -1);
+      for Sd of Sds loop
+         Fresh_Game (G1, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Set_Term_Year (G1, 20);
+         Count := 0;
+         while not AC.Game.Over (G1) loop
+            pragma Assert (AC.Game.Turn (G1) <= 40, "the term did not end");
+            Step_Turn (G1);
+            Count := Count + 1;
+            pragma Assert (Count <= 40);
+         end loop;
+         pragma Assert (AC.Game.Turn (G1) = 40 and then AC.Game.End_Reason (G1) = AC.Game.End_Term, "ended at the wrong turn or for the wrong reason");
+         declare
+            W : constant Integer := AC.Game.Winner (G1);
+            Best : Integer := 0;
+            Sum : Integer := 0;
+            H_End : constant AC.U32 := AC.Game.Hash (G1);
+         begin
+            pragma Assert (W in 0 .. 2);
+            for S in 0 .. 2 loop
+               declare
+                  Tot : constant Integer := AC.Game.Score (G1, S, 0);
+                  Bonus : constant Integer := AC.Game.Score (G1, S, 5);
+               begin
+                  pragma Assert (Tot = AC.Game.Score (G1, S, 1) + 2 * AC.Game.Score (G1, S, 2) + 3 * AC.Game.Score (G1, S, 3)
+                                       + AC.Game.Score (G1, S, 4) + Bonus, "score parts do not add up");
+                  pragma Assert (Bonus = (if S = W then 25 else 0), "win bonus");
+                  pragma Assert (AC.Game.Score (G1, S, 7) = 1 or else AC.Game.Score (G1, S, 6) = 0);
+                  Best := Integer'Max (Best, Tot - Bonus);
+                  Sum := Sum + Tot;
+               end;
+            end loop;
+            pragma Assert (AC.Game.Score (G1, W, 0) - 25 = Best, "the winner is not the best score");
+            --  nothing is accepted any more, and a refusal changes no turn
+            for C of Codes loop
+               AC.Game.Act (G1, C, 1, 0, 0, R);
+               pragma Assert (R = AC.Err_Game_Over, "an action was accepted after the end");
+            end loop;
+            pragma Assert (AC.Game.Turn (G1) = 40 and then AC.Game.Over (G1) and then AC.Game.Winner (G1) = W);
+            --  the end state is saved and loaded
+            AC.Save.Write (G1, Map_L, Rules, Fac, Flow_S, Ids, Blob, Len);
+            pragma Assert (AC.Save.Check (Blob, Len) = AC.Save.Save_OK);
+            AC.Save.Read (Blob, Len, G_B, Map_A, Rules_L, Fac_L, Flow_L, Lineup_L, Code);
+            pragma Assert (Code = AC.Save.Save_OK);
+            pragma Assert (AC.Game.Hash (G_B) = AC.Game.Hash (G1) and then AC.Game.Over (G_B) and then AC.Game.Winner (G_B) = W
+                           and then AC.Game.End_Reason (G_B) = AC.Game.End_Term and then AC.Game.Term_Year (G_B) = 20
+                           and then AC.Game.Turn (G_B) = 40 and then AC.Game.Score (G_B, W, 0) = AC.Game.Score (G1, W, 0), "end state lost in a save");
+            AC.Game.Act (G_B, AC.Act_End_Turn, 0, 0, 0, R);
+            pragma Assert (R = AC.Err_Game_Over, "a loaded finished game went on");
+            Last := 0;
+            Add ("T seed=" & Img (Sd) & " term=20 turn=" & Img (AC.Game.Turn (G1)) & " reason=" & Img (AC.Game.End_Reason (G1)) & " winner=" & Img (W) & " scores=");
+            for S in 0 .. 2 loop
+               Add (Img (AC.Game.Score (G1, S, 0)) & (if S < 2 then "/" else ""));
+            end loop;
+            Add (" bases=" & Img (AC.Game.Score (G1, 0, 6)) & "/" & Img (AC.Game.Score (G1, 1, 6)) & "/" & Img (AC.Game.Score (G1, 2, 6)));
+            Add (" hash=" & Hex (H_End));
+            Put_Line (Line (1 .. Last));
+         end;
+      end loop;
+   end Victory_Lines;
+
+   --  Conquest lines (native only): the bases of every other side go to one side, or the other sides have nothing left
+   procedure Conquest_Lines is
+      Std : constant AC.Setup.Rule_Bits := AC.Setup.Standard_Rules;
+      No_Conquest : constant AC.Setup.Rule_Bits := AC.Setup.Toggle (Std, AC.Setup.Rule_Win_Conquest);
+      type Int_Array is array (Positive range <>) of Integer;
+      Sds : constant Int_Array := [7919, 1, 4242];
+      R : Integer;
+      procedure Kill_Pods (G : in out AC.Game.State; Except : Integer) is
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G, I, AC.Game.U_Faction) /= Except
+              and then AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Pod
+            then
+               AC.Game.Kill_Unit_For_Test (G, AC.Game.Unit_Value (G, I, AC.Game.U_Id));
+            end if;
+         end loop;
+      end Kill_Pods;
+      procedure All_To (G : in out AC.Game.State; Slot : Integer) is
+      begin
+         for B in 1 .. AC.Game.Bases (G) loop
+            AC.Game.Set_Owner_For_Test (G, B, Slot);
+         end loop;
+      end All_To;
+      procedure Play_To (G : in out AC.Game.State; Turn : Integer) is
+      begin
+         while AC.Game.Turn (G) < Turn loop
+            Step_Turn (G);
+         end loop;
+      end Play_To;
+      procedure End_It (G : in out AC.Game.State) is
+      begin
+         AC.Game.Act (G, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end End_It;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for Sd of Sds loop
+         --  1: every base held by side 0 (the others keep their pods): conquest, with the early bonus
+         Fresh_Game (G1, Sd, Std);
+         Play_To (G1, 60);
+         pragma Assert (not AC.Game.Over (G1));
+         for S in 0 .. 2 loop
+            pragma Assert (AC.Game.Score (G1, S, 6) > 0, "a side has no base by turn 60");
+         end loop;
+         All_To (G1, 0);
+         Kill_Pods (G1, 0);   --  the others would found again at the turn's end
+         pragma Assert (not AC.Game.Over (G1), "the game ended before the turn did");
+         End_It (G1);
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Conquest and then AC.Game.Winner (G1) = 0, "no conquest");
+         pragma Assert (AC.Game.Turn (G1) = 60 and then AC.Game.Score (G1, 0, 5) = 50 + (300 - 60) / 2 and then AC.Game.Score (G1, 1, 5) = 0);
+         pragma Assert (AC.Game.Score (G1, 0, 7) = 1);
+         Put_Line ("C seed=" & Img (Sd) & " case=held turn=" & Img (AC.Game.Turn (G1)) & " reason=" & Img (AC.Game.End_Reason (G1)) & " winner="
+                   & Img (AC.Game.Winner (G1)) & " bonus=" & Img (AC.Game.Score (G1, 0, 5)) & " score=" & Img (AC.Game.Score (G1, 0, 0)) & " hash=" & Hex (AC.Game.Hash (G1)));
+         --  2: the same with the Conquest option off: the game goes on, and the term decides
+         Fresh_Game (G1, Sd, No_Conquest);
+         Play_To (G1, 60);
+         All_To (G1, 0);
+         Kill_Pods (G1, 0);
+         End_It (G1);
+         pragma Assert (not AC.Game.Over (G1), "conquest won with the option off");
+         AC.Game.Set_Term_Year (G1, 31);
+         End_It (G1);
+         pragma Assert (not AC.Game.Over (G1) and then AC.Game.Turn (G1) = 62);
+         End_It (G1);
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Term and then AC.Game.Turn (G1) = 62, "the term did not decide");
+         Put_Line ("C seed=" & Img (Sd) & " case=off turn=" & Img (AC.Game.Turn (G1)) & " reason=" & Img (AC.Game.End_Reason (G1)) & " winner=" & Img (AC.Game.Winner (G1))
+                   & " score=" & Img (AC.Game.Score (G1, AC.Game.Winner (G1), 0)) & " hash=" & Hex (AC.Game.Hash (G1)));
+         --  3: eliminated sides (no base, no pod): side 0 founds, the others lose their pods
+         Fresh_Game (G1, Sd, Std);
+         pragma Assert (not AC.Game.Over (G1));
+         Kill_Pods (G1, 0);
+         pragma Assert (AC.Game.Score (G1, 1, 7) = 0 and then AC.Game.Score (G1, 2, 7) = 0 and then AC.Game.Eliminated (G1, 1));
+         End_It (G1);
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Conquest and then AC.Game.Winner (G1) = 0, "no win by elimination");
+         Put_Line ("C seed=" & Img (Sd) & " case=eliminated turn=" & Img (AC.Game.Turn (G1)) & " reason=" & Img (AC.Game.End_Reason (G1)) & " winner="
+                   & Img (AC.Game.Winner (G1)) & " bonus=" & Img (AC.Game.Score (G1, 0, 5)) & " hash=" & Hex (AC.Game.Hash (G1)));
+         --  4: a side that has not founded yet but still has its pod is not beaten
+         Fresh_Game (G1, Sd, Std);
+         AC.Game.Set_Sites_For_Test (G1, False);
+         End_It (G1);
+         pragma Assert (not AC.Game.Over (G1), "a side with pods was counted beaten");
+         --  5: the player's side is the one with nothing: the other side prevails
+         Fresh_Game (G1, Sd, Std, Found_First => False);
+         Kill_Pods (G1, 1);
+         End_It (G1);
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.Winner (G1) /= 0, "the player was not beaten");
+         Put_Line ("C seed=" & Img (Sd) & " case=player-out turn=" & Img (AC.Game.Turn (G1)) & " reason=" & Img (AC.Game.End_Reason (G1)) & " winner=" & Img (AC.Game.Winner (G1)));
+         --  6: nobody left
+         Fresh_Game (G1, Sd, Std, Found_First => False);
+         Kill_Pods (G1, -1);
+         End_It (G1);
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Extinct and then AC.Game.Winner (G1) = -1, "no end when no side is left");
+         Put_Line ("C seed=" & Img (Sd) & " case=none turn=" & Img (AC.Game.Turn (G1)) & " reason=" & Img (AC.Game.End_Reason (G1)) & " winner=" & Img (AC.Game.Winner (G1)));
+      end loop;
+   end Conquest_Lines;
 
 begin
    if Ada.Command_Line.Argument_Count = 1
@@ -3785,6 +3998,14 @@ begin
      and then Ada.Command_Line.Argument (1) = "save"
    then
       Save_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "victory"
+   then
+      Victory_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "conquest"
+   then
+      Conquest_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "economy"
    then

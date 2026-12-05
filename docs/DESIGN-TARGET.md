@@ -56,7 +56,7 @@ Status words, checked against the code in `ac/src` and the [`CHANGELOG`](../CHAN
 | 21 | Planet events | partial | 10, 33 |
 | 22 | Computer sides (AI) and Auto | partial | every step |
 | 23 | Difficulty levels | partial | 40 |
-| 24 | Victory, score and end of term | partial | 37a, 37, 39 |
+| 24 | Victory, score and end of term | partial (end of term and unification, v0.28.1) | 37, 39 |
 | 25 | Save and load | done (v0.28.0) | 16 |
 | 26 | Sea, air and covert units | missing | 41, 42, 43 |
 
@@ -456,9 +456,13 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     - the final great project.
   - **Score** counts citizens, advances, projects and commerce, plus a win bonus that is bigger for an
     early win.
-- **Now:** partial. Standings and score lines (v0.25.9) and the end-of-term year. There is no way to
-  win yet.
-- **Tuning after test:**
+- **Now:** partial. Done in v0.28.1: the term ends at the retire year (turn 2 x year) and the best score wins (tie: citizens, then slot); a
+  side that holds every base while the rest hold none wins by unification (the setup's `win_conquest` flag); a side with no bases and no pods
+  is eliminated; a win window and a loss window with the final standings; Auto stops on it; save and load carry the end. Score is citizens +
+  2 per advance + 3 per project + commerce (energy / 20) + a win bonus (25 at term end; 50 + half the turns left for unification).
+  Not yet: council mandate, buy-out win, the final great project.
+- **Tuning after test:** all three M1 seeds ended by score, none by unification (the sides rarely capture every base), so the unification
+  bonus and rule stay as the baseline until the war systems (37) change that; the bonus numbers are still TESTING BASELINE.
 
 ## 25. Save and load
 
@@ -515,7 +519,7 @@ state hash.
 | 16 | 20 | Research cost and a study panel | cost and turns shown |
 | 17 | 22 | Facilities, first wave | new builds |
 | 18 | 14 | Help for weak starts | fewer stalled sides |
-| 19 | 37a | Score win at the end of term, and Unification by capture | a win screen |
+| 19 | 37a | Score win at the end of term, and Unification by capture (done v0.28.1) | a win screen |
 | 20 | 44 | Calendar, once Robert decides | year per Robert's choice |
 
 ### M2: depth (does not start without Robert's go)

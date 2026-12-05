@@ -50,6 +50,19 @@ if ! cmp -s obj/native-save.txt tests/fixtures/save.expect; then
   exit 1
 fi
 echo "save ok: $(grep -c '^V ' obj/native-save.txt) round trips (turns 1, 51, 150 and 300 x 3 seeds x 2 levels: same hash, play goes on the same, cut/changed/older blobs refused)"
+./obj/native/ac_check victory > obj/native-victory.txt
+if ! cmp -s obj/native-victory.txt tests/fixtures/victory.expect; then
+  echo "victory lines differ from tests/fixtures/victory.expect:" >&2
+  diff tests/fixtures/victory.expect obj/native-victory.txt | head -6 >&2
+  exit 1
+fi
+./obj/native/ac_check conquest > obj/native-conquest.txt
+if ! cmp -s obj/native-conquest.txt tests/fixtures/conquest.expect; then
+  echo "conquest lines differ from tests/fixtures/conquest.expect:" >&2
+  diff tests/fixtures/conquest.expect obj/native-conquest.txt | head -6 >&2
+  exit 1
+fi
+echo "victory ok: $(grep -c '^T ' obj/native-victory.txt) terms ended by score (best score wins, nothing accepted after, saved and loaded), $(grep -c '^C ' obj/native-conquest.txt) conquest cases (held, option off, eliminated, player out, none left)"
 ./obj/native/ac_check economy > obj/native-economy.txt
 if ! cmp -s obj/native-economy.txt tests/fixtures/economy.expect; then
   echo "economy faction play differs from tests/fixtures/economy.expect:" >&2

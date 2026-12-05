@@ -228,6 +228,28 @@ package AC.Game is
                    and then Player_Of (G) = Player
                  else not Landed (G) and then Units (G) = 0);
 
+   --  v0.28.1 victory and end of term (our own rules). The term ends when the turn a side ends is the last of the term year
+   --  (2 * Term_Year); the highest score wins. Before that, Conquest wins when one side holds every base left and each other
+   --  side has lost all its bases (it had some) or is eliminated (no bases, no pods), if the Conquest rule option is on; if every
+   --  side is eliminated nobody wins. When the game is over the turn stays the last one played, no action is accepted
+   --  (Err_Game_Over) and the end is part of the state hash.
+   End_Conquest : constant := 1;
+   End_Term     : constant := 2;
+   End_Extinct  : constant := 3;
+   Default_Term_Year : constant := 150;
+   function Over (G : State) return Boolean;
+   function End_Reason (G : State) return Natural;
+   function Winner (G : State) return Integer;   --  the winning slot, -1 for none (or not over)
+   function Term_Year (G : State) return Positive;
+   procedure Set_Term_Year (G : in out State; Year : Integer);   --  1 .. 1000; the page passes the setup's retire year
+   function Eliminated (G : State; Slot : Faction_Index) return Boolean;   --  no bases and no settler pods
+   --  Score fields: 0 total, 1 citizens, 2 advances, 3 projects (facilities), 4 commerce (energy / 20), 5 win bonus, 6 bases, 7 still in play
+   --  total = citizens + 2 per advance + 3 per project + commerce + bonus; the bonus is 50 + the turns left in the term / 2 for a
+   --  conquest win, 25 for a term win, 0 for the rest and while the game runs.
+   subtype Score_Field is Integer range 0 .. 7;
+   function Score (G : State; Slot : Faction_Index; F : Score_Field) return Natural
+   with Pre => Slot < Factions (G);
+
    procedure Act
      (G : in out State; Code, A, B, C : Integer; Result : out Result_Code)
    with Pre  => Actions (G) <= Log_Capacity,
@@ -577,6 +599,10 @@ private
       Next_Id   : Positive := 1;
       B         : Base_Array := [others => <>];
       B_N       : Base_Count := 0;
+      Term_Year : Positive range 1 .. 1000 := Default_Term_Year;   --  v0.28.1: the colony's retire year
+      Over      : Boolean := False;                    --  v0.28.1: the term has ended
+      Why       : Natural range 0 .. 3 := 0;           --  v0.28.1: End_Conquest, End_Term or End_Extinct
+      Won_By    : Integer range -1 .. Max_Factions - 1 := -1;   --  v0.28.1: the winning slot
    end record;
 
 end AC.Game;

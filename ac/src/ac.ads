@@ -16,6 +16,7 @@ package AC with Pure is
    --  v0.24.4 adds action 4, events 7-9 and base fields 5-8; v0.24.9 adds action 5,
    --  event 10, unit kind 2 and the research exports; no existing export changes
    --  meaning, so the ABI stays 12.
+   --  v0.28.1 adds result 16, event 35 and the victory exports (ac_over, ac_end, ac_score, ac_term_set, ac_term_year): additive, ABI 12.
    --  v0.28.0 adds the save exports (ac_save, ac_save_check, ac_load, ac_save_buffer, ac_save_capacity, ac_save_version): additive, ABI 12.
 
    Max_Turn : constant := 100_000;
@@ -39,7 +40,8 @@ package AC with Pure is
    Err_Stone         : constant := 13;   --  v0.27.0: a base cannot stand on a standing stone
    Err_Bogged        : constant := 14;   --  v0.27.1: the unit tried to enter native growth and stuck (it stays, no steps left)
    Err_Beast         : constant := 15;   --  v0.27.7: a wild beast stands there; a settler pod cannot strike it
-   subtype Result_Code is Integer range OK .. Err_Beast;
+   Err_Game_Over     : constant := 16;   --  v0.28.1: the term has ended (a winner stands); no action is accepted
+   subtype Result_Code is Integer range OK .. Err_Game_Over;
 
    --  Action codes. One entry point (AC.Game.Act) takes all of them.
    Act_End_Turn : constant := 1;
@@ -89,7 +91,8 @@ package AC with Pure is
    Ev_Beast_Won      : constant := 32;  --  v0.27.7: A = side slot whose unit fell to a beast, B = its unit kind
    Ev_Beast_Base     : constant := 33;  --  v0.27.7: A = base id a beast hurt, B = the base's size after
    Ev_Pod_Join       : constant := 34;  --  v0.27.8: A = base id, B = its size after a settler pod joined it (0: the pod stood down there, no site and no room)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Pod_Join;
+   Ev_Game_Over      : constant := 35;  --  v0.28.1: A = the winning side's slot (-1 none), B = why (AC.Game.End_Conquest, End_Term, End_Extinct)
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Game_Over;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;

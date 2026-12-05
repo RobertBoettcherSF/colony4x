@@ -47,12 +47,13 @@ for (const name of names) {
       return { turn: ada.ac_turn(), reason: autoRun.stop_reason, on: autoOn, timer: !!autoTimer, bases: ada.ac_base_count(), own: own.length, units: ada.ac_unit_count(), raids, taken, hits, maxHits,
         worst: Math.max(...ends.map((x) => x.ms)), ends: ends.length, refused: refusedCount, summary: document.getElementById("autoSummary").textContent };
     });
-    need(r.turn === 300 && r.reason === "cap" && !r.on && !r.timer, "Auto did not stop by itself at the cap: " + JSON.stringify(r));
-    need(/turn limit reached/.test(r.summary), "the Auto summary does not say the turn limit was reached: " + r.summary);
+    need(r.turn === 300 && r.reason === "over" && !r.on && !r.timer, "Auto did not stop by itself at the cap: " + JSON.stringify(r));
+    need(/term has ended/.test(r.summary), "the Auto summary does not say the term has ended: " + r.summary);
     need(r.bases <= 80 && r.bases >= 30 && r.units < 256, "base or unit count off the pace: " + JSON.stringify(r));
     need((r.taken ? r.hits <= r.raids : r.hits === r.raids) && r.maxHits <= 6, "raids per base: " + JSON.stringify(r));
     need(r.worst < 1500, "a turn took " + r.worst + " ms");
     // one more press of Auto at the cap does nothing harmful: it stops at once, the turn stays
+    await page.click("#endClose");
     await page.click("#autoBtn");
     await page.waitForTimeout(600);
     const again = await page.evaluate(() => ({ turn: ada.ac_turn(), on: autoOn, timer: !!autoTimer }));
@@ -71,7 +72,7 @@ for (const name of names) {
     achieved = `seed ${SEED}: Auto to turn ${r.turn} in ${secs} s, bases ${r.bases} (yours ${r.own}), units ${r.units}, raids ${r.raids} (most on one base ${r.maxHits}), bases taken ${r.taken}, slowest turn ${r.worst} ms`;
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} pace: FAIL\n  ${bad.join("\n  ")}`); }
-  else console.log(`${name} pace: ok (${checks} checks: Auto stops at the 300 cap, summary, bases and units below the caps, raids per base, turn time, Auto at the cap, pod price, raided base)\n  ${name} ${achieved}`);
+  else console.log(`${name} pace: ok (${checks} checks: Auto stops at the end of the term (turn 300), summary, bases and units below the caps, raids per base, turn time, Auto at the cap, pod price, raided base)\n  ${name} ${achieved}`);
   await browser.close();
 }
 server.close();

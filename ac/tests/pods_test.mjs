@@ -52,7 +52,7 @@ for (const name of names) {
           const drain0 = drainEvents;
           drainEvents = function () { for (let e = 1; e <= ada.ac_event_count(); e++) { if (ada.ac_event(e, 1) === 34) { out.ev++; if (ada.ac_event(e, 3) === 0) out.evStood++; } } return drain0(); };
           const note = (m) => { out.bad++; if (out.shown.length < 3) out.shown.push(m); };
-          while (ada.ac_turn() < turns) {
+          while (ada.ac_turn() < turns && !ada.ac_over()) {
             autoStep();
             const rep = podsReport();
             const total = rep.out_by_side.reduce((a, b) => a + b, 0);
@@ -81,7 +81,7 @@ for (const name of names) {
           return out;
         }, { level, long });
         const tag = `seed ${seed} level ${level}`;
-        need(r.turn >= (long ? 300 : 120), `${tag}: turn ${r.turn}`);
+        need(r.turn >= (long ? (level === 5 ? 240 : 300) : 120), /* v0.28.1: level 5 retires at year 120 */ `${tag}: turn ${r.turn}`);
         need(r.bad === 0, `${tag}: ${r.bad} turns with idle pods ${r.shown.join(" | ")}`);
         need(r.maxOut <= 12, `${tag}: ${r.maxOut} pods out at once`);
         need(r.ev === r.joined + r.stood && r.evStood === r.stood, `${tag}: events ${r.ev}/${r.evStood} against the counts ${r.joined}/${r.stood}`);

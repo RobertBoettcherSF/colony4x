@@ -1,5 +1,4 @@
-// v0.25.9 browser check (dev only) of the standings (our own score rule: population + 2 per advance + 3 per fight
-// won): one row per side in the Comms window, best first, your row marked, the score matching the core's numbers,
+// v0.25.9 browser check (dev only) of the standings (since v0.28.1 the core's score: citizens + 2 per advance + 3 per project + commerce + the win bonus): one row per side in the Comms window, best first, your row marked, the score matching the core's numbers,
 // a leader line in the Auto summary, 4 languages, and F9 custom.standings.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -41,7 +40,7 @@ for (const name of names) {
       const rows = acReport().custom.standings, me = ada.ac_player_slot(), all = listBases();
       const check = rows.map((x) => { const own = all.filter((b) => b.faction === x.slot); const pop = own.reduce((n, b) => n + ada.ac_base(b.id, 5), 0);
         let techs = 0; const bits = ada.ac_research(x.slot, 0); for (let k = 0; k < 31; k++) if ((bits >> k) & 1) techs++;
-        return x.bases === own.length && x.pop === pop && x.techs === techs && x.won === ada.ac_war(x.slot, 0) && x.score === pop + 2 * techs + 3 * x.won; });
+        return x.bases === own.length && x.pop === pop && x.techs === techs && x.won === ada.ac_war(x.slot, 0) && x.score === pop + 2 * techs + 3 * ada.ac_score(x.slot, 3) + ada.ac_score(x.slot, 4) + ada.ac_score(x.slot, 5) && x.score === ada.ac_score(x.slot, 0); });
       return { rows, sides: ada.ac_faction_count(), me, ok: check.every(Boolean) };
     });
     need(r.rows.length === r.sides, "rows " + r.rows.length + " for " + r.sides + " sides");
@@ -52,7 +51,7 @@ for (const name of names) {
     await page.evaluate(() => { document.getElementById("commsBtn").click(); });
     const tb = await page.evaluate(() => { const t = document.getElementById("standTable"); return { rows: t.querySelectorAll("tr").length, you: t.querySelectorAll("tr.you").length, head: t.querySelector("tr").textContent, cap: t.querySelector("caption") ? t.querySelector("caption").textContent : "" }; });
     need(tb.rows === r.sides + 1 && tb.you === 1, "Comms table rows " + JSON.stringify(tb));
-    need(/Score/.test(tb.head) && /population/.test(tb.cap), "table head or rule missing " + JSON.stringify(tb));
+    need(/Score/.test(tb.head) && /citizens/.test(tb.cap), "table head or rule missing " + JSON.stringify(tb));
     for (const [code, word] of [["de", "Punkte"], ["es", "Puntos"], ["fr", "Score"], ["en", "Score"]]) {
       const h = await page.evaluate((c) => { lang = c; applyLang(); renderComms(); return document.getElementById("standTable").querySelector("tr").textContent; }, code);
       need(h.includes(word), code + " head " + h);

@@ -222,6 +222,22 @@ package AC.API is
    function Retire_Year return Integer
    with Export, Convention => C, External_Name => "ac_retire_year";
 
+   --  v0.28.1 victory and end of term (ABI 12, additive). ac_term_set (year, 1 .. 1000) sets the game's retire year (the page passes the
+   --  setup's); ac_over is 1 once the term has ended. ac_end (field): 0 why (1 conquest, 2 term, 3 no side left), 1 winning slot (-1 none),
+   --  2 the turn it ended, 3 the game's retire year, 4 whether the Conquest rule option is on. ac_score (slot, field): 0 total, 1 citizens,
+   --  2 advances, 3 projects, 4 commerce, 5 win bonus, 6 bases, 7 still in play (see AC.Game.Score); -1 for a slot that is not a side.
+   --  After the end ac_act refuses everything with result 16.
+   function Term_Set (Years : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_term_set";
+   function Term_Year return Integer
+   with Export, Convention => C, External_Name => "ac_term_year";
+   function Is_Over return Integer
+   with Export, Convention => C, External_Name => "ac_over";
+   function End_Info (Field : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_end";
+   function Score_Of (Slot, Field : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_score";
+
    --  First turn (item 10): Land places a Settler Pod and a Scout on land
    --  for each faction already written with Land_Set. Player is the slot
    --  that may move and found; Count is the number of factions (2 .. 8).

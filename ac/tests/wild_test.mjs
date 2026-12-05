@@ -54,7 +54,7 @@ for (const name of names) {
           let evWild = 0, evLost = 0, evWon = 0, evBase = 0, glow = 0;
           drainEvents = function () { for (let e = 1; e <= ada.ac_event_count(); e++) { const k = ada.ac_event(e, 1); if (k === 30) evWild++; else if (k === 31) { evLost++; glow += ada.ac_event(e, 3); } else if (k === 32) evWon++; else if (k === 33) evBase++; } return drain0(); };
           const note = (m) => { out.bad++; if (out.shown.length < 3) out.shown.push(m); };
-          while (ada.ac_turn() < turns) {
+          while (ada.ac_turn() < turns && !ada.ac_over()) {
             autoStep();
             const list = beastList();
             if (list.length !== ada.ac_wild(0)) note("list " + list.length + " alive " + ada.ac_wild(0));
@@ -99,7 +99,7 @@ for (const name of names) {
           return out;
         }, { level, long });
         const tag = `seed ${seed} level ${level}`;
-        need(r.turn >= (long ? 300 : 120), `${tag}: turn ${r.turn}`);
+        need(r.turn >= (long ? (level === 5 ? 240 : 300) : 120), /* v0.28.1: level 5 retires at year 120 */ `${tag}: turn ${r.turn}`);
         need(r.bad === 0, `${tag}: ${r.bad} turns off the figures ${r.shown.join(" | ")}`);
         need(r.evWild === r.woken && r.evLost === r.wd && r.evWon === r.wl && r.evBase === r.wh, `${tag}: events ${r.evWild}/${r.evLost}/${r.evWon}/${r.evBase} against the counts ${r.woken}/${r.wd}/${r.wl}/${r.wh}`);
         need(r.glow === r.wg, `${tag}: glow seeds ${r.glow} against ${r.wg}`);

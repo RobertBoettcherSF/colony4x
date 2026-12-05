@@ -960,6 +960,10 @@ package body AC.Game is
       G.Next_Id := 1;
       G.B := [others => <>];
       G.B_N := 0;
+      G.Term_Year := Default_Term_Year;   --  v0.28.1
+      G.Over := False;
+      G.Why := 0;
+      G.Won_By := -1;
       Push_Event (G, Ev_Game_Started, Seed, 0);
    end Start;
 
@@ -3168,6 +3172,138 @@ package body AC.Game is
       end loop;
    end Pollution_Turn;
 
+   --  v0.28.1 victory and end of term
+
+   function Over (G : State) return Boolean is (G.Over);
+   function End_Reason (G : State) return Natural is (G.Why);
+   function Winner (G : State) return Integer is (G.Won_By);
+   function Term_Year (G : State) return Positive is (G.Term_Year);
+   procedure Set_Term_Year (G : in out State; Year : Integer) is
+   begin
+      G.Term_Year := Integer'Max (1, Integer'Min (1000, Year));
+   end Set_Term_Year;
+
+   function Bases_Of (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Bases_Of;
+
+   function Eliminated (G : State; Slot : Faction_Index) return Boolean is
+   begin
+      if Bases_Of (G, Slot) > 0 then
+         return False;
+      end if;
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Faction = Slot and then G.U (I).Kind = Kind_Pod then
+            return False;
+         end if;
+      end loop;
+      return True;
+   end Eliminated;
+
+   function Raw_Score (G : State; Slot : Faction_Index; F : Score_Field) return Natural is
+      N : Natural := 0;
+   begin
+      case F is
+         when 1 =>
+            for I in 1 .. G.B_N loop
+               if G.B (I).Faction = Slot then
+                  N := N + G.B (I).Size;
+               end if;
+            end loop;
+         when 2 =>
+            N := Known_Count (G.Side (Slot).Known);
+         when 3 =>
+            for I in 1 .. G.B_N loop
+               if G.B (I).Faction = Slot then
+                  N := N + Known_Count (G.B (I).Facs);
+               end if;
+            end loop;
+         when 4 =>
+            N := G.Side (Slot).Energy / 20;
+         when 6 =>
+            N := Bases_Of (G, Slot);
+         when 7 =>
+            N := (if Eliminated (G, Slot) then 0 else 1);
+         when others =>
+            null;
+      end case;
+      return N;
+   end Raw_Score;
+
+   function Score_Without_Bonus (G : State; Slot : Faction_Index) return Natural is
+     (Raw_Score (G, Slot, 1) + 2 * Raw_Score (G, Slot, 2) + 3 * Raw_Score (G, Slot, 3) + Raw_Score (G, Slot, 4));
+
+   function Score (G : State; Slot : Faction_Index; F : Score_Field) return Natural is
+      Bonus : Natural := 0;
+   begin
+      if G.Over and then G.Won_By = Slot then
+         Bonus := (if G.Why = End_Conquest then 50 + Natural'Max (0, 2 * G.Term_Year - G.Turn) / 2 else 25);   --  TESTING BASELINE, retune before release
+      end if;
+      case F is
+         when 0 => return Score_Without_Bonus (G, Slot) + Bonus;
+         when 5 => return Bonus;
+         when others => return Raw_Score (G, Slot, F);
+      end case;
+   end Score;
+
+   --  After the turn's work: decide whether the term ends now
+   procedure Victory_Check (G : in out State) is
+      Alive : Natural := 0;
+      Holder : Integer := -1;
+      Best  : Integer := -1;
+      Beaten : Boolean;
+   begin
+      if G.Over or else not G.Ready or else G.Side_N = 0 then
+         return;
+      end if;
+      for S in 0 .. G.Side_N - 1 loop
+         if not Eliminated (G, S) then
+            Alive := Alive + 1;
+         end if;
+      end loop;
+      if Alive = 0 then
+         G.Over := True; G.Why := End_Extinct; G.Won_By := -1;
+      elsif AC.Setup.Has_Rule (G.Rules, AC.Setup.Rule_Win_Conquest) and then G.Side_N > 1 then
+         --  one side holds the bases; every other side lost its bases (it had some) or is eliminated
+         for S in 0 .. G.Side_N - 1 loop
+            if Bases_Of (G, S) > 0 then
+               Beaten := True;
+               for O in 0 .. G.Side_N - 1 loop
+                  if O /= S and then (Bases_Of (G, O) > 0 or else (G.Side (O).Found = 0 and then not Eliminated (G, O))) then
+                     Beaten := False;
+                  end if;
+               end loop;
+               if Beaten then
+                  Holder := S;
+               end if;
+            end if;
+         end loop;
+         if Holder >= 0 then
+            G.Over := True; G.Why := End_Conquest; G.Won_By := Holder;
+         end if;
+      end if;
+      if not G.Over and then G.Turn >= 2 * G.Term_Year then
+         for S in 0 .. G.Side_N - 1 loop
+            if Best < 0 or else Score_Without_Bonus (G, S) > Score_Without_Bonus (G, Best)
+              or else (Score_Without_Bonus (G, S) = Score_Without_Bonus (G, Best) and then Raw_Score (G, S, 1) > Raw_Score (G, Best, 1))
+            then
+               Best := S;
+            end if;
+         end loop;
+         G.Over := True; G.Why := End_Term; G.Won_By := Best;
+      end if;
+      if G.Over then
+         Push_Event (G, Ev_Game_Over, G.Won_By, G.Why);
+      end if;
+   end Victory_Check;
+
    procedure Do_End_Turn (G : in out State; Result : out Result_Code) is
       S : Faction_Index;
    begin
@@ -3201,9 +3337,12 @@ package body AC.Game is
          Pollution_Turn (G);   --  v0.27.6
       Wild_Turn (G);   --  v0.27.7
          Reset_Moves (G);
+         Victory_Check (G);   --  v0.28.1
       end if;
-      G.Turn := G.Turn + 1;
-      Push_Event (G, Ev_Turn_Ended, G.Turn, 0);
+      if not G.Over then   --  v0.28.1: at the end of the term the turn stays the last one played
+         G.Turn := G.Turn + 1;
+         Push_Event (G, Ev_Turn_Ended, G.Turn, 0);
+      end if;
       Result := OK;
    end Do_End_Turn;
 
@@ -3217,6 +3356,9 @@ package body AC.Game is
          Push_Event (G, Ev_Action_Refused, Code, Result);
          return;
       end if;
+      if G.Over then   --  v0.28.1
+         Result := Err_Game_Over;
+      else
       case Code is
          when Act_End_Turn =>
             if A /= 0 or else B /= 0 or else C /= 0 then
@@ -3376,6 +3518,7 @@ package body AC.Game is
          when others =>
             Result := Err_Unknown_Code;
       end case;
+      end if;
       if Result /= OK then
          Push_Event (G, Ev_Action_Refused, Code, Result);
       end if;
@@ -3847,6 +3990,15 @@ package body AC.Game is
       if G.Level /= Default_Level then   --  v0.27.4
          AC.Hash.Add_Char (H, 'L');
          AC.Hash.Add_Int (H, G.Level);
+      end if;
+      if G.Term_Year /= Default_Term_Year then   --  v0.28.1
+         AC.Hash.Add_Char (H, 'T');
+         AC.Hash.Add_Int (H, G.Term_Year);
+      end if;
+      if G.Over then
+         AC.Hash.Add_Char (H, 'V');
+         AC.Hash.Add_Int (H, G.Won_By + 1);
+         AC.Hash.Add_Int (H, G.Why);
       end if;
       for S in 0 .. G.Side_N - 1 loop
          AC.Hash.Add_Char (H, ',');

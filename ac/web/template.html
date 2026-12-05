@@ -43,6 +43,12 @@ table.stand caption { caption-side: bottom; font-size: .75rem; opacity: .75; pad
 #loadDlg label.filebtn { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid #3c6b52; border-radius: 6px; padding: .3rem .6rem; cursor: pointer; }
 #loadFile { position: absolute; opacity: 0; width: 1px; height: 1px; }
 #loadMsg { min-height: 1.2rem; font-size: 13px; }
+#endDlg { max-width: 44rem; }
+#endDlg h3 { font-size: 1.4rem; margin: .2rem 0 .5rem; }
+#endDlg h3.win { color: #9be8b0; }
+#endDlg h3.loss, #endDlg h3.none { color: #f0d49a; }
+#endDlg h4 { margin: .6rem 0 .2rem; font-size: .95rem; opacity: .85; }
+#endDlg .row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .7rem 0 .2rem; }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 textarea { width: 100%; min-height: 4rem; font: inherit; background: #0b120f; color: inherit; border: 1px solid #3c6b52; border-radius: 6px; }
 .big { font-size: 1.6rem; font-weight: 700; }
@@ -474,6 +480,16 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 </main>
 </div>
 
+<dialog id="endDlg" aria-labelledby="endTitle">
+  <h3 id="endTitle"></h3>
+  <p id="endReason"></p>
+  <h4 id="endHead"></h4>
+  <table id="endTable" class="stand"></table>
+  <div class="row">
+    <button id="endClose" class="main"></button>
+    <button id="endBack"></button>
+  </div>
+</dialog>
 <dialog id="loadDlg" aria-labelledby="loadTitle">
   <h3 id="loadTitle"></h3>
   <div id="loadList" class="col"></div>
@@ -1044,10 +1060,10 @@ const L28 = {   // v0.26.6 ruins (our own words)
   fr: { ruins0: "{a} a fouillé des ruines : +25 énergie", ruins1: "{a} a fouillé des ruines : +15 étude", ruins2: "{a} a fouillé des ruines : un éclaireur se joint", auto_ev_ruins0: "{a} trouve de l'énergie dans des ruines", auto_ev_ruins1: "{a} trouve de vieilles notes dans des ruines", auto_ev_ruins2: "{a} trouve un éclaireur dans des ruines", note_ruins0: "Ruines fouillées : +25 énergie", note_ruins1: "Ruines fouillées : +15 étude", note_ruins2: "Ruines fouillées : un éclaireur te rejoint" },
 };
 const L21 = {   // v0.25.9 standings (our own words)
-  en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = population + 2 per advance + 3 per fight won", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
-  de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bevölkerung + 2 je Fortschritt + 3 je gewonnenem Kampf", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
-  es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = población + 2 por avance + 3 por lucha ganada", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
-  fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = population + 2 par avancée + 3 par combat gagné", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
+  en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = citizens + 2 per advance + 3 per project + commerce (energy / 20) + win bonus", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
+  de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bürger + 2 je Fortschritt + 3 je Projekt + Handel (Energie / 20) + Siegbonus", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
+  es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = ciudadanos + 2 por avance + 3 por proyecto + comercio (energía / 20) + bono de victoria", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
+  fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = citoyens + 2 par avancée + 3 par projet + commerce (énergie / 20) + bonus de victoire", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
 };
 const L40 = {   // v0.27.4 unrest: the Lantern Hall, riots, content and restless citizens, specialists (our own words)
   en: { fac8: "Lantern Hall", auto_ev_built8: "{a} built a Lantern Hall", adv_gives9: "bases build a Lantern Hall (calms 2 restless citizens)",
@@ -1187,7 +1203,13 @@ const L44 = {   // v0.28.0 save and load (our own words)
   es: { sv_save: "Guardar", sv_load: "Cargar", sv_title: "Cargar una partida", sv_slot_auto: "Autoguardado · turno {a} · {b}", sv_slot_manual: "Partida guardada · turno {a} · {b}", sv_none: "Todavía no hay partidas guardadas en este navegador.", sv_download: "Descargar archivo de partida", sv_file: "Cargar desde archivo…", sv_close: "Cerrar", sv_saved: "Guardado en el turno {a}", sv_loaded: "Cargado: turno {a}", sv_downloaded: "Archivo de partida descargado (turno {a})", sv_quota: "El almacenamiento del navegador está lleno: usa «Descargar archivo de partida»", sv_failed: "No se pudo leer ese archivo", sv_short: "La partida está cortada", sv_magic: "Ese no es un archivo de partida de este juego", sv_version: "Esta partida es de otra versión del juego ({a})", sv_layout: "Esta partida es de otra compilación y no se puede leer", sv_checksum: "La partida está dañada (sus bytes cambiaron)", sv_invalid: "La partida no contiene un juego válido", sv_zip: "Esta partida se hizo con tu zip de datos: carga primero el zip" },
   fr: { sv_save: "Enregistrer", sv_load: "Charger", sv_title: "Charger une partie", sv_slot_auto: "Sauvegarde auto · tour {a} · {b}", sv_slot_manual: "Partie enregistrée · tour {a} · {b}", sv_none: "Aucune partie enregistrée dans ce navigateur pour l'instant.", sv_download: "Télécharger le fichier de sauvegarde", sv_file: "Charger depuis un fichier…", sv_close: "Fermer", sv_saved: "Enregistré au tour {a}", sv_loaded: "Chargé : tour {a}", sv_downloaded: "Fichier de sauvegarde téléchargé (tour {a})", sv_quota: "La mémoire du navigateur est pleine : utilisez « Télécharger le fichier de sauvegarde »", sv_failed: "Impossible de lire ce fichier", sv_short: "La sauvegarde est tronquée", sv_magic: "Ce n'est pas un fichier de sauvegarde de ce jeu", sv_version: "Cette sauvegarde vient d'une autre version du jeu ({a})", sv_layout: "Cette sauvegarde vient d'une autre version compilée et ne peut pas être lue", sv_checksum: "La sauvegarde est endommagée (octets modifiés)", sv_invalid: "La sauvegarde ne contient pas de partie valide", sv_zip: "Cette sauvegarde a été faite avec votre zip de données : chargez d'abord le zip" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k]);
+const L45 = {   // v0.28.1 victory and end of term (our own words: neutral)
+  en: { end_win: "Your colony prevailed", end_loss: "{a} prevailed", end_none: "No colony prevailed", end_r1: "Unified: one colony now holds every base that is left.", end_r2: "The term ended in colony year {a}: the highest score decides.", end_r3: "No colony is left in play.", end_head: "Final standings", end_close: "Keep looking", end_back: "Back to start", end_cit: "Citizens", end_proj: "Projects", end_comm: "Commerce", end_bonus: "Bonus", auto_why_over: "the term has ended" },
+  de: { end_win: "Deine Kolonie hat sich durchgesetzt", end_loss: "{a} hat sich durchgesetzt", end_none: "Keine Kolonie hat sich durchgesetzt", end_r1: "Vereint: Eine Kolonie hält jetzt jede verbliebene Basis.", end_r2: "Die Amtszeit endete im Kolonialjahr {a}: die höchste Punktzahl entscheidet.", end_r3: "Keine Kolonie ist mehr im Spiel.", end_head: "Endstand", end_close: "Weiter ansehen", end_back: "Zum Start", end_cit: "Bürger", end_proj: "Projekte", end_comm: "Handel", end_bonus: "Bonus", auto_why_over: "die Amtszeit ist zu Ende" },
+  es: { end_win: "Tu colonia se impuso", end_loss: "{a} se impuso", end_none: "Ninguna colonia se impuso", end_r1: "Unificado: una colonia posee ahora todas las bases que quedan.", end_r2: "El mandato terminó en el año colonial {a}: decide la puntuación más alta.", end_r3: "Ya no queda ninguna colonia en juego.", end_head: "Clasificación final", end_close: "Seguir mirando", end_back: "Volver al inicio", end_cit: "Ciudadanos", end_proj: "Proyectos", end_comm: "Comercio", end_bonus: "Bono", auto_why_over: "el mandato ha terminado" },
+  fr: { end_win: "Votre colonie l'a emporté", end_loss: "{a} l'a emporté", end_none: "Aucune colonie ne l'a emporté", end_r1: "Unifié : une colonie détient désormais toutes les bases restantes.", end_r2: "Le mandat s'est terminé à l'année coloniale {a} : le score le plus élevé décide.", end_r3: "Il ne reste aucune colonie en jeu.", end_head: "Classement final", end_close: "Continuer à regarder", end_back: "Retour au début", end_cit: "Citoyens", end_proj: "Projets", end_comm: "Commerce", end_bonus: "Bonus", auto_why_over: "le mandat est terminé" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1490,6 +1512,7 @@ function refresh() {
   refreshConsole(); if (mapData) drawMap();
   renderAutoPanel(); renderResearch(); renderBaseView(); renderComms(); renderNotes();
   if (typeof saveButtons === "function") saveButtons();
+  endCheck();   // v0.28.1
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
@@ -1510,7 +1533,7 @@ function refreshButtons() {
 // the same AI the rival sides use) and then ends the turn. The panel over the map shows the turn and year and the
 // last six notable events; it stops at the turn cap (?autocap=N for tests), when the game cannot go on, or when Auto
 // is pressed again, and then shows a summary. F9 has the run as custom.autoplay.
-const AUTO_CAP = params.has("autocap") ? Math.max(2, +params.get("autocap") | 0) : MAX_AUTO_TURN;
+const AUTO_CAP = params.has("autocap") ? Math.max(2, +params.get("autocap") | 0) : MAX_AUTO_TURN + 1;   // v0.28.1: turn 300 is played through (the term ends with it)
 const AUTO_LOG_LINES = 6;
 // v0.26.3: bases per side, for the Auto chart
 function sideBaseCounts() { const n = ada.ac_faction_count(), out = new Array(n).fill(0); for (let i = 1; i <= ada.ac_base_count(); i++) { const f = ada.ac_base(i, 1); if (f >= 0 && f < n) out[f]++; } return out; }
@@ -1613,6 +1636,7 @@ function drawSpot(g, w, h, vw, vh) {
 function autoStep() {
   const landed = ada.ac_landed && ada.ac_landed();
   if (landed) beginAutoRun();
+  if (ada.ac_over && ada.ac_over() === 1) { stopAuto(); autoOn = false; endAutoRun("over"); refreshButtons(); return; }   // v0.28.1: the end screen is up
   if (ada.ac_turn() >= AUTO_CAP) { stopAuto(); autoOn = false; endAutoRun("cap"); refreshButtons(); return; }
   if (landed) { const r4 = act(4, 0, 0, 0, "autoplay"); if (r4 !== 0 && r4 !== 11) { stopAuto(); autoOn = false; endAutoRun("end"); refreshButtons(); return; } }
   const r = act(1, 0, 0, 0, "autoplay");
@@ -1628,6 +1652,7 @@ function autoStep() {
     if (last && mapData) { centreOn(last.x, last.y); drawMap(); }
     renderAutoPanel();
   }
+  if (ada.ac_over && ada.ac_over() === 1) { stopAuto(); autoOn = false; endAutoRun("over"); refreshButtons(); }   // v0.28.1: Auto stops on the end screen
 }
 function startAuto() { stopAuto(); autoTimer = setInterval(autoStep, SPEEDS[speedIx]); hlog("ui", "autoplay on"); refreshButtons(); }
 function stopAuto() { if (autoTimer) { clearInterval(autoTimer); autoTimer = null; hlog("ui", "autoplay off"); } refreshButtons(); }
@@ -6476,6 +6501,7 @@ async function beginPlay(st) {
   // v0.27.4 unrest: the setup's difficulty level sets the content citizens of every base; with your own game files a faction's
   // unrest rules (code 6 extra restless per N citizens, 7 extra inspired per N, 34 restless ones calmed in every base) come from its file
   { const lv = ada.ac_setup_get(6); ada.ac_difficulty_set(lv >= 0 && lv <= 5 ? lv : 2); }
+  ada.ac_term_set(ada.ac_retire_year());   // v0.28.1: the colony's term ends in the setup's retire year
   if (!clean && zipNames && zipNames.facFiles) {
     for (let i = 0; i < count; i++) {
       const info = facFile(ids[i]);
@@ -7882,17 +7908,59 @@ function conflictInfo() {
   for (let s = 0; s < ada.ac_faction_count(); s++) if (s !== me) sides.push({ slot: s, name: sideName(s), truce: ada.ac_war(me, 4 + s) });
   return { won: ada.ac_war(me, 0), lost: ada.ac_war(me, 1), raids: ada.ac_war(me, 2), taken: ada.ac_war(me, 13), sides, all: Array.from({ length: ada.ac_faction_count() }, (_, s) => ({ slot: s, won: ada.ac_war(s, 0), lost: ada.ac_war(s, 1), raids: ada.ac_war(s, 2), taken: ada.ac_war(s, 13) })) };
 }
-// v0.25.9 standings: one row per side, best score first. Our own score rule: population + 2 per advance
-// + 3 per fight won, all read live from the core (bases, sizes, known advances, war tally).
+// ---------- v0.28.1 victory and end of term ----------
+// The core ends the game on the last turn of the retire year (the setup's, passed at landing) or when one side holds every base that is left;
+// ac_end gives the reason and the winning slot, ac_score the standings. A win or loss screen then shows the final standings; Auto stops on it.
+let endShown = false;
+function endWords(reason, winner) {
+  const me = ada.ac_player_slot();
+  const title = reason === 3 || winner < 0 ? t("end_none") : winner === me ? t("end_win") : t("end_loss", { a: sideName(winner) });
+  const why = reason === 1 ? t("end_r1") : reason === 3 ? t("end_r3") : t("end_r2", { a: ada.ac_term_year() });
+  return { title, reason: why, cls: reason === 3 || winner < 0 ? "none" : winner === me ? "win" : "loss" };
+}
+function renderEnd() {
+  const dlg = document.getElementById("endDlg"); if (!dlg || !ada || !ada.ac_over || ada.ac_over() !== 1) return;
+  const w = endWords(ada.ac_end(0), ada.ac_end(1));
+  const h = document.getElementById("endTitle"); h.textContent = w.title; h.className = w.cls;
+  document.getElementById("endReason").textContent = w.reason;
+  document.getElementById("endHead").textContent = t("end_head");
+  document.getElementById("endClose").textContent = t("end_close"); document.getElementById("endBack").textContent = t("end_back");
+  const tb = document.getElementById("endTable"); tb.textContent = "";
+  const head = document.createElement("tr");
+  for (const k of ["stand_side", "stand_bases", "end_cit", "stand_techs", "end_proj", "end_comm", "end_bonus", "stand_score"]) { const th = document.createElement("th"); th.textContent = t(k); head.appendChild(th); }
+  tb.appendChild(head);
+  for (const r of standings()) {
+    const tr = document.createElement("tr"); tr.className = "side" + (r.you ? " you" : ""); tr.dataset.slot = String(r.slot);
+    [r.rank + ". " + r.name + (r.slot === ada.ac_end(1) ? " ★" : ""), r.bases, r.pop, r.techs, r.projects, r.commerce, r.bonus, r.score].forEach((v, i) => { const td = document.createElement("td"); td.textContent = String(v); if (i === 7) td.className = "score"; tr.appendChild(td); });
+    tb.appendChild(tr);
+  }
+  const cap = document.createElement("caption"); cap.textContent = t("stand_rule"); tb.appendChild(cap);
+}
+// called from refresh: the end screen opens once when the game is over, and is rebuilt (language) while it is open
+function endCheck() {
+  if (!ada || !ada.ac_over) return;
+  const over = ada.ac_over() === 1, dlg = document.getElementById("endDlg");
+  if (!over) { endShown = false; if (dlg && dlg.open) dlg.close(); return; }
+  if (!endShown) { endShown = true; renderEnd(); if (dlg && !dlg.open) { if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); } hlog("game", "over: " + JSON.stringify(endInfo())); }
+  else if (dlg && dlg.open) renderEnd();
+}
+function endInfo() {
+  if (!ada || !ada.ac_over) return null;
+  return { over: ada.ac_over() === 1, reason: ada.ac_end(0), winner: ada.ac_end(1), turn: ada.ac_end(2), term_year: ada.ac_end(3), conquest_on: ada.ac_end(4) === 1,
+    scores: ada.ac_landed && ada.ac_landed() ? Array.from({ length: ada.ac_faction_count() }, (_, s) => ({ slot: s, total: ada.ac_score(s, 0), citizens: ada.ac_score(s, 1), advances: ada.ac_score(s, 2), projects: ada.ac_score(s, 3), commerce: ada.ac_score(s, 4), bonus: ada.ac_score(s, 5), bases: ada.ac_score(s, 6), in_play: ada.ac_score(s, 7) === 1 })) : [] };
+}
+document.getElementById("endClose").onclick = () => document.getElementById("endDlg").close();
+document.getElementById("endBack").onclick = () => { document.getElementById("endDlg").close(); document.getElementById("backBtn").click(); };
+// v0.25.9 standings: one row per side, best score first. Since v0.28.1 the score is the core's (AC.Game.Score): citizens + 2 per advance
+// + 3 per project + commerce + the win bonus; the fights won stay as a column.
 function standings() {
   if (!ada || !ada.ac_faction_count || !ada.ac_landed || !ada.ac_landed()) return [];
-  const all = listBases(), me = ada.ac_player_slot(), rows = [];
+  const me = ada.ac_player_slot(), rows = [];
   for (let s = 0; s < ada.ac_faction_count(); s++) {
-    const own = all.filter((b) => b.faction === s), pop = own.reduce((n, b) => n + ada.ac_base(b.id, 5), 0);
-    const techs = knownAdvances(s).length, won = ada.ac_war(s, 0);
-    rows.push({ slot: s, name: sideName(s), you: s === me, bases: own.length, pop, techs, won, score: pop + 2 * techs + 3 * won });
+    rows.push({ slot: s, name: sideName(s), you: s === me, bases: ada.ac_score(s, 6), pop: ada.ac_score(s, 1), techs: ada.ac_score(s, 2), projects: ada.ac_score(s, 3), commerce: ada.ac_score(s, 4),
+      bonus: ada.ac_score(s, 5), won: ada.ac_war(s, 0), score: ada.ac_score(s, 0), alive: ada.ac_score(s, 7) === 1 });
   }
-  rows.sort((a, b) => b.score - a.score || a.slot - b.slot);
+  rows.sort((a, b) => b.score - a.score || b.pop - a.pop || a.slot - b.slot);
   rows.forEach((r, i) => { r.rank = i + 1; });
   return rows;
 }
@@ -8077,10 +8145,11 @@ function buildReport(exp, reason) {
       research: researchInfo(),
       conflict: conflictInfo(),
       ruins: ada && ada.ac_ruin && ada.ac_landed && ada.ac_landed() ? { left: Array.from({ length: mapData ? mapData.n : 0 }, (_, i) => ada.ac_ruin(i) === 1 ? i : -1).filter((i) => i >= 0).length, found: Array.from({ length: ada.ac_faction_count() }, (_, s) => ada.ac_war(s, 15)) } : null,
-      standings: standings().map((r) => ({ slot: r.slot, rank: r.rank, you: r.you, bases: r.bases, pop: r.pop, techs: r.techs, won: r.won, score: r.score })),
+      standings: standings().map((r) => ({ slot: r.slot, rank: r.rank, you: r.you, bases: r.bases, pop: r.pop, techs: r.techs, projects: r.projects, commerce: r.commerce, bonus: r.bonus, won: r.won, score: r.score })),
       notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0, cat: n.cat || "info" })),
         panel: { visible: !!document.getElementById("conNotes") && !document.getElementById("conNotes").hidden, count: document.querySelectorAll("#conNotesList button").length } },
       save: saveInfo(),
+      end: endInfo(),
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
       unrest: unrestReport(), upkeep: upkeepReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },

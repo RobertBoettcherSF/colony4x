@@ -4,6 +4,36 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.1 - victory and end of term (2026-12-06)
+
+- The game now ends. The term runs to the retire year from the setup (150 for levels 0-2, 120 for levels 3-5; `Set_Term_Year` clamps it to
+  1..1000, and a plain core game uses 150): the End Turn made on turn 2 x year finishes the game instead of starting another turn. The turn
+  counter stays on that last turn, and a new event `Ev_Game_Over` (A = winner slot or -1, B = reason) is pushed. Every action after the end is
+  refused with the new result `Err_Game_Over` (16) and logged like any other refusal.
+- Three ways it ends. **Unified** (conquest): one side has at least one base and every other side has none, and each of those once held a base
+  or is eliminated; it needs the setup's `win_conquest` rule bit (on in the standard rules) and more than one side. **End of term**: the best
+  score wins (tie: more citizens, then the lower slot). **No colony prevailed**: every side is eliminated. A side with no bases and no
+  settler pods is eliminated.
+- Score (core, `AC.Game.Score`, fields total, citizens, advances, projects, commerce, bonus, bases, in play): citizens (sum of base sizes)
+  + 2 per advance + 3 per project (facility bits across your bases) + commerce (energy / 20) + the win bonus. The bonus goes to the winner
+  only: 25 for a win at the end of term; 50 plus half the turns left for a unification. The page's standings use these numbers.
+- ABI 12, additive: `ac_term_set`, `ac_term_year`, `ac_over`, `ac_end` (why, winner, turn, term year, conquest flag), `ac_score`.
+  The state hash mixes the end fields in only when set, so older hashes do not change. Save and load carry the end state with the blob.
+- Browser: a result window "Your colony prevailed" / "<name> prevailed" / "No colony prevailed" with the reason in neutral words (unified,
+  end of term) and the final standings (bases, citizens, advances, projects, commerce, bonus, score) with the winner marked, and Close and
+  Back to menu buttons; it shows again after a load of a finished game. Auto stops on it ("the term has ended"). 4 languages; F9 `custom.end`.
+  The Auto cap is now 301 turns so turn 300 is played and ends the game.
+- Tuning after test: the first Auto runs of the M1 check (3 seeds) all ended at turn 300 by best score, none by unification, so the
+  conquest rule is only exercised by the core tests for now (the sides rarely take every base); the old score (population + advances + fights)
+  was dropped for the new one; the save tests played past turn 300, so they set a 200-year term; levels 3-5 retire at year 120, so the
+  long browser runs (pace, pollution, wild life, pods) now stop on the end and check turn 240 there; the end window had to be closed before the
+  pace test pressed Auto again.
+- Tests (the checks were written against the design first; the core was then written and the checks were run again with the end check
+  switched off, where they failed with "the term did not end" and "no conquest"): `ac_check victory` (3 seeds, term 20: end turn, reason,
+  winner, score parts, bonus for the winner only, best score wins, six action codes refused with 16, save and load of the end) and
+  `ac_check conquest` (held, rule off, eliminated, player out, none), pinned in `tests/fixtures`; native = wasm. Browser: `victory_test`
+  (19 checks) and `m1_test` (300-turn Auto games on 3 seeds end on the result window; save and load of the end gives the same hash).
+
 ## ac v0.28.0 - save and load (2026-12-05)
 
 - A complete game saves to one versioned blob and loads back to the same state hash. The core writes the game state (map copy, sides, bases,

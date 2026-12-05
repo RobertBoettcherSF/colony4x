@@ -59,7 +59,7 @@ for (const name of names) {
           const tiles = ada.ac_map_tiles();
           const growthNow = () => { let g = 0; for (let i = 0; i < tiles; i++) if (ada.ac_growth(i) === 1) g++; return g; };
           let prevGrowth = growthNow();
-          while (ada.ac_turn() < turns) {
+          while (ada.ac_turn() < turns && !ada.ac_over()) {
             autoStep();
             for (let i = 1; i <= ada.ac_base_count(); i++) {
               const q = baseInfo(i); out.bt++;
@@ -123,7 +123,7 @@ for (const name of names) {
           return out;
         }, { level, long });
         const tag = `seed ${seed} level ${level}`;
-        need(r.turn >= (long ? 300 : 120), `${tag}: turn ${r.turn}`);
+        need(r.turn >= (long ? (level === 5 ? 240 : 300) : 120), /* v0.28.1: level 5 retires at year 120, so the term ends at turn 240 */ `${tag}: turn ${r.turn}`);
         need(r.bad === 0, `${tag}: ${r.bad} base-turns off the figures ${r.shown.join(" | ")}`);
         need(r.evPol === r.wp && r.evBk === r.wb && r.evCl === r.wc, `${tag}: events ${r.evPol}/${r.evBk}/${r.evCl} against the counts ${r.wp}/${r.wb}/${r.wc}`);
         need(r.grew <= 3 * r.wb + 0, `${tag}: growth grew ${r.grew} with ${r.wb} backlashes`);
