@@ -35,6 +35,14 @@ table.stand th, table.stand td { padding: 2px 6px; text-align: right; border-bot
 table.stand th:first-child, table.stand td:first-child { text-align: left; }
 table.stand tr.you td { color: #ffe08a; }
 table.stand caption { caption-side: bottom; font-size: .75rem; opacity: .75; padding-top: 4px; }
+#saveMsg { position: fixed; left: 92px; bottom: 10px; z-index: 40; max-width: 24rem; padding: .35rem .7rem; border-radius: 8px; background: #13201a; border: 1px solid #3c6b52; font-size: 13px; }
+#saveMsg:empty { display: none; }
+#saveMsg.bad, #loadMsg.bad { color: #ffb4a8; border-color: #8a4a40; }
+#loadList { display: flex; flex-direction: column; gap: .4rem; margin: .5rem 0; }
+#loadDlg .row { display: flex; flex-wrap: wrap; gap: .5rem; margin: .5rem 0; }
+#loadDlg label.filebtn { display: inline-flex; align-items: center; gap: .4rem; border: 1px solid #3c6b52; border-radius: 6px; padding: .3rem .6rem; cursor: pointer; }
+#loadFile { position: absolute; opacity: 0; width: 1px; height: 1px; }
+#loadMsg { min-height: 1.2rem; font-size: 13px; }
 dialog::backdrop { background: rgba(0,0,0,.6); }
 textarea { width: 100%; min-height: 4rem; font: inherit; background: #0b120f; color: inherit; border: 1px solid #3c6b52; border-radius: 6px; }
 .big { font-size: 1.6rem; font-weight: 700; }
@@ -293,6 +301,8 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 </head>
 <body>
 <nav id="side" aria-label="Tools">
+  <button id="saveBtn"></button>
+  <button id="loadBtn"></button>
   <button id="soundBtn"></button>
   <button id="autoBtn" aria-pressed="false"></button>
   <button id="autoEndBtn" aria-pressed="true"></button>
@@ -464,6 +474,17 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 </main>
 </div>
 
+<dialog id="loadDlg" aria-labelledby="loadTitle">
+  <h3 id="loadTitle"></h3>
+  <div id="loadList" class="col"></div>
+  <div class="row">
+    <button id="saveDownload"></button>
+    <label class="filebtn"><span id="loadFileLabel"></span> <input id="loadFile" type="file" accept=".json,application/json"></label>
+  </div>
+  <p id="loadMsg" role="status" aria-live="polite"></p>
+  <div class="row"><button id="loadClose"></button></div>
+</dialog>
+<div id="saveMsg" role="status" aria-live="polite"></div>
 <dialog id="reportDlg">
   <h3 data-i18n="report_title"></h3>
   <p data-i18n="expected_help"></p>
@@ -1160,7 +1181,13 @@ const L43 = {   // v0.27.7 wild life: native creatures that wake in growth, roam
     mv_beast: "Une créature sauvage bloque le passage : une capsule de colons ne peut pas frapper", tile_beast: "{a} (couvée {b}) · votre unité gagne à {c} %", tile_beast_plain: "{a} (couvée {b})",
     unit_mk: "Module de frappe Mk {a}" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k]);
+const L44 = {   // v0.28.0 save and load (our own words)
+  en: { sv_save: "Save", sv_load: "Load", sv_title: "Load a game", sv_slot_auto: "Autosave · turn {a} · {b}", sv_slot_manual: "Saved game · turn {a} · {b}", sv_none: "No saved game in this browser yet.", sv_download: "Download save file", sv_file: "Load from file…", sv_close: "Close", sv_saved: "Saved at turn {a}", sv_loaded: "Loaded: turn {a}", sv_downloaded: "Save file downloaded (turn {a})", sv_quota: "Browser storage is full: use Download save file", sv_failed: "Could not read that file", sv_short: "The save is cut short", sv_magic: "That is not a save file of this game", sv_version: "This save is from another version of the game ({a})", sv_layout: "This save was made by another build and cannot be read", sv_checksum: "The save is damaged (its bytes changed)", sv_invalid: "The save does not hold a valid game", sv_zip: "This save was made with your data zip: load the zip first" },
+  de: { sv_save: "Speichern", sv_load: "Laden", sv_title: "Spiel laden", sv_slot_auto: "Autospeicherung · Runde {a} · {b}", sv_slot_manual: "Gespeichertes Spiel · Runde {a} · {b}", sv_none: "In diesem Browser gibt es noch keinen Spielstand.", sv_download: "Speicherdatei herunterladen", sv_file: "Aus Datei laden …", sv_close: "Schließen", sv_saved: "Gespeichert in Runde {a}", sv_loaded: "Geladen: Runde {a}", sv_downloaded: "Speicherdatei heruntergeladen (Runde {a})", sv_quota: "Der Browser-Speicher ist voll: nutze „Speicherdatei herunterladen“", sv_failed: "Die Datei konnte nicht gelesen werden", sv_short: "Der Spielstand ist abgeschnitten", sv_magic: "Das ist keine Speicherdatei dieses Spiels", sv_version: "Dieser Spielstand stammt aus einer anderen Version des Spiels ({a})", sv_layout: "Dieser Spielstand stammt aus einer anderen Fassung und lässt sich nicht lesen", sv_checksum: "Der Spielstand ist beschädigt (Bytes verändert)", sv_invalid: "Der Spielstand enthält kein gültiges Spiel", sv_zip: "Dieser Spielstand wurde mit deinem Daten-Zip gemacht: lade zuerst das Zip" },
+  es: { sv_save: "Guardar", sv_load: "Cargar", sv_title: "Cargar una partida", sv_slot_auto: "Autoguardado · turno {a} · {b}", sv_slot_manual: "Partida guardada · turno {a} · {b}", sv_none: "Todavía no hay partidas guardadas en este navegador.", sv_download: "Descargar archivo de partida", sv_file: "Cargar desde archivo…", sv_close: "Cerrar", sv_saved: "Guardado en el turno {a}", sv_loaded: "Cargado: turno {a}", sv_downloaded: "Archivo de partida descargado (turno {a})", sv_quota: "El almacenamiento del navegador está lleno: usa «Descargar archivo de partida»", sv_failed: "No se pudo leer ese archivo", sv_short: "La partida está cortada", sv_magic: "Ese no es un archivo de partida de este juego", sv_version: "Esta partida es de otra versión del juego ({a})", sv_layout: "Esta partida es de otra compilación y no se puede leer", sv_checksum: "La partida está dañada (sus bytes cambiaron)", sv_invalid: "La partida no contiene un juego válido", sv_zip: "Esta partida se hizo con tu zip de datos: carga primero el zip" },
+  fr: { sv_save: "Enregistrer", sv_load: "Charger", sv_title: "Charger une partie", sv_slot_auto: "Sauvegarde auto · tour {a} · {b}", sv_slot_manual: "Partie enregistrée · tour {a} · {b}", sv_none: "Aucune partie enregistrée dans ce navigateur pour l'instant.", sv_download: "Télécharger le fichier de sauvegarde", sv_file: "Charger depuis un fichier…", sv_close: "Fermer", sv_saved: "Enregistré au tour {a}", sv_loaded: "Chargé : tour {a}", sv_downloaded: "Fichier de sauvegarde téléchargé (tour {a})", sv_quota: "La mémoire du navigateur est pleine : utilisez « Télécharger le fichier de sauvegarde »", sv_failed: "Impossible de lire ce fichier", sv_short: "La sauvegarde est tronquée", sv_magic: "Ce n'est pas un fichier de sauvegarde de ce jeu", sv_version: "Cette sauvegarde vient d'une autre version du jeu ({a})", sv_layout: "Cette sauvegarde vient d'une autre version compilée et ne peut pas être lue", sv_checksum: "La sauvegarde est endommagée (octets modifiés)", sv_invalid: "La sauvegarde ne contient pas de partie valide", sv_zip: "Cette sauvegarde a été faite avec votre zip de données : chargez d'abord le zip" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1440,6 +1467,7 @@ function act(code, a = 0, b = 0, c = 0, who = "player") {
   // v0.27.4: a base founded by hand past the sprawl limit: every base of the side gets restless (a note, nothing is refused)
   if (r === 0 && code === 3 && who === "player" && ada.ac_sprawl_excess(ada.ac_player_slot()) > 0) { turnNotes.push({ turn: ada.ac_turn(), key: "unrest_note", vars: {}, cat: "warn" }); if (turnNotes.length > 24) turnNotes.shift(); }
   refresh();
+  if (r === 0 && code === 1) scheduleAutosave();   // v0.28.0
   if (r === 0 && who === "player" && (code === 2 || code === 3)) scheduleAutoEnd(code === 2 ? "move" : "found");
   else if (code === 1 && r === 0) { clearTimeout(autoEndTimer); autoEndTimer = 0; }
   if (r === 0 && (code === 1 || code === 3) && who !== "autoplay") autoPickResearch();
@@ -1461,9 +1489,11 @@ function refresh() {
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
   renderAutoPanel(); renderResearch(); renderBaseView(); renderComms(); renderNotes();
+  if (typeof saveButtons === "function") saveButtons();
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
+  try { saveButtons(); } catch (e) { /* before the engine is up */ }
   document.getElementById("autoBtn").textContent = t(autoOn ? "auto_on" : "auto_off");
   document.getElementById("autoBtn").setAttribute("aria-pressed", String(autoOn));
   document.getElementById("autoEndBtn").textContent = t(autoEndOn() ? "autoend_on" : "autoend_off");
@@ -6503,6 +6533,187 @@ async function beginPlay(st) {
   if (clean && soundOn) speakTeamQuote(0, 0);
 }
 
+// ---------- v0.28.0 save and load ----------
+// The core writes the whole game as one versioned blob (ac_save: state, map, rules, faction file, start flow, lineup; see AC.Save). The page
+// wraps it in a small JSON file with what only the page knows (setup, map settings and file, notes, event lines), packs the blob with the
+// browser's deflate and keeps two slots in localStorage: ac.autosave (written a moment after every turn ends) and ac.save.manual (the Save
+// button). "Download save file" and "Load from file" take the same JSON to and from disk. A load first asks the core to check the blob
+// (ac_save_check changes nothing), so a cut, changed, older or foreign file leaves the game as it is.
+const SAVE_FORMAT = "ac4x-save", SAVE_V = 1, SAVE_SLOTS = { auto: "ac.autosave", manual: "ac.save.manual" };
+let saveLast = { autosave: null, manual: null, error: "" }, lastLoad = null, lastGoodLoad = null, autosaveTimer = 0, saveBusy = false;
+const saveLanded = () => !!(ada && ada.ac_landed && ada.ac_landed() && ada.ac_save);
+function saveB64(bytes) { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); }
+function saveUnb64(text) { const s = atob(text), out = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) out[i] = s.charCodeAt(i); return out; }
+async function savePipe(bytes, stream) { return new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer()); }
+async function savePack(raw) {
+  try { if (typeof CompressionStream === "function") return { comp: "deflate-raw", bytes: await savePipe(raw, new CompressionStream("deflate-raw")) }; } catch (e) { /* stored plain */ }
+  return { comp: "none", bytes: raw };
+}
+async function saveUnwrap(w) {
+  const bytes = saveUnb64(w.core);
+  if (w.comp === "none") return bytes;
+  if (w.comp === "deflate-raw" && typeof DecompressionStream === "function") return savePipe(bytes, new DecompressionStream("deflate-raw"));
+  throw new Error("comp " + w.comp);
+}
+// the game as a save wrapper (page state and the core's blob)
+async function saveCapture() {
+  if (!saveLanded()) return null;
+  const len = ada.ac_save();
+  if (len < 0) return null;
+  const raw = new Uint8Array(ada.memory.buffer, ada.ac_save_buffer(), len).slice();
+  const packed = await savePack(raw);
+  return { format: SAVE_FORMAT, v: SAVE_V, ver: STAMP, turn: ada.ac_turn(), seed, hash: hex(ada.ac_hash()), saved: new Date().toISOString(), mode, core_len: len, comp: packed.comp,
+    gameRules, setupInfo, mapSettings, mapInfo, mapFile: mapFileKey, rulesFile, notes: turnNotes, events: eventLines.slice(-300), planetCount, turnSummaries: turnSummaries.slice(-60),
+    refused: refusedCount, autoTurns, core: saveB64(packed.bytes) };
+}
+function saveSay(key, v, bad) {
+  const text = t(key, v);
+  for (const id of ["saveMsg", "loadMsg"]) { const el = document.getElementById(id); el.textContent = text; el.classList.toggle("bad", !!bad); }
+  const el = document.getElementById("saveMsg"); clearTimeout(el._t); el._t = setTimeout(() => { el.textContent = ""; }, 7000);
+  hlog("save", text);
+}
+function saveStore(slot, w) {
+  try { localStorage.setItem(SAVE_SLOTS[slot], JSON.stringify(w)); saveLast[slot === "auto" ? "autosave" : "manual"] = { turn: w.turn, hash: w.hash, saved: w.saved, bytes: w.core.length }; saveLast.error = ""; return true; }
+  catch (e) { saveLast.error = String(e.name || e); return false; }
+}
+async function saveNow(slot) {
+  if (saveBusy) return false;
+  saveBusy = true;
+  try {
+    const w = await saveCapture();
+    if (!w) return false;
+    const ok = saveStore(slot, w);
+    if (slot === "manual") ok ? saveSay("sv_saved", { a: w.turn }) : saveSay("sv_quota", {}, true);
+    else if (!ok) saveSay("sv_quota", {}, true);
+    return ok;
+  } catch (e) { saveLast.error = String(e); if (slot === "manual") saveSay("sv_failed", {}, true); return false; }
+  finally { saveBusy = false; saveButtons(); }
+}
+// a moment after a turn ends (longer while Auto plays, so that it does not pack the game 30 times a second)
+function scheduleAutosave() {
+  if (autosaveTimer || !saveLanded()) return;
+  autosaveTimer = setTimeout(async () => { autosaveTimer = 0; await saveNow("auto"); }, autoTimer ? 2500 : 300);
+}
+function saveSlotInfo(slot) {
+  try { const s = localStorage.getItem(SAVE_SLOTS[slot]); if (!s) return null; const w = JSON.parse(s); return w && w.format === SAVE_FORMAT ? { turn: w.turn, saved: w.saved, mode: w.mode } : null; }
+  catch (e) { return null; }
+}
+function saveButtons() {
+  const sb = document.getElementById("saveBtn"), lb = document.getElementById("loadBtn");
+  if (!sb || !lb) return;
+  sb.textContent = t("sv_save"); lb.textContent = t("sv_load");
+  sb.disabled = !saveLanded() || saveBusy; lb.disabled = !!(ada && entering);
+  document.getElementById("saveDownload").disabled = !saveLanded();
+}
+function saveDialogRender() {
+  document.getElementById("loadTitle").textContent = t("sv_title");
+  const box = document.getElementById("loadList"); box.textContent = "";
+  for (const [slot, key] of [["auto", "sv_slot_auto"], ["manual", "sv_slot_manual"]]) {
+    const info = saveSlotInfo(slot); if (!info) continue;
+    const b = document.createElement("button"); b.dataset.slot = slot;
+    b.textContent = t(key, { a: info.turn, b: new Date(info.saved).toLocaleString(lang === "en" ? "en-GB" : lang) });
+    b.onclick = () => saveLoadSlot(slot);
+    box.appendChild(b);
+  }
+  if (!box.children.length) { const p = document.createElement("p"); p.textContent = t("sv_none"); p.id = "loadNone"; box.appendChild(p); }
+  document.getElementById("saveDownload").textContent = t("sv_download");
+  document.getElementById("loadFileLabel").textContent = t("sv_file");
+  document.getElementById("loadClose").textContent = t("sv_close");
+  saveButtons();
+}
+const SAVE_CODES = { 20: "sv_short", 21: "sv_magic", 22: "sv_version", 23: "sv_layout", 24: "sv_checksum", 25: "sv_invalid" };
+// read a wrapper into the game; the check comes first and changes nothing. Returns true when the game is now the saved one.
+async function saveLoadWrapper(w, from) {
+  const refuse = (key, v) => { lastLoad = { ok: false, from, why: key, turn: ada ? ada.ac_turn() : 0 }; saveSay(key, v || {}, true); return false; };
+  if (!ada || !ada.ac_save) return refuse("sv_failed");
+  if (!w || typeof w !== "object" || w.format !== SAVE_FORMAT || typeof w.core !== "string") return refuse("sv_magic");
+  if (w.v !== SAVE_V) return refuse("sv_version", { a: w.v });
+  let raw;
+  try { raw = await saveUnwrap(w); } catch (e) { return refuse("sv_failed"); }
+  if (raw.length > ada.ac_save_capacity()) return refuse("sv_short");
+  const put = () => new Uint8Array(ada.memory.buffer, ada.ac_save_buffer(), raw.length).set(raw);
+  put();
+  const code = ada.ac_save_check(raw.length);
+  if (code !== 0) return refuse(SAVE_CODES[code] || "sv_failed", { a: code === 22 && raw.length > 11 ? raw[8] : "?" });
+  if (w.mode === "ac" && curMode() !== "ac") return refuse("sv_zip");
+  autoOn = false; clearInterval(flowAutoTimer); flowAutoTimer = null; stopAuto(); autoRun = null; clearTimeout(autoEndTimer); autoEndTimer = 0; clearTimeout(autosaveTimer); autosaveTimer = 0;
+  entering = true;
+  try {
+    put();
+    const r = ada.ac_load(raw.length);
+    if (r !== 0) { entering = false; return refuse(SAVE_CODES[r] || "sv_failed"); }
+    // the game is the saved one: bring the page into line with it
+    mode = w.mode === "ac" ? "ac" : "clean";
+    document.getElementById("rulesPanel").hidden = true;
+    seed = w.seed | 0; gameRules = ada.ac_game_rules();
+    setupInfo = w.setupInfo || null; mapSettings = Object.assign({ ocean: 1, erosion: 1, life: 1, clouds: 1 }, w.mapSettings || {});
+    turnNotes = Array.isArray(w.notes) ? w.notes : []; eventLines = Array.isArray(w.events) ? w.events : []; planetCount = Array.isArray(w.planetCount) ? w.planetCount : [0, 0, 0];
+    turnSummaries = Array.isArray(w.turnSummaries) ? w.turnSummaries : []; refusedCount = w.refused | 0; autoTurns = w.autoTurns | 0;
+    unitFace.clear(); unitSeen.clear(); inputMoves.length = 0; moveDrag = null; moveNote = null; unitHold.clear(); turnVoiceInfo = null; if (baseView) closeBaseView();
+    rulesText = null; rulesFile = w.rulesFile || ""; rulesInfo = collectRules(); renderRules();
+    show("game");
+    await loadAtlas();
+    artMode = atlas ? "zip" : "drawn"; diamondCache.clear(); fringeCache.clear(); coastCache.clear(); fungusPickCache.clear();
+    document.getElementById("mapCard").hidden = false; mapReady = true;
+    mapFileBytes = null; mapFileKey = w.mapFile || "";
+    if (mapFileKey && zipIndex) { try { const e = mapFiles.find((x) => x.key === mapFileKey); if (e) mapFileBytes = (await readEntry(await sourceFor(e), e)).slice(0, ada.ac_map_file_capacity()); } catch (e2) { /* names only */ } }
+    fillMapControls(true);
+    for (const k of ["ocean", "erosion", "life", "clouds"]) document.getElementById("map_" + k).value = String(mapSettings[k]);
+    readMap();
+    mapInfo = w.mapInfo || mapInfo;
+    { const sel = document.getElementById("mapSize"); const v = mapFileKey ? "f:" + mapFileKey : String(mapInfo && mapInfo.size); if (Array.from(sel.options).some((o) => o.value === v)) sel.value = v; document.getElementById("mapSeed").value = String(mapInfo ? mapInfo.seed : seed); }
+    syncMapInputs(); mapFacts();
+    zoomIx = PLAY_ZOOM_IX; mapSel = -1;
+    startRules = { mode: "loaded", result: null, pod_unit: 0, tile: null, units_left: null, bases: 0 }; startPending = false;
+    readFog();
+    try { await loadSpriteArt(); if (curMode() !== "clean") for (const b of listBases()) await loadBaseArt(factionKind(b.faction)); await loadConsoleArt(); } catch (e3) { hlog("save", "art: " + e3); }
+    selUnit = 0; autoSelect(true);
+    if (!unitById(selUnit)) { const mine = listBases().find((b) => b.faction === ada.ac_player_slot()); if (mine) centreOn(mine.x, mine.y); else clampCam(); }
+    turnVoiceEntry();
+    entering = false;
+    refresh(); refreshButtons(); drawMap(); startPlayMusic();
+    lastLoad = lastGoodLoad = { ok: true, from, turn: ada.ac_turn(), hash: hex(ada.ac_hash()) };
+    saveSay("sv_loaded", { a: ada.ac_turn() });
+    hlog("save", "loaded " + from + ": turn " + ada.ac_turn() + " hash " + hex(ada.ac_hash()));
+    return true;
+  } catch (e) {
+    entering = false; hlog("save", "load failed: " + e); errors.push({ kind: "save", file: "", line: 0, detail: String(e) });
+    return refuse("sv_failed");
+  } finally { entering = false; }
+}
+async function saveLoadSlot(slot) {
+  let w = null;
+  try { w = JSON.parse(localStorage.getItem(SAVE_SLOTS[slot])); } catch (e) { /* none */ }
+  const ok = await saveLoadWrapper(w, slot);
+  if (ok) { const d = document.getElementById("loadDlg"); if (d.open) d.close(); }
+  return ok;
+}
+async function saveLoadFile(file) {
+  let w = null;
+  try { w = JSON.parse(await file.text()); } catch (e) { /* not JSON */ }
+  const ok = await saveLoadWrapper(w, "file");
+  if (ok) { const d = document.getElementById("loadDlg"); if (d.open) d.close(); }
+  return ok;
+}
+document.getElementById("saveBtn").onclick = () => { hlog("ui", "save"); saveNow("manual"); };
+document.getElementById("loadBtn").onclick = () => {
+  hlog("ui", "load dialog"); const d = document.getElementById("loadDlg"); document.getElementById("loadMsg").textContent = "";
+  saveDialogRender(); if (!d.open) { if (d.showModal) d.showModal(); else d.setAttribute("open", ""); }
+};
+document.getElementById("loadClose").onclick = () => document.getElementById("loadDlg").close();
+document.getElementById("saveDownload").onclick = async () => {
+  const w = await saveCapture(); if (!w) return;
+  const url = URL.createObjectURL(new Blob([JSON.stringify(w)], { type: "application/json" }));
+  const a = document.createElement("a"); a.href = url; a.download = "colony4x-seed" + w.seed + "-turn" + w.turn + ".save.json";
+  document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 5000);
+  saveSay("sv_downloaded", { a: w.turn });
+};
+document.getElementById("loadFile").onchange = async (e) => { const f = e.target.files && e.target.files[0]; e.target.value = ""; if (f) await saveLoadFile(f); };
+function saveInfo() {
+  return { version: SAVE_V, core_capacity: ada && ada.ac_save_capacity ? ada.ac_save_capacity() : 0, autosave: saveSlotInfo("auto"), manual: saveSlotInfo("manual"), last_written: saveLast, last_load: lastLoad, last_good_load: lastGoodLoad,
+    compression: typeof CompressionStream === "function" ? "deflate-raw" : "none" };
+}
+
 async function loadConsoleArt() {
   consoleArt = null;
   const con = document.getElementById("console");
@@ -7869,6 +8080,7 @@ function buildReport(exp, reason) {
       standings: standings().map((r) => ({ slot: r.slot, rank: r.rank, you: r.you, bases: r.bases, pop: r.pop, techs: r.techs, won: r.won, score: r.score })),
       notes: { on: notesOn(), list: turnNotes.map((n) => ({ turn: n.turn, key: n.key, text: t(n.key, n.vars), base: n.base || 0, cat: n.cat || "info" })),
         panel: { visible: !!document.getElementById("conNotes") && !document.getElementById("conNotes").hidden, count: document.querySelectorAll("#conNotesList button").length } },
+      save: saveInfo(),
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
       unrest: unrestReport(), upkeep: upkeepReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },

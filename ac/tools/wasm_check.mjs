@@ -269,6 +269,54 @@ if (mode === "oracle") {
     for (const [c, a, b, cc, rr] of log) if (x.ac_act(c, a, b, cc) !== rr) throw new Error("replay result differs");
     out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
   }
+} else if (mode === "save") {
+  // v0.28.0: the same V lines as `ac_check save`: one game saved at turns 1, 51, 150 and 300, loaded back into the same engine,
+  // refused when cut or changed, and played on 10 turns against what the game that never loaded did (the hash after the first 10)
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  if (x.ac_save_capacity() < 1500000 || x.ac_save_version() !== 1) throw new Error("save capacity or version");
+  const step = () => { if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (V)"); if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (V)"); };
+  let big = 0;
+  for (const sd of [7919, 1, 4242]) for (const level of [2, 5]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    if (x.ac_difficulty_set(level) !== 0) throw new Error("difficulty");
+    let pod = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+    for (const mark of [1, 51, 150, 300]) {
+      while (x.ac_turn() < mark) step();
+      const h = x.ac_hash() >>> 0, turn = x.ac_turn();
+      const len = x.ac_save();
+      if (len < 1000 || len > x.ac_save_capacity()) throw new Error("save length " + len);
+      big = Math.max(big, len);
+      const at = x.ac_save_buffer();
+      const blob = new Uint8Array(x.memory.buffer, at, len), keep = blob.slice();
+      const put = () => new Uint8Array(x.memory.buffer, at, len).set(keep);
+      if (x.ac_save_check(len) !== 0) throw new Error("check refused a good blob");
+      // refusals: the game stays as it is
+      const refuse = (want, what, n = len) => {
+        if (x.ac_save_check(n) !== want || x.ac_load(n) !== want || (x.ac_hash() >>> 0) !== h) throw new Error("refusal " + what);
+        put();
+      };
+      blob[64 + 1000] ^= 0x40; refuse(24, "changed byte");
+      refuse(20, "cut", len - 10); refuse(20, "stub", 20); refuse(20, "nothing", 0);
+      blob[0]++; refuse(21, "magic");
+      blob[8] = 0; refuse(22, "older version");
+      blob[8] = 2; refuse(22, "newer version");
+      blob[12]++; refuse(23, "layout");
+      // the loaded game is the saved one: advance, load, advance again
+      for (let t = 0; t < 10; t++) step();
+      const after = x.ac_hash() >>> 0;
+      put();
+      if (x.ac_load(len) !== 0 || (x.ac_hash() >>> 0) !== h || x.ac_turn() !== turn) throw new Error("load did not give the saved game");
+      for (let t = 0; t < 10; t++) step();
+      if ((x.ac_hash() >>> 0) !== after) throw new Error("play differs after a load");
+      out.push(`V seed=${sd} level=${level} turn=${mark} hash=${hex(h)} after=${hex(after)} load=ok`);
+    }
+  }
+  console.error("save blob: largest " + big + " bytes of " + x.ac_save_capacity());
 } else if (mode === "economy" || mode === "unrest") {
   // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1.
   // v0.27.4: at the default level (E lines); `unrest` plays levels 2 and 5 (U lines) and every line counts riots

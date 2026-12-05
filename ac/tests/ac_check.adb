@@ -19,7 +19,9 @@ with AC.Map.File;
 with AC.Random;
 with AC.Rules;
 with AC.Rules.Builtin;
+with AC.Save;
 with AC.Setup;
+with Save_Objs;
 
 procedure AC_Check is
    use Ada.Text_IO;
@@ -3583,6 +3585,130 @@ procedure AC_Check is
       end loop;
    end Auto_Lines;
 
+   --  v0.28.0 save and load. A game is played by the AI for every side (as in Auto_Lines); at turns 1, 51, 150 and 300 on three
+   --  seeds at levels 2 and 5 the state, the map, the rules, the faction file, the start flow and the lineup are written to a blob and
+   --  read back into other objects: the hashes must match, play must go on identically (ten turns, hash by hash, against the game that
+   --  never saved), and a changed, cut, wrong-magic, older or newer-version, other-layout or false-hash blob must be refused with its own
+   --  code and leave the target untouched. The V lines are the same on the wasm build (which saves and loads into itself).
+   procedure Save_Lines is
+      use Save_Objs;
+      use type AC.U8;
+      use type AC.Game.Faction_Id_Array;
+      use type AC.Setup.Flow;
+      type Int_Array is array (Positive range <>) of Integer;
+      Sds : constant Int_Array := [7919, 1, 4242];
+      Marks : constant Int_Array := [1, 51, 150, 300];
+      Lvls : constant Int_Array := [2, 5];
+      Ids : constant AC.Game.Faction_Id_Array := [0 => 0, 1 => 1, 2 => 2, others => 0];
+      R, Res, Pod, Len, Code : Integer;
+      H_Mark : AC.U32;
+      Big : Integer := 0;
+      procedure Step (G : in out AC.Game.State) is
+      begin
+         AC.Game.Act (G, AC.Act_Auto_Side, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Act (G, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end Step;
+      procedure Read_It (Result : out Integer) is
+      begin
+         AC.Save.Read (Blob, Len, G_B, Map_L, Rules_L, Fac_L, Flow_L, Lineup_L, Result);
+      end Read_It;
+      --  one refusal: the code, and the target game (G_B) as it was
+      procedure Refused (Want : Integer; What : String) is
+         Before : constant AC.U32 := AC.Game.Hash (G_B);
+         Got : Integer;
+      begin
+         pragma Assert (AC.Save.Check (Blob, Len) = Want, What & ": check");
+         Read_It (Got);
+         pragma Assert (Got = Want, What & ": read");
+         pragma Assert (AC.Game.Hash (G_B) = Before, What & ": target changed");
+      end Refused;
+      procedure Put32 (At_Off, V : Integer) is
+      begin
+         for K in 0 .. 3 loop
+            Blob (At_Off + K) := AC.U8 ((V / 256 ** K) mod 256);
+         end loop;
+      end Put32;
+   begin
+      pragma Assert (AC.Save.Capacity >= AC.Save.Needed);
+      AC.Rules.Builtin.Load (Rules);
+      for Sd of Sds loop
+         for Lv of Lvls loop
+            AC.Map.Generate (Map_A, Rules, Sd, 2, 1, 1, 1, 1, Res);
+            pragma Assert (Res = AC.Map.Map_OK);
+            AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
+            AC.Game.Land (G1, Map_A, Rules, 0, Ids, 3, R);
+            pragma Assert (R = AC.OK);
+            AC.Game.Set_Difficulty (G1, Lv);
+            Pod := 0;
+            for I in 1 .. AC.Game.Units (G1) loop
+               if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+                  Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+               end if;
+            end loop;
+            AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            for M of Marks loop
+               while AC.Game.Turn (G1) < M loop
+                  Step (G1);
+               end loop;
+               H_Mark := AC.Game.Hash (G1);
+               --  write, check and read back into other objects
+               AC.Save.Write (G1, Map_A, Rules, Fac, Flow_S, Ids, Blob, Len);
+               pragma Assert (Len > 0 and then Len <= AC.Save.Capacity);
+               Big := Integer'Max (Big, Len);
+               pragma Assert (AC.Save.Check (Blob, Len) = AC.Save.Save_OK);
+               Read_It (Code);
+               pragma Assert (Code = AC.Save.Save_OK);
+               pragma Assert (AC.Game.Hash (G_B) = H_Mark and then AC.Game.Turn (G_B) = AC.Game.Turn (G1));
+               pragma Assert (AC.Map.Hash (Map_L) = AC.Map.Hash (Map_A));
+               pragma Assert (AC.Rules.Table_Hash (Rules_L) = AC.Rules.Table_Hash (Rules));
+               pragma Assert (Lineup_L = Ids and then Flow_L = Flow_S);
+               --  refusals, each leaving G_B as it was
+               Blob (AC.Save.Header_Size + 1000) := Blob (AC.Save.Header_Size + 1000) xor 16#40#;
+               Refused (AC.Save.Save_Checksum, "a changed byte");
+               Blob (AC.Save.Header_Size + 1000) := Blob (AC.Save.Header_Size + 1000) xor 16#40#;
+               declare
+                  Whole : constant Integer := Len;
+               begin
+                  Len := Whole - 10; Refused (AC.Save.Save_Short, "a cut blob");
+                  Len := 20; Refused (AC.Save.Save_Short, "a stub");
+                  Len := 0; Refused (AC.Save.Save_Short, "nothing");
+                  Len := Whole;
+               end;
+               Blob (0) := Blob (0) + 1; Refused (AC.Save.Save_Magic, "wrong magic"); Blob (0) := Blob (0) - 1;
+               Put32 (8, AC.Save.Format_Version - 1); Refused (AC.Save.Save_Version, "an older version");
+               Put32 (8, AC.Save.Format_Version + 1); Refused (AC.Save.Save_Version, "a newer version");
+               Put32 (8, AC.Save.Format_Version);
+               declare
+                  Layout : constant AC.U8 := Blob (12);
+               begin
+                  Blob (12) := Layout + 1; Refused (AC.Save.Save_Layout, "another layout"); Blob (12) := Layout;
+               end;
+               declare
+                  Hv : constant AC.U8 := Blob (24);
+               begin
+                  Blob (24) := Hv + 1; AC.Save.Reseal (Blob, Len); Refused (AC.Save.Save_Invalid, "a false state hash");
+                  Blob (24) := Hv; AC.Save.Reseal (Blob, Len);
+               end;
+               pragma Assert (AC.Save.Check (Blob, Len) = AC.Save.Save_OK);
+               Read_It (Code);   --  and the real blob still reads
+               pragma Assert (Code = AC.Save.Save_OK and then AC.Game.Hash (G_B) = H_Mark);
+               --  play goes on identically: the game that never read the blob and the one that did
+               for T in 1 .. 10 loop
+                  Step (G1);
+                  Step (G_B);
+                  pragma Assert (AC.Game.Hash (G1) = AC.Game.Hash (G_B), "play differs after a load");
+               end loop;
+               Put_Line ("V seed=" & Img (Sd) & " level=" & Img (Lv) & " turn=" & Img (M) & " hash=" & Hex (H_Mark)
+                         & " after=" & Hex (AC.Game.Hash (G1)) & " load=ok");
+            end loop;
+         end loop;
+      end loop;
+      Put_Line (Standard_Error, "save blob: largest " & Img (Big) & " bytes of " & Img (AC.Save.Capacity));
+   end Save_Lines;
+
 
 begin
    if Ada.Command_Line.Argument_Count = 1
@@ -3655,6 +3781,10 @@ begin
       Wild_Checks;
       Idle_Checks;
       Auto_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "save"
+   then
+      Save_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "economy"
    then

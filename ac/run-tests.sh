@@ -43,6 +43,13 @@ if ! cmp -s obj/native-auto.txt tests/fixtures/auto.expect; then
   exit 1
 fi
 echo "auto ok: $(grep -c '^A ' obj/native-auto.txt) games of 50 turns played by the AI for every side (bases grow and build, pods found, replay)"
+./obj/native/ac_check save > obj/native-save.txt
+if ! cmp -s obj/native-save.txt tests/fixtures/save.expect; then
+  echo "save and load differ from tests/fixtures/save.expect:" >&2
+  diff tests/fixtures/save.expect obj/native-save.txt | head -6 >&2
+  exit 1
+fi
+echo "save ok: $(grep -c '^V ' obj/native-save.txt) round trips (turns 1, 51, 150 and 300 x 3 seeds x 2 levels: same hash, play goes on the same, cut/changed/older blobs refused)"
 ./obj/native/ac_check economy > obj/native-economy.txt
 if ! cmp -s obj/native-economy.txt tests/fixtures/economy.expect; then
   echo "economy faction play differs from tests/fixtures/economy.expect:" >&2

@@ -580,6 +580,31 @@ package body AC.API is
       return R;
    end Land;
 
+   function Save_Buffer return U32 is
+     (U32'Mod (System.Storage_Elements.To_Integer (Save_Blob'Address)));
+   function Save_Capacity return Integer is (AC.Save.Capacity);
+   function Save_Format return Integer is (AC.Save.Format_Version);
+
+   function Save_Game return Integer is
+      Len : Natural;
+   begin
+      AC.Save.Write (The_Game, The_Map, The_Rules, The_Faction, The_Flow, Lineup, Save_Blob, Len);
+      return Len;
+   end Save_Game;
+
+   function Save_Check (Len : Integer) return Integer is
+     (if Len < 0 or else Len > AC.Save.Capacity then AC.Save.Save_Short else AC.Save.Check (Save_Blob, Len));
+
+   function Load_Game (Len : Integer) return Integer is
+      Result : Integer;
+   begin
+      if Len < 0 or else Len > AC.Save.Capacity then
+         return AC.Save.Save_Short;
+      end if;
+      AC.Save.Read (Save_Blob, Len, The_Game, The_Map, The_Rules, The_Faction, The_Flow, Lineup, Result);
+      return Result;
+   end Load_Game;
+
    function Landed return Integer is (Boolean'Pos (AC.Game.Landed (The_Game)));
    function Faction_Count return Integer is (AC.Game.Factions (The_Game));
    function Player_Slot return Integer is (AC.Game.Player_Of (The_Game));

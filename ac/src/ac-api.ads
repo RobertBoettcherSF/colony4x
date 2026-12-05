@@ -8,6 +8,7 @@ with AC.Intro;
 with AC.Map;
 with AC.Map.File;
 with AC.Rules;
+with AC.Save;
 with AC.Setup;
 
 package AC.API is
@@ -25,6 +26,14 @@ package AC.API is
    --  every read of it.
    Text : AC.Rules.Byte_Array (0 .. AC.Rules.Max_Text - 1)
    with Export, Convention => Ada, External_Name => "colony_ac_text";
+
+   --  v0.28.0 save and load (ABI 12, additive). ac_save writes the whole game (state, map, rules, faction file, start flow, lineup;
+   --  see AC.Save) into the buffer at ac_save_buffer and returns its length in bytes; the host copies the bytes out. To load, the host
+   --  copies a blob into the buffer and calls ac_save_check (a result code, nothing changed) or ac_load (the same code; 0 means the
+   --  game is now the saved one; any other code left the game as it was). Codes: 20 too short, 21 not a save, 22 another format
+   --  version, 23 another layout, 24 changed bytes, 25 not a valid game. Exported under a name build.sh does not list.
+   Save_Blob : AC.Rules.Byte_Array (0 .. AC.Save.Capacity - 1)
+   with Export, Convention => Ada, External_Name => "colony_ac_save";
 
    function Ready return Integer
    with Export, Convention => C, External_Name => "ac_ready";
@@ -408,6 +417,19 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_faction_warn";
    function Faction_Warn_Dropped return Integer
    with Export, Convention => C, External_Name => "ac_faction_warn_dropped";
+
+   function Save_Buffer return U32
+   with Export, Convention => C, External_Name => "ac_save_buffer";
+   function Save_Capacity return Integer
+   with Export, Convention => C, External_Name => "ac_save_capacity";
+   function Save_Format return Integer
+   with Export, Convention => C, External_Name => "ac_save_version";
+   function Save_Game return Integer
+   with Export, Convention => C, External_Name => "ac_save";
+   function Save_Check (Len : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_save_check";
+   function Load_Game (Len : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_load";
 
    --  The intro splash (item 9): the Lorenz attractor and the timeline,
    --  see AC.Intro. Reset starts over; Target is the step count the music's

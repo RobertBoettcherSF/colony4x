@@ -57,7 +57,7 @@ Status words, checked against the code in `ac/src` and the [`CHANGELOG`](../CHAN
 | 22 | Computer sides (AI) and Auto | partial | every step |
 | 23 | Difficulty levels | partial | 40 |
 | 24 | Victory, score and end of term | partial | 37a, 37, 39 |
-| 25 | Save and load | missing | 16 |
+| 25 | Save and load | done (v0.28.0) | 16 |
 | 26 | Sea, air and covert units | missing | 41, 42, 43 |
 
 Count: 26 systems, **0 done, 17 partial, 9 missing**.
@@ -464,8 +464,11 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
 
 - **Testing baseline (ours):** a save is the seed, the setup and the action log. Load replays it and
   checks the state hash. There is one browser slot and a file download.
-- **Now:** missing (the replay and hash exist).
-- **Tuning after test:**
+- **Now:** done in v0.28.0, by a state dump rather than a replay: the blob holds the whole game (state, map, rules, faction file, start
+  flow, lineup) behind a versioned, checksummed header, and a load gives the same state hash and the same play (3 seeds x 2 levels at turns
+  1, 51, 150 and 300; native = wasm). The browser keeps an autosave after every turn and a manual slot in localStorage, and downloads or
+  uploads a file. The replay still exists as the old check.
+- **Tuning after test:** none yet beyond the build notes in the changelog.
 
 ## 26. Sea, air and covert units
 
@@ -500,7 +503,7 @@ state hash.
 | 4 | 11 | Idle settler pods rejoin a base or disband (done v0.27.8) | fewer wandering pods |
 | 5 | 12 | Auto sends a new scout when it has none (done v0.27.8) | Auto keeps exploring |
 | 6 | 13 | Turn notes and Auto events in the lower-right panel (done v0.27.9) | the empty panel fills |
-| 7 | 16 | Save and load | Save/Load in the Game menu |
+| 7 | 16 | Save and load (done v0.28.0) | Save and Load buttons, autosave, a save file |
 | 8 | 15 | Growth store, food use and starving | hungry bases shrink |
 | 9 | 7 | Unrest, sprawl, riots, Lantern Hall, order from units | riot marker; production stops |
 | 10 | 8 | Upkeep and a coin/study budget | energy income and upkeep shown |

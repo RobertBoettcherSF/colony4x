@@ -16,6 +16,7 @@ package AC with Pure is
    --  v0.24.4 adds action 4, events 7-9 and base fields 5-8; v0.24.9 adds action 5,
    --  event 10, unit kind 2 and the research exports; no existing export changes
    --  meaning, so the ABI stays 12.
+   --  v0.28.0 adds the save exports (ac_save, ac_save_check, ac_load, ac_save_buffer, ac_save_capacity, ac_save_version): additive, ABI 12.
 
    Max_Turn : constant := 100_000;
    subtype Turn_Number is Integer range 1 .. Max_Turn;

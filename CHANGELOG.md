@@ -4,6 +4,30 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.0 - save and load (2026-12-05)
+
+- A complete game saves to one versioned blob and loads back to the same state hash. The core writes the game state (map copy, sides, bases,
+  units, research, growth, blight, creatures, difficulty, faction traits, the RNG state, the turn, the action log), the map, the rule tables,
+  the faction file, the start flow and the landing lineup, behind a 64-byte header (magic, format version, a layout id that hashes every
+  section size and capacity, the turn, the seed, the state hash) and before an FNV checksum. New package `AC.Save`.
+- Loading checks first and changes nothing when it refuses: too short, not a save, another format version (older or newer), another layout,
+  changed bytes (checksum), or a state that is not a game (a count out of range, or its hash is not the header's) each have their own code.
+- ABI 12, additive: `ac_save`, `ac_save_check`, `ac_load`, `ac_save_buffer`, `ac_save_capacity`, `ac_save_version`. Nothing existing changes.
+- Browser: a Save button (a manual slot) and a Load button (a dialog with the autosave and the manual slot, "Download save file" and "Load from
+  file"). An autosave to localStorage follows the end of every turn (300 ms later; 2.5 s while Auto plays). The page wraps the core's blob in a
+  small JSON file with its own state (setup, map settings and map file, notes, event lines) and packs the blob with the browser's deflate
+  (stored plain if the browser has none). Load works from the menu too and puts you in the game. A save made with your data zip asks for the
+  zip first. 4 languages; F9 `custom.save`.
+- Blob sizes: the raw blob is 1,601,521 bytes (the layout is fixed, so every turn is the same size). Packed in the browser it is about 31 KB
+  at turn 300 (the save file is about 52 KB with the page's state; a turn-18 autosave is about 29 KB).
+- Tuning after test: the first Load button was disabled in the menu, because the buttons were set up before the engine was ready, so now only Save waits for a landing; the browser's file box is hidden behind its label so the dialog reads as two buttons; the wasm
+  runtime has no `**`, so the byte writer uses shifts; F9 keeps the last good load apart from the last refusal.
+- Tests (written first: `ac_check save` failed to build before `AC.Save` existed, and `tests/save_test.mjs` failed on the missing buttons):
+  a round trip at turns 1, 51, 150 and 300 on 3 seeds x 2 levels with the same hash, ten more turns identical against a game that never
+  saved, and refusals (changed, cut, stub, empty, wrong magic, older and newer version, another layout, a false state hash) that leave the
+  target game as it was; the same V lines in wasm (native = wasm, pinned in `tests/fixtures/save.expect`). Browser: autosave each turn,
+  Save, the dialog, download and upload into a fresh browser, identical play after a load, seven refused files, 4 languages, F9.
+
 ## ac v0.27.9 - the turn-notes panel (2026-12-05)
 
 - The console's black panel under END TURN (and, in the plain console, the free place between the status box and END TURN) stayed
