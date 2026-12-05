@@ -43,7 +43,9 @@ const ENCODED = [
   "ZW5jaXYKc3RlbGxhcmlzCmlyb24gbWFuCnRpbWUgd2FycApiZWxsIGN1cnZlCmxvb2sgZmly",
   "c3QKYmxpbmQgcmVzZWFyY2gKaW50ZW5zZSByaXZhbHJ5CmRvIG9yIGRpZQp0ZWNoIHN0YWdu",
   "YXRpb24Kc3BvaWxzIG9mIHdhcgp1bml0eSBzY2F0dGVyCnRyYW5zY2VuZGVudCB0aG91Z2h0",
-  "cwpwbGFuZXQgYnVzdGVyCnNlY3JldHMgb2YgdGhlIGh1bWFuIGJyYWlu"
+  "cwpwbGFuZXQgYnVzdGVyCnNlY3JldHMgb2YgdGhlIGh1bWFuIGJyYWluCnZlbmRldHRhCnNl",
+  "ZXRoaW5nCmZ1dHVyZSBzb2NpZXR5CnN1cHJlbWUgZWxlY3Rpb24KY29ybmVyIHRoZSBlbmVy",
+  "Z3kgbWFya2V0CmhhYiBibG9jawpwbGFuZXQgcGVhcmw="
 ].join("");
 
 const decode = () => Buffer.from(ENCODED, "base64").toString("utf8").split("\n").filter(Boolean);
