@@ -73,6 +73,8 @@ small { color: #9fb8a8; }
 #resList button { min-width: 15em; text-align: left; }
 #resList .known { color: #8fd18a; } #resList .locked { color: #8a8f96; }
 #researchBtn.choose { outline: 2px solid #ffd76a; }
+#autoChart { display: block; margin-top: 3px; width: 300px; height: 70px; background: rgba(0, 0, 0, 0.25); }
+.chartCap { font-size: 11px; opacity: 0.85; margin-top: 3px; }
 #autoSummary { margin-top: 4px; padding-top: 3px; border-top: 1px solid #5a7fb0; }
 #mapCanvas { display: block; width: 100%; height: 62vh; min-height: 320px; background: #05090a; border: 1px solid #284235; border-radius: 6px; touch-action: none; cursor: grab; }
 #mapCanvas:focus { outline: 2px solid #8fd3a8; }
@@ -987,13 +989,17 @@ const L23 = {   // v0.26.1 bases change hands (our own words)
 const L24 = {   // v0.26.2 spotlight (our own words)
   en: { auto_spot: "Spotlight: {a}" }, de: { auto_spot: "Im Blick: {a}" }, es: { auto_spot: "En foco: {a}" }, fr: { auto_spot: "Projecteur : {a}" },
 };
+const L25 = {   // v0.26.3 Auto chart (our own words)
+  en: { auto_chart: "Bases per side over {a} turns (yours thicker)" }, de: { auto_chart: "Basen je Seite über {a} Runden (deine dicker)" },
+  es: { auto_chart: "Bases por bando en {a} turnos (las tuyas más gruesas)" }, fr: { auto_chart: "Bases par camp sur {a} tours (les tiennes plus épaisses)" },
+};
 const L21 = {   // v0.25.9 standings (our own words)
   en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = population + 2 per advance + 3 per fight won", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
   de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bevölkerung + 2 je Fortschritt + 3 je gewonnenem Kampf", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
   es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = población + 2 por avance + 3 por lucha ganada", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
   fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = population + 2 par avancée + 3 par combat gagné", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k]);
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1252,10 +1258,28 @@ function refreshButtons() {
 // is pressed again, and then shows a summary. F9 has the run as custom.autoplay.
 const AUTO_CAP = params.has("autocap") ? Math.max(2, +params.get("autocap") | 0) : MAX_AUTO_TURN;
 const AUTO_LOG_LINES = 6;
+// v0.26.3: bases per side, for the Auto chart
+function sideBaseCounts() { const n = ada.ac_faction_count(), out = new Array(n).fill(0); for (let i = 1; i <= ada.ac_base_count(); i++) { const f = ada.ac_base(i, 1); if (f >= 0 && f < n) out[f]++; } return out; }
+// v0.26.3 Auto chart (our own): after a run, one line per side of its bases over the run, yours thicker
+let chartLines = 0;
+function drawAutoChart(cv, per) {
+  chartLines = 0; const g = cv.getContext("2d"), W = cv.width, H = cv.height; g.clearRect(0, 0, W, H);
+  const pts = per.filter((p) => Array.isArray(p.sides)); if (pts.length < 2) return;
+  const n = Math.max(...pts.map((p) => p.sides.length)), top = Math.max(1, ...pts.map((p) => Math.max(...p.sides))), me = ada.ac_player_slot();
+  g.strokeStyle = "rgba(160, 190, 230, 0.35)"; g.lineWidth = 1; g.strokeRect(0.5, 0.5, W - 1, H - 1);
+  for (let s = 0; s < n; s++) {
+    g.beginPath(); g.lineWidth = s === me ? 2.5 : 1.5;
+    let col = "#9ab"; try { col = playColor(s, factionKind(s)); } catch (e) { /* default */ }
+    g.strokeStyle = col;
+    pts.forEach((p, i) => { const x = 2 + (i * (W - 4)) / (pts.length - 1), y = H - 3 - ((p.sides[s] || 0) * (H - 8)) / top; if (i) g.lineTo(x, y); else g.moveTo(x, y); });
+    g.stroke(); chartLines++;
+  }
+  g.fillStyle = "#cfe0ff"; g.font = "10px system-ui, sans-serif"; g.fillText(String(top), 4, 11);
+}
 function autoSnapshot() {
   const me = ada.ac_player_slot(), bases = listBases().filter((b) => b.faction === me), units = listUnits().filter((u) => u.alive && u.faction === me);
   const pop = bases.reduce((n, b) => n + ada.ac_base(b.id, 5), 0);
-  return { turn: ada.ac_turn(), year: ada.ac_year(), bases: bases.length, pop, units: units.length, fog: ada.ac_fog_count(me), energy: ada.ac_stock(me, 0), all_bases: ada.ac_base_count(), techs: knownAdvances(me), won: ada.ac_war(me, 0), lost: ada.ac_war(me, 1), raids: ada.ac_war(me, 2) };
+  return { turn: ada.ac_turn(), year: ada.ac_year(), bases: bases.length, pop, units: units.length, fog: ada.ac_fog_count(me), energy: ada.ac_stock(me, 0), all_bases: ada.ac_base_count(), sides: sideBaseCounts(), techs: knownAdvances(me), won: ada.ac_war(me, 0), lost: ada.ac_war(me, 1), raids: ada.ac_war(me, 2) };
 }
 function autoNote(turn, kind, a, b) {
   let key = null, slot = -1, other = -1, x = -1, y = -1;
@@ -1289,6 +1313,10 @@ function renderAutoPanel() {
     for (const line of [t("auto_sum", { a: autoRun.turns }) + " (" + t("auto_why_" + autoRun.stop_reason) + ")", t("auto_sum_bases", { a: m.bases, b: m.pop }), t("auto_sum_units", { a: m.units }), t("auto_sum_war", { a: m.won || 0, b: m.lost || 0, c: m.raids || 0 }), ...(leaderLine() ? [leaderLine()] : []), m.techs && m.techs.length ? t("auto_sum_techs_n", { a: m.techs.length, b: m.techs.map(advName).join(", ") }) : t("auto_sum_techs")]) {
       const d = document.createElement("div"); d.textContent = line; sum.appendChild(d);
     }
+    if (autoRun.per_turn.length >= 2) {
+      const cap = document.createElement("div"); cap.className = "chartCap"; cap.textContent = t("auto_chart", { a: autoRun.per_turn.length }); sum.appendChild(cap);
+      const cv = document.createElement("canvas"); cv.id = "autoChart"; cv.width = 300; cv.height = 70; sum.appendChild(cv); drawAutoChart(cv, autoRun.per_turn);
+    }
   } else sum.hidden = true;
 }
 function beginAutoRun() {
@@ -1302,7 +1330,7 @@ function endAutoRun(reason) {
   hlog("auto", "run stopped (" + reason + ") after " + autoRun.turns + " turns: " + JSON.stringify(autoRun.summary)); renderAutoPanel();
 }
 function autoReport() { return autoRun ? { turns: autoRun.turns, started_turn: autoRun.started_turn, stop_reason: autoRun.stop_reason, running: !autoRun.done, cap: autoRun.cap, speed_ms: autoRun.speed_ms,
-  summary: autoRun.summary, counts: autoRun.counts, spot: autoRun.spot ? { turn: autoRun.spot.turn, key: autoRun.spot.key, x: autoRun.spot.x, y: autoRun.spot.y, b: autoRun.spot.b, slot: autoRun.spot.slot, other: autoRun.spot.other } : null, spots: autoRun.spots || 0, per_turn: autoRun.per_turn.slice(-400), events: autoRun.events.slice(-40).map((e) => ({ turn: e.turn, key: e.key, slot: e.slot, other: e.other, b: e.b, mine: e.mine })) } : null; }
+  summary: autoRun.summary, counts: autoRun.counts, chart_lines: chartLines, spot: autoRun.spot ? { turn: autoRun.spot.turn, key: autoRun.spot.key, x: autoRun.spot.x, y: autoRun.spot.y, b: autoRun.spot.b, slot: autoRun.spot.slot, other: autoRun.spot.other } : null, spots: autoRun.spots || 0, per_turn: autoRun.per_turn.slice(-400), events: autoRun.events.slice(-40).map((e) => ({ turn: e.turn, key: e.key, slot: e.slot, other: e.other, b: e.b, mine: e.mine })) } : null; }
 // v0.26.2 spotlight (our own): raids and bases changing hands draw the Auto view, with a ring for 3 turns
 const SPOT_KEYS = new Set(["auto_ev_raid", "auto_ev_taken"]), SPOT_TURNS = 3;
 function spotSeen(e) { const i = mapData ? ada_index(e.x, e.y) : -1; return i >= 0 && fogAt(i) !== 0; }

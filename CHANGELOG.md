@@ -4,6 +4,17 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.3 - Auto chart (2026-12-05)
+
+- After an Auto run the summary draws a small chart: one line per side of
+  its bases over the run, in the side's colour, yours thicker, with the
+  top count marked. Each Auto turn's record now has the bases per side
+  (F9 `custom.autoplay.per_turn[].sides`, `chart_lines`). Page only; core
+  and ABI unchanged. Caption in 4 languages.
+- New browser test `chart_test` (seed 7919, 59 turns: 2 lines, 8 and 7
+  bases; counts match the core, chart drawn, caption, F9); it fails on
+  v0.26.2.
+
 ## ac v0.26.2 - Auto spotlight (2026-12-05)
 
 - Easier to watch (page only; core and ABI unchanged): during Auto a raid

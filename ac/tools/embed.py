@@ -13,7 +13,7 @@ import sys
 from pathlib import Path
 from zoneinfo import ZoneInfo
 
-VERSION = "v0.26.2"
+VERSION = "v0.26.3"
 wasm_path, template_path, html_path, version_path = sys.argv[1:5]
 ac_dir = Path(__file__).resolve().parent.parent
 
