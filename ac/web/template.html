@@ -57,6 +57,7 @@ small { color: #9fb8a8; }
 #autoPanel { position: absolute; z-index: 4; left: 8px; top: 8px; max-width: min(46%, 420px); pointer-events: none; background: rgba(8, 14, 24, 0.84); color: #e6f0ff; border: 1px solid #5a7fb0; border-radius: 4px; padding: 4px 8px; font: 12px/1.35 system-ui, sans-serif; }
 #autoPanel[hidden], #autoSummary[hidden] { display: none; }
 #autoTurn { font-weight: 700; font-size: 13px; }
+#autoSpot { font-size: 12px; color: #ffcf7a; font-weight: 600; }
 #autoLog { margin: 2px 0 0; padding: 0; list-style: none; }
 #autoLog li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #basePanel { position: absolute; right: 8px; top: 8px; min-width: 15em; max-width: 22em; padding: 6px 8px; background: rgba(8,18,30,0.88); border: 1px solid #5a7fb0; color: #e8eef4; font: 13px system-ui, sans-serif; z-index: 5; }
@@ -407,7 +408,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <small data-i18n="map_help"></small>
     </div>
     <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
-    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="turnNotes" aria-live="polite" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><button id="baseClose" type="button"></button></div></div>
+    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="turnNotes" aria-live="polite" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><div id="autoSpot" hidden></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><button id="baseClose" type="button"></button></div></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
 
@@ -983,13 +984,16 @@ const L23 = {   // v0.26.1 bases change hands (our own words)
   es: { taken: "{a} tomó la base {b} de {c}", auto_ev_taken: "{a} tomó una base de {b}", note_took: "Tomaste {a} de {b}", note_taken: "{b} tomó {a}", comms_taken: "Bases rivales que tomaste: {a}" },
   fr: { taken: "{a} a pris la base {b} à {c}", auto_ev_taken: "{a} prend une base à {b}", note_took: "Tu as pris {a} à {b}", note_taken: "{a} a été prise par {b}", comms_taken: "Bases adverses prises : {a}" },
 };
+const L24 = {   // v0.26.2 spotlight (our own words)
+  en: { auto_spot: "Spotlight: {a}" }, de: { auto_spot: "Im Blick: {a}" }, es: { auto_spot: "En foco: {a}" }, fr: { auto_spot: "Projecteur : {a}" },
+};
 const L21 = {   // v0.25.9 standings (our own words)
   en: { stand_side: "Side", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Adv.", stand_won: "Won", stand_score: "Score", stand_rule: "Score = population + 2 per advance + 3 per fight won", auto_sum_lead: "Leader: {a} with {b} points; you are {c} of {d}", auto_sum_lead_you: "You lead with {b} points ({c} of {d})" },
   de: { stand_side: "Seite", stand_bases: "Basen", stand_pop: "Bev.", stand_techs: "Fortschr.", stand_won: "Siege", stand_score: "Punkte", stand_rule: "Punkte = Bevölkerung + 2 je Fortschritt + 3 je gewonnenem Kampf", auto_sum_lead: "Führend: {a} mit {b} Punkten; du bist {c}. von {d}", auto_sum_lead_you: "Du führst mit {b} Punkten ({c}. von {d})" },
   es: { stand_side: "Bando", stand_bases: "Bases", stand_pop: "Pobl.", stand_techs: "Avances", stand_won: "Ganadas", stand_score: "Puntos", stand_rule: "Puntos = población + 2 por avance + 3 por lucha ganada", auto_sum_lead: "Líder: {a} con {b} puntos; eres {c}.º de {d}", auto_sum_lead_you: "Vas primero con {b} puntos ({c}.º de {d})" },
   fr: { stand_side: "Camp", stand_bases: "Bases", stand_pop: "Pop.", stand_techs: "Avancées", stand_won: "Gagnés", stand_score: "Score", stand_rule: "Score = population + 2 par avancée + 3 par combat gagné", auto_sum_lead: "En tête : {a} avec {b} points ; tu es {c}e sur {d}", auto_sum_lead_you: "Tu mènes avec {b} points ({c}e sur {d})" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k]);
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1276,6 +1280,7 @@ function renderAutoPanel() {
   const show = !!autoRun && !!ada && ada.ac_landed && ada.ac_landed() && ada.ac_flow_screen() === 11;
   panel.hidden = !show; if (!show) return;
   document.getElementById("autoTurn").textContent = t("auto_turn", { a: ada.ac_turn() }) + " · " + t("my", { a: ada.ac_year() });
+  { const sp = document.getElementById("autoSpot"); if (sp) { const on = spotOn(); sp.hidden = !on; sp.textContent = on ? t("auto_spot", { a: autoEventText(autoRun.spot.ev).replace(/^T\d+\s+/, "") }) : ""; } }
   const ul = document.getElementById("autoLog"); ul.textContent = "";
   for (const e of autoRun.events.slice(-AUTO_LOG_LINES)) { const li = document.createElement("li"); li.textContent = autoEventText(e); if (e.mine) li.style.color = "#ffe9a8"; ul.appendChild(li); }
   const sum = document.getElementById("autoSummary");
@@ -1297,7 +1302,23 @@ function endAutoRun(reason) {
   hlog("auto", "run stopped (" + reason + ") after " + autoRun.turns + " turns: " + JSON.stringify(autoRun.summary)); renderAutoPanel();
 }
 function autoReport() { return autoRun ? { turns: autoRun.turns, started_turn: autoRun.started_turn, stop_reason: autoRun.stop_reason, running: !autoRun.done, cap: autoRun.cap, speed_ms: autoRun.speed_ms,
-  summary: autoRun.summary, counts: autoRun.counts, per_turn: autoRun.per_turn.slice(-400), events: autoRun.events.slice(-40).map((e) => ({ turn: e.turn, key: e.key, slot: e.slot, other: e.other, b: e.b, mine: e.mine })) } : null; }
+  summary: autoRun.summary, counts: autoRun.counts, spot: autoRun.spot ? { turn: autoRun.spot.turn, key: autoRun.spot.key, x: autoRun.spot.x, y: autoRun.spot.y, b: autoRun.spot.b, slot: autoRun.spot.slot, other: autoRun.spot.other } : null, spots: autoRun.spots || 0, per_turn: autoRun.per_turn.slice(-400), events: autoRun.events.slice(-40).map((e) => ({ turn: e.turn, key: e.key, slot: e.slot, other: e.other, b: e.b, mine: e.mine })) } : null; }
+// v0.26.2 spotlight (our own): raids and bases changing hands draw the Auto view, with a ring for 3 turns
+const SPOT_KEYS = new Set(["auto_ev_raid", "auto_ev_taken"]), SPOT_TURNS = 3;
+function spotSeen(e) { const i = mapData ? ada_index(e.x, e.y) : -1; return i >= 0 && fogAt(i) !== 0; }
+function spotOn() { return !!(autoRun && autoRun.spot && ada && ada.ac_landed && ada.ac_landed() && ada.ac_turn() - autoRun.spot.turn <= SPOT_TURNS); }
+let spotsDrawn = 0;
+function drawSpot(g, w, h, vw, vh) {
+  spotsDrawn = 0; if (!spotOn() || !mapData) return;
+  const sp = autoRun.spot, i = ada_index(sp.x, sp.y); if (i < 0) return;
+  g.save(); g.strokeStyle = sp.key === "auto_ev_taken" ? "rgba(255, 90, 90, 0.95)" : "rgba(255, 200, 80, 0.95)"; g.lineWidth = Math.max(2, w / 14);
+  for (const k of [-1, 0, 1]) {
+    const sx = (sp.x * w) / 2 - camX + k * worldW(), sy = (sp.y * h) / 2 - camY - tileLift(i, h);
+    if (sx < -w || sx > vw + w || sy < -h || sy > vh + h) continue;
+    g.beginPath(); g.ellipse(sx, sy, w * 0.75, h * 0.75, 0, 0, Math.PI * 2); g.stroke(); spotsDrawn++;
+  }
+  g.restore();
+}
 function autoStep() {
   const landed = ada.ac_landed && ada.ac_landed();
   if (landed) beginAutoRun();
@@ -1308,8 +1329,11 @@ function autoStep() {
   autoTurns++;
   if (landed && autoRun && !autoRun.done) {
     autoRun.turns++; autoRun.per_turn.push(autoSnapshot()); if (autoRun.per_turn.length > 400) autoRun.per_turn.shift();
-    // the view follows the newest thing of your own side that happened (a new base or unit)
-    const last = autoRun.events.filter((e) => e.mine && e.x >= 0 && e.turn >= ada.ac_turn() - 1).pop();
+    // the view follows the newest thing of your own side that happened (a new base or unit);
+    // v0.26.2 spotlight: a raid or a base changing hands on a tile you have seen comes first, any side
+    const spot = autoRun.events.filter((e) => SPOT_KEYS.has(e.key) && e.x >= 0 && e.turn >= ada.ac_turn() - 1 && spotSeen(e)).pop();
+    if (spot && (!autoRun.spot || autoRun.spot.turn !== spot.turn || autoRun.spot.b !== spot.b || autoRun.spot.key !== spot.key)) { autoRun.spot = { turn: spot.turn, key: spot.key, x: spot.x, y: spot.y, b: spot.b, slot: spot.slot, other: spot.other, ev: spot }; autoRun.spots = (autoRun.spots || 0) + 1; }
+    const last = spot || autoRun.events.filter((e) => e.mine && e.x >= 0 && e.turn >= ada.ac_turn() - 1).pop();
     if (last && mapData) { centreOn(last.x, last.y); drawMap(); }
     renderAutoPanel();
   }
@@ -5806,6 +5830,7 @@ function paint() {
   drawFarms(g, w, h, vw, vh);
   drawYields(g, w, h, vw, vh);
   drawPieces(g, w, h, vw, vh);
+  drawSpot(g, w, h, vw, vh);
   if (mapSel >= 0) {
     for (const k of [-1, 0, 1]) {
       const sx = (d.x[mapSel] * w) / 2 - camX + k * worldW(), sy = (d.y[mapSel] * h) / 2 - camY - tileLift(mapSel, h);

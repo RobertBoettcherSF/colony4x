@@ -4,6 +4,18 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.2 - Auto spotlight (2026-12-05)
+
+- Easier to watch (page only; core and ABI unchanged): during Auto a raid
+  or a base changing hands on a tile you have seen draws the view there,
+  whichever side did it, ahead of your own new bases and units. A ring
+  marks the tile for 3 turns (amber for a raid, red for a take) and the
+  Auto panel shows "Spotlight: X raided a base of Y". F9
+  `custom.autoplay.spot` and `spots`. 4 languages.
+- New browser test `spot_test` (seed 1 at the fastest speed: first
+  spotlight at turn 69, 5 in 200 turns; panel line names both sides, ring,
+  gone after 3 turns, F9, 4 languages).
+
 ## ac v0.26.1 - bases change hands (2026-12-05)
 
 - Conflict gets a rare, rough outcome (our own rule): a rover that enters
