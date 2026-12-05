@@ -4,6 +4,24 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.26.8 - F9 keeps Auto running (2026-12-05)
+
+- Opening the feedback report (F9 or the debug button) no longer stops Auto:
+  the run goes on behind the dialog, and downloading, Cancel and Escape leave
+  it on. Before, F9 ended the run with the reason "you pressed Auto" (the
+  report in Robert's v0.26.6 test said so at turn 91). A second F9 while the
+  dialog is open does nothing.
+- The report is true to a running run: `custom.autoplay.running` is true,
+  `stop_reason` is null, `summary` is a live snapshot of the turn the file is
+  made at, and the new `custom.report_opened_turn` tells at which turn the
+  dialog was opened. Pressing Auto afterwards still stops the run with the
+  reason "user" (unchanged).
+- Check: `report_auto_test` (14 checks per browser: Auto plays on behind the
+  dialog, 3 turns in about a second at the middle speed; report fields; download,
+  Cancel and Escape; stop afterwards). It failed on v0.26.7 with "F9 stopped
+  Auto". The game core is unchanged: native and wasm hashes are the same as in
+  v0.26.7.
+
 ## ac v0.26.7 - bases keep one tile apart (2026-12-05)
 
 - A new base needs one empty tile around it: founding on a tile next to any

@@ -1350,7 +1350,7 @@ function endAutoRun(reason) {
   hlog("auto", "run stopped (" + reason + ") after " + autoRun.turns + " turns: " + JSON.stringify(autoRun.summary)); renderAutoPanel();
 }
 function autoReport() { return autoRun ? { turns: autoRun.turns, started_turn: autoRun.started_turn, stop_reason: autoRun.stop_reason, running: !autoRun.done, cap: autoRun.cap, speed_ms: autoRun.speed_ms,
-  summary: autoRun.summary, counts: autoRun.counts, chart_lines: chartLines, spot: autoRun.spot ? { turn: autoRun.spot.turn, key: autoRun.spot.key, x: autoRun.spot.x, y: autoRun.spot.y, b: autoRun.spot.b, slot: autoRun.spot.slot, other: autoRun.spot.other } : null, spots: autoRun.spots || 0, per_turn: autoRun.per_turn.slice(-400), events: autoRun.events.slice(-40).map((e) => ({ turn: e.turn, key: e.key, slot: e.slot, other: e.other, b: e.b, mine: e.mine })) } : null; }
+  summary: autoRun.summary || (!autoRun.done && ada.ac_landed() ? autoSnapshot() : null), counts: autoRun.counts, chart_lines: chartLines, spot: autoRun.spot ? { turn: autoRun.spot.turn, key: autoRun.spot.key, x: autoRun.spot.x, y: autoRun.spot.y, b: autoRun.spot.b, slot: autoRun.spot.slot, other: autoRun.spot.other } : null, spots: autoRun.spots || 0, per_turn: autoRun.per_turn.slice(-400), events: autoRun.events.slice(-40).map((e) => ({ turn: e.turn, key: e.key, slot: e.slot, other: e.other, b: e.b, mine: e.mine })) } : null; }
 // v0.26.2 spotlight (our own): raids and bases changing hands draw the Auto view, with a ring for 3 turns
 const SPOT_KEYS = new Set(["auto_ev_raid", "auto_ev_taken"]), SPOT_TURNS = 3;
 function spotSeen(e) { const i = mapData ? ada_index(e.x, e.y) : -1; return i >= 0 && fogAt(i) !== 0; }
@@ -7380,9 +7380,17 @@ window.acPlay = () => ({
 
 // ---------- F9 / Debug report: poncelet-report v1 (D-007, D-017) ----------
 const dlg = document.getElementById("reportDlg"), expected = document.getElementById("expected");
-let wasAuto = false;
-function openReport() { wasAuto = autoOn; if (autoOn) setAuto(false); hlog("ui", "report opened"); if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", ""); expected.focus(); }
-function closeReport() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); if (wasAuto) setAuto(true); }
+// v0.26.8: the dialog no longer stops or pauses Auto; the run goes on behind it and the report says so
+// (custom.autoplay.running, a live summary, and the turn the dialog was opened at)
+let reportOpenedTurn = null;
+function openReport() {
+  if (dlg.open) return;
+  reportOpenedTurn = ada && ada.ac_turn ? ada.ac_turn() : null;
+  hlog("ui", "report opened" + (autoOn ? " (Auto goes on)" : ""));
+  if (dlg.showModal) dlg.showModal(); else dlg.setAttribute("open", "");
+  expected.focus();
+}
+function closeReport() { if (dlg.close) dlg.close(); else dlg.removeAttribute("open"); }
 document.getElementById("debugBtn").onclick = () => {
   const play = document.getElementById("play");
   if (play && play.classList.contains("playview") && window.matchMedia("(min-width: 1100px)").matches) {
@@ -7438,6 +7446,7 @@ function buildReport(exp, reason) {
       start_rules: startRules,
       auto_end_turn: autoEndReport(),
       autoplay: autoReport(),
+      report_opened_turn: reportOpenedTurn,
       research: researchInfo(),
       conflict: conflictInfo(),
       ruins: ada && ada.ac_ruin && ada.ac_landed && ada.ac_landed() ? { left: Array.from({ length: mapData ? mapData.n : 0 }, (_, i) => ada.ac_ruin(i) === 1 ? i : -1).filter((i) => i >= 0).length, found: Array.from({ length: ada.ac_faction_count() }, (_, s) => ada.ac_war(s, 15)) } : null,
