@@ -4,6 +4,8 @@ Status: written 2026-12-04 against `ac/` v0.24.0. Plain-English plan, not a
 promise. Robert's order of priority: **mechanics and play feel first** (4X
 rules, turn flow, sound), **graphics later**.
 
+Full design target, system by system, with the build path: [`DESIGN-TARGET.md`](DESIGN-TARGET.md).
+
 All names, words, numbers and pictures in this repo stay our own
 ([`CLEAN-ROOM-AUDIT.md`](CLEAN-ROOM-AUDIT.md)). Where we compare with the
 original game we compare **behaviour only**.
