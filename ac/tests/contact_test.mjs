@@ -1,5 +1,5 @@
 // v0.25.6 browser check (dev only) that the sides find each other (our own rule): every side lands on the largest
-// land mass when it has room, so on each of three seeds some pair of sides has met by turn 120 under Auto, the event
+// land mass when it has room, so on each of three seeds some pair of sides has met by turn 180 under Auto (v0.28.2; it was 120 before rocky land cost 2 moves), the event
 // log says so, and the turn and pairs are reported.
 import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
@@ -39,17 +39,17 @@ for (const name of names) {
       await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 3, null, { timeout: 60000 });
       const r = await page.evaluate(() => {
         const pairs = () => { let n = 0; for (let s = 0; s < ada.ac_faction_count(); s++) for (let s2 = s + 1; s2 < ada.ac_faction_count(); s2++) if ((ada.ac_war(s, 3) >> s2) & 1) n++; return n; };
-        while (ada.ac_turn() < 120 && pairs() === 0) { act(4, 0, 0, 0, "test"); act(1, 0, 0, 0, "test"); }
+        while (ada.ac_turn() < 180 && pairs() === 0) { act(4, 0, 0, 0, "test"); act(1, 0, 0, 0, "test"); }
         return { turn: ada.ac_turn(), pairs: pairs(), sides: ada.ac_faction_count(), met: eventLines.some((e) => e.kind === 9) };
       });
-      need(r.pairs >= 1 && r.turn < 120, `seed ${sd}: no contact by turn 120 ` + JSON.stringify(r));
+      need(r.pairs >= 1 && r.turn < 180, `seed ${sd}: no contact by turn 180 ` + JSON.stringify(r));
       need(r.met, `seed ${sd}: the event log has no meeting`);
       got.push(`seed ${sd} contact turn ${r.turn} (${r.sides} sides)`);
     }
     need(errs.length === 0, "page errors " + errs.join("; "));
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} contact: FAIL\n  ${bad.join("\n  ")}`); }
-  else console.log(`${name} contact: ok (${checks} checks: contact by turn 120 on three seeds, meeting in the event log)\n  ${name} ${got.join("; ")}`);
+  else console.log(`${name} contact: ok (${checks} checks: contact by turn 180 on three seeds (120 before v0.28.2: rocky ground slows rovers), meeting in the event log)\n  ${name} ${got.join("; ")}`);
   await browser.close();
 }
 server.close();

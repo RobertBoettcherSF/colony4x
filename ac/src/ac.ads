@@ -16,6 +16,7 @@ package AC with Pure is
    --  v0.24.4 adds action 4, events 7-9 and base fields 5-8; v0.24.9 adds action 5,
    --  event 10, unit kind 2 and the research exports; no existing export changes
    --  meaning, so the ABI stays 12.
+   --  v0.28.2 adds result 17 (a zone of control holds the unit) and the exports ac_terrain, ac_step_cost, ac_in_zone, ac_zone_stops: additive, ABI 12.
    --  v0.28.1 adds result 16, event 35 and the victory exports (ac_over, ac_end, ac_score, ac_term_set, ac_term_year): additive, ABI 12.
    --  v0.28.0 adds the save exports (ac_save, ac_save_check, ac_load, ac_save_buffer, ac_save_capacity, ac_save_version): additive, ABI 12.
 
@@ -41,7 +42,8 @@ package AC with Pure is
    Err_Bogged        : constant := 14;   --  v0.27.1: the unit tried to enter native growth and stuck (it stays, no steps left)
    Err_Beast         : constant := 15;   --  v0.27.7: a wild beast stands there; a settler pod cannot strike it
    Err_Game_Over     : constant := 16;   --  v0.28.1: the term has ended (a winner stands); no action is accepted
-   subtype Result_Code is Integer range OK .. Err_Game_Over;
+   Err_Zone          : constant := 17;   --  v0.28.2: a zone of control holds the unit: no step from a tile next to a rival unit to another one
+   subtype Result_Code is Integer range OK .. Err_Zone;
 
    --  Action codes. One entry point (AC.Game.Act) takes all of them.
    Act_End_Turn : constant := 1;

@@ -2996,7 +2996,7 @@ procedure AC_Check is
       pragma Assert (R = AC.OK);
       pragma Assert (AC.Game.Base_Value (G2, 1, AC.Game.B_Build) in AC.Kind_Scout .. AC.Kind_Rover
                      or else AC.Game.Base_Value (G2, 2, AC.Game.B_Build) in AC.Kind_Scout .. AC.Kind_Rover);
-      --  (7) the sides meet by turn 120 whatever the luck of the walk: scouts with nothing left to see about them head for unseen ground
+      --  (7) the sides meet by turn 160 (v0.28.2; 120 before rough ground cost 2 moves) whatever the luck of the walk: scouts with nothing left to see about them head for unseen ground
       --  (the browser contact test found a seed at level 3 where the pods settling near home left two sides apart for 200 turns)
       declare
          Seeds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
@@ -3004,7 +3004,7 @@ procedure AC_Check is
       begin
          for K in Seeds'Range loop
             for Lv in 2 .. 3 loop
-               Lim := (if Lv = 2 then 120 else 200);   --  the page's default size meets inside 120; the next level out has more room
+               Lim := (if Lv = 2 then 160 else 200);   --  v0.28.2: rocky ground slows the rovers, so the page's default size meets inside 160 (it was 120); the next level out has more room
                AC.Map.Generate (Map_A, Rules, Seeds (K), 2, 1, 1, 1, 1, Res);
                pragma Assert (Res = AC.Map.Map_OK);
                AC.Game.Start (G2, Seeds (K), AC.Setup.Standard_Rules);
@@ -4058,6 +4058,7 @@ procedure AC_Check is
          AC.Game.Act (G1, AC.Act_Move, Pod, CX + DX (0), CY + DY (0), R);
          pragma Assert (R = AC.OK and then Steps_Of (G1, Pod) = 0, "a pod must get onto rocky land");
          --  growth: 9 steps, but a river step into it costs 1 and does not bog the unit
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
          AC.Game.Set_Growth_For_Test (G1, CX + DX (3), CY + DY (3), True);
          AC.Game.Set_Terrain_For_Test (G1, CX, CY, AC.Game.Terr_River);
          pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (3), CY + DY (3)) = 1, "a river step overrides native growth");
@@ -4086,6 +4087,7 @@ procedure AC_Check is
          AC.Game.Set_Unit_For_Test (G1, Scout, CX, CY, 3);
          AC.Game.Act (G1, AC.Act_Move, Scout, CX + DX (4), CY + DY (4), R);
          pragma Assert (R = AC.OK, "a scout is held by a zone");
+         AC.Game.Kill_Unit_For_Test (G1, Scout);
          AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (1), CY + DY (1), R);
          pragma Assert (R = AC.OK, "a step out of the zone was refused");
          AC.Game.Set_Unit_For_Test (G1, Rover, CX + DX (1), CY + DY (1), 6);

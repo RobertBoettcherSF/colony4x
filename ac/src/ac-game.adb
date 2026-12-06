@@ -964,6 +964,8 @@ package body AC.Game is
       G.Over := False;
       G.Why := 0;
       G.Won_By := -1;
+      G.Terr := [others => 0];
+      G.Zone_Stops := 0;
       Push_Event (G, Ev_Game_Started, Seed, 0);
    end Start;
 
@@ -1135,6 +1137,11 @@ package body AC.Game is
          G.Is_Land (I) := AC.Map.Is_Land (M.Tiles (I));
          G.Stone (I) := (M.Tiles (I).Features and AC.Map.F_Monolith) /= 0 and then AC.Map.Is_Land (M.Tiles (I));
          G.Fungus (I) := (M.Tiles (I).Features and AC.Map.F_Fungus) /= 0;   --  sea growth too (it gives nothing; nobody enters it)
+         --  v0.28.2: rocky land and forest are rough ground; a river tile is on a river (road: nothing builds roads yet)
+         G.Terr (I) := (if AC.Map.Is_Land (M.Tiles (I))
+                        then (if M.Tiles (I).Rock = 2 or else (M.Tiles (I).Features and AC.Map.F_Forest) /= 0 then Terr_Rough else 0)
+                             + (if (M.Tiles (I).Features and AC.Map.F_River) /= 0 then Terr_River else 0)
+                        else 0);
          G.Under (I) := (N => Natural'Min (9, AC.Map.Yield (M, R, I, 0, Cleared => True)),
                          M => Natural'Min (9, AC.Map.Yield (M, R, I, 1, Cleared => True)),
                          E => Natural'Min (9, AC.Map.Yield (M, R, I, 2, Cleared => True)));
@@ -2061,6 +2068,107 @@ package body AC.Game is
       end if;
    end Wild_Turn;
 
+   --  v0.28.2 terrain movement and zones of control (the constants are in ac-game.ads, TESTING BASELINE). Alliances do not exist
+   --  yet: Friendly is where a pact between two sides will count as friendly.
+   function Friendly (A, B : Faction_Index) return Boolean is (A = B);
+
+   function Terrain_At (G : State; X, Y : Integer) return Integer is
+      I : constant Integer := Tile (G, X, Y);
+   begin
+      return (if I >= 0 and then G.Is_Land (I) then G.Terr (I) else -1);
+   end Terrain_At;
+
+   --  a land unit of another side, or a land beast, holds its own tile and every tile next to it
+   function Zone_At (G : State; Slot : Faction_Index; X, Y : Integer) return Boolean is
+   begin
+      for K in 1 .. G.U_N loop
+         if G.U (K).Alive and then not Friendly (Slot, G.U (K).Faction) and then Dist (G, G.U (K).X, G.U (K).Y, X, Y) <= 1 then
+            return True;
+         end if;
+      end loop;
+      for K in 1 .. G.Beast_N loop
+         if G.Beast (K).Alive and then not G.Beast (K).Sea and then Dist (G, G.Beast (K).X, G.Beast (K).Y, X, Y) <= 1 then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Zone_At;
+
+   --  would a zone of control stop the unit's step onto (X, Y): scouts ignore zones, the unit's own base and a tile that holds a unit
+   --  of its side are always open, and both tiles must lie in a zone for it to bind
+   function Zone_Blocks (G : State; Uix : Unit_Index; X, Y : Integer) return Boolean is
+      U : Unit_Rec renames G.U (Uix);
+      I : constant Integer := Tile (G, X, Y);
+      XW : constant Natural := Wrap_X (G, X);
+   begin
+      if U.Kind = Kind_Scout or else I < 0 then
+         return False;
+      elsif G.Base_At (I) /= 0 and then G.B (G.Base_At (I)).Faction = U.Faction then
+         return False;
+      end if;
+      for K in 1 .. G.U_N loop
+         if K /= Uix and then G.U (K).Alive and then G.U (K).Faction = U.Faction and then G.U (K).X = XW and then G.U (K).Y = Y then
+            return False;
+         end if;
+      end loop;
+      return Zone_At (G, U.Faction, U.X, U.Y) and then Zone_At (G, U.Faction, X, Y);
+   end Zone_Blocks;
+
+   --  what the unit's step onto tile TI costs in steps: a river or road step 1, native growth its full price, rocky land or forest
+   --  Rough_Steps (a base of its own side counts as flat), the rest one move
+   function Entry_Cost (G : State; Uix : Unit_Index; TI : Natural) return Natural is
+      From : constant Integer := Tile (G, G.U (Uix).X, G.U (Uix).Y);
+      A : constant Natural := (if From >= 0 then G.Terr (From) else 0);
+      B : constant Natural := G.Terr (TI);
+   begin
+      if (A / Terr_River) mod 2 = 1 and then (B / Terr_River) mod 2 = 1 then
+         return River_Steps;
+      elsif (A / Terr_Road) mod 2 = 1 and then (B / Terr_Road) mod 2 = 1 then
+         return Road_Steps;
+      elsif G.Fungus (TI) then
+         return Growth_Moves * Steps_Per_Move;
+      elsif B mod 2 = 1 and then not (G.Base_At (TI) /= 0 and then G.B (G.Base_At (TI)).Faction = G.U (Uix).Faction) then
+         return Rough_Steps;
+      else
+         return Steps_Per_Move;
+      end if;
+   end Entry_Cost;
+
+   function Unit_Slot (G : State; Id : Natural) return Natural is
+   begin
+      for K in 1 .. G.U_N loop
+         if G.U (K).Alive and then G.U (K).Id = Id then
+            return K;
+         end if;
+      end loop;
+      return 0;
+   end Unit_Slot;
+
+   function Step_Cost (G : State; Id : Natural; X, Y : Integer) return Integer is
+      K : constant Natural := Unit_Slot (G, Id);
+      I : constant Integer := Tile (G, X, Y);
+   begin
+      if K = 0 or else I < 0 or else not G.Is_Land (I) or else not Adjacent (G, G.U (K).X, G.U (K).Y, X, Y)
+        or else Beast_At (G, X, Y) /= 0
+        or else (G.Base_At (I) /= 0 and then G.B (G.Base_At (I)).Faction /= G.U (K).Faction)
+        or else (G.U (K).Kind /= Kind_Pod and then Rival_At (G, G.U (K).Faction, X, Y) /= 0)   --  an attack is not a step
+      then
+         return -1;
+      elsif Zone_Blocks (G, K, X, Y) then
+         return -2;
+      else
+         return Entry_Cost (G, K, I);
+      end if;
+   end Step_Cost;
+
+   function In_Zone (G : State; Id : Natural) return Boolean is
+      K : constant Natural := Unit_Slot (G, Id);
+   begin
+      return K /= 0 and then Zone_At (G, G.U (K).Faction, G.U (K).X, G.U (K).Y);
+   end In_Zone;
+
+   function Zone_Stops (G : State) return Natural is (G.Zone_Stops);
+
    procedure Do_Move
      (G : in out State; Uix : Unit_Index; X, Y : Integer; Result : out Result_Code;
       Quiet : Boolean := False)
@@ -2136,6 +2244,15 @@ package body AC.Game is
          Result := Err_Tile_Taken;
          return;
       end if;
+      --  v0.28.2: a zone of control holds the unit: no step from a tile in one to another tile in one (the AI looks first, so
+      --  a Quiet refusal is counted)
+      if Zone_Blocks (G, Uix, X, TY) then
+         if Quiet then
+            G.Zone_Stops := G.Zone_Stops + 1;
+         end if;
+         Result := Err_Zone;
+         return;
+      end if;
       --  v0.27.7: empty land growth may wake a beast: the unit stays where it was, with its steps
       if I >= 0 and then G.Fungus (I) and then Wild_Entry (G, I) then
          Result := OK;
@@ -2145,7 +2262,7 @@ package body AC.Game is
       --  v0.27.1: native growth bites. Entering it takes Growth_Moves moves; with fewer steps left there is one
       --  chance try (steps left out of that many) and the unit is out of steps either way; a growth tile with a
       --  friendly unit or base on it can always be entered (it takes all the steps, up to the full cost)
-      if I >= 0 and then G.Fungus (I) then
+      if I >= 0 and then G.Fungus (I) and then Entry_Cost (G, Uix, I) >= Growth_Moves * Steps_Per_Move then
          declare
             Cost : constant Natural := Growth_Moves * Steps_Per_Move;
             Friendly : Boolean := G.Base_At (I) /= 0 and then G.B (G.Base_At (I)).Faction = U.Faction;
@@ -2176,7 +2293,9 @@ package body AC.Game is
             end if;
          end;
       else
-         U.Moves := U.Moves - Natural'Min (U.Moves, Steps_Per_Move);
+         --  v0.28.2: flat land one move, rocky land or forest Rough_Steps, a river or road step one step; a unit with a step left
+         --  always gets in (it spends what it has)
+         U.Moves := U.Moves - Natural'Min (U.Moves, (if I >= 0 then Entry_Cost (G, Uix, I) else Steps_Per_Move));
       end if;
       U.X := TX;
       U.Y := Natural (TY);
@@ -2260,6 +2379,10 @@ package body AC.Game is
         and then (G.Base_At (I) = 0 or else G.B (G.Base_At (I)).Faction = Slot)
         and then Beast_At (G, X, Y) = 0;   --  v0.27.7
    end Can_Enter;
+
+   --  v0.28.2: a step the AI may take: a tile it can enter that no zone of control closes to this unit
+   function Can_Step (G : State; Uix : Unit_Index; X, Y : Integer) return Boolean is
+     (Can_Enter (G, G.U (Uix).Faction, X, Y) and then not Zone_Blocks (G, Uix, X, Y));
 
    --  The simple AI (v0.24.4): a pod founds once it stands on free ground at
    --  least Spacing from every base, else it steps to the neighbour farthest
@@ -2411,6 +2534,7 @@ package body AC.Game is
                   NOY := OY + DY (K);
                   if abs NOY <= R and then abs NOX <= 2 * R and then Seen (Cell (NOX, NOY)) = 0 then
                      if Can_Enter (G, Slot, NX + DX (K), NY + DY (K)) and then not G.Stone (Tile (G, NX + DX (K), NY + DY (K)))
+                       and then (D > 0 or else not Zone_Blocks (G, Uix, NX + DX (K), NY + DY (K)))
                        and then not Beast_Within (G, NX + DX (K), NY + DY (K), Pod_Keep_Off)
                        and then (Growth_Ok or else not Growth_At (G, NX + DX (K), NY + DY (K)))
                        and then (Esc or else not Growth_At (G, NX + DX (K), NY + DY (K))
@@ -2491,6 +2615,7 @@ package body AC.Game is
                NOY := OY + DY (K);
                if abs NOY <= R and then abs NOX <= 2 * R and then Seen (Cell (NOX, NOY)) = 0
                  and then Can_Enter (G, Slot, NX + DX (K), NY + DY (K)) and then not Growth_At (G, NX + DX (K), NY + DY (K))
+                 and then (D > 0 or else not Zone_Blocks (G, Uix, NX + DX (K), NY + DY (K)))
                  and then not G.Stone (Tile (G, NX + DX (K), NY + DY (K)))
                  and then not Beast_Within (G, NX + DX (K), NY + DY (K), Pod_Keep_Off)
                then
@@ -2662,7 +2787,7 @@ package body AC.Game is
                            for Dir0 in 0 .. 7 loop
                               NX := G.U (I).X + DX (Dir0);
                               NY := G.U (I).Y + DY (Dir0);
-                              if Can_Enter (G, Slot, NX, NY) and then not G.Stone (Tile (G, NX, NY)) and then not Growth_At (G, NX, NY)
+                              if Can_Step (G, I, NX, NY) and then not G.Stone (Tile (G, NX, NY)) and then not Growth_At (G, NX, NY)
                                 and then not Beast_Within (G, NX, NY, Pod_Keep_Off)
                                 and then Dist (G, NX, NY, TX, TY) < Best
                               then
@@ -2694,7 +2819,7 @@ package body AC.Game is
                      Dir := (Pick + S) mod 8;
                      NX := G.U (I).X + DX (Dir);
                      NY := G.U (I).Y + DY (Dir);
-                     if Can_Enter (G, Slot, NX, NY) and then not G.Stone (Tile (G, NX, NY))
+                     if Can_Step (G, I, NX, NY) and then not G.Stone (Tile (G, NX, NY))
                        and then not Beast_Within (G, NX, NY, Pod_Keep_Off)   --  v0.27.7: pods keep clear of beasts (v0.27.8: two tiles)
                        and then (Esc or else not Growth_At (G, NX, NY) or else not Beast_Within (G, NX, NY, Pod_Growth_Off))
                      then
@@ -2744,7 +2869,7 @@ package body AC.Game is
                         Dir := (Pick + S) mod 8;
                         NX := G.U (I).X + DX (Dir);
                         NY := G.U (I).Y + DY (Dir);
-                        if Best_Dir < 0 and then Can_Enter (G, Slot, NX, NY) and then not Growth_At (G, NX, NY)
+                        if Best_Dir < 0 and then Can_Step (G, I, NX, NY) and then not Growth_At (G, NX, NY)
                           and then not Beast_Within (G, NX, NY, 1)
                         then
                            Best_Dir := Dir;
@@ -2779,7 +2904,7 @@ package body AC.Game is
                      for D in 0 .. 7 loop
                         NX := G.U (I).X + DX (D);
                         NY := G.U (I).Y + DY (D);
-                        if Can_Enter (G, Slot, NX, NY) and then Dist (G, NX, NY, G.U (Pick).X, G.U (Pick).Y) < Best then
+                        if Can_Step (G, I, NX, NY) and then Dist (G, NX, NY, G.U (Pick).X, G.U (Pick).Y) < Best then
                            Best := Dist (G, NX, NY, G.U (Pick).X, G.U (Pick).Y);
                            Best_Dir := D;
                         end if;
@@ -2828,7 +2953,7 @@ package body AC.Game is
                      Dir := (Pick + S) mod 8;
                      NX := G.U (I).X + DX (Dir);
                      NY := G.U (I).Y + DY (Dir);
-                     if Can_Enter (G, Slot, NX, NY) then
+                     if Can_Step (G, I, NX, NY) then
                         T := Unexplored_Near (G, Slot, NX, NY);
                         Seen_Near := Seen_Near or else T > 0;
                         V := Step_Weight (G, NX, NY) * (T + 1);   --  v0.27.1: growth weighs 3
@@ -2866,7 +2991,7 @@ package body AC.Game is
                            for D in 0 .. 7 loop
                               NX := G.U (I).X + DX (D);
                               NY := G.U (I).Y + DY (D);
-                              if Can_Enter (G, Slot, NX, NY) and then not Growth_At (G, NX, NY)   --  v0.27.1: not through growth
+                              if Can_Step (G, I, NX, NY) and then not Growth_At (G, NX, NY)   --  v0.27.1: not through growth
                                 and then Dist (G, NX, NY, G.B (Goal).X, G.B (Goal).Y) < Here
                               then
                                  Here := Dist (G, NX, NY, G.B (Goal).X, G.B (Goal).Y);
@@ -3837,6 +3962,22 @@ package body AC.Game is
    end Kill_Unit_For_Test;
 
    function Pod_Patience return Natural is (Pod_Patience_Turns);
+
+   procedure Set_Terrain_For_Test (G : in out State; X, Y : Integer; Bits : Natural) is
+      I : constant Integer := Tile (G, X, Y);
+   begin
+      if I >= 0 and then G.Is_Land (I) and then Bits <= 7 then
+         G.Terr (I) := Bits;
+      end if;
+   end Set_Terrain_For_Test;
+
+   procedure Set_Growth_For_Test (G : in out State; X, Y : Integer; On : Boolean) is
+      I : constant Integer := Tile (G, X, Y);
+   begin
+      if I >= 0 and then G.Is_Land (I) then
+         G.Fungus (I) := On;
+      end if;
+   end Set_Growth_For_Test;
 
    procedure Set_Entry_Spawn_For_Test (G : in out State; On : Boolean) is
    begin

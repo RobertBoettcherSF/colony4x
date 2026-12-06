@@ -238,6 +238,20 @@ package AC.API is
    function Score_Of (Slot, Field : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_score";
 
+   --  v0.28.2 terrain movement and zones of control (ABI 12, additive). ac_terrain (x, y): the land tile's bits (1 rocky land or forest, 2 river,
+   --  4 road: a hook, nothing builds roads yet), -1 for anything that is not land. ac_step_cost (unit id, x, y): the cost in steps of the unit's step
+   --  onto that neighbouring tile (3 flat, 6 rough, 1 along a river or road, 9 native growth), -1 when it is no plain step, -2 when a zone of
+   --  control holds the unit (ac_act then answers 17). ac_in_zone (unit id): 1 when a rival unit or land beast is on or next to the unit's tile.
+   --  ac_zone_stops: steps the AI tried that a zone refused (stays 0).
+   function Terrain_Bits (X, Y : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_terrain";
+   function Step_Cost_Of (Id, X, Y : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_step_cost";
+   function In_Zone_Of (Id : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_in_zone";
+   function Zone_Stop_Count return Integer
+   with Export, Convention => C, External_Name => "ac_zone_stops";
+
    --  First turn (item 10): Land places a Settler Pod and a Scout on land
    --  for each faction already written with Land_Set. Player is the slot
    --  that may move and found; Count is the number of factions (2 .. 8).

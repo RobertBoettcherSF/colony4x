@@ -935,10 +935,10 @@ const L11 = {
     item1_note: "Étape 11 : après l'atterrissage, la carte s'ouvre près de vos unités, avec brouillard, relief, libellés, et en mode zip la console et l'ambiance d'origine." },
 };
 const L12 = {   // v0.24.0: why a move was refused (our own words), shown briefly at the unit
-  en: { mv_no_moves: "No moves left this turn", mv_far: "Too far: one tile per move", mv_sea: "Not land: cannot go there", mv_edge: "Edge of the map", mv_base: "A rival base is there", mv_no_unit: "No unit to move", mv_not_ready: "Not ready yet", mv_close: "Too close: a base needs one empty tile around it", mv_stone: "A base cannot stand on a standing stone", mv_bogged: "Stuck in the native growth", mv_here: "A base is already here", mv_other: "Move refused (reason {a})" },
-  de: { mv_no_moves: "Keine Bewegung mehr in dieser Runde", mv_far: "Zu weit: ein Feld pro Zug", mv_sea: "Kein Land: dorthin geht es nicht", mv_edge: "Kartenrand", mv_base: "Dort steht eine fremde Basis", mv_no_unit: "Keine Einheit zu bewegen", mv_not_ready: "Noch nicht bereit", mv_close: "Zu nah: um eine Basis muss ein Feld frei bleiben", mv_stone: "Auf einem Standstein kann keine Basis stehen", mv_bogged: "Im wilden Bewuchs stecken geblieben", mv_here: "Hier steht schon eine Basis", mv_other: "Zug abgelehnt (Grund {a})" },
-  es: { mv_no_moves: "Sin movimientos este turno", mv_far: "Demasiado lejos: una casilla por movimiento", mv_sea: "No es tierra: no se puede ir", mv_edge: "Borde del mapa", mv_base: "Hay una base rival", mv_no_unit: "No hay unidad que mover", mv_not_ready: "Aún no está listo", mv_close: "Demasiado cerca: una base necesita una casilla libre alrededor", mv_stone: "No se puede fundar una base sobre una piedra erguida", mv_bogged: "Atascado en la maleza nativa", mv_here: "Aquí ya hay una base", mv_other: "Movimiento rechazado (motivo {a})" },
-  fr: { mv_no_moves: "Plus de mouvement ce tour", mv_far: "Trop loin : une case par mouvement", mv_sea: "Pas de terre : impossible d'y aller", mv_edge: "Bord de la carte", mv_base: "Une base rivale est là", mv_no_unit: "Aucune unité à déplacer", mv_not_ready: "Pas encore prêt", mv_close: "Trop près : une base a besoin d'une case libre autour", mv_stone: "Impossible de fonder une base sur une pierre dressée", mv_bogged: "Bloqué dans la végétation indigène", mv_here: "Il y a déjà une base ici", mv_other: "Déplacement refusé (raison {a})" },
+  en: { mv_no_moves: "No moves left this turn", mv_zone: "A rival's zone of control holds you: no step from a tile next to a rival to another one", mv_far: "Too far: one tile per move", mv_sea: "Not land: cannot go there", mv_edge: "Edge of the map", mv_base: "A rival base is there", mv_no_unit: "No unit to move", mv_not_ready: "Not ready yet", mv_close: "Too close: a base needs one empty tile around it", mv_stone: "A base cannot stand on a standing stone", mv_bogged: "Stuck in the native growth", mv_here: "A base is already here", mv_other: "Move refused (reason {a})" },
+  de: { mv_no_moves: "Keine Bewegung mehr in dieser Runde", mv_zone: "Die Kontrollzone eines Rivalen hält dich: kein Schritt von einem Feld neben einem Rivalen auf ein anderes", mv_far: "Zu weit: ein Feld pro Zug", mv_sea: "Kein Land: dorthin geht es nicht", mv_edge: "Kartenrand", mv_base: "Dort steht eine fremde Basis", mv_no_unit: "Keine Einheit zu bewegen", mv_not_ready: "Noch nicht bereit", mv_close: "Zu nah: um eine Basis muss ein Feld frei bleiben", mv_stone: "Auf einem Standstein kann keine Basis stehen", mv_bogged: "Im wilden Bewuchs stecken geblieben", mv_here: "Hier steht schon eine Basis", mv_other: "Zug abgelehnt (Grund {a})" },
+  es: { mv_no_moves: "Sin movimientos este turno", mv_zone: "La zona de control de un rival te retiene: no se puede pasar de una casilla junto a un rival a otra", mv_far: "Demasiado lejos: una casilla por movimiento", mv_sea: "No es tierra: no se puede ir", mv_edge: "Borde del mapa", mv_base: "Hay una base rival", mv_no_unit: "No hay unidad que mover", mv_not_ready: "Aún no está listo", mv_close: "Demasiado cerca: una base necesita una casilla libre alrededor", mv_stone: "No se puede fundar una base sobre una piedra erguida", mv_bogged: "Atascado en la maleza nativa", mv_here: "Aquí ya hay una base", mv_other: "Movimiento rechazado (motivo {a})" },
+  fr: { mv_no_moves: "Plus de mouvement ce tour", mv_zone: "La zone de contrôle d'un rival vous retient : pas de pas d'une case voisine d'un rival à une autre", mv_far: "Trop loin : une case par mouvement", mv_sea: "Pas de terre : impossible d'y aller", mv_edge: "Bord de la carte", mv_base: "Une base rivale est là", mv_no_unit: "Aucune unité à déplacer", mv_not_ready: "Pas encore prêt", mv_close: "Trop près : une base a besoin d'une case libre autour", mv_stone: "Impossible de fonder une base sur une pierre dressée", mv_bogged: "Bloqué dans la végétation indigène", mv_here: "Il y a déjà une base ici", mv_other: "Déplacement refusé (raison {a})" },
 };
 const L13 = {   // v0.24.4 Auto: the counter, the event log and the summary (our own words)
   en: { built: "Base {a} finished unit kind {b}", grew: "Base {a} grew to size {b}", met: "Factions {a} and {b} met", auto_turn: "Turn {a}",
@@ -1123,7 +1123,7 @@ const L42 = {   // v0.27.6 pollution and planet backlash: a Filter Marsh, blight
     note_pollution: "{a}: pollution blighted a nearby tile (its yields are halved)", note_backlash: "{a}: the planet strikes back, native growth spreads around it",
     auto_ev_pollution: "{a} had pollution blight a tile", auto_ev_backlash: "{a} suffered a planet backlash: native growth spread", auto_ev_cleansed: "{a} cleared a blighted tile",
     base_pollution: "Pollution: {a} % a turn", base_blight: "Blighted tiles around: {a} (their yields are halved)", pollution_mark: "Pollution",
-    tile_blight: "blight (yields halved)", clean_done: "Blight cleared", clean_none: "No blight here to clear", clean_pod: "Select a settler pod first",
+    tile_blight: "blight (yields halved)", tile_move: "Move cost {a}", tile_move_river: "⅓ along a river", tile_move_road: "⅓ along a road", clean_done: "Blight cleared", clean_none: "No blight here to clear", clean_pod: "Select a settler pod first",
     clean_hint: "C clears blight under a selected pod",
     anger_line: "Planet anger: {a} backlashes; wild life due: {b}" },
   de: { fac9: "Filtermarsch", auto_ev_built9: "{a} baut eine Filtermarsch", adv_gives5: "+1 Nahrung in jeder Basis; Basen bauen eine Filtermarsch (halbiert ihre Verschmutzung)",
@@ -1131,7 +1131,7 @@ const L42 = {   // v0.27.6 pollution and planet backlash: a Filter Marsh, blight
     note_pollution: "{a}: Verschmutzung hat ein Feld in der Nähe verseucht (Erträge halbiert)", note_backlash: "{a}: der Planet schlägt zurück, einheimischer Bewuchs breitet sich aus",
     auto_ev_pollution: "{a}: Verschmutzung hat ein Feld verseucht", auto_ev_backlash: "{a} erlitt einen Rückschlag des Planeten: Bewuchs breitet sich aus", auto_ev_cleansed: "{a} säuberte ein verseuchtes Feld",
     base_pollution: "Verschmutzung: {a} % pro Runde", base_blight: "Verseuchte Felder ringsum: {a} (Erträge halbiert)", pollution_mark: "Verschmutzung",
-    tile_blight: "verseucht (Erträge halbiert)", clean_done: "Verseuchung beseitigt", clean_none: "Hier gibt es nichts zu säubern", clean_pod: "Zuerst eine Siedlerkapsel wählen",
+    tile_blight: "verseucht (Erträge halbiert)", tile_move: "Bewegungskosten {a}", tile_move_river: "⅓ entlang eines Flusses", tile_move_road: "⅓ entlang einer Straße", clean_done: "Verseuchung beseitigt", clean_none: "Hier gibt es nichts zu säubern", clean_pod: "Zuerst eine Siedlerkapsel wählen",
     clean_hint: "C säubert verseuchte Felder unter der gewählten Kapsel",
     anger_line: "Zorn des Planeten: {a} Rückschläge; Wildtiere fällig: {b}" },
   es: { fac9: "Marisma filtrante", auto_ev_built9: "{a} construye una marisma filtrante", adv_gives5: "+1 de comida en cada base; las bases construyen una marisma filtrante (reduce su contaminación a la mitad)",
@@ -1139,7 +1139,7 @@ const L42 = {   // v0.27.6 pollution and planet backlash: a Filter Marsh, blight
     note_pollution: "{a}: la contaminación dañó una casilla cercana (su rendimiento se reduce a la mitad)", note_backlash: "{a}: el planeta reacciona y la vegetación nativa se extiende a su alrededor",
     auto_ev_pollution: "{a} sufrió contaminación en una casilla", auto_ev_backlash: "{a} sufrió una reacción del planeta: la vegetación se extendió", auto_ev_cleansed: "{a} limpió una casilla dañada",
     base_pollution: "Contaminación: {a} % por turno", base_blight: "Casillas dañadas alrededor: {a} (rendimiento a la mitad)", pollution_mark: "Contaminación",
-    tile_blight: "dañada (rendimiento a la mitad)", clean_done: "Casilla limpiada", clean_none: "Aquí no hay nada que limpiar", clean_pod: "Elige primero una cápsula colona",
+    tile_blight: "dañada (rendimiento a la mitad)", tile_move: "Coste de movimiento {a}", tile_move_river: "⅓ a lo largo de un río", tile_move_road: "⅓ por carretera", clean_done: "Casilla limpiada", clean_none: "Aquí no hay nada que limpiar", clean_pod: "Elige primero una cápsula colona",
     clean_hint: "C limpia la casilla dañada bajo la cápsula elegida",
     anger_line: "Ira del planeta: {a} reacciones; fauna salvaje pendiente: {b}" },
   fr: { fac9: "Marais filtrant", auto_ev_built9: "{a} construit un marais filtrant", adv_gives5: "+1 nourriture dans chaque base ; les bases construisent un marais filtrant (réduit de moitié leur pollution)",
@@ -1147,7 +1147,7 @@ const L42 = {   // v0.27.6 pollution and planet backlash: a Filter Marsh, blight
     note_pollution: "{a} : la pollution a gâté une case voisine (rendement réduit de moitié)", note_backlash: "{a} : la planète riposte, la végétation indigène s'étend autour",
     auto_ev_pollution: "{a} a vu la pollution gâter une case", auto_ev_backlash: "{a} a subi une riposte de la planète : la végétation s'est étendue", auto_ev_cleansed: "{a} a nettoyé une case gâtée",
     base_pollution: "Pollution : {a} % par tour", base_blight: "Cases gâtées autour : {a} (rendement réduit de moitié)", pollution_mark: "Pollution",
-    tile_blight: "gâtée (rendement réduit de moitié)", clean_done: "Case nettoyée", clean_none: "Rien à nettoyer ici", clean_pod: "Choisissez d'abord une capsule de colons",
+    tile_blight: "gâtée (rendement réduit de moitié)", tile_move: "Coût de déplacement {a}", tile_move_river: "⅓ le long d'une rivière", tile_move_road: "⅓ le long d'une route", clean_done: "Case nettoyée", clean_none: "Rien à nettoyer ici", clean_pod: "Choisissez d'abord une capsule de colons",
     clean_hint: "C nettoie la case gâtée sous la capsule choisie",
     anger_line: "Colère de la planète : {a} ripostes ; faune sauvage due : {b}" },
 };
@@ -6236,6 +6236,12 @@ function showTile() {
   if (d.feat[i] & F_BN) parts.push(t("bonus_n")); if (d.feat[i] & F_BM) parts.push(t("bonus_m")); if (d.feat[i] & F_BE) parts.push(t("bonus_e"));
   if (d.feat[i] & F_POD) parts.push(t("pod"));
   if (d.feat[i] & F_FOREST) parts.push(t("forest"));
+  if (lv >= 0 && ada && ada.ac_terrain && ada.ac_landed && ada.ac_landed()) {   // v0.28.2: what a step onto the tile costs (in moves)
+    const tb = ada.ac_terrain(d.x[i], d.y[i]);
+    parts.push(t("tile_move", { a: ada.ac_growth(i) === 1 ? "3" : (tb & 1) ? "2" : "1" }));
+    if (tb & 2) parts.push(t("tile_move_river"));
+    if (tb & 4) parts.push(t("tile_move_road"));
+  }
   for (let k = 0; k < 16; k++) if (d.lm[i] & (1 << k)) {
     const near = mapPlaces.find((p) => p.kind === k) || null;
     parts.push(t("lm_" + PLACE_KINDS[k]) + (near ? " (" + near.name + ")" : ""));
@@ -7163,6 +7169,7 @@ function moveRefusalKey(r, ty, rows) {
   if (r === 7) return "mv_far";
   if (r === 8) return ty < 0 || ty >= rows ? "mv_edge" : "mv_sea";
   if (r === 10) return "mv_base";
+  if (r === 17) return "mv_zone";   // v0.28.2: a rival's zone of control holds the unit
   if (r === 15) return "mv_beast";   // v0.27.7: a wild creature stands there and the unit is a pod
   if (r === 14) return "mv_bogged";   // v0.27.1: the unit tried to enter native growth and stuck
   if (r === 13) return "mv_stone";   // v0.27.0: a base cannot stand on a standing stone
@@ -7232,6 +7239,7 @@ function updateMoveDrag(e) {
     const x = mapData.x[i], y = mapData.y[i], own = x === u.x && y === u.y;
     const rival = listBases().some((b) => b.x === x && b.y === y && b.faction !== u.faction);
     m.own = own; m.refusal = own ? null : predictRefusal(u, x, y, mapData.w, mapData.rows, mapData.level[i] >= 0, rival);
+    if (!own && !m.refusal && ada.ac_step_cost && ada.ac_step_cost(u.id, x, y) === -2) m.refusal = "mv_zone";   // v0.28.2: a rival's zone holds the unit
   }
   drawMap();
 }
@@ -7951,6 +7959,12 @@ function endInfo() {
 }
 document.getElementById("endClose").onclick = () => document.getElementById("endDlg").close();
 document.getElementById("endBack").onclick = () => { document.getElementById("endDlg").close(); document.getElementById("backBtn").click(); };
+// v0.28.2 terrain and zones (F9): the step prices the core uses (steps: 3 a move), the units standing in a rival's zone now, and the AI steps a zone refused
+function terrainReport() {
+  let zoned = 0;
+  if (ada && ada.ac_in_zone && ada.ac_landed && ada.ac_landed()) for (let k = 1; k <= ada.ac_unit_count(); k++) if (ada.ac_unit(k, 7) === 1 && ada.ac_in_zone(ada.ac_unit(k, 0)) === 1) zoned++;
+  return { rough_steps: 6, river_steps: 1, road_steps: 1, growth_steps: 9, zoned, zone_stops: ada && ada.ac_zone_stops ? ada.ac_zone_stops() : 0 };
+}
 // v0.25.9 standings: one row per side, best score first. Since v0.28.1 the score is the core's (AC.Game.Score): citizens + 2 per advance
 // + 3 per project + commerce + the win bonus; the fights won stay as a column.
 function standings() {
@@ -8150,6 +8164,7 @@ function buildReport(exp, reason) {
         panel: { visible: !!document.getElementById("conNotes") && !document.getElementById("conNotes").hidden, count: document.querySelectorAll("#conNotesList button").length } },
       save: saveInfo(),
       end: endInfo(),
+      terrain: terrainReport(),
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
       unrest: unrestReport(), upkeep: upkeepReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },

@@ -68,7 +68,8 @@ for (const name of names) {
           const tx = ux + dx, ty = uy + dy, tb = ada.ac_terrain(tx, ty);
           if (tb < 0 || ada.ac_growth(ada_index(tx, ty)) === 1) continue;
           const c = ada.ac_step_cost(uid, tx, ty);
-          const want = ((here & 2) && (tb & 2)) ? 1 : (tb & 1) ? 6 : 3;
+          const ownBase = listBases().some((b) => b.x === tx && b.y === ty && b.faction === me);   // a base of its own side counts as flat ground
+          const want = ((here & 2) && (tb & 2)) ? 1 : ((tb & 1) && !ownBase) ? 6 : 3;
           out.costs++;
           if (c !== want) { out.badCost++; if (out.shown.length < 6) out.shown.push("cost " + c + " want " + want); }
         }
@@ -126,7 +127,7 @@ for (const name of names) {
                     out.tried++;
                     out.steps = ada.ac_unit(k, 9);
                     const u = { id, alive: true, moves: ada.ac_unit(k, 5), x, y };
-                    out.predicted = String(predictRefusal(u, x + dx, y + dy, mapData.w || ada.ac_map_width(), mapData.h || ada.ac_map_rows(), true, false));
+                    out.predicted = ada.ac_step_cost(id, x + dx, y + dy) === -2 ? "mv_zone" : String(predictRefusal(u, x + dx, y + dy, mapData.w, mapData.rows, true, false));
                     const res = ada.ac_act(2, id, x + dx, y + dy);
                     out.key = moveRefusalKey(res, y + dy, 9999) + ":" + res;
                     out.stepsAfter = ada.ac_unit(k, 9);

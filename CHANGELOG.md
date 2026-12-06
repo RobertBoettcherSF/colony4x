@@ -4,6 +4,37 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.2 - terrain movement and zones of control (2026-12-06)
+
+- **Terrain costs** (steps, 3 to a move; constants in `ac-game.ads`, marked TESTING BASELINE): flat land 3, rocky land or forest 6
+  (`Rough_Steps`), a step between two river tiles 1 (`River_Steps`), between two road tiles 1 (`Road_Steps`); native growth keeps its 9
+  (and a river or road step overrides growth and rough ground). A unit with a step left always gets onto a tile that is not growth (it
+  spends what it has), so a settler pod crosses rocky land at one tile a turn and nothing is stuck. A base of your own side counts as flat.
+  Rocky land is read from the map (rock level 2), forest from the map file's forest bit, river from the river bit. Roads are a hook:
+  `Terr_Road` exists and costs `Road_Steps`, but nothing builds roads yet (the field-works step will).
+- **Zones of control**: every land unit of another side (truce partners and sides not yet met too) and every land beast holds its own tile
+  and the tiles next to it. A settler pod or rover standing in such a zone may not step to another tile in one: result `Err_Zone` (17), the
+  unit keeps its steps. Open exceptions: your own base, a tile with a unit of your side, scouts, and attacks (they are not steps).
+  `Friendly` is the one place an alliance will count later (there are no pacts yet). The AI and Auto check ahead (`Can_Step`, and the first
+  step of the pod and explore plans), so the AI never tries a refused step (`ac_zone_stops` stays 0) and no pod waits 12 turns (idle pods 0).
+- ABI 12, additive: `ac_terrain`, `ac_step_cost`, `ac_in_zone`, `ac_zone_stops`, result 17. The state gains a one-byte-per-tile terrain table, so
+  the save blob grows by 65,536 bytes (largest 1,667,077 of 1,700,000) and a v0.28.0 or v0.28.1 save is refused as another layout.
+- Browser: the tile line says what a step costs ("Move cost 2", and "1/3 along a river"); a drag onto a tile a zone closes goes red with a
+  note ("A rival's zone of control holds you ..."), result 17 reads in 4 languages; F9 `custom.terrain`.
+- Tuning after test: rocky ground slows the rovers (two moves for a tile), so the sides meet later: the default seed 7919 now first meets
+  at turn 157 in the browser (150 in the core; it was 64), seed 1 at 109 (it was 87), seed 4242 at 31; the contact checks now allow 180
+  turns in the browser and 160 in the core (they were 120), and the first fight on 7919 comes at turn 172 (the check was 170, now 230). The
+  Auto games changed (more pods join bases instead of founding on rocky ground) and the pinned lines `auto`, `economy`, `unrest`, `save` and
+  `conquest` were regenerated; the idle-pod count is still 0 on every pinned line. Long runs at level 5 (retire year 120) end at turn
+  240, as in v0.28.1. The scout is left alone by the rules (one move, so it already moved a tile a turn); the rule that a unit with a step
+  left always enters was kept from the baseline so that pods never stall. A road, a river along an edge and a forest tile cannot be
+  tuned yet: no generated forest and no roads exist.
+- Tests (written first and committed red as `b5856f1`: `ac_check terrain` did not build before the core existed): arenas on 3 seeds (costs for
+  rocky, flat, river, river over rocky, road hook, growth over river; entry with too few steps; pods onto rocky land; zones: foe next to
+  the unit and the target, scout, step out, step in, friendly unit, own base, two foes, a beast) pinned in `tests/fixtures/terrain.expect`; 3 Auto games of 150 turns with
+  no refused AI step, no 12-turn pod and zones met (native = wasm on the Z lines; with the AI's check switched off the test failed with
+  "the AI tried a step a zone refuses"). Browser `terrain_test` (66 checks: terrain bits = map, costs, words, a refused step answered 17, 150 Auto turns on 3 seeds, F9).
+
 ## ac v0.28.1 - victory and end of term (2026-12-06)
 
 - The game now ends. The term runs to the retire year from the setup (150 for levels 0-2, 120 for levels 3-5; `Set_Term_Year` clamps it to

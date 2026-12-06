@@ -250,6 +250,30 @@ package AC.Game is
    function Score (G : State; Slot : Faction_Index; F : Score_Field) return Natural
    with Pre => Slot < Factions (G);
 
+   --  v0.28.2 terrain movement and zones of control (our own rules; the constants are TESTING BASELINE, retune before release).
+   --  A step costs Steps_Per_Move (3) on flat land, Rough_Steps on rocky land or forest, River_Steps between two river tiles and
+   --  Road_Steps between two road tiles (a river or road step overrides growth and rough ground); native growth keeps its 9. A unit
+   --  with a step left always enters a tile that is not growth (it spends what it has). Zones: every land unit of another side and
+   --  every land beast holds its own tile and the ones next to it; a pod or rover in a zone may not step to another tile in one,
+   --  unless that tile is its own base or holds a unit of its side; scouts ignore zones; an attack is not a step. Pacts of
+   --  alliance do not exist yet (Allied is the hook: always False). Roads are a hook too: nothing builds them yet, Terr_Road is
+   --  never set outside tests.
+   --  TESTING BASELINE, retune before release
+   Rough_Steps : constant := 6;
+   River_Steps : constant := 1;
+   Road_Steps  : constant := 1;
+   Terr_Rough  : constant := 1;   --  rocky land or forest (the map's F_Forest)
+   Terr_River  : constant := 2;
+   Terr_Road   : constant := 4;
+   --  the terrain bits of a land tile, -1 for anything else
+   function Terrain_At (G : State; X, Y : Integer) return Integer;
+   --  the cost in steps of the unit's step onto the neighbouring tile: -1 when it is not a plain step (no such unit, not a
+   --  neighbour, not land, a rival base, a creature or a rival at war in the way: those are attacks), -2 when a zone of control holds the unit
+   function Step_Cost (G : State; Id : Natural; X, Y : Integer) return Integer;
+   function In_Zone (G : State; Id : Natural) return Boolean;
+   --  steps the AI tried that a zone refused (the AI looks first, so this stays 0)
+   function Zone_Stops (G : State) return Natural;
+
    procedure Act
      (G : in out State; Code, A, B, C : Integer; Result : out Result_Code)
    with Pre  => Actions (G) <= Log_Capacity,
@@ -400,6 +424,9 @@ package AC.Game is
    function Growth_At (G : State; X, Y : Integer) return Boolean;
    function Growth_Tile (G : State; Tile : Integer) return Boolean;
    procedure Set_Unit_For_Test (G : in out State; Id : Natural; X, Y : Natural; Steps : Natural);
+   --  v0.28.2, tests only: a land tile's terrain bits (Terr_*) and whether it carries native growth
+   procedure Set_Terrain_For_Test (G : in out State; X, Y : Integer; Bits : Natural);
+   procedure Set_Growth_For_Test (G : in out State; X, Y : Integer; On : Boolean);
    --  v0.27.3, tests only: a base's size and food store; a tile's yield (growth and field works ignored)
    procedure Set_Base_For_Test (G : in out State; Bi : Base_Index; Size : Positive; Food : Natural);
    procedure Set_Yield_For_Test (G : in out State; Tile : Integer; N, M, E : Natural);
@@ -538,6 +565,7 @@ private
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 
    type Land_Array is array (AC.Map.Tile_Index) of Boolean;
+   type Terr_Array is array (AC.Map.Tile_Index) of Natural range 0 .. 7;
    --  v0.25.6: each land tile's land mass, named by its lowest tile index
    --  (-1 for water); worked out from the map at landing
    type Mass_Array is array (AC.Map.Tile_Index) of Integer range -1 .. AC.Map.Max_Tiles - 1;
@@ -603,6 +631,8 @@ private
       Over      : Boolean := False;                    --  v0.28.1: the term has ended
       Why       : Natural range 0 .. 3 := 0;           --  v0.28.1: End_Conquest, End_Term or End_Extinct
       Won_By    : Integer range -1 .. Max_Factions - 1 := -1;   --  v0.28.1: the winning slot
+      Terr      : Terr_Array := [others => 0];       --  v0.28.2: Terr_Rough, Terr_River, Terr_Road bits of each tile
+      Zone_Stops : Natural := 0;                      --  v0.28.2: AI steps a zone of control refused
    end record;
 
 end AC.Game;

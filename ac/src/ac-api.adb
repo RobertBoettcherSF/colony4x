@@ -390,6 +390,13 @@ package body AC.API is
      (if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) or else Field < 0 or else Field > 7 then -1
       else AC.Game.Score (The_Game, Slot, Field));
 
+   function Terrain_Bits (X, Y : Integer) return Integer is (AC.Game.Terrain_At (The_Game, X, Y));
+   function Step_Cost_Of (Id, X, Y : Integer) return Integer is
+     (if Id < 0 then -1 else AC.Game.Step_Cost (The_Game, Id, X, Y));
+   function In_Zone_Of (Id : Integer) return Integer is
+     (if Id >= 0 and then AC.Game.In_Zone (The_Game, Id) then 1 else 0);
+   function Zone_Stop_Count return Integer is (AC.Game.Zone_Stops (The_Game));
+
    function Setup_Effective_Rules return Integer is (AC.Setup.Effective_Rules (The_Flow.Setup));
    function Setup_Numbers_From_File (Caps : Integer) return Integer is
      (if Caps in AC.Setup.Caps and then AC.Setup.Numbers_From_File (The_Flow.Setup, Caps)

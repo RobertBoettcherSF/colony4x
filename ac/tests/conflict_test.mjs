@@ -50,11 +50,11 @@ for (const name of names) {
       need((await page.evaluate(() => document.querySelector("#commsDlg h3").textContent)) === TITLE[code], code + ": the Comms title");
     }
     await page.click("#commsClose");
-    // the AI plays every side until the first fight anywhere (at most turn 170); each turn the truces must agree with the rule
+    // the AI plays every side until the first fight anywhere (at most turn 230; 170 before v0.28.2, when rocky land started to slow rovers); each turn the truces must agree with the rule
     const run = await page.evaluate(() => {
       const fights = () => { let n = 0; for (let s = 0; s < ada.ac_faction_count(); s++) n += ada.ac_war(s, 0); return n; };
       let truceBad = 0, firstMet = 0;
-      while (ada.ac_turn() < 170 && fights() === 0) {
+      while (ada.ac_turn() < 230 && fights() === 0) {
         act(4, 0, 0, 0, "test"); act(1, 0, 0, 0, "test");
         const me = ada.ac_player_slot();
         for (let s = 0; s < ada.ac_faction_count(); s++) { if (s === me) continue; const tr = ada.ac_war(me, 4 + s); const met = (ada.ac_war(me, 3) >> s) & 1; if ((met === 1) !== (tr >= 0) || tr > 10) truceBad++; if (met && !firstMet) firstMet = ada.ac_turn(); }
@@ -62,7 +62,7 @@ for (const name of names) {
       let won = 0, lost = 0, raids = 0; for (let s = 0; s < ada.ac_faction_count(); s++) { won += ada.ac_war(s, 0); lost += ada.ac_war(s, 1); raids += ada.ac_war(s, 2); }
       return { turn: ada.ac_turn(), won, lost, raids, truceBad, firstMet, log: document.getElementById("log").textContent, ev: eventLines.some((e) => e.kind === 11 && e.key === "fight") };
     });
-    need(run.won >= 1 && run.won === run.lost, "no fight by turn 170 (or tallies disagree): " + JSON.stringify({ ...run, log: undefined }));
+    need(run.won >= 1 && run.won === run.lost, "no fight by turn 230 (or tallies disagree): " + JSON.stringify({ ...run, log: undefined }));
     need(run.truceBad === 0 && run.firstMet > 0 && run.turn >= run.firstMet + 10, "truce rule: " + JSON.stringify({ ...run, log: undefined }));
     need(run.ev && /attacked/.test(run.log), "the event log has no fight line");
     await page.evaluate(() => document.getElementById("commsBtn").click());

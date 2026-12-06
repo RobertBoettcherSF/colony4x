@@ -42,7 +42,7 @@ Status words, checked against the code in `ac/src` and the [`CHANGELOG`](../CHAN
 | 7 | Unrest | partial | 7, 23 |
 | 8 | Upkeep and unit support | done | 8, 9 |
 | 9 | Pollution and planet backlash | partial | 10 |
-| 10 | Terrain movement and zones of control | missing | 17 |
+| 10 | Terrain movement and zones of control | partial | 18, 19 |
 | 11 | Terrain improvement | partial | 18, 19 |
 | 12 | Research | partial | 20, 21, 38 |
 | 13 | Facilities | partial | 2, 7, 22, 38 |
@@ -60,7 +60,7 @@ Status words, checked against the code in `ac/src` and the [`CHANGELOG`](../CHAN
 | 25 | Save and load | done | 16 |
 | 26 | Sea, air and covert units | missing | 41, 42, 43 |
 
-Count (checked against v0.28.1 on 2026-12-06): 26 systems, **3 done, 19 partial, 4 missing**.
+Count (checked against v0.28.2 on 2026-12-06): 26 systems, **3 done, 20 partial, 3 missing**.
 
 ## 1. Turn flow and calendar
 
@@ -277,9 +277,17 @@ Count (checked against v0.28.1 on 2026-12-06): 26 systems, **3 done, 19 partial,
     non-friendly unit may not slip to another tile next to one, unless a friendly base or unit is
     there. Wild units and truce partners hold zones too.
   - A slowed unit keeps at least one move.
-- **Now:** missing. Only growth slows units (system 5); every other step costs one move.
-- **Left:** rough ground and forest costs, river and road speed, zones of control.
-- **Tuning after test:** nothing yet: not built.
+- **Now:** done in v0.28.2 with our own numbers: flat land 3 steps (one move), rocky land and forest 6, a river tile to a river tile
+  1, a road tile to a road tile 1 (the road is a hook: nothing builds roads yet), native growth 9 as before; a unit with a step left
+  always enters a tile that is not growth. Zones of control as in the baseline: a settler pod or rover in a zone may not step to another
+  tile in one (result 17); open exceptions are your own base, a tile with a unit of your side, scouts and attacks. Wild beasts and
+  units of sides that are not allies hold zones. The AI and Auto never try a refused step.
+- **Left:** roads and river movement along an edge (they wait for workers, system 11), alliances as friendly zones (system 17),
+  forest generation, the fast chassis that ignores terrain, hidden units' zones.
+- **Tuning after test:** rocky ground made the sides meet later (seed 7919 at turn 157, it was 64; seed 1 at 109, it was 87), so the
+  contact checks allow 180 turns in the browser and 160 in the core and the first fight check 230; about a quarter of the land is rocky,
+  and a rover now crosses one rocky tile a turn. If contact feels too late the first lever is `Rough_Steps` (6 -> 4), the second is the
+  scout's sight. The pinned Auto lines changed and were regenerated (idle pods 0 on all).
 
 ## 11. Terrain improvement
 
@@ -586,7 +594,7 @@ Robert decides.
 | 9 | 7 | Unrest, sprawl, riots, Lantern Hall (done v0.27.4; order from units and a riot marker left) | production stops in a riot |
 | 10 | 8 | Upkeep (done v0.27.5; the coin/study budget left) | energy income and upkeep shown |
 | 11 | 9 | Unit support from the home base (done v0.27.5) | disbanded units |
-| 12 | 17 | Terrain movement and zones of control | slow rough ground; no slipping past rivals |
+| 12 | 17 | Terrain movement and zones of control (done v0.28.2) | slow rough ground; no slipping past rivals |
 | 13 | 18 | Workers and Dirt Roads | worker unit; faster roads |
 | 14 | 5 | Basic wild life: creatures wake in growth, contests, pressure on bases, glow seeds (done v0.27.7; art is a placeholder) | creatures on the map |
 | 15 | 10 | Pollution and planet backlash (done v0.27.6) | blight near dirty bases; growth spreads |
