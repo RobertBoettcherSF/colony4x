@@ -50,6 +50,24 @@ for (const name of names) {
     await page.waitForFunction((tn) => { const s = localStorage.getItem("ac.autosave"); return !!s && JSON.parse(s).turn === tn; }, t0, { timeout: 20000 });
     const auto = await page.evaluate(() => { const w = JSON.parse(localStorage.getItem("ac.autosave")); return { format: w.format, v: w.v, hash: w.hash, comp: w.comp, size: localStorage.getItem("ac.autosave").length, now: hex(ada.ac_hash()) }; });
     need(auto.format === "ac4x-save" && auto.v === 1 && auto.hash === auto.now, "autosave content: " + JSON.stringify(auto));
+    // v0.28.7: Continue from the autosave of this build: a new page in the same browser opens the Load dialog, takes the autosave slot, lands on the
+    // saved turn with the saved hash, and plays on exactly as the game that never reloaded (the save layout may change between builds; this build's saves load)
+    await page.waitForFunction(() => !saveBusy && !autosaveTimer, null, { timeout: 20000 });
+    const cur = await page.evaluate(() => ({ turn: ada.ac_turn(), hash: hex(ada.ac_hash()), slot: JSON.parse(localStorage.getItem("ac.autosave")) }));
+    need(cur.slot.turn === cur.turn && cur.slot.hash === cur.hash, "the autosave is not the current turn: " + JSON.stringify([cur.turn, cur.hash, cur.slot.turn, cur.slot.hash]));
+    const p3 = await ctx.newPage();
+    p3.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });
+    await p3.goto(base + "?mapseed=7919&menudelay=20");
+    await p3.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
+    await p3.click("#loadBtn");
+    await p3.waitForFunction(() => document.getElementById("loadDlg").open && !!document.querySelector('#loadList button[data-slot="auto"]'));
+    await p3.click('#loadList button[data-slot="auto"]');
+    await p3.waitForFunction((c) => ada.ac_landed() && ada.ac_turn() === c.turn && hex(ada.ac_hash()) === c.hash, cur, { timeout: 30000 });
+    const cont3 = await p3.evaluate(() => { for (let i = 0; i < 5; i++) act(1, 0, 0, 0, "player"); return hex(ada.ac_hash()); });
+    const cont1 = await page.evaluate(() => { for (let i = 0; i < 5; i++) act(1, 0, 0, 0, "player"); return hex(ada.ac_hash()); });
+    need(cont3 === cont1, "play after Continue from the autosave differs from the game that never reloaded: " + cont3 + " vs " + cont1);
+    await p3.close();
+    await page.waitForFunction(() => !saveBusy && !autosaveTimer, null, { timeout: 20000 });
     // play on, a note, then Save (manual slot)
     const A = await page.evaluate(() => {
       for (let i = 0; i < 14; i++) act(1, 0, 0, 0, "player");
