@@ -334,7 +334,7 @@ Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial,
 - **Tuning after test:** (v0.26.9, v0.27.4) the AI's research order puts housing and the Lantern Hall
   advance early. (v0.28.5) from level 4, or once a base riots, the AI goes for the Lantern Hall chain
   first; with a glut of energy it moves budget share to study; its scouts may explore through growth
-  (two sides on seed 7919 once never met).
+  (two sides on seed 7919 once never met); a pod 11 turns old only acts where it stands.
 
 ## 13. Facilities
 

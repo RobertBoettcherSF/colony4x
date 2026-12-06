@@ -14,7 +14,7 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 - **Study panel** (4 languages, F9): the current advance, a progress bar, turns left at the present study share, the share and the cost scale;
   pick the next advance from the open ones, or **Pick for me** (the AI's choice). F9 `custom.research` has `turns`, `scale`, `study_pct`, `picks_me`.
 - **AI and Auto**: from level 4, or once a base riots, a side goes for the Lantern Hall chain first; with a glut of energy it raises study at the
-  cost of coin (at least 20 % stays coin); scouts may explore through growth after a failed search. Seed 7919 on 3 sides, advances at turn 100/200/300:
+  cost of coin (at least 20 % stays coin); scouts may explore through growth after a failed search; a settler pod 11 turns old acts only on its own tile or stands down (it had stepped to and fro round a beast to 13 turns). Seed 7919 on 3 sides, advances at turn 100/200/300:
   8/7/7, 11/10/10, 12/12/11; every game still ends at turn 300.
 
 ## ac v0.28.4 - workers and roads (2026-12-06)
