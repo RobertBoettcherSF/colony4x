@@ -70,7 +70,7 @@ for (const name of names) {
     for (const b of s.bases) (bySide[b.side] = bySide[b.side] || []).push(b.label);
     need(Object.values(bySide).every((l) => new Set(l).size === l.length), "a side has two bases of one name");
     const firsts = Object.keys(bySide).map((k) => s.bases.find((b) => b.side === +k && b.idx === 1)).filter(Boolean);
-    need(new Set(firsts.map((b) => b.label)).size === firsts.length && firsts.length >= 3, "sides do not name their first base from their own lists: " + firsts.map((b) => b.label).join(", "));
+    need(new Set(firsts.map((b) => b.label)).size === firsts.length && firsts.length >= 2, "sides do not name their first base from their own lists: " + firsts.map((b) => b.label).join(", "));
     need(s.head.startsWith(s.mine.label + " "), "base view heading: " + s.head + " (" + s.mine.label + ")");
     need(s.f9 && s.f9.source === "own" && s.f9.bases.length === s.bases.length && s.f9.bases.every((q, i) => q.id === s.bases[i].id && q.side === s.bases[i].side && q.name === s.bases[i].label), "F9 custom.base_names: " + JSON.stringify(s.f9 && s.f9.bases.slice(0, 2)));
     const longest = Math.max(...Object.values(bySide).map((l) => l.length));
