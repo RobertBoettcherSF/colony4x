@@ -56,6 +56,7 @@ for (const name of names) {
     await page.waitForFunction(() => !entering && ada.ac_flow_screen() === 11 && !document.getElementById("game").hidden && document.getElementById("mapCard").dataset.hash, null, { timeout: 20000 });
     await page.evaluate(() => { soundOn = true; });
     need((await panel()).shown === false, "the panel is shown before anything is learned");
+    need(await page.evaluate(() => +getComputedStyle(document.getElementById("basePanel")).zIndex > +getComputedStyle(document.getElementById("resDone")).zIndex), "the base view lies over the research panel (its buttons must stay clickable)");
     // 1. learn an advance: the panel names it and what it unlocks, offers the two buttons, a sound played
     await page.evaluate(() => act(5, -1, 0, 0, "test"));
     const k1 = await learnNext();

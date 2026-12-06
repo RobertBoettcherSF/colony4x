@@ -96,7 +96,7 @@ small { color: #9fb8a8; }
 #autoSpot { font-size: 12px; color: #ffcf7a; font-weight: 600; }
 #autoLog { margin: 2px 0 0; padding: 0; list-style: none; }
 #autoLog li { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-#basePanel { position: absolute; right: 8px; top: 8px; min-width: 15em; max-width: 22em; padding: 6px 8px; background: rgba(8,18,30,0.88); border: 1px solid #5a7fb0; color: #e8eef4; font: 13px system-ui, sans-serif; z-index: 5; }
+#basePanel { position: absolute; right: 8px; top: 8px; min-width: 15em; max-width: 22em; padding: 6px 8px; background: rgba(8,18,30,0.88); border: 1px solid #5a7fb0; color: #e8eef4; font: 13px system-ui, sans-serif; z-index: 7; }
 #basePanel[hidden] { display: none; }
 #baseHead { font-weight: 700; margin-bottom: 3px; }
 #baseRows div { margin: 1px 0; }
@@ -339,7 +339,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.29.0 b20261206-1639 562d87e</span>
+  <span id="stamp">v0.29.0 b20261206-1702 72f293b+</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -586,7 +586,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "562d87ec5d69502c460c41c4feb126ef3fa3a772";
+const COMMIT = "72f293bc2fa2739af542bb3c7cdae01f890d4cbd";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
