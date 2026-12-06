@@ -63,6 +63,13 @@ if ! cmp -s obj/native-conquest.txt tests/fixtures/conquest.expect; then
   exit 1
 fi
 echo "victory ok: $(grep -c '^T ' obj/native-victory.txt) terms ended by score (best score wins, nothing accepted after, saved and loaded), $(grep -c '^C ' obj/native-conquest.txt) conquest cases (held, option off, eliminated, player out, none left)"
+./obj/native/ac_check terrain > obj/native-terrain.txt
+if ! cmp -s obj/native-terrain.txt tests/fixtures/terrain.expect; then
+  echo "terrain lines differ from tests/fixtures/terrain.expect:" >&2
+  diff tests/fixtures/terrain.expect obj/native-terrain.txt | head -6 >&2
+  exit 1
+fi
+echo "terrain ok: $(grep -c '^T ' obj/native-terrain.txt) arenas (costs, zones, scouts, own base and unit, beast) and $(grep -c '^Z ' obj/native-terrain.txt) Auto games of 150 turns with no refused AI step"
 ./obj/native/ac_check economy > obj/native-economy.txt
 if ! cmp -s obj/native-economy.txt tests/fixtures/economy.expect; then
   echo "economy faction play differs from tests/fixtures/economy.expect:" >&2

@@ -3923,6 +3923,251 @@ procedure AC_Check is
       end loop;
    end Conquest_Lines;
 
+   --  v0.28.2 terrain movement and zones of control (our own rules, written before the core: this block did not build).
+   --  Costs in steps (3 a move): flat land 3, rocky land or forest Rough_Steps (6), a step between two river tiles
+   --  River_Steps (1), between two road tiles Road_Steps (1, a hook: no field works build roads yet), native growth 9
+   --  (unchanged); a river or road step overrides the rest. A unit with a step left always enters a tile that is not growth
+   --  (it spends what it has). Zones of control: every land unit of another side and every land beast holds the tile it is on
+   --  and the ones next to it; a settler pod or rover in such a zone may not step to another tile in one, unless that tile
+   --  is its own base or holds a unit of its side; scouts ignore zones; attacks are not steps. Native, wasm-free hooks only.
+   procedure Terrain_Lines is
+      use Save_Objs;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      type Int_Array is array (Positive range <>) of Integer;
+      Sds : constant Int_Array := [7919, 1, 4242];
+      Placed : Boolean;
+      R, CX, CY, Rover, Pod, Scout, Foe, Foe2, Mate : Integer;
+      function Newest (G : AC.Game.State) return Integer is
+         Top : Integer := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            Top := Integer'Max (Top, AC.Game.Unit_Value (G, I, AC.Game.U_Id));
+         end loop;
+         return Top;
+      end Newest;
+      function Steps_Of (G : AC.Game.State; Id : Integer) return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Id) = Id then
+               return AC.Game.Unit_Value (G, I, AC.Game.U_Steps);
+            end if;
+         end loop;
+         return -1;
+      end Steps_Of;
+      function Open_Ground (G : AC.Game.State; X, Y : Integer) return Boolean is
+         Ok : Boolean := True;
+      begin
+         if AC.Game.Terrain_At (G, X, Y) < 0 or else AC.Game.Growth_At (G, X, Y) or else AC.Game.Stone_At (G, X, Y) then
+            return False;
+         end if;
+         for K in 0 .. 7 loop
+            if AC.Game.Terrain_At (G, X + DX (K), Y + DY (K)) < 0 or else AC.Game.Growth_At (G, X + DX (K), Y + DY (K))
+              or else AC.Game.Stone_At (G, X + DX (K), Y + DY (K))
+            then
+               Ok := False;
+            end if;
+         end loop;
+         return Ok;
+      end Open_Ground;
+      --  a land tile whose 8 neighbours are plain land and which has no other unit near it
+      procedure Find_Arena (G : AC.Game.State; X, Y : out Integer) is
+         Free : Boolean;
+      begin
+         X := -1;
+         Y := -1;
+         for YY in 3 .. Map_L.Rows - 4 loop
+            for XX in 4 .. Map_L.Width - 5 loop
+               if X < 0 and then Open_Ground (G, XX, YY) then
+                  Free := True;
+                  for I in 1 .. AC.Game.Units (G) loop
+                     if AC.Game.Unit_Value (G, I, AC.Game.U_Alive) = 1
+                       and then abs (AC.Game.Unit_Value (G, I, AC.Game.U_X) - XX) <= 8
+                       and then abs (AC.Game.Unit_Value (G, I, AC.Game.U_Y) - YY) <= 8
+                     then
+                        Free := False;
+                     end if;
+                  end loop;
+                  if Free then
+                     X := XX;
+                     Y := YY;
+                  end if;
+               end if;
+            end loop;
+         end loop;
+         pragma Assert (X >= 0, "no open ground for the terrain test");
+      end Find_Arena;
+      procedure Put (G : in out AC.Game.State; Slot, X, Y, Kind : Integer; Id : out Integer) is
+      begin
+         AC.Game.Place_For_Test (G, Slot, X, Y, Placed, Kind);
+         pragma Assert (Placed);
+         Id := Newest (G);
+      end Put;
+      procedure Clear_Terrain (G : in out AC.Game.State; X, Y : Integer) is
+      begin
+         AC.Game.Set_Terrain_For_Test (G, X, Y, 0);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Terrain_For_Test (G, X + DX (K), Y + DY (K), 0);
+         end loop;
+      end Clear_Terrain;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      pragma Assert (AC.Err_Zone = 17 and then AC.Game.Rough_Steps = 6 and then AC.Game.River_Steps = 1 and then AC.Game.Road_Steps = 1);
+      for Sd of Sds loop
+         Fresh_Game (G1, Sd, AC.Setup.Standard_Rules, Found_First => False);
+         AC.Game.Set_Entry_Spawn_For_Test (G1, False);
+         Find_Arena (G1, CX, CY);
+         Clear_Terrain (G1, CX, CY);
+         --  1: costs. Neighbours: 0 rocky, 1 flat, 2 road, 3 river, 4 river and rocky; the middle tile is a river
+         Put (G1, 0, CX, CY, AC.Kind_Rover, Rover);
+         AC.Game.Set_Terrain_For_Test (G1, CX, CY, AC.Game.Terr_River);
+         AC.Game.Set_Terrain_For_Test (G1, CX + DX (0), CY + DY (0), AC.Game.Terr_Rough);
+         AC.Game.Set_Terrain_For_Test (G1, CX + DX (2), CY + DY (2), AC.Game.Terr_Road);
+         AC.Game.Set_Terrain_For_Test (G1, CX + DX (3), CY + DY (3), AC.Game.Terr_River);
+         AC.Game.Set_Terrain_For_Test (G1, CX + DX (4), CY + DY (4), AC.Game.Terr_River + AC.Game.Terr_Rough);
+         pragma Assert (AC.Game.Terrain_At (G1, CX + DX (4), CY + DY (4)) = AC.Game.Terr_River + AC.Game.Terr_Rough);
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (0), CY + DY (0)) = 6, "rocky land costs 2 moves");
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (1), CY + DY (1)) = 3, "flat land costs 1 move");
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (2), CY + DY (2)) = 3, "a road tile is not fast from a tile with no road");
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (3), CY + DY (3)) = 1, "river to river costs 1 step");
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (4), CY + DY (4)) = 1, "a river step overrides rocky ground");
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + 5, CY) = -1, "not a neighbour");
+         AC.Game.Set_Terrain_For_Test (G1, CX, CY, AC.Game.Terr_River + AC.Game.Terr_Road);
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (2), CY + DY (2)) = 1, "road to road costs 1 step");
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (0), CY + DY (0)) = 6);
+         --  a forest from a map file counts as rough ground (the host reads F_Forest the same way: Terr_Rough)
+         --  moving: a rover with 6 steps into rocky land has none left; with 3 it still gets in (and has none left)
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
+         AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (0), CY + DY (0), R);
+         pragma Assert (R = AC.OK and then Steps_Of (G1, Rover) = 0, "rocky entry spent the wrong steps");
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 3);
+         AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (0), CY + DY (0), R);
+         pragma Assert (R = AC.OK and then Steps_Of (G1, Rover) = 0, "a unit with one move left must still enter rough ground");
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
+         AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (1), CY + DY (1), R);
+         pragma Assert (R = AC.OK and then Steps_Of (G1, Rover) = 3);
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
+         AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (3), CY + DY (3), R);
+         pragma Assert (R = AC.OK and then Steps_Of (G1, Rover) = 5, "a river step costs one step");
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
+         AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (2), CY + DY (2), R);
+         pragma Assert (R = AC.OK and then Steps_Of (G1, Rover) = 5, "a road step costs one step");
+         --  a settler pod (one move) always gets onto rocky land, one tile a turn
+         Put (G1, 0, CX, CY, AC.Kind_Pod, Pod);
+         AC.Game.Set_Unit_For_Test (G1, Pod, CX, CY, 3);
+         AC.Game.Act (G1, AC.Act_Move, Pod, CX + DX (0), CY + DY (0), R);
+         pragma Assert (R = AC.OK and then Steps_Of (G1, Pod) = 0, "a pod must get onto rocky land");
+         --  growth: 9 steps, but a river step into it costs 1 and does not bog the unit
+         AC.Game.Set_Growth_For_Test (G1, CX + DX (3), CY + DY (3), True);
+         AC.Game.Set_Terrain_For_Test (G1, CX, CY, AC.Game.Terr_River);
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (3), CY + DY (3)) = 1, "a river step overrides native growth");
+         AC.Game.Set_Growth_For_Test (G1, CX + DX (1), CY + DY (1), True);
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (1), CY + DY (1)) = 9, "growth keeps its cost");
+         for N in 1 .. 20 loop
+            AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 3);
+            AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (3), CY + DY (3), R);
+            pragma Assert (R = AC.OK and then Steps_Of (G1, Rover) = 2, "a river step into growth bogged the unit");
+         end loop;
+         AC.Game.Set_Growth_For_Test (G1, CX + DX (3), CY + DY (3), False);
+         AC.Game.Set_Growth_For_Test (G1, CX + DX (1), CY + DY (1), False);
+         Clear_Terrain (G1, CX, CY);
+         --  2: zones of control. The foe stands at neighbour 0 (next to the middle tile and to neighbour 4)
+         Put (G1, 0, CX, CY, AC.Kind_Rover, Rover);
+         Put (G1, 1, CX + DX (0), CY + DY (0), AC.Kind_Rover, Foe);
+         pragma Assert (AC.Game.In_Zone (G1, Rover), "the middle tile is next to the foe");
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (4), CY + DY (4)) = -2, "next to a foe to next to a foe is refused");
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (1), CY + DY (1)) = 3, "out of the zone is free");
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
+         AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (4), CY + DY (4), R);
+         pragma Assert (R = AC.Err_Zone and then Steps_Of (G1, Rover) = 6, "the zone did not stop the step, or it cost steps");
+         pragma Assert (AC.Game.Zone_Stops (G1) = 0, "only the AI's own steps are counted");
+         --  a scout ignores the zone; a step out of it works; a step into one from outside works
+         Put (G1, 0, CX, CY, AC.Kind_Scout, Scout);
+         AC.Game.Set_Unit_For_Test (G1, Scout, CX, CY, 3);
+         AC.Game.Act (G1, AC.Act_Move, Scout, CX + DX (4), CY + DY (4), R);
+         pragma Assert (R = AC.OK, "a scout is held by a zone");
+         AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (1), CY + DY (1), R);
+         pragma Assert (R = AC.OK, "a step out of the zone was refused");
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX + DX (1), CY + DY (1), 6);
+         AC.Game.Act (G1, AC.Act_Move, Rover, CX, CY, R);
+         pragma Assert (R = AC.OK, "a step from outside into a zone was refused");
+         --  a unit of its own side on the target tile lifts the rule
+         Put (G1, 0, CX + DX (4), CY + DY (4), AC.Kind_Pod, Mate);
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (4), CY + DY (4)) = 3, "a friendly unit does not lift the rule");
+         AC.Game.Act (G1, AC.Act_Move, Rover, CX + DX (4), CY + DY (4), R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Kill_Unit_For_Test (G1, Mate);
+         --  the zone ends where the foe is gone
+         AC.Game.Kill_Unit_For_Test (G1, Foe);
+         pragma Assert (not AC.Game.In_Zone (G1, Rover) and then AC.Game.Step_Cost (G1, Rover, CX, CY) >= 0);
+         --  two foes: next to one, to next to another
+         Put (G1, 1, CX + DX (0), CY + DY (0), AC.Kind_Pod, Foe);
+         Put (G1, 2, CX + DX (7), CY + DY (7), AC.Kind_Pod, Foe2);
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (1), CY + DY (1)) = -2, "two foes: the zones add up");
+         AC.Game.Kill_Unit_For_Test (G1, Foe);
+         AC.Game.Kill_Unit_For_Test (G1, Foe2);
+         --  a wild beast holds a zone too
+         declare
+            Bs : Natural;
+         begin
+            AC.Game.Place_Beast_For_Test (G1, CX + DX (0), CY + DY (0), 1, Bs);
+            AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
+            pragma Assert (AC.Game.In_Zone (G1, Rover) and then AC.Game.Step_Cost (G1, Rover, CX + DX (4), CY + DY (4)) = -2, "a beast holds no zone");
+            AC.Game.Kill_Beast_For_Test (G1, Bs);
+         end;
+         --  your own base lifts the rule
+         Put (G1, 0, CX + DX (4), CY + DY (4), AC.Kind_Pod, Pod);
+         AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK, "the test base could not be founded");
+         Put (G1, 1, CX + DX (0), CY + DY (0), AC.Kind_Pod, Foe);
+         AC.Game.Set_Unit_For_Test (G1, Rover, CX, CY, 6);
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (4), CY + DY (4)) = 3, "your own base does not lift the rule");
+         Put_Line ("T seed=" & Img (Sd) & " arena=" & Img (CX) & "," & Img (CY) & " costs=6/3/1/1/1 zone=-2 scout=ok base=ok beast=ok hash=" & Hex (AC.Game.Hash (G1)));
+      end loop;
+      --  3: the AI and Auto honour the rule: over 3 seeds and 150 turns no step of the AI is refused by a zone, no pod waits
+      --  12 turns, and the rule did bind (some unit stood in a zone on some turn)
+      declare
+         Zoned, Stops, MaxAge, Total_Zoned : Integer := 0;
+         Line : String (1 .. 200);
+         Last : Natural;
+         procedure Add (Text : String) is
+         begin
+            Line (Last + 1 .. Last + Text'Length) := Text;
+            Last := Last + Text'Length;
+         end Add;
+      begin
+         Total_Zoned := 0;
+         for Sd of Sds loop
+            Fresh_Game (G1, Sd, AC.Setup.Standard_Rules);
+            Zoned := 0;
+            MaxAge := 0;
+            for T in 1 .. 150 loop
+               Step_Turn (G1);
+               for I in 1 .. AC.Game.Units (G1) loop
+                  if AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1 then
+                     if AC.Game.In_Zone (G1, AC.Game.Unit_Value (G1, I, AC.Game.U_Id)) then
+                        Zoned := Zoned + 1;
+                     end if;
+                     if AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+                        MaxAge := Integer'Max (MaxAge, AC.Game.Unit_Value (G1, I, AC.Game.U_Age));
+                     end if;
+                  end if;
+               end loop;
+            end loop;
+            Stops := AC.Game.Zone_Stops (G1);
+            pragma Assert (Stops = 0, "the AI tried a step a zone refuses");
+            pragma Assert (MaxAge < 12, "a settler pod waited 12 turns");
+            Total_Zoned := Total_Zoned + Zoned;
+            Last := 0;
+            Add ("Z seed=" & Img (Sd) & " turns=150 stops=" & Img (Stops) & " oldest_pod_lt12=yes zoned=" & Img (Zoned) & " hash=" & Hex (AC.Game.Hash (G1)));
+            Put_Line (Line (1 .. Last));
+         end loop;
+         pragma Assert (Total_Zoned > 0, "no unit stood in a zone: the rule was never tested");
+      end;
+   end Terrain_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "intro"
@@ -3998,6 +4243,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "save"
    then
       Save_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "terrain"
+   then
+      Terrain_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "victory"
    then

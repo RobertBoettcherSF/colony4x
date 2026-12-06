@@ -356,6 +356,36 @@ if (mode === "oracle") {
     if ((x.ac_hash() >>> 0) !== hSaved || x.ac_act(1, 0, 0, 0) !== 16) throw new Error("a loaded finished game differs or went on");
     out.push(`T seed=${sd} term=20 turn=${x.ac_turn()} reason=${x.ac_end(0)} winner=${w} scores=${sc.join("/")} bases=${[0, 1, 2].map((s) => x.ac_score(s, 6)).join("/")} hash=${hex(hEnd)}`);
   }
+} else if (mode === "terrain") {
+  // v0.28.2: the same Z lines as `ac_check terrain` (the T lines need test hooks and are native only): Auto plays every side for 150 turns on
+  // 3 seeds; no step of the AI is refused by a zone of control, no settler pod is 12 turns old, and some unit stood in a zone
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  let total = 0;
+  for (const sd of [7919, 1, 4242]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    let pod = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+    let zoned = 0, maxAge = 0;
+    for (let t = 1; t <= 150; t++) {
+      if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (Z)");
+      if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (Z)");
+      for (let i = 1; i <= x.ac_unit_count(); i++) {
+        if (x.ac_unit(i, 7) !== 1) continue;
+        if (x.ac_in_zone(x.ac_unit(i, 0)) === 1) zoned++;
+        if (x.ac_unit(i, 2) === 0) maxAge = Math.max(maxAge, x.ac_unit(i, 12));
+      }
+    }
+    const stops = x.ac_zone_stops();
+    if (stops !== 0) throw new Error("the AI tried a step a zone refuses");
+    if (maxAge >= 12) throw new Error("a settler pod waited 12 turns");
+    total += zoned;
+    out.push(`Z seed=${sd} turns=150 stops=${stops} oldest_pod_lt12=yes zoned=${zoned} hash=${hex(x.ac_hash())}`);
+  }
+  if (total === 0) throw new Error("no unit stood in a zone");
 } else if (mode === "economy" || mode === "unrest") {
   // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1.
   // v0.27.4: at the default level (E lines); `unrest` plays levels 2 and 5 (U lines) and every line counts riots

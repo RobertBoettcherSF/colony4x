@@ -49,6 +49,9 @@ node tools/wasm_check.mjs obj/wasm/ac.wasm save > obj/wasm-save.txt
 cmp -s obj/native-save.txt obj/wasm-save.txt || { echo "native and wasm save and load differ" >&2; diff obj/native-save.txt obj/wasm-save.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm victory > obj/wasm-victory.txt
 cmp -s obj/native-victory.txt obj/wasm-victory.txt || { echo "native and wasm victory differ" >&2; diff obj/native-victory.txt obj/wasm-victory.txt | head -5 >&2; exit 1; }
+grep '^Z ' obj/native-terrain.txt > obj/native-terrain-z.txt
+node tools/wasm_check.mjs obj/wasm/ac.wasm terrain > obj/wasm-terrain.txt
+cmp -s obj/native-terrain-z.txt obj/wasm-terrain.txt || { echo "native and wasm terrain play differ" >&2; diff obj/native-terrain-z.txt obj/wasm-terrain.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm builtin > obj/wasm-builtin.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-rules.txt > obj/wasm-sample.txt
 cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm built-in rules differ" >&2; exit 1; }
