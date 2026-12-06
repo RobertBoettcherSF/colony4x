@@ -5654,13 +5654,15 @@ procedure AC_Check is
 
    --  v0.29.1 batch compare (a tool, not a pinned check): long games with the whole game played by Auto and the machine sides, printed
    --  per game and in total, so a rule change can be judged before and after: riots by side, workers by side, scores, slot 0 wins.
-   --  Argument 2 is the number of sides (default 7, the F9 report that started the work), argument 3 the games (default 8).
+   --  Argument 2 is the number of sides (default 7, the F9 report that started the work), argument 3 the games (default 8), argument 4 the
+   --  difficulty level (default 5, the level of that game).
    procedure Batch_Lines is
       Sides : constant Natural := (if Ada.Command_Line.Argument_Count >= 2 then Natural'Value (Ada.Command_Line.Argument (2)) else 7);
       Games : constant Natural := (if Ada.Command_Line.Argument_Count >= 3 then Natural'Value (Ada.Command_Line.Argument (3)) else 8);
+      Level : constant Natural := (if Ada.Command_Line.Argument_Count >= 4 then Natural'Value (Ada.Command_Line.Argument (4)) else 5);
       Line : String (1 .. 300);
       Last : Natural;
-      Slot0_Wins, Riot_Sum, Work_Sum, Base_Sum, Score_Sum : Natural := 0;
+      Slot0_Wins, Riot_Sum, Work_Sum, Base_Sum, Score_Sum, Built_Sum, Disb_Sum, Beast_Sum, Sold_Sum : Natural := 0;
       Seeds : constant array (1 .. 24) of Integer := [7919, 4242, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
       R, Sd, Pod : Integer;
       procedure Add (Text : String) is
@@ -5683,6 +5685,7 @@ procedure AC_Check is
       for N in 1 .. Games loop
          Sd := Seeds (N);
          Land_For_Help (G1, Sd, Sides, 0);
+         AC.Game.Set_Difficulty (G1, Level);
          Pod := 0;
          for I in 1 .. AC.Game.Units (G1) loop
             if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
@@ -5712,6 +5715,10 @@ procedure AC_Check is
          for S in 0 .. Sides - 1 loop
             Add (Img (AC.Game.Stock (G1, S, AC.Game.S_Workers)) & "+" & Img (AC.Game.Stock (G1, S, AC.Game.S_Wk_Built)) & (if S < Sides - 1 then "/" else ""));
             Work_Sum := Work_Sum + AC.Game.Stock (G1, S, AC.Game.S_Workers);
+            Built_Sum := Built_Sum + AC.Game.Stock (G1, S, AC.Game.S_Wk_Built);
+            Disb_Sum := Disb_Sum + AC.Game.War (G1, S, AC.Game.W_Disband);
+            Beast_Sum := Beast_Sum + AC.Game.War (G1, S, AC.Game.W_Beast_Lost);
+            Sold_Sum := Sold_Sum + AC.Game.War (G1, S, AC.Game.W_Sold);
          end loop;
          Add (" bases=");
          for S in 0 .. Sides - 1 loop
@@ -5725,8 +5732,9 @@ procedure AC_Check is
          end loop;
          Put_Line (Line (1 .. Last));
       end loop;
-      Put_Line ("X total games=" & Img (Games) & " sides=" & Img (Sides) & " riot_turns=" & Img (Riot_Sum) & " workers_end=" & Img (Work_Sum)
-                & " bases_end=" & Img (Base_Sum) & " score_sum=" & Img (Score_Sum) & " slot0_wins=" & Img (Slot0_Wins));
+      Put_Line ("X total games=" & Img (Games) & " sides=" & Img (Sides) & " level=" & Img (Level) & " riot_turns=" & Img (Riot_Sum) & " workers_end=" & Img (Work_Sum)
+                & " bases_end=" & Img (Base_Sum) & " score_sum=" & Img (Score_Sum) & " slot0_wins=" & Img (Slot0_Wins)
+                & " workers_built=" & Img (Built_Sum) & " disbanded=" & Img (Disb_Sum) & " lost_to_beasts=" & Img (Beast_Sum) & " facilities_sold=" & Img (Sold_Sum));
    end Batch_Lines;
 
    --  v0.29.1 machine brain: (1) the pick is the best fitness: for every base of every side in three Auto games the pick scores at least as
@@ -5865,6 +5873,73 @@ procedure AC_Check is
          Put_Line (Line (1 .. Last));
       end loop;
    end Brain_Lines;
+
+   --  v0.29.2 calm: the machine brain's terms (worker share, slow founding under unrest and sprawl, mood, calming facilities, defence, growth)
+   --  on the long games of the F9 report: three 7-side games at level 5 to turn 300. The riot base-turns of all sides at turn 300 must fall to
+   --  Riot_Cap (a test limit, not a baseline: the games had about a third more before the terms), and the workers alive per base at
+   --  turns 100 and 200 must reach Worker_Floor per 100 bases (the report's game had 9). The seeds are the M1 seeds; the M1 checks (victory,
+   --  conquest, save) pin their own lines.
+   procedure Calm_Lines is
+      Seeds : constant array (1 .. 3) of Integer := [7919, 4242, 1];
+      Stops : constant array (1 .. 3) of Integer := [100, 200, 300];
+      Riot_Cap : constant := 6000;
+      Worker_Floor : constant := 25;
+      R, Pod : Integer;
+      Line : String (1 .. 200);
+      Last : Natural;
+      Riots_All, Work_Sum, Base_Sum, Wk, Bs, Rt : Natural;
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+      procedure Totals (G : AC.Game.State; W, B, Rt : out Natural) is
+      begin
+         W := 0; B := AC.Game.Bases (G); Rt := 0;
+         for S in 0 .. AC.Game.Factions (G) - 1 loop
+            W := W + AC.Game.Stock (G, S, AC.Game.S_Workers);
+            Rt := Rt + AC.Game.War (G, S, AC.Game.W_Riots);
+         end loop;
+      end Totals;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      Riots_All := 0; Work_Sum := 0; Base_Sum := 0;
+      for Sd of Seeds loop
+         Land_For_Help (G1, Sd, 7, 0);
+         AC.Game.Set_Difficulty (G1, 5);
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+               exit;
+            end if;
+         end loop;
+         AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         Last := 0;
+         Add ("C seed=" & Img (Sd));
+         for Stop of Stops loop
+            while AC.Game.Turn (G1) < Stop and then not AC.Game.Over (G1) loop
+               AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+               pragma Assert (R = AC.OK);
+               AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+               pragma Assert (R = AC.OK);
+            end loop;
+            Totals (G1, Wk, Bs, Rt);
+            Add (" t" & Img (Stop) & "=riots:" & Img (Rt) & ",workers:" & Img (Wk) & ",bases:" & Img (Bs));
+            if Stop < 300 then
+               Work_Sum := Work_Sum + Wk;
+               Base_Sum := Base_Sum + Bs;
+            else
+               Riots_All := Riots_All + Rt;
+            end if;
+         end loop;
+         Put_Line (Line (1 .. Last));
+      end loop;
+      Put_Line ("C totals riots=" & Img (Riots_All) & " workers=" & Img (Work_Sum) & " bases=" & Img (Base_Sum));
+      pragma Assert (Riots_All <= Riot_Cap, "riot turns did not fall under the cap");
+      pragma Assert (Work_Sum * 100 >= Base_Sum * Worker_Floor, "too few workers per base");
+   end Calm_Lines;
 
    procedure Order_Lines is
       Sds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
@@ -6040,6 +6115,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "balance"
    then
       Balance_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "calm"
+   then
+      Calm_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "brain"
    then

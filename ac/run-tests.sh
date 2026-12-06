@@ -112,6 +112,13 @@ if ! cmp -s obj/native-brain.txt tests/fixtures/brain.expect; then
   exit 1
 fi
 echo "brain ok: $(grep -c '^K ' obj/native-brain.txt) K lines (the pick is the best fitness for every base and side in three Auto games, a tie goes to the lower option, and the brain sees a creature only where the side sees)"
+./obj/native/ac_check calm > obj/native-calm.txt
+if ! cmp -s obj/native-calm.txt tests/fixtures/calm.expect; then
+  echo "calm lines differ from tests/fixtures/calm.expect:" >&2
+  diff tests/fixtures/calm.expect obj/native-calm.txt | head -6 >&2
+  exit 1
+fi
+echo "calm ok: $(grep -c '^C seed' obj/native-calm.txt) long 7-side games at level 5 (riot turns under the cap, workers per base over the floor)"
 ./obj/native/ac_check order > obj/native-order.txt
 if ! cmp -s obj/native-order.txt tests/fixtures/order.expect; then
   echo "turn order lines differ from tests/fixtures/order.expect:" >&2
