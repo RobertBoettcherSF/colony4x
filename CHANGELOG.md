@@ -4,6 +4,18 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.7 - help for weak starts, and Auto sees what the AI sees (2026-12-06)
+
+- **Help for a weak start** (our own rule, constants marked TESTING BASELINE in `ac-game.adb`): landing rates every start site (the best 8 tile values
+  within 2 steps plus the free land within 6 steps, so a site boxed in by sea or growth rates low). A site under two thirds of the best site of the
+  lineup lands with 1 extra settler pod, one under 55 per cent with 2. It depends on the map and the seed only, never on who plays. New event 39 (a note
+  for you, a log line for every side), stock fields 13 and 14 (rating and help), F9 `custom.start_help`. Landing makes 2 to 4 units per side now.
+- **Auto fix**: unit ages (and the rest of idle workers) now count up at the end of a turn, not at its start. The player's Auto step runs before the
+  turn ends and the AI sides run inside it, so Auto saw every unit one turn younger than the AI did (pods joined and stood down a turn late);
+  at level 5 Auto scored 125.6 against the AI's 134.2 over 100 seeds, and now 133.0 against 132.7 and 137.0.
+- **Balance check** (no new rule): slot 0's M1 wins were the start position (slot 0 picks a random tile, slot 1 the farthest one, boxed in), not Auto
+  and not the facility wave; see the report. Older saves no longer load and the same seed plays differently (the save layout id changed).
+
 ## ac v0.28.6 - the first wave of facilities (2026-12-06)
 
 - **Four facilities** (our own names and rules, constants marked TESTING BASELINE in `ac-game.adb`; one of each per base, bought like the others):

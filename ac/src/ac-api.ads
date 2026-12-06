@@ -318,6 +318,9 @@ package AC.API is
    --  v0.28.6 the first wave of facilities (ABI 12, additive): build kinds 11 Trade Exchange (needs Signal Craft), 12 Forge (Foundry Work),
    --  13 Bulwark (Light Frames), 14 Drill Yard (Grid Logic); facility bits 64, 128, 256, 512 in base field 16; base field 39 the energy a turn
    --  the Exchange adds, 40 the production a turn the Forge adds; event 38 (a = base id, b = 0 raid, 1 beast) a Bulwark kept a base's size.
+   --  v0.28.7 help for a weak start (ABI 12, additive): landing rates each side's start site (stock field 13: the best 8 tile values within 2 steps
+   --  plus the free land within 6); a site under two thirds of the best one lands with 1 extra settler pod, under 55 per cent with 2 (stock field 14 is
+   --  0, 1 or 2); event 39 (a = side, b = 1 or 2) tells it; Land now makes 2 .. 4 x Count units. Auto and the AI see the same unit ages.
    function Budget_Cap_Set (Slot, Value : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_budget_cap_set";
    --  v0.27.6 pollution: a slot's planet rating (-3 .. 3, from the faction's social rules; the higher the less pollution), 1 if the

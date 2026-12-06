@@ -1,7 +1,7 @@
-T seed=7919 arena=57,3 turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=ok belt=ok mast=ok wakes=0/0 blight=ok zone=-2 hash=fa0d8ced
-T seed=1 arena=5,19 turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=ok belt=ok mast=ok wakes=0/0 blight=ok zone=-2 hash=1569bf57
-T seed=4242 arena=71,7 turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=ok belt=ok mast=ok wakes=0/0 blight=ok zone=-2 hash=bcb933e
-B base=1 gate=ok built=ok supports=1 police=none belts=4/3/2/4 hash=f16e850e
-W seed=7919 turns=150 idle_max=3 s0=4/1/35/19 s1=4/2/3/2 s2=2/1/4/2 hash=a7205490
-W seed=1 turns=150 idle_max=3 s0=3/2/33/18 s1=0/0/0/0 s2=2/2/31/23 hash=fcc60683
-W seed=4242 turns=150 idle_max=1 s0=4/3/33/16 s1=6/3/46/22 s2=2/2/11/11 hash=39813496
+T seed=7919 arena=57,3 turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=ok belt=ok mast=ok wakes=0/0 blight=ok zone=-2 hash=3381f6cd
+T seed=1 arena=5,19 turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=ok belt=ok mast=ok wakes=0/0 blight=ok zone=-2 hash=ea7fd015
+T seed=4242 arena=71,7 turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=ok belt=ok mast=ok wakes=0/0 blight=ok zone=-2 hash=e510fc62
+B base=1 gate=ok built=ok supports=1 police=none belts=4/3/2/4 hash=d5153b50
+W seed=7919 turns=150 idle_max=3 s0=5/1/35/10 s1=2/2/6/2 s2=0/0/0/0 hash=7d8e6ac3
+W seed=1 turns=150 idle_max=2 s0=3/2/32/14 s1=5/2/34/14 s2=3/2/26/22 hash=5dc73c30
+W seed=4242 turns=150 idle_max=3 s0=4/2/41/16 s1=5/3/37/20 s2=3/2/38/27 hash=24b0349a

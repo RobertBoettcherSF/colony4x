@@ -1303,7 +1303,21 @@ const L48 = {   // v0.28.6 the first wave of facilities: Trade Exchange, Forge, 
     note_walled: "{a} : le rempart a tenu (aucune taille perdue)", auto_ev_walled: "{a} : un rempart a tenu face à une attaque", walled: "Base {a} : un rempart a tenu",
     adv_gives1: "les bases construisent une bourse marchande (moitié de plus d'énergie de pièces, +1)", adv_gives6: "les bases construisent une cour d'exercice (les unités armées débutent vétérans)" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k]);
+const L49 = {   // v0.28.7 help for a weak start: a poor start site lands with extra settler pods (our own rule)
+  en: { note_helped1: "Weak start site: you begin with 1 extra settler pod", note_helped2: "Very weak start site: you begin with 2 extra settler pods",
+    auto_ev_helped1: "{a} began with 1 extra settler pod (weak start site)", auto_ev_helped2: "{a} began with 2 extra settler pods (weak start site)",
+    helped1: "{a} got 1 extra settler pod for a weak start site", helped2: "{a} got 2 extra settler pods for a weak start site" },
+  de: { note_helped1: "Schwacher Startplatz: Du beginnst mit 1 zusätzlichen Siedlerkapsel", note_helped2: "Sehr schwacher Startplatz: Du beginnst mit 2 zusätzlichen Siedlerkapseln",
+    auto_ev_helped1: "{a} begann mit 1 zusätzlichen Siedlerkapsel (schwacher Startplatz)", auto_ev_helped2: "{a} begann mit 2 zusätzlichen Siedlerkapseln (schwacher Startplatz)",
+    helped1: "{a} bekam 1 zusätzliche Siedlerkapsel für einen schwachen Startplatz", helped2: "{a} bekam 2 zusätzliche Siedlerkapseln für einen schwachen Startplatz" },
+  es: { note_helped1: "Lugar de inicio débil: empiezas con 1 cápsula de colonos extra", note_helped2: "Lugar de inicio muy débil: empiezas con 2 cápsulas de colonos extra",
+    auto_ev_helped1: "{a} empezó con 1 cápsula de colonos extra (lugar de inicio débil)", auto_ev_helped2: "{a} empezó con 2 cápsulas de colonos extra (lugar de inicio débil)",
+    helped1: "{a} recibió 1 cápsula de colonos extra por un lugar de inicio débil", helped2: "{a} recibió 2 cápsulas de colonos extra por un lugar de inicio débil" },
+  fr: { note_helped1: "Site de départ faible : vous commencez avec 1 capsule de colons en plus", note_helped2: "Site de départ très faible : vous commencez avec 2 capsules de colons en plus",
+    auto_ev_helped1: "{a} a commencé avec 1 capsule de colons en plus (site de départ faible)", auto_ev_helped2: "{a} a commencé avec 2 capsules de colons en plus (site de départ faible)",
+    helped1: "{a} a reçu 1 capsule de colons en plus pour un site de départ faible", helped2: "{a} a reçu 2 capsules de colons en plus pour un site de départ faible" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k], L49[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1457,6 +1471,7 @@ function noteFor0(turn, kind, a, b) {
   }
   if (kind === 31) return a === me ? { turn, key: "note_beast_lost", vars: { a: sideName(a), b }, nodlg: true } : null;   // v0.27.7: your unit drove a wild creature off
   if (kind === 32) return a === me ? { turn, key: "note_beast_won", vars: { a: sideName(a), b: kindName(b) }, nodlg: true } : null;
+  if (kind === 39) return a === me && (b === 1 || b === 2) ? { turn, key: "note_helped" + b, vars: {}, nodlg: true } : null;   // v0.28.7: your start site was weak, you got extra pods
   if (kind === 36) {   // v0.28.4: your worker finished a job (a = the unit, b = the job)
     const u = unitById(a); if (!u || u.faction !== me) return null;
     return { turn, key: "note_worked", vars: { a: jobName(b) }, x: u.x, y: u.y, tx: u.x, ty: u.y, nodlg: true };
@@ -1510,7 +1525,7 @@ function drainEvents() {
   for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; ended = true; break; }
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : kind === 27 ? "pollution" : kind === 28 ? "backlash" : kind === 29 ? "cleansed" : kind === 30 ? "wild" : kind === 31 ? "beast_lost" : kind === 32 ? "beast_won" : kind === 33 ? "beast_base" : kind === 34 ? (b === 0 ? "pod_stood" : "pod_join") : kind === 36 ? "worked" : kind === 37 ? "stood" : kind === 38 ? "walled" : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : kind === 27 ? "pollution" : kind === 28 ? "backlash" : kind === 29 ? "cleansed" : kind === 30 ? "wild" : kind === 31 ? "beast_lost" : kind === 32 ? "beast_won" : kind === 33 ? "beast_base" : kind === 34 ? (b === 0 ? "pod_stood" : "pod_join") : kind === 36 ? "worked" : kind === 37 ? "stood" : kind === 38 ? "walled" : kind === 39 ? "helped" + (b === 2 ? 2 : 1) : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
@@ -1606,7 +1621,7 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 27 || e.kind === 28 || e.kind === 33 || e.kind === 34 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: e.b } : e.kind === 36 ? { a: jobName(e.b) } : e.kind === 37 || e.kind === 38 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 30 ? { a: e.a } : e.kind === 31 ? { a: sideName(e.a), b: e.b } : e.kind === 32 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 21 || e.kind === 25 || e.kind === 26 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 27 || e.kind === 28 || e.kind === 33 || e.kind === 34 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: e.b } : e.kind === 36 ? { a: jobName(e.b) } : e.kind === 39 ? { a: sideName(e.a) } : e.kind === 37 || e.kind === 38 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 30 ? { a: e.a } : e.kind === 31 ? { a: sideName(e.a), b: e.b } : e.kind === 32 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 21 || e.kind === 25 || e.kind === 26 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
@@ -1646,6 +1661,12 @@ function facilitiesReport() {
   const n = ada.ac_faction_count(), cnt = (bit) => { const a = new Array(n).fill(0); for (const b of listBases()) if (ada.ac_base(baseIndexById(b.id), 16) & bit) a[b.faction]++; return a; };
   const mine = listBases().filter((q) => q.faction === ada.ac_player_slot()).map((q) => baseInfo(baseIndexById(q.id)));
   return { exchanges: cnt(64), forges: cnt(128), bulwarks: cnt(256), drills: cnt(512), trade_gain: mine.reduce((a, q) => a + q.trade, 0), forge_gain: mine.reduce((a, q) => a + q.forge, 0) };
+}
+// v0.28.7: F9 custom.start_help: per side the rating of the start site (stock 13) and the help it got (stock 14: 0 none, 1 one extra pod, 2 two)
+function startHelpReport() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
+  const n = ada.ac_faction_count(), col = (f) => { const a = []; for (let s = 0; s < n; s++) a.push(ada.ac_stock(s, f)); return a; };
+  return { rating_by_side: col(13), help_by_side: col(14), helped: col(14).filter((h) => h > 0).length };
 }
 function workersReport() {
   if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
@@ -1721,6 +1742,7 @@ function autoNote(turn, kind, a, b) {
   else if (kind === 33) { if (a < 1 || a > ada.ac_base_count()) return; key = "auto_ev_beast_base"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }
   else if (kind === 34) { if (a < 1 || a > ada.ac_base_count()) return; key = b === 0 ? "auto_ev_pod_stood" : "auto_ev_pod_join"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.8
   else if (kind === 36) { const u = unitById(a); if (!u) return; key = "auto_ev_worked"; slot = u.faction; x = u.x; y = u.y; }   // v0.28.4
+  else if (kind === 39) { key = "auto_ev_helped" + (b === 2 ? 2 : 1); slot = a; }   // v0.28.7
   else if (kind === 38) { if (a < 1 || a > ada.ac_base_count()) return; key = "auto_ev_walled"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.28.6
   else if (kind === 37) { if (a < 1 || a > ada.ac_base_count()) return; key = "auto_ev_stood"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }
   else if (kind === 25 || kind === 26) { if (a < 1 || a > ada.ac_base_count()) return; key = kind === 25 ? "auto_ev_disband" : "auto_ev_sold"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.5
@@ -8445,7 +8467,7 @@ function buildReport(exp, reason) {
       end: endInfo(),
       terrain: terrainReport(),
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
-      unrest: unrestReport(), upkeep: upkeepReport(), budget: budgetReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(), workers: workersReport(), facilities: facilitiesReport(),
+      unrest: unrestReport(), upkeep: upkeepReport(), budget: budgetReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(), workers: workersReport(), facilities: facilitiesReport(), start_help: startHelpReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],

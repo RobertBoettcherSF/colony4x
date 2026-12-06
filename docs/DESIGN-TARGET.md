@@ -599,7 +599,7 @@ state hash.
 
 State on 2026-12-06 (v0.28.1): the done-when check passes (`m1_test`: 3 seeds end on the result window,
 and a save and load of the end gives the same hash). Every game so far ended by score, none by
-Unification. Still open in M1 (v0.28.6: steps 20 and 22 are done): steps 14 and 44 once
+Unification. Still open in M1 (v0.28.7: steps 20, 22 and the weak-start help are done): step 44 once
 Robert decides.
 
 | Order | Step | Build | Visible in play |
@@ -621,7 +621,7 @@ Robert decides.
 | 15 | 10 | Pollution and planet backlash (done v0.27.6) | blight near dirty bases; growth spreads |
 | 16 | 20 | Research cost and a study panel (done v0.28.5) | cost and turns shown |
 | 17 | 22 | Facilities, first wave (done v0.28.6) | new builds |
-| 18 | 14 | Help for weak starts | fewer stalled sides |
+| 18 | 14 | Help for weak starts (done v0.28.7: a poor start site lands with extra settler pods; Auto and the AI see the same ages) | fewer stalled sides |
 | 19 | 37a | Score win at the end of term, and Unification by capture (done v0.28.1) | a win screen |
 | 20 | 44 | Calendar, once Robert decides | year per Robert's choice |
 

@@ -1266,6 +1266,67 @@ package body AC.Game is
       return 10 * (C + B1 - Food_Eat) + B2;
    end Site_Food;
 
+   --  v0.28.7 how good a start site is (our own rule, TESTING BASELINE): the sum of the best Rating_Tiles tile values within 2 steps
+   --  (growth and standing stones count 0; a tile is worth 2 x nutrients + minerals + energy as the map gives it) plus the free land
+   --  within Room_Reach steps (one for each land tile that is neither growth nor a stone): a site boxed in by sea or growth rates low
+   Rating_Tiles : constant := 8;
+   Room_Reach   : constant := 6;
+   function Site_Room (G : State; X, Y, R : Integer) return Natural is
+      N : Natural := 0;
+      T : Integer;
+   begin
+      for DY0 in -R .. R loop
+         for DX0 in -(2 * R) .. 2 * R loop
+            T := Tile (G, X + DX0, Y + DY0);
+            if T >= 0 and then Dist (G, X, Y, X + DX0, Y + DY0) <= R and then G.Is_Land (T) and then not G.Fungus (T) and then not G.Stone (T) then
+               N := N + 1;
+            end if;
+         end loop;
+      end loop;
+      return N;
+   end Site_Room;
+
+   function Site_Rating (G : State; X, Y : Integer) return Natural is
+      Vals : array (1 .. 21) of Natural := [others => 0];
+      N : Natural := 0;
+      T : Integer;
+      Sum : Natural := 0;
+   begin
+      for DY0 in -2 .. 2 loop
+         for DX0 in -4 .. 4 loop
+            T := Tile (G, X + DX0, Y + DY0);
+            if T >= 0 and then Dist (G, X, Y, X + DX0, Y + DY0) <= 2 and then N < 21 then
+               N := N + 1;
+               Vals (N) := (if G.Fungus (T) or else G.Stone (T) then 0 else 2 * G.Yld (T).N + G.Yld (T).M + G.Yld (T).E);
+            end if;
+         end loop;
+      end loop;
+      for K in 1 .. Rating_Tiles loop
+         declare
+            Best : Natural := 0;
+            Bi : Natural := 0;
+         begin
+            for I in 1 .. N loop
+               if Vals (I) > Best then
+                  Best := Vals (I);
+                  Bi := I;
+               end if;
+            end loop;
+            exit when Bi = 0;
+            Sum := Sum + Best;
+            Vals (Bi) := 0;
+         end;
+      end loop;
+      return Sum + Site_Room (G, X, Y, Room_Reach);
+   end Site_Rating;
+
+   --  the help a start site of rating R gets when the best site of the lineup rates Best: 2 extra settler pods below 55 per cent of it,
+   --  1 below two thirds of it, none otherwise
+   Help_Pods_1 : constant := 1;
+   Help_Pods_2 : constant := 2;
+   function Help_Level (R, Best : Natural) return Natural is
+     (if R * 20 < Best * 11 then 2 elsif R * 3 < Best * 2 then 1 else 0);
+
    Room_Per_Side : constant := 60;   --  v0.25.6
    procedure Land
      (G      : in out State;
@@ -1290,6 +1351,8 @@ package body AC.Game is
       --  v0.27.0: no side starts on a standing stone (a base cannot be founded there)
       function Start_Free (I : Integer) return Boolean is (Start_Ok (I) and then not G.Stone (I));
       Pending : Boolean := False;
+      type Nat_Array is array (Faction_Index) of Natural;
+      Rates, Levels : Nat_Array := [others => 0];
    begin
       if G.Ready or else Count = 0 or else Player >= Count
         or else M.Count = 0 or else not AC.Map.Valid (M)
@@ -1453,6 +1516,17 @@ package body AC.Game is
       end loop;
       G.Side_N := Count;
       G.Player := Player;
+      Rate_Sites : declare
+         Best_R : Natural := 0;
+      begin
+         for S in 0 .. Count - 1 loop
+            Rates (S) := Site_Rating (G, Starts (S).X, Starts (S).Y);
+            Best_R := Natural'Max (Best_R, Rates (S));
+         end loop;
+         for S in 0 .. Count - 1 loop
+            Levels (S) := Help_Level (Rates (S), Best_R);
+         end loop;
+      end Rate_Sites;
       for S in 0 .. Count - 1 loop
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
@@ -1469,9 +1543,16 @@ package body AC.Game is
             Study => Integer'Max (-4, Integer'Min (4, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Research))),
             Planet => Integer'Max (-3, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Planet))), Blooms => 0, Clean_Extra => 0,
             Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0,
-            Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0, Joined => 0, Stood => 0, Escorts => 0, Gave_Up => 0);
+            Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0, Joined => 0, Stood => 0, Escorts => 0, Gave_Up => 0,
+            Start_Rate => Rates (S), Help => Levels (S));
          Fit_Budget (G.Side (S));   --  v0.28.3: a lowered cap may need the start split moved
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
+         for K in 1 .. (if Levels (S) = 2 then Help_Pods_2 elsif Levels (S) = 1 then Help_Pods_1 else 0) loop   --  v0.28.7
+            Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
+         end loop;
+         if Levels (S) > 0 then
+            Push_Event (G, Ev_Helped, S, Levels (S));
+         end if;
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
       end loop;
@@ -4280,14 +4361,6 @@ package body AC.Game is
          return;
       end if;
       if G.Ready then
-         for I in 1 .. G.U_N loop   --  v0.27.8: units grow older
-            if G.U (I).Alive then
-               G.U (I).Age := G.U (I).Age + 1;
-               if G.U (I).Kind = Kind_Worker then   --  v0.28.4: turns with no job
-                  G.U (I).Rest := (if G.U (I).Job = 0 then G.U (I).Rest + 1 else 0);
-               end if;
-            end if;
-         end loop;
          for J in 1 .. G.Side_N loop
             S := (G.Player + J) mod G.Side_N;
             if S /= G.Player then
@@ -4309,6 +4382,15 @@ package body AC.Game is
          Pollution_Turn (G);   --  v0.27.6
       Wild_Turn (G);   --  v0.27.7
          Reset_Moves (G);
+         for I in 1 .. G.U_N loop   --  v0.27.8: units grow older; v0.28.7: at the end of the turn, so that the player's Auto step (which runs
+                                      --  before the turn ends) and the AI sides (which run inside it) see the same ages
+            if G.U (I).Alive then
+               G.U (I).Age := G.U (I).Age + 1;
+               if G.U (I).Kind = Kind_Worker then   --  v0.28.4: turns with no job
+                  G.U (I).Rest := (if G.U (I).Job = 0 then G.U (I).Rest + 1 else 0);
+               end if;
+            end if;
+         end loop;
          Victory_Check (G);   --  v0.28.1
       end if;
       if not G.Over then   --  v0.28.1: at the end of the term the turn stays the last one played
@@ -4588,7 +4670,9 @@ package body AC.Game is
          when S_Workers   => Workers_Alive (G, Slot),
          when S_Wk_Built  => G.Side (Slot).Wk_Built,
          when S_Tasks     => G.Side (Slot).Jobs,
-         when S_Roads     => G.Side (Slot).Roads);
+         when S_Roads     => G.Side (Slot).Roads,
+         when S_Start_Rate => G.Side (Slot).Start_Rate,
+         when S_Start_Help => G.Side (Slot).Help);
 
    function Research (G : State; Slot : Faction_Index; F : Research_Field) return Integer is
       S : Faction_Rec renames G.Side (Slot);
@@ -5127,6 +5211,11 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Idled);
             AC.Hash.Add_Int (H, G.Side (S).Escorts);
             AC.Hash.Add_Int (H, G.Side (S).Gave_Up);
+         end if;
+         if G.Side (S).Help /= 0 or else G.Side (S).Start_Rate /= 0 then   --  v0.28.7
+            AC.Hash.Add_Char (H, 'h');
+            AC.Hash.Add_Int (H, G.Side (S).Start_Rate);
+            AC.Hash.Add_Int (H, G.Side (S).Help);
          end if;
          if G.Side (S).Coin_Pct /= 50 or else G.Side (S).Mood_Pct /= 0 or else G.Side (S).Cap_Pct /= Cap_Start then   --  v0.28.3
             AC.Hash.Add_Char (H, 'u');

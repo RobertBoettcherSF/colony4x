@@ -103,7 +103,8 @@ package AC with Pure is
    Ev_Worked         : constant := 36;  --  v0.28.4: A = worker unit id, B = the job it finished (AC.Game.T_*); the tile is where the worker stands
    Ev_Stood          : constant := 37;  --  v0.28.4: A = home base id, B = unit kind; a worker with no job left stood down
    Ev_Walled         : constant := 38;  --  v0.28.6: A = base id a Bulwark spared, B = 0 a raid, 1 a beast's strike (no size lost)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Walled;
+   Ev_Helped         : constant := 39;  --  v0.28.7: A = the side, B = the help its weak start got (1 or 2 extra settler pods); pushed when the sides land
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Helped;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;

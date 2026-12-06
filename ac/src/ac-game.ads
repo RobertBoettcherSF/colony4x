@@ -140,7 +140,9 @@ package AC.Game is
    S_Wk_Built  : constant := 10;
    S_Tasks     : constant := 11;
    S_Roads     : constant := 12;
-   subtype Stock_Field is Integer range S_Energy .. S_Roads;
+   S_Start_Rate : constant := 13;    --  v0.28.7: how good the side's start site was (Site_Rating at landing)
+   S_Start_Help : constant := 14;    --  v0.28.7: the help a weak start got: 0 none, 1 or 2 extra settler pods
+   subtype Stock_Field is Integer range S_Energy .. S_Start_Help;
 
    type Faction_Id_Array is array (Faction_Index) of Faction_Id;
 
@@ -253,7 +255,7 @@ package AC.Game is
                 and then Turn (G) = 1 and then Actions (G) = 0,
         Post => (if Result = OK then Landed (G)
                    and then Factions (G) = Count
-                   and then Units (G) = 2 * Count
+                   and then Units (G) in 2 * Count .. 4 * Count   --  v0.28.7: a weak start site lands with up to 2 extra pods
                    and then Bases (G) = 0
                    and then Player_Of (G) = Player
                  else not Landed (G) and then Units (G) = 0);
@@ -325,6 +327,9 @@ package AC.Game is
    function Idle_Workers (G : State; Min_Rest : Natural) return Natural;
    --  a tile's yield (0 nutrients, 1 minerals, 2 energy) as the bases work it now (growth and blight not counted)
    function Yield_Value (G : State; Tile, K : Integer) return Integer;
+   --  v0.28.7: how good a start site is (the sum of its best 8 tile values within 2 steps)
+   function Site_Rating (G : State; X, Y : Integer) return Natural;
+   function Site_Room (G : State; X, Y, R : Integer) return Natural;
    --  the terrain bits of a land tile, -1 for anything else
    function Terrain_At (G : State; X, Y : Integer) return Integer;
    --  the cost in steps of the unit's step onto the neighbouring tile: -1 when it is not a plain step (no such unit, not a
@@ -639,6 +644,8 @@ private
       Stood : Natural := 0;                        --  v0.27.8: settler pods that stood down
       Escorts : Natural := 0;                      --  v0.27.8: escort steps
       Gave_Up : Natural := 0;                      --  v0.27.8: the turn a settler pod last joined a base or stood down (no site to found)
+      Start_Rate : Natural := 0;                   --  v0.28.7: how good its start site was (Site_Rating at landing)
+      Help : Natural range 0 .. 2 := 0;            --  v0.28.7: the help a weak start got at landing (extra settler pods)
       Wk_Built : Natural := 0;                     --  v0.28.4: workers built
       Jobs    : Natural := 0;                      --  v0.28.4: tile jobs its workers finished
       Roads   : Natural := 0;                      --  v0.28.4: road tiles its workers laid
