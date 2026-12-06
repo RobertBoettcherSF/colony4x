@@ -391,6 +391,9 @@ package body AC.API is
       else AC.Game.Score (The_Game, Slot, Field));
 
    function Terrain_Bits (X, Y : Integer) return Integer is (AC.Game.Terrain_At (The_Game, X, Y));
+   function Work_Ok_Of (Id, Job : Integer) return Integer is
+     (if Id >= 0 and then AC.Game.Work_Ok (The_Game, Id, Job) then 1 else 0);
+   function Work_Turns_Of (Job : Integer) return Integer is (AC.Game.Work_Turns (Job));
    function Step_Cost_Of (Id, X, Y : Integer) return Integer is
      (if Id < 0 then -1 else AC.Game.Step_Cost (The_Game, Id, X, Y));
    function In_Zone_Of (Id : Integer) return Integer is

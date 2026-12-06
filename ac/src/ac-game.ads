@@ -72,7 +72,10 @@ package AC.Game is
    U_Steps_Max : constant := 10;
    U_Home    : constant := 11;  --  v0.27.5: the id of the base that supports it (0 = none, free)
    U_Age     : constant := 12;  --  v0.27.8: turns since the unit was built
-   subtype Unit_Field is Integer range U_Id .. U_Age;
+   U_Task    : constant := 13;  --  v0.28.4: a worker's job now (T_*, 0 none)
+   U_Left    : constant := 14;  --  v0.28.4: its job's turns still to go
+   U_Rest    : constant := 15;  --  v0.28.4: turns a worker has gone with no job
+   subtype Unit_Field is Integer range U_Id .. U_Rest;
 
    --  Base fields: id, faction slot, x, y, name index (1 + slot's found count);
    --  since v0.24.4 also size, food store, build store and the unit kind being built.
@@ -131,7 +134,11 @@ package AC.Game is
    S_Mood_Pct  : constant := 6;
    S_Study_Pct : constant := 7;
    S_Cap       : constant := 8;
-   subtype Stock_Field is Integer range S_Energy .. S_Cap;
+   S_Workers   : constant := 9;      --  v0.28.4: the side's workers alive, workers built so far, jobs done and road tiles laid
+   S_Wk_Built  : constant := 10;
+   S_Tasks     : constant := 11;
+   S_Roads     : constant := 12;
+   subtype Stock_Field is Integer range S_Energy .. S_Roads;
 
    type Faction_Id_Array is array (Faction_Index) of Faction_Id;
 
@@ -275,6 +282,36 @@ package AC.Game is
    Terr_Rough  : constant := 1;   --  rocky land or forest (the map's F_Forest)
    Terr_River  : constant := 2;
    Terr_Road   : constant := 4;
+   --  v0.28.4 workers (our own rules; TESTING BASELINE, retune before release). A worker (Kind_Worker, built after Soil Lore for Worker_Cost
+   --  minerals, one move, unarmed, supported by its home base like any unit) does a job where it stands; it works one turn at the end of each
+   --  turn and a job takes Work_Turns of them (several workers on a tile each add a turn). Moving or order 0 stops the job. Jobs: a Dirt Road
+   --  (the tile gets Terr_Road: road to road costs Road_Steps, a base counts as a road tile), a Tilled Plot (+1 nutrients, Soil Lore, the
+   --  base field works' first stage), Stone Cut (+1 minerals on a plot, Deep Survey), Burn Back (clears native growth, the only job that
+   --  works on growth), a Timber Belt (forest: Terr_Timber and Terr_Rough, yields at least 1 nutrients and 1 minerals; each belt around a
+   --  base takes one point off what it gives past its allowance), and a Beacon Mast (Terr_Mast: reveals Mast_Sight around it once when
+   --  done; no beast wakes within Mast_Reach of it, nor on growth next to a road). No job on a base, a standing stone, blight or sea.
+   Terr_Timber : constant := 8;
+   Terr_Mast   : constant := 16;
+   T_None      : constant := 0;
+   T_Road      : constant := 1;
+   T_Field     : constant := 2;
+   T_Mine      : constant := 3;
+   T_Clear     : constant := 4;
+   T_Timber    : constant := 5;
+   T_Mast      : constant := 6;
+   subtype Work_Task is Integer range T_None .. T_Mast;
+   Worker_Cost : constant := 24;
+   Mast_Reach  : constant := 3;
+   Mast_Sight  : constant := 4;
+   Worker_Hold : constant := 15;        --  a side builds no new worker for this many turns after one stood down
+   Worker_Rest_Turns : constant := 3;   --  the AI's worker with no job stands down after this many turns
+   function Work_Turns (Job : Integer) return Natural;
+   --  can the worker (unit id) start this job where it stands, now
+   function Work_Ok (G : State; Id : Natural; Job : Integer) return Boolean;
+   --  workers with at least this many turns without a job
+   function Idle_Workers (G : State; Min_Rest : Natural) return Natural;
+   --  a tile's yield (0 nutrients, 1 minerals, 2 energy) as the bases work it now (growth and blight not counted)
+   function Yield_Value (G : State; Tile, K : Integer) return Integer;
    --  the terrain bits of a land tile, -1 for anything else
    function Terrain_At (G : State; X, Y : Integer) return Integer;
    --  the cost in steps of the unit's step onto the neighbouring tile: -1 when it is not a plain step (no such unit, not a
@@ -500,6 +537,9 @@ private
       Wins    : Natural := 0;   --  v0.26.4: fights won
       Home    : Natural := 0;   --  v0.27.5: the base that supports it (0 = none)
       Age     : Natural := 0;   --  v0.27.8: turns since it was built (every end of turn adds one)
+      Job     : Natural range 0 .. 6 := 0;   --  v0.28.4: a worker's job (T_*)
+      Left    : Natural := 0;            --  v0.28.4: turns its job still takes
+      Rest    : Natural := 0;            --  v0.28.4: turns it has gone with no job
    end record;
    type Unit_Array is array (Unit_Index) of Unit_Rec;
 
@@ -578,11 +618,15 @@ private
       Stood : Natural := 0;                        --  v0.27.8: settler pods that stood down
       Escorts : Natural := 0;                      --  v0.27.8: escort steps
       Gave_Up : Natural := 0;                      --  v0.27.8: the turn a settler pod last joined a base or stood down (no site to found)
+      Wk_Built : Natural := 0;                     --  v0.28.4: workers built
+      Jobs    : Natural := 0;                      --  v0.28.4: tile jobs its workers finished
+      Roads   : Natural := 0;                      --  v0.28.4: road tiles its workers laid
+      Idled    : Natural := 0;            --  v0.28.4: the turn a worker of the side last stood down (no new worker for Worker_Hold turns)
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
 
    type Land_Array is array (AC.Map.Tile_Index) of Boolean;
-   type Terr_Array is array (AC.Map.Tile_Index) of Natural range 0 .. 7;
+   type Terr_Array is array (AC.Map.Tile_Index) of Natural range 0 .. 31;
    --  v0.25.6: each land tile's land mass, named by its lowest tile index
    --  (-1 for water); worked out from the map at landing
    type Mass_Array is array (AC.Map.Tile_Index) of Integer range -1 .. AC.Map.Max_Tiles - 1;
@@ -650,6 +694,7 @@ private
       Won_By    : Integer range -1 .. Max_Factions - 1 := -1;   --  v0.28.1: the winning slot
       Terr      : Terr_Array := [others => 0];       --  v0.28.2: Terr_Rough, Terr_River, Terr_Road bits of each tile
       Zone_Stops : Natural := 0;                      --  v0.28.2: AI steps a zone of control refused
+      Masts     : Natural := 0;                      --  v0.28.4: Beacon Masts standing (0 lets the wake check skip its scan)
    end record;
 
 end AC.Game;

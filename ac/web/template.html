@@ -63,6 +63,12 @@ small { color: #9fb8a8; }
 #mapWrap { position: relative; }
 #moveNote { position: absolute; z-index: 5; pointer-events: none; transform: translate(-50%, -100%); background: rgba(40, 8, 8, 0.92); color: #ffd6d6; border: 1px solid #ff7b7b; border-radius: 4px; padding: 3px 8px; font: 600 13px system-ui, sans-serif; white-space: nowrap; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }   /* v0.24.0: why a move was refused */
 #moveNote[hidden] { display: none; }
+#workBar { position: absolute; left: 8px; bottom: 8px; z-index: 6; display: flex; flex-wrap: wrap; gap: 4px; align-items: center; max-width: 92%; background: rgba(10, 22, 34, 0.92); color: #e6f2ff; border: 1px solid #5fa8d3; border-radius: 6px; padding: 5px 8px; font: 600 13px system-ui, sans-serif; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.6); }   /* v0.28.4: a worker's job buttons */
+#workBar[hidden] { display: none; }
+#workBar button { font: inherit; padding: 2px 8px; }
+#workBar #wkInfo, #workBar #wkNote { flex-basis: 100%; font-weight: 500; }
+#workBar #wkNote:empty { display: none; }
+#workBar #wkNote { color: #ffd6d6; }
 #hintLine { position: absolute; z-index: 4; left: 50%; top: 8px; transform: translateX(-50%); max-width: 92%; pointer-events: none; text-align: center; background: rgba(10, 18, 30, 0.82); color: #e6f0ff; border: 1px solid #5a7fb0; border-radius: 4px; padding: 3px 10px; font: 600 13px system-ui, sans-serif; }
 #hintLine[hidden] { display: none; }
 #conNotes { flex: 1 1 220px; min-width: 190px; max-width: 440px; height: 100px; border: 2px solid #5d7e4c; background: #0a100c; padding: 4px 6px; display: flex; flex-direction: column; overflow: hidden; font: 12px/1.3 system-ui, sans-serif; }
@@ -444,7 +450,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <small data-i18n="map_help"></small>
     </div>
     <p id="mapHint" class="warn" data-i18n="map_hint" hidden></p>
-    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><div id="autoSpot" hidden></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><div id="baseBuy"></div><button id="baseClose" type="button"></button></div></div>
+    <div id="mapWrap"><canvas id="mapCanvas" tabindex="0"></canvas><div id="moveNote" role="status" aria-live="polite" hidden></div><div id="workBar" aria-label="work" hidden><strong id="wkTitle"></strong><button type="button" id="wkRoad"></button><button type="button" id="wkField"></button><button type="button" id="wkMine"></button><button type="button" id="wkClear"></button><button type="button" id="wkTimber"></button><button type="button" id="wkMast"></button><button type="button" id="wkStop"></button><div id="wkInfo"></div><div id="wkNote" role="status" aria-live="polite"></div></div><div id="hintLine" data-i18n="hint_play" hidden></div><div id="autoPanel" aria-live="polite" hidden><div id="autoTurn"></div><div id="autoSpot" hidden></div><ul id="autoLog"></ul><div id="autoSummary" hidden></div></div><div id="basePanel" aria-live="polite" hidden><div id="baseHead"></div><div id="baseRows"></div><div id="baseBuild"></div><div id="baseBuy"></div><button id="baseClose" type="button"></button></div></div>
     <div id="tileInfo" aria-live="polite"></div>
   </section>
 
@@ -1244,7 +1250,25 @@ const L45 = {   // v0.28.1 victory and end of term (our own words: neutral)
   es: { end_win: "Tu colonia se impuso", end_loss: "{a} se impuso", end_none: "Ninguna colonia se impuso", end_r1: "Unificado: una colonia posee ahora todas las bases que quedan.", end_r2: "El mandato terminó en el año colonial {a}: decide la puntuación más alta.", end_r3: "Ya no queda ninguna colonia en juego.", end_head: "Clasificación final", end_close: "Seguir mirando", end_back: "Volver al inicio", end_cit: "Ciudadanos", end_proj: "Proyectos", end_comm: "Comercio", end_bonus: "Bono", auto_why_over: "el mandato ha terminado" },
   fr: { end_win: "Votre colonie l'a emporté", end_loss: "{a} l'a emporté", end_none: "Aucune colonie ne l'a emporté", end_r1: "Unifié : une colonie détient désormais toutes les bases restantes.", end_r2: "Le mandat s'est terminé à l'année coloniale {a} : le score le plus élevé décide.", end_r3: "Il ne reste aucune colonie en jeu.", end_head: "Classement final", end_close: "Continuer à regarder", end_back: "Retour au début", end_cit: "Citoyens", end_proj: "Projets", end_comm: "Commerce", end_bonus: "Bonus", auto_why_over: "le mandat est terminé" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k]);
+const L47 = {   // v0.28.4 workers and roads (our own words)
+  en: { unit_worker: "Worker", wk_title: "Work", wk_road: "Road", wk_field: "Plot", wk_mine: "Stone cut", wk_clear: "Clear growth", wk_timber: "Timber Belt", wk_mast: "Beacon Mast", wk_stop: "Stop",
+    wk_cant: "This work is not possible here", wk_info: "{a}: {b} turns left", wk_idle: "No work: pick a job",
+    note_worked: "Worker finished: {a}", note_stood: "{a}: an idle worker stood down", tile_road: "Road", tile_timber: "Timber Belt (cuts pollution of the bases beside it)", tile_mast: "Beacon Mast (no creature wakes near it)",
+    auto_ev_worked: "Worker finished: {a}", auto_ev_stood: "An idle worker stood down", worked: "Worker finished: {a}", stood: "A worker stood down at base {a}" },
+  de: { unit_worker: "Arbeiter", wk_title: "Arbeit", wk_road: "Straße", wk_field: "Beet", wk_mine: "Steinbruch", wk_clear: "Wildwuchs roden", wk_timber: "Waldgürtel", wk_mast: "Leuchtmast", wk_stop: "Stopp",
+    wk_cant: "Diese Arbeit ist hier nicht möglich", wk_info: "{a}: noch {b} Runden", wk_idle: "Keine Arbeit: wähle eine",
+    note_worked: "Arbeiter fertig: {a}", note_stood: "{a}: ein untätiger Arbeiter hat sich zurückgezogen", tile_road: "Straße", tile_timber: "Waldgürtel (mindert die Verschmutzung der Basen daneben)", tile_mast: "Leuchtmast (keine Kreatur erwacht in der Nähe)",
+    auto_ev_worked: "Arbeiter fertig: {a}", auto_ev_stood: "Ein untätiger Arbeiter hat sich zurückgezogen", worked: "Arbeiter fertig: {a}", stood: "Ein Arbeiter hat sich bei Basis {a} zurückgezogen" },
+  es: { unit_worker: "Obrero", wk_title: "Trabajo", wk_road: "Camino", wk_field: "Parcela", wk_mine: "Cantera", wk_clear: "Desbrozar", wk_timber: "Cinturón de bosque", wk_mast: "Mástil faro", wk_stop: "Parar",
+    wk_cant: "Este trabajo no es posible aquí", wk_info: "{a}: faltan {b} turnos", wk_idle: "Sin trabajo: elige uno",
+    note_worked: "Obrero terminó: {a}", note_stood: "{a}: un obrero ocioso se retiró", tile_road: "Camino", tile_timber: "Cinturón de bosque (baja la contaminación de las bases vecinas)", tile_mast: "Mástil faro (ninguna criatura despierta cerca)",
+    auto_ev_worked: "Obrero terminó: {a}", auto_ev_stood: "Un obrero ocioso se retiró", worked: "Obrero terminó: {a}", stood: "Un obrero se retiró en la base {a}" },
+  fr: { unit_worker: "Ouvrier", wk_title: "Travail", wk_road: "Route", wk_field: "Parcelle", wk_mine: "Carrière", wk_clear: "Défricher", wk_timber: "Ceinture boisée", wk_mast: "Mât-balise", wk_stop: "Arrêter",
+    wk_cant: "Ce travail est impossible ici", wk_info: "{a} : encore {b} tours", wk_idle: "Pas de travail : choisis-en un",
+    note_worked: "Ouvrier a fini : {a}", note_stood: "{a} : un ouvrier inactif s'est retiré", tile_road: "Route", tile_timber: "Ceinture boisée (réduit la pollution des bases voisines)", tile_mast: "Mât-balise (aucune créature ne s'éveille près de lui)",
+    auto_ev_worked: "Ouvrier a fini : {a}", auto_ev_stood: "Un ouvrier inactif s'est retiré", worked: "Ouvrier a fini : {a}", stood: "Un ouvrier s'est retiré à la base {a}" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1353,7 +1377,7 @@ function noteBaseName(bi) { const f = ada.ac_base(bi, 1); return playName(f, fac
 // good (a build or growth, blight cleared, a base taken), warn (a base is full, sprawl) and info (contact, learning, ruins)
 const NOTE_CAT = { note_starved: "bad", note_riot: "bad", note_pollution: "bad", note_backlash: "bad", note_beast_base: "bad", note_beast_won: "bad", note_sold: "bad", note_disband: "bad", note_raided: "bad", note_taken: "bad",
   note_built: "good", note_grew: "good", note_cleansed: "good", note_calm: "good", note_beast_lost: "good", note_took: "good", note_pod_join: "good",
-  note_capped: "warn", note_sprawl: "warn", unrest_note: "warn", note_pod_stood: "warn" };
+  note_worked: "good", note_stood: "warn", note_capped: "warn", note_sprawl: "warn", unrest_note: "warn", note_pod_stood: "warn" };
 function noteFor(turn, kind, a, b) {
   const n = noteFor0(turn, kind, a, b);
   if (n && !n.cat) n.cat = NOTE_CAT[n.key] || "info";
@@ -1398,8 +1422,12 @@ function noteFor0(turn, kind, a, b) {
   }
   if (kind === 31) return a === me ? { turn, key: "note_beast_lost", vars: { a: sideName(a), b }, nodlg: true } : null;   // v0.27.7: your unit drove a wild creature off
   if (kind === 32) return a === me ? { turn, key: "note_beast_won", vars: { a: sideName(a), b: kindName(b) }, nodlg: true } : null;
+  if (kind === 36) {   // v0.28.4: your worker finished a job (a = the unit, b = the job)
+    const u = unitById(a); if (!u || u.faction !== me) return null;
+    return { turn, key: "note_worked", vars: { a: jobName(b) }, x: u.x, y: u.y, tx: u.x, ty: u.y, nodlg: true };
+  }
   const id = kind === 13 ? b : a;
-  if (kind !== 7 && kind !== 8 && kind !== 13 && kind !== 22 && kind !== 23 && kind !== 24 && kind !== 25 && kind !== 26 && kind !== 27 && kind !== 28 && kind !== 33 && kind !== 34) return null;
+  if (kind !== 37 && kind !== 7 && kind !== 8 && kind !== 13 && kind !== 22 && kind !== 23 && kind !== 24 && kind !== 25 && kind !== 26 && kind !== 27 && kind !== 28 && kind !== 33 && kind !== 34) return null;
   const bi = baseIndexById(id); if (!bi || ada.ac_base(bi, 1) !== me) return null;
   const nm = noteBaseName(bi), x = ada.ac_base(bi, 2), y = ada.ac_base(bi, 3);
   if (kind === 8) return { turn, key: "note_grew", vars: { a: nm, b }, base: id, x, y };
@@ -1408,6 +1436,7 @@ function noteFor0(turn, kind, a, b) {
   if (kind === 24) return { turn, key: "note_calm", vars: { a: nm }, base: id, x, y };
   if (kind === 25) return { turn, key: "note_disband", vars: { a: nm, b: kindName(b) }, base: id, x, y };   // v0.27.5
   if (kind === 33) return { turn, key: "note_beast_base", vars: { a: nm, b }, base: id, x, y };   // v0.27.7
+  if (kind === 37) return { turn, key: "note_stood", vars: { a: nm }, base: id, x, y };   // v0.28.4
   if (kind === 34) return { turn, key: b === 0 ? "note_pod_stood" : "note_pod_join", vars: { a: nm, b }, base: id, x, y };   // v0.27.8
   if (kind === 27) return { turn, key: "note_pollution", vars: { a: nm }, base: id, x, y };   // v0.27.6
   if (kind === 28) return { turn, key: "note_backlash", vars: { a: nm }, base: id, x, y };
@@ -1445,7 +1474,7 @@ function drainEvents() {
   for (let i = 1; i <= n; i++) if (ada.ac_event(i, 1) === 2) { turnNotes = []; ended = true; break; }
   for (let i = 1; i <= n; i++) {
     const turn = ada.ac_event(i, 0), kind = ada.ac_event(i, 1), a = ada.ac_event(i, 2), b = ada.ac_event(i, 3);
-    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : kind === 27 ? "pollution" : kind === 28 ? "backlash" : kind === 29 ? "cleansed" : kind === 30 ? "wild" : kind === 31 ? "beast_lost" : kind === 32 ? "beast_won" : kind === 33 ? "beast_base" : kind === 34 ? (b === 0 ? "pod_stood" : "pod_join") : "refused";
+    const key = kind === 1 ? "started" : kind === 2 ? "turn_ended" : kind === 4 ? "moved" : kind === 5 ? "founded" : kind === 6 ? "ai_turn" : kind === 7 ? "built" : kind === 8 ? "grew" : kind === 9 ? "met" : kind === 10 ? "res_learned" : kind === 11 ? "fight" : kind === 12 ? "lost" : kind === 13 ? "raid" : kind === 14 ? "planet" + (a >= 0 && a <= 2 ? a : 0) : kind === 15 ? "taken" : kind === 16 ? "ruins" + (b >= 0 && b <= 2 ? b : 0) : kind === 17 ? "bogged" : kind === 18 ? "cleared" : kind === 21 ? "capped" : kind === 22 ? "starved" : kind === 23 ? "riot" : kind === 24 ? "calm" : kind === 25 ? "disband" : kind === 26 ? "sold" : kind === 27 ? "pollution" : kind === 28 ? "backlash" : kind === 29 ? "cleansed" : kind === 30 ? "wild" : kind === 31 ? "beast_lost" : kind === 32 ? "beast_won" : kind === 33 ? "beast_base" : kind === 34 ? (b === 0 ? "pod_stood" : "pod_join") : kind === 36 ? "worked" : kind === 37 ? "stood" : "refused";
     eventLines.push({ turn, kind, a, b, key });
     if (kind === 14 && a >= 0 && a <= 2) planetCount[a]++;
     if (autoRun && !autoRun.done) autoNote(turn, kind, a, b);
@@ -1470,11 +1499,11 @@ function autoSelect(newTurn) {
   if (!ada || !ada.ac_landed || !ada.ac_landed() || !mapData) return;
   const sl = ada.ac_player_slot(), mine = listUnits().filter((u) => u.alive && u.faction === sl), cur = mine.find((u) => u.id === selUnit);
   if (!newTurn && cur && cur.moves > 0) return;
-  const next = mine.find((u) => u.moves > 0 && !unitHold.has(u.id)) || mine.find((u) => u.moves > 0);
+  const next = mine.find((u) => u.moves > 0 && !unitHold.has(u.id) && !(u.kind === 10 && u.job > 0)) || mine.find((u) => u.moves > 0 && !(u.kind === 10 && u.job > 0));
   if (!next) { if (!cur && mine.length) selUnit = mine[0].id; return; }
   if (next.id !== selUnit || newTurn) { selUnit = next.id; centreOn(next.x, next.y); hlog("ui", "auto select unit " + next.id); }
 }
-function playerHasMoves() { const sl = ada.ac_player_slot(); return listUnits().some((u) => u.alive && u.faction === sl && u.moves > 0); }
+function playerHasMoves() { const sl = ada.ac_player_slot(); return listUnits().some((u) => u.alive && u.faction === sl && u.moves > 0 && !(u.kind === 10 && u.job > 0)); }   // v0.28.4: a worker at its job does not hold the turn
 function autoEndBlocker() {
   if (autoTimer || autoOn) return "autoplay";
   if (moveDrag) return "drag";
@@ -1541,13 +1570,48 @@ function refresh() {
   document.getElementById("engineCheck").textContent = engineCheck;
   document.getElementById("modeBadge").textContent = t(mode === "ac" ? "mode_ac" : "mode_clean");
   const logEl = document.getElementById("log");
-  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 27 || e.kind === 28 || e.kind === 33 || e.kind === 34 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: e.b } : e.kind === 30 ? { a: e.a } : e.kind === 31 ? { a: sideName(e.a), b: e.b } : e.kind === 32 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 21 || e.kind === 25 || e.kind === 26 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
+  logEl.textContent = eventLines.slice(-40).reverse().map((e) => "T" + e.turn + "  " + t(e.key, e.kind === 10 ? { a: sideName(e.a), b: advName(e.b) } : e.kind === 11 ? { a: sideName(e.a), b: sideName(e.b) } : e.kind === 12 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 13 ? { a: sideName(e.a), b: e.b } : e.kind === 14 ? { a: e.b, b: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?" } : e.kind === 16 ? { a: sideName(e.a) } : e.kind === 18 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 27 || e.kind === 28 || e.kind === 33 || e.kind === 34 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: e.b } : e.kind === 36 ? { a: jobName(e.b) } : e.kind === 37 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })() } : e.kind === 30 ? { a: e.a } : e.kind === 31 ? { a: sideName(e.a), b: e.b } : e.kind === 32 ? { a: sideName(e.a), b: kindName(e.b) } : e.kind === 21 || e.kind === 25 || e.kind === 26 ? { a: (() => { const q = baseIndexById(e.a); return q ? noteBaseName(q) : "?"; })(), b: kindName(e.b) } : e.kind === 15 ? { a: e.b >= 1 && e.b <= ada.ac_base_count() ? sideName(ada.ac_base(e.b, 1)) : "?", b: e.b, c: sideName(e.a) } : { a: e.a, b: e.b })).join("\n");
   if (typeof readFog === "function") readFog();
   if (typeof ensureBaseArt === "function") ensureBaseArt();
   refreshConsole(); if (mapData) drawMap();
-  renderAutoPanel(); renderResearch(); renderBaseView(); renderComms(); renderNotes();
+  renderAutoPanel(); renderResearch(); renderBaseView(); renderComms(); renderNotes(); updateWorkBar();
   if (typeof saveButtons === "function") saveButtons();
   endCheck();   // v0.28.1
+}
+// v0.28.4 the work bar: for the player's selected worker, one button per job (the core's own act 11) and Stop. All buttons stay enabled:
+// a job the worker cannot do here is refused by the core and the bar says so.
+const WK_JOBS = [["wkRoad", 1, "wk_road"], ["wkField", 2, "wk_field"], ["wkMine", 3, "wk_mine"], ["wkClear", 4, "wk_clear"], ["wkTimber", 5, "wk_timber"], ["wkMast", 6, "wk_mast"]];
+let wkUnit = -1;
+function jobName(k) { const j = WK_JOBS.find((q) => q[1] === k); return j ? t(j[2]) : "–"; }
+function updateWorkBar() {
+  const bar = document.getElementById("workBar"); if (!bar) return;
+  const u = ada && ada.ac_landed && ada.ac_landed() && !(autoRun && !autoRun.done) && selUnit != null ? unitById(selUnit) : null;
+  const w = u && u.alive && u.kind === 10 && u.faction === ada.ac_player_slot() ? u : null;
+  bar.hidden = !w; if (!w) return;
+  if (wkUnit !== w.id) { wkUnit = w.id; const n = document.getElementById("wkNote"); n.textContent = ""; delete n.dataset.key; }
+  document.getElementById("wkTitle").textContent = t("wk_title");
+  for (const [id, , key] of WK_JOBS) document.getElementById(id).textContent = t(key);
+  document.getElementById("wkStop").textContent = t("wk_stop");
+  document.getElementById("wkInfo").textContent = w.job > 0 ? t("wk_info", { a: jobName(w.job), b: w.left }) : t("wk_idle");
+}
+function workOrder(job) {
+  const u = unitById(selUnit); if (!u || u.kind !== 10) return;
+  const r = act(11, u.id, job, 0, "player");
+  hlog("ui", "worker " + u.id + " job " + job + " -> " + r);
+  const n = document.getElementById("wkNote");
+  if (r === 0) { n.textContent = ""; delete n.dataset.key; } else { n.textContent = t("wk_cant"); n.dataset.key = "wk_cant"; }
+  refresh();
+}
+for (const [id, k] of WK_JOBS.map((q) => [q[0], q[1]]).concat([["wkStop", 0]])) document.getElementById(id).onclick = () => workOrder(k);
+function workersReport() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
+  const n = ada.ac_faction_count(), col = (f) => { const a = []; for (let s = 0; s < n; s++) a.push(ada.ac_stock(s, f)); return a; };
+  const sum = (a) => a.reduce((x, y) => x + y, 0);
+  let idle = 0, working = 0; for (const u of listUnits()) if (u.alive && u.kind === 10) { if (u.job > 0) working++; idle = Math.max(idle, u.rest); }
+  let roads = 0, belts = 0, masts = 0;
+  if (mapData) for (let i = 0; i < mapData.n; i++) { const tb = ada.ac_terrain(mapData.x[i], mapData.y[i]); if (tb > 0) { if (tb & 4) roads++; if (tb & 8) belts++; if (tb & 16) masts++; } }
+  return { workers: sum(col(9)), built: sum(col(10)), tasks: sum(col(11)), roads: sum(col(12)), working, idle_max_turns: idle, road_tiles: roads, timber_tiles: belts, mast_tiles: masts,
+    workers_by_side: col(9), built_by_side: col(10), tasks_by_side: col(11), roads_by_side: col(12), drawn: { roads: roadsDrawn, timber: timberDrawn, masts: mastsDrawn } };
 }
 function refreshButtons() {
   document.getElementById("soundBtn").textContent = t(soundOn ? "sound_on" : "sound_off");
@@ -1612,6 +1676,8 @@ function autoNote(turn, kind, a, b) {
   else if (kind === 31 || kind === 32) { key = kind === 31 ? "auto_ev_beast_lost" : "auto_ev_beast_won"; slot = a; }
   else if (kind === 33) { if (a < 1 || a > ada.ac_base_count()) return; key = "auto_ev_beast_base"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }
   else if (kind === 34) { if (a < 1 || a > ada.ac_base_count()) return; key = b === 0 ? "auto_ev_pod_stood" : "auto_ev_pod_join"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.8
+  else if (kind === 36) { const u = unitById(a); if (!u) return; key = "auto_ev_worked"; slot = u.faction; x = u.x; y = u.y; }   // v0.28.4
+  else if (kind === 37) { if (a < 1 || a > ada.ac_base_count()) return; key = "auto_ev_stood"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }
   else if (kind === 25 || kind === 26) { if (a < 1 || a > ada.ac_base_count()) return; key = kind === 25 ? "auto_ev_disband" : "auto_ev_sold"; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3); }   // v0.27.5
   else return;
   autoRun.events.push({ turn, key, slot, other, b, x, y, mine: slot === ada.ac_player_slot() || other === ada.ac_player_slot() });
@@ -1619,7 +1685,7 @@ function autoNote(turn, kind, a, b) {
   if (autoRun.events.length > 200) autoRun.events.splice(0, autoRun.events.length - 200);
 }
 function sideName(slot) { try { return displayFaction(factionKind(slot)); } catch (e) { return "#" + slot; } }
-function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, { a: sideName(e.slot), b: e.key === "auto_ev_met" || e.key === "auto_ev_fight" || e.key === "auto_ev_raid" || e.key === "auto_ev_taken" ? sideName(e.other) : e.key === "auto_ev_learned" ? advName(e.b) : e.key === "auto_ev_lost" || e.key === "auto_ev_beast_won" ? kindName(e.b) : e.b }); }
+function autoEventText(e) { return "T" + e.turn + "  " + t(e.key, e.key === "auto_ev_worked" ? { a: sideName(e.slot) + ": " + jobName(e.b) } : { a: sideName(e.slot), b: e.key === "auto_ev_met" || e.key === "auto_ev_fight" || e.key === "auto_ev_raid" || e.key === "auto_ev_taken" ? sideName(e.other) : e.key === "auto_ev_learned" ? advName(e.b) : e.key === "auto_ev_lost" || e.key === "auto_ev_beast_won" ? kindName(e.b) : e.b }); }
 function renderAutoPanel() {
   const panel = document.getElementById("autoPanel"); if (!panel) return;
   const show = !!autoRun && !!ada && ada.ac_landed && ada.ac_landed() && ada.ac_flow_screen() === 11;
@@ -6023,7 +6089,7 @@ function flagImage(kindId, col) {
 // with a glass dome) and a scout (a figure with a rifle), in the faction
 // colour, drawn once at 64x64 and scaled.
 const ownSpriteCache = new Map();
-function zipUnitCell(kind) { return curMode() === "ac" && spriteArt.unitCells ? spriteArt.unitCells[kind === 0 ? 0 : 1] || null : null; }
+function zipUnitCell(kind) { return curMode() === "ac" && spriteArt.unitCells ? spriteArt.unitCells[kind === 0 || kind === 10 ? 0 : 1] || null : null; }
 // A unit picture fitted into a box (console): the zip's cell if it has one, else ours.
 // v0.23.7: with a unit given, its model is shown in the turn it faces on the map.
 function drawUnitIn(g, kind, col, x, y, bw, bh, u) {
@@ -6049,6 +6115,15 @@ function unitImage(kind, col) {
     g.fillStyle = dome; g.beginPath(); g.ellipse(32, 26, 11, 9, 0, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
     g.strokeStyle = "#1c2022"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(46, 32); g.lineTo(50, 14); g.stroke();
     g.fillStyle = "#e06a40"; g.beginPath(); g.arc(50, 14, 1.8, 0, 7); g.fill();
+  } else if (kind === 10) {   // v0.28.4: a worker: a small tracked hauler with a digging arm
+    g.fillStyle = "#23272a"; g.beginPath(); g.ellipse(32, 52, 22, 6, 0, 0, 7); g.fill();
+    g.fillStyle = "#3b4246"; for (const x of [18, 32, 46]) { g.beginPath(); g.arc(x, 50, 5, 0, 7); g.fill(); }
+    g.strokeStyle = "#1c2022"; g.lineWidth = 1.5;
+    g.fillStyle = "#c9a43a"; g.fillRect(14, 32, 30, 16); g.strokeRect(14, 32, 30, 16);
+    g.fillStyle = c; g.fillRect(14, 42, 30, 4);
+    g.fillStyle = "#6fb6c8"; g.fillRect(36, 24, 10, 9); g.strokeRect(36, 24, 10, 9);
+    g.lineWidth = 3; g.beginPath(); g.moveTo(20, 32); g.lineTo(12, 16); g.lineTo(22, 10); g.stroke();
+    g.fillStyle = "#e06a40"; g.beginPath(); g.moveTo(17, 9); g.lineTo(29, 9); g.lineTo(22, 19); g.closePath(); g.fill();
   } else {
     g.strokeStyle = "#151816"; g.lineWidth = 1.3;
     g.fillStyle = "#2c302c"; g.fillRect(26, 38, 5, 16); g.fillRect(33, 38, 5, 16); g.strokeRect(26, 38, 5, 16); g.strokeRect(33, 38, 5, 16);   // legs
@@ -6185,6 +6260,7 @@ function paint() {
   }
   drawPlaces(g, w, h, vw, vh);
   drawFarms(g, w, h, vw, vh);
+  drawRoads(g, w, h, vw, vh);   // v0.28.4
   drawRuins(g, w, h, vw, vh);
   drawBlight(g, w, h, vw, vh);
   drawBeasts(g, w, h, vw, vh);
@@ -6276,6 +6352,9 @@ function showTile() {
     parts.push(t("tile_move", { a: ada.ac_growth(i) === 1 ? "3" : (tb & 1) ? "2" : "1" }));
     if (tb & 2) parts.push(t("tile_move_river"));
     if (tb & 4) parts.push(t("tile_move_road"));
+    if (tb > 0 && (tb & 4)) parts.push(t("tile_road"));   // v0.28.4
+    if (tb > 0 && (tb & 8)) parts.push(t("tile_timber"));
+    if (tb > 0 && (tb & 16)) parts.push(t("tile_mast"));
   }
   for (let k = 0; k < 16; k++) if (d.lm[i] & (1 << k)) {
     const near = mapPlaces.find((p) => p.kind === k) || null;
@@ -6486,7 +6565,7 @@ function listUnits() {
   if (!ada || !ada.ac_unit_count) return [];
   const out = [];
   for (let i = 1; i <= ada.ac_unit_count(); i++) {
-    out.push({ id: ada.ac_unit(i, 0), faction: ada.ac_unit(i, 1), kind: ada.ac_unit(i, 2), x: ada.ac_unit(i, 3), y: ada.ac_unit(i, 4), moves: ada.ac_unit(i, 5), max: ada.ac_unit(i, 6), alive: ada.ac_unit(i, 7) === 1, vet: ada.ac_unit(i, 8) === 1, age: ada.ac_unit(i, 12), ix: i });
+    out.push({ id: ada.ac_unit(i, 0), faction: ada.ac_unit(i, 1), kind: ada.ac_unit(i, 2), x: ada.ac_unit(i, 3), y: ada.ac_unit(i, 4), moves: ada.ac_unit(i, 5), max: ada.ac_unit(i, 6), alive: ada.ac_unit(i, 7) === 1, vet: ada.ac_unit(i, 8) === 1, age: ada.ac_unit(i, 12), job: ada.ac_unit(i, 13), left: ada.ac_unit(i, 14), rest: ada.ac_unit(i, 15), ix: i });
   }
   return out;
 }
@@ -6502,6 +6581,7 @@ function unitsAt(x, y) { return listUnits().filter((u) => u.alive && u.x === x &
 // unit is the settler, the third the scout); built-in words otherwise.
 function kindName(k) {
   if (k === 5) return t("kind5");   // v0.25.8 field works
+  if (k === 10) return t("unit_worker");   // v0.28.4
   if (curMode() === "ac" && zipNames && zipNames.rows[11] && k < 3) { const n = zipNames.rows[11][k === 0 ? 0 : 2]; if (n) return n; }
   if (k === 2) return t("unit_rover");
   if (k === 3 || k === 4 || k === 6 || k === 7 || k === 8 || k === 9) return t("fac" + k);   // v0.25.2 facilities, v0.26.9 Terrace Hall and Sky Dome
@@ -7371,6 +7451,7 @@ function tileLabel(i) {
   const us = unitsAt(d.x[i], d.y[i]);
   for (const u of us) bits.push(kindName(u.kind));
   if (ada.ac_landed && ada.ac_landed() && ada.ac_blight(i) === 1) bits.push(t("tile_blight"));   // v0.27.6
+  if (lv >= 0 && ada.ac_landed && ada.ac_landed() && ada.ac_terrain) { const tb = ada.ac_terrain(d.x[i], d.y[i]); if (tb > 0 && (tb & 4)) bits.push(t("tile_road")); if (tb > 0 && (tb & 8)) bits.push(t("tile_timber")); if (tb > 0 && (tb & 16)) bits.push(t("tile_mast")); }   // v0.28.4
   bits.push(t("yields", { a: y.join(" / ") }));
   return bits.join(" · ");
 }
@@ -7423,7 +7504,7 @@ function refreshConsole() {
       ut.replaceChildren(mk("uName", kindName(u.kind)), mk("uAdm", "(" + unitAdm(u) + ")"),
         mk("uStat", t("morale_green") + "\n" + t("unit_indep") + "\n" + t("moves_left", { a: u.moves }) + "\n" + t(unitHold.has(u.id) ? "on_hold" : "no_orders")));
     } else {
-      ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind !== 0 ? "\n" + t("unit_mk", { a: (u.kind === 2 ? 2 : 1) + (u.vet ? 1 : 0) }) : "") + (u.vet ? "\n" + t("unit_vet") : "") + (u.kind === 0 ? "\n" + t("found_hint") : "");
+      ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind !== 0 && u.kind !== 10 ? "\n" + t("unit_mk", { a: (u.kind === 2 ? 2 : 1) + (u.vet ? 1 : 0) }) : "") + (u.vet ? "\n" + t("unit_vet") : "") + (u.kind === 0 ? "\n" + t("found_hint") : "");
     }
     const em = document.getElementById("unitEmblem");
     em.width = 56; em.height = 56;
@@ -7504,7 +7585,7 @@ function drawStackFlag(g, fl, col, fx, fy, fw, fh, hp, n) {
 }   // the engine has no unit damage yet: full health
 function basePop(b) { return Math.max(1, b.size || 1); }   // v0.24.4 core: bases grow
 function baseArtFor(kind) { return spriteArt.baseSheet || spriteArt.bases[kind] || null; }
-function unitAdm(u) { return (u.kind === 0 ? 0 : 1) + "-1-" + Math.max(1, u.max || 1); }
+function unitAdm(u) { return (u.kind === 0 || u.kind === 10 ? 0 : 1) + "-1-" + Math.max(1, u.max || 1); }
 // Right panel emblems (our own drawings): the faction mark on light blue,
 // and a wire globe.
 function drawConEmblem(c, slot) {
@@ -7694,6 +7775,55 @@ function drawBlight(g, w, h, vw, vh) {
   }
   g.restore();
 }
+// v0.28.4: roads (a line from a road tile to every road tile or base beside it), Timber Belts (small trees) and Beacon Masts (a tower with a lamp)
+let roadsDrawn = 0, timberDrawn = 0, mastsDrawn = 0;
+function drawRoads(g, w, h, vw, vh) {
+  roadsDrawn = 0; timberDrawn = 0; mastsDrawn = 0;
+  if (!mapData || !ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_terrain) return;
+  const nb = [[2, 0], [1, 1], [0, 2], [-1, 1]];   // half of the 8 neighbours: each line is drawn once
+  g.save(); g.lineCap = "round";
+  for (let i = 0; i < mapData.n; i++) {
+    if (fogAt(i) === 0) continue;
+    const x = mapData.x[i], y = mapData.y[i], tb = ada.ac_terrain(x, y);
+    if (tb <= 0 || (tb & 28) === 0) continue;
+    for (const k of [-1, 0, 1]) {
+      const sx = (x * w) / 2 - camX + k * worldW(), sy = (y * h) / 2 - camY - tileLift(i, h);
+      if (sx < -w || sx > vw + w || sy < -h || sy > vh + h) continue;
+      if (tb & 4) {
+        g.strokeStyle = "rgba(214, 190, 140, 0.95)"; g.lineWidth = Math.max(2, w / 11);
+        g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + 0.01, sy); g.stroke();
+        for (const [dx, dy] of nb) {
+          const j = ada_index(x + dx, y + dy); if (j < 0 || fogAt(j) === 0) continue;
+          const tj = ada.ac_terrain(x + dx, y + dy);
+          if (tj > 0 && (tj & 4)) {
+            const ex = sx + (dx * w) / 2, ey = sy + (dy * h) / 2 + (tileLift(i, h) - tileLift(j, h));
+            g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
+          }
+        }
+        for (const [dx, dy] of [[-2, 0], [-1, -1], [0, -2], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1]]) {   // a road ends on a base beside it
+          const j = ada_index(x + dx, y + dy); if (j < 0 || fogAt(j) === 0) continue;
+          if (listBases().some((b) => b.x === x + dx && b.y === y + dy)) { g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + (dx * w) / 4, sy + (dy * h) / 4); g.stroke(); }
+        }
+        roadsDrawn++;
+      }
+      if (tb & 8) {
+        g.fillStyle = "rgba(46, 120, 56, 0.95)"; g.strokeStyle = "rgba(10, 50, 20, 0.9)"; g.lineWidth = 1;
+        for (const ox of [-0.18, 0.0, 0.18]) {
+          const cx = sx + ox * w, cy = sy + (ox === 0 ? -0.06 : 0.06) * h, r = Math.max(3, w / 14);
+          g.beginPath(); g.moveTo(cx, cy - r * 1.6); g.lineTo(cx + r, cy + r * 0.6); g.lineTo(cx - r, cy + r * 0.6); g.closePath(); g.fill(); g.stroke();
+        }
+        timberDrawn++;
+      }
+      if (tb & 16) {
+        g.strokeStyle = "rgba(220, 230, 240, 0.95)"; g.lineWidth = Math.max(2, w / 22);
+        g.beginPath(); g.moveTo(sx, sy + h * 0.1); g.lineTo(sx, sy - h * 0.55); g.stroke();
+        g.fillStyle = "#ffd76a"; g.beginPath(); g.arc(sx, sy - h * 0.58, Math.max(2.5, w / 16), 0, 7); g.fill();
+        mastsDrawn++;
+      }
+    }
+  }
+  g.restore();
+}
 let farmsDrawn = 0, minesDrawn = 0;
 function drawFarms(g, w, h, vw, vh) {
   farmsDrawn = 0; minesDrawn = 0;
@@ -7784,7 +7914,7 @@ function renderBaseView() {
   const bb = document.getElementById("baseBuild"); bb.textContent = "";
   const lab = document.createElement("span"); lab.textContent = t("base_build") + " "; bb.appendChild(lab);
   const known = ada.ac_research(ada.ac_player_slot(), 0);
-  const kinds = [0, 1].concat((known >> 4) & 1 ? [2] : [], (known >> 2) & 1 && !(b.facs & 1) ? [3] : [], (known >> 3) & 1 && !(b.facs & 2) ? [4] : [], b.works >= 0 ? [5] : [], (known >> 10) & 1 && !(b.facs & 4) ? [6] : [], (known >> 11) & 1 && (b.facs & 4) && !(b.facs & 8) ? [7] : [], (known >> 9) & 1 && !(b.facs & 16) ? [8] : [], (known >> 5) & 1 && !(b.facs & 32) ? [9] : []);
+  const kinds = [0, 1].concat((known >> 4) & 1 ? [2] : [], (known >> 2) & 1 && !(b.facs & 1) ? [3] : [], (known >> 3) & 1 && !(b.facs & 2) ? [4] : [], b.works >= 0 ? [5] : [], known & 1 ? [10] : [], (known >> 10) & 1 && !(b.facs & 4) ? [6] : [], (known >> 11) & 1 && (b.facs & 4) && !(b.facs & 8) ? [7] : [], (known >> 9) & 1 && !(b.facs & 16) ? [8] : [], (known >> 5) & 1 && !(b.facs & 32) ? [9] : []);
   for (const k of kinds.concat([-1])) {
     const btn = document.createElement("button"); btn.type = "button"; btn.dataset.kind = k;
     btn.textContent = k < 0 ? t("base_auto") : kindName(k);
@@ -8248,7 +8378,7 @@ function buildReport(exp, reason) {
       end: endInfo(),
       terrain: terrainReport(),
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
-      unrest: unrestReport(), upkeep: upkeepReport(), budget: budgetReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(),
+      unrest: unrestReport(), upkeep: upkeepReport(), budget: budgetReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(), workers: workersReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],

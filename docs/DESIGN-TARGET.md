@@ -60,7 +60,7 @@ Status words, checked against the code in `ac/src` and the [`CHANGELOG`](../CHAN
 | 25 | Save and load | done | 16 |
 | 26 | Sea, air and covert units | missing | 41, 42, 43 |
 
-Count (checked against v0.28.3 on 2026-12-06): 26 systems, **3 done, 20 partial, 3 missing**.
+Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial, 3 missing**.
 
 ## 1. Turn flow and calendar
 
@@ -154,9 +154,8 @@ Count (checked against v0.28.3 on 2026-12-06): 26 systems, **3 done, 20 partial,
 - **Now:** partial. Slow entry with a chance try and a "stuck" note, moves kept in thirds, defence in
   growth, works clear growth first (v0.27.1); growth spreads with backlash (v0.27.6); creatures wake in
   it (v0.27.7).
-- **Left:** the growth advances that make growth yield; Burn Back and Seed Growth by workers; growth
-  spires; roads and rivers overriding the cost (system 10); no falling back into growth (needs combat
-  rounds).
+- **Left:** the growth advances that make growth yield; Seed Growth (workers clear growth since v0.28.4); growth
+  spires; no falling back into growth (needs combat rounds).
 - **Unclear:** whether growth hides units. Black-box: a rival unit in growth at 1, 2 and 3 tiles from
   a scout.
 - **Tuning after test:** (v0.27.1) the pods-in-flight bound of the Auto check was raised because growth
@@ -267,7 +266,7 @@ Count (checked against v0.28.3 on 2026-12-06): 26 systems, **3 done, 20 partial,
   with each backlash and with Filter Marshes built after it; blight on tiles that bases and pods clear.
   The old "spore bloom" event is gone.
 - **Left:** the peak season, the Harmony effect (system 18), the life and level settings as real inputs,
-  forests (Timber Belt) lowering it, clean-up without a keyboard.
+  clean-up without a keyboard. (v0.28.4: Timber Belts built by workers lower it.)
 - **Tuning after test:** (v0.27.6) the first clean allowance gave no pollution at our base sizes, so it
   starts lower; the AI keeps nearly all blight cleared.
 
@@ -281,11 +280,11 @@ Count (checked against v0.28.3 on 2026-12-06): 26 systems, **3 done, 20 partial,
     there. Wild units and truce partners hold zones too.
   - A slowed unit keeps at least one move.
 - **Now:** done in v0.28.2 with our own numbers: flat land 3 steps (one move), rocky land and forest 6, a river tile to a river tile
-  1, a road tile to a road tile 1 (the road is a hook: nothing builds roads yet), native growth 9 as before; a unit with a step left
+  1, a road tile to a road tile or from a base 1 (workers lay roads since v0.28.4), native growth 9 as before; a unit with a step left
   always enters a tile that is not growth. Zones of control as in the baseline: a settler pod or rover in a zone may not step to another
   tile in one (result 17); open exceptions are your own base, a tile with a unit of your side, scouts and attacks. Wild beasts and
   units of sides that are not allies hold zones. The AI and Auto never try a refused step.
-- **Left:** roads and river movement along an edge (they wait for workers, system 11), alliances as friendly zones (system 17),
+- **Left:** river movement along an edge, alliances as friendly zones (system 17),
   forest generation, the fast chassis that ignores terrain, hidden units' zones.
 - **Tuning after test:** rocky ground made the sides meet later (seed 7919 at turn 157, it was 64; seed 1 at 109, it was 87), so the
   contact checks allow 180 turns in the browser and 160 in the core and the first fight check 230; about a quarter of the land is rocky,
@@ -306,10 +305,14 @@ Count (checked against v0.28.3 on 2026-12-06): 26 systems, **3 done, 20 partial,
   - Roads speed moves and make beasts rarer.
   - A Beacon Mast keeps beasts from waking nearby and widens sight.
 - **Now:** partial. Bases buy field works and mine works with production (v0.25.8, v0.26.0); works clear
-  growth first (v0.27.1); bases and pods clean blight (v0.27.6).
-- **Left:** worker units, Dirt Road, Rail Spur, Timber Belt, Mirror Array, Watchtower, Landing Pad,
-  Beacon Mast, Burn Back and Seed Growth, reshaping the land.
-- **Tuning after test:** (v0.25.8, v0.26.0) works are bought with base production until workers exist.
+  growth first (v0.27.1); bases and pods clean blight (v0.27.6). Worker units (v0.28.4, built after Soil Lore) lay roads
+  and do plot, stone cut, clearing, Timber Belt and Beacon Mast jobs over turns; the AI and Auto build and use them (one
+  per four bases, at most 3); the bases' own field works stay as a fallback.
+- **Left:** Rail Spur, Mirror Array, Watchtower, Landing Pad, Seed Growth, Compost Bed, belts that spread, reshaping the land,
+  the mast's wider sight beyond its one reveal.
+- **Tuning after test:** (v0.25.8, v0.26.0) works are bought with base production until workers exist. (v0.28.4) one worker per
+  two bases lifted riots at level 5 (28.6 % on seed 1) and broke pinned contact and pod checks; one per four from size 3 holds
+  them. Lever: `Workers_Wanted` and the size test in `Pick_Build`.
 
 ## 12. Research
 
@@ -584,7 +587,7 @@ state hash.
 
 State on 2026-12-06 (v0.28.1): the done-when check passes (`m1_test`: 3 seeds end on the result window,
 and a save and load of the end gives the same hash). Every game so far ended by score, none by
-Unification. Still open in M1: steps 18, 20, 22, 14, and 44 once
+Unification. Still open in M1 (v0.28.4: step 18 is done): steps 20, 22, 14, and 44 once
 Robert decides.
 
 | Order | Step | Build | Visible in play |
@@ -601,7 +604,7 @@ Robert decides.
 | 10 | 8 | Upkeep and the energy budget (done v0.27.5, v0.28.3) | energy income and upkeep shown; a Budget window |
 | 11 | 9 | Unit support from the home base (done v0.27.5) | disbanded units |
 | 12 | 17 | Terrain movement and zones of control (done v0.28.2) | slow rough ground; no slipping past rivals |
-| 13 | 18 | Workers and Dirt Roads | worker unit; faster roads |
+| 13 | 18 | Workers and Dirt Roads (done v0.28.4) | worker unit; roads; Timber Belt and Beacon Mast |
 | 14 | 5 | Basic wild life: creatures wake in growth, contests, pressure on bases, glow seeds (done v0.27.7; art is a placeholder) | creatures on the map |
 | 15 | 10 | Pollution and planet backlash (done v0.27.6) | blight near dirty bases; growth spreads |
 | 16 | 20 | Research cost and a study panel | cost and turns shown |
@@ -614,7 +617,7 @@ Robert decides.
 
 - Step 4: growth advances.
 - Step 6: spires and peak season.
-- Step 19: Timber Belt, Beacon Mast, Burn Back and Seed Growth by workers.
+- Step 19: Seed Growth by workers (Timber Belt, Beacon Mast and Burn Back came in v0.28.4).
 - Step 21: research tree, first wave.
 - Step 23: specialists, Flourishing (the mood budget came in v0.28.3).
 - Step 24: social settings.

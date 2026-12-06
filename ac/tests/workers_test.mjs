@@ -48,7 +48,8 @@ for (const name of names) {
         const me = ada.ac_player_slot();
         const out = { turn: 0, id: 0 };
         const mine = () => { for (let i = 1; i <= ada.ac_unit_count(); i++) if (ada.ac_unit(i, 7) === 1 && ada.ac_unit(i, 1) === me && ada.ac_unit(i, 2) === 10) return ada.ac_unit(i, 0); return 0; };
-        while (ada.ac_turn() < 150 && !ada.ac_over() && !mine()) autoStep();
+        const open = (id) => id > 0 && [1, 2, 3, 4, 5, 6].some((k) => ada.ac_work_ok(id, k) === 1);   // a new worker stands on its base, where no job is open: Auto walks it off first
+        while (ada.ac_turn() < 150 && !ada.ac_over() && !open(mine())) autoStep();
         autoRun = null;
         out.turn = ada.ac_turn(); out.id = mine();
         return out;

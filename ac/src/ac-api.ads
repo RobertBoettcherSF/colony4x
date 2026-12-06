@@ -239,7 +239,7 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_score";
 
    --  v0.28.2 terrain movement and zones of control (ABI 12, additive). ac_terrain (x, y): the land tile's bits (1 rocky land or forest, 2 river,
-   --  4 road: a hook, nothing builds roads yet), -1 for anything that is not land. ac_step_cost (unit id, x, y): the cost in steps of the unit's step
+   --  4 road: laid by workers since v0.28.4), -1 for anything that is not land. ac_step_cost (unit id, x, y): the cost in steps of the unit's step
    --  onto that neighbouring tile (3 flat, 6 rough, 1 along a river or road, 9 native growth), -1 when it is no plain step, -2 when a zone of
    --  control holds the unit (ac_act then answers 17). ac_in_zone (unit id): 1 when a rival unit or land beast is on or next to the unit's tile.
    --  ac_zone_stops: steps the AI tried that a zone refused (stays 0).
@@ -251,6 +251,15 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_in_zone";
    function Zone_Stop_Count return Integer
    with Export, Convention => C, External_Name => "ac_zone_stops";
+
+   --  v0.28.4 workers (ABI 12, additive). Unit kind 10 is the worker (built after Soil Lore). ac_act 11 (unit id, job, 0) sets its tile job
+   --  where it stands (1 road, 2 field, 3 mine, 4 clear growth, 5 timber belt, 6 beacon mast; 0 stops it; answers 19 when it cannot do that
+   --  job there). ac_work_ok (unit id, job): 1 when it could start that job now. ac_work_turns (job): the turns the job takes alone (a group
+   --  of workers on one tile and job add one turn each). Terrain bits 8 (timber belt) and 16 (beacon mast) join 1, 2 and 4 (road).
+   function Work_Ok_Of (Id, Job : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_work_ok";
+   function Work_Turns_Of (Job : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_work_turns";
 
    --  First turn (item 10): Land places a Settler Pod and a Scout on land
    --  for each faction already written with Land_Set. Player is the slot

@@ -16,6 +16,7 @@ package AC with Pure is
    --  v0.24.4 adds action 4, events 7-9 and base fields 5-8; v0.24.9 adds action 5,
    --  event 10, unit kind 2 and the research exports; no existing export changes
    --  meaning, so the ABI stays 12.
+   --  v0.28.4 adds result 19 (a job the worker cannot do there), Act code 11 (a worker's job), unit kind 10, event kinds 36 and 37, unit fields 13 .. 15, stock fields 9 .. 12 and the exports ac_work_ok, ac_work_turns: additive, ABI 12.
    --  v0.28.3 adds result 18 (a budget split the rules refuse), Act code 10 and ac_budget_cap_set, stock fields 5 .. 8 and base fields 33 .. 38: additive, ABI 12.
    --  v0.28.2 adds result 17 (a zone of control holds the unit) and the exports ac_terrain, ac_step_cost, ac_in_zone, ac_zone_stops: additive, ABI 12.
    --  v0.28.1 adds result 16, event 35 and the victory exports (ac_over, ac_end, ac_score, ac_term_set, ac_term_year): additive, ABI 12.
@@ -45,7 +46,8 @@ package AC with Pure is
    Err_Game_Over     : constant := 16;   --  v0.28.1: the term has ended (a winner stands); no action is accepted
    Err_Budget        : constant := 18;   --  v0.28.3: a budget split that is not in steps of 10, has a share above the side's cap, or sums past 100
    Err_Zone          : constant := 17;   --  v0.28.2: a zone of control holds the unit: no step from a tile next to a rival unit to another one
-   subtype Result_Code is Integer range OK .. Err_Budget;
+   Err_Task          : constant := 19;   --  v0.28.4: a worker cannot do that job on that tile (or the unit is not a worker)
+   subtype Result_Code is Integer range OK .. Err_Task;
 
    --  Action codes. One entry point (AC.Game.Act) takes all of them.
    Act_End_Turn : constant := 1;
@@ -57,6 +59,7 @@ package AC with Pure is
    Act_Specialists : constant := 8;  --  v0.27.4: A = base id, B = citizens taken off the tiles (0 .. its size); the Auto side sets them itself
    Act_Cleanse   : constant := 9;  --  v0.27.6: A = pod unit id standing on blight: it clears the blight and uses all its moves
    Act_Budget    : constant := 10; --  v0.28.3: A = coin %, B = mood % (steps of 10; study is the rest), C = 0: the player's own side splits its energy
+   Act_Work      : constant := 11; --  v0.28.4: A = worker unit id, B = job (AC.Game.T_Road .. T_Mast, 0 = stop), C = 0: the worker starts a tile job where it stands
    Act_Build     : constant := 6;  --  v0.25.1: A = base id, B = unit kind (0-2, kept) or facility (3-4), or -1 to let the AI choose
    subtype Action_Code is Integer;
 
@@ -97,13 +100,16 @@ package AC with Pure is
    Ev_Beast_Base     : constant := 33;  --  v0.27.7: A = base id a beast hurt, B = the base's size after
    Ev_Pod_Join       : constant := 34;  --  v0.27.8: A = base id, B = its size after a settler pod joined it (0: the pod stood down there, no site and no room)
    Ev_Game_Over      : constant := 35;  --  v0.28.1: A = the winning side's slot (-1 none), B = why (AC.Game.End_Conquest, End_Term, End_Extinct)
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Game_Over;
+   Ev_Worked         : constant := 36;  --  v0.28.4: A = worker unit id, B = the job it finished (AC.Game.T_*); the tile is where the worker stands
+   Ev_Stood          : constant := 37;  --  v0.28.4: A = home base id, B = unit kind; a worker with no job left stood down
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Stood;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;
    Kind_Scout : constant := 1;
    Kind_Rover : constant := 2;  --  v0.24.9: a fast scout (two moves), after advance 4
-   subtype Unit_Kind is Integer range Kind_Pod .. Kind_Rover;
+   Kind_Worker : constant := 10;  --  v0.28.4: does tile jobs (roads, plots, stone cut, clearing, Timber Belts, Beacon Masts); unarmed, 1 move
+   subtype Unit_Kind is Integer range Kind_Pod .. Kind_Worker;
    --  v0.25.2 facilities: built once per base like a unit, then kept
    Fac_Greenhouse : constant := 3;  --  +2 food in its base, after advance 2 (Tide Reading)
    Fac_Study_Hall : constant := 4;  --  +2 study in its base, after advance 3 (Field Optics)
@@ -117,6 +123,6 @@ package AC with Pure is
    --  v0.27.4 unrest: a Lantern Hall calms two restless citizens in its base (after advance 9)
    Fac_Hall        : constant := 8;
    Fac_Marsh       : constant := 9;   --  v0.27.6: Filter Marsh, the clean-up facility (after Hydro Culture)
-   subtype Build_Kind is Integer range Kind_Pod .. Fac_Marsh;
+   subtype Build_Kind is Integer range Kind_Pod .. Kind_Worker;
 
 end AC;

@@ -1,5 +1,5 @@
-C seed=7919 case=held turn=60 reason=1 winner=0 bonus=170 score=206 hash=c3111671
-C seed=7919 case=off turn=62 reason=2 winner=0 score=65 hash=e96120b8
+C seed=7919 case=held turn=60 reason=1 winner=0 bonus=170 score=207 hash=b175f315
+C seed=7919 case=off turn=62 reason=2 winner=0 score=66 hash=75460fc5
 C seed=7919 case=eliminated turn=1 reason=1 winner=0 bonus=199 hash=c42ec351
 C seed=7919 case=player-out turn=1 reason=1 winner=1
 C seed=7919 case=none turn=1 reason=3 winner=-1

@@ -4,6 +4,35 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.4 - workers and roads (2026-12-06)
+
+- **Worker** (unit kind 10, our own rule, constants marked TESTING BASELINE in `ac-game.adb`): built after Soil Lore for 24 minerals, one
+  move, unarmed (no police calm, no attacks, held by zones of control), supported by its home base. It does tile jobs over turns, at the end of
+  a turn: road 2 turns, plot (field works) 3, stone cut (mine works) 4, clear growth 3, Timber Belt 4, Beacon Mast 6. Workers of one side
+  on one tile and job add a turn each. A step cancels a job; act code 11 (`Act_Work`, A unit, B job, C 0) sets or (job 0) stops it, result
+  19 (`Err_Task`) refuses a job the tile does not allow. A worker always gets into growth and cleans blight like a pod.
+- **Roads** now exist (the v0.28.2 hook): a road tile costs one step to enter from a road tile or a base. **Timber Belt** (forest, rocky for
+  moving) cuts the pollution chance of each base beside it by one point; **Beacon Mast** shows 4 tiles round it once and no beast wakes within 3
+  of it, nor on growth beside a road. Tile bits 8 (timber) and 16 (mast) join 1, 2, 4. The bases' own field works stay as a fallback
+  (food emergencies, no room for a unit, a pod rush).
+- **AI and Auto**: a side with Soil Lore keeps one worker per four bases (at most 3); a base of size 3 or more with room builds it. A worker
+  picks the nearest open job of its side, cleaning blight and clearing growth first, then plots, stone cuts and roads (a greedy line from each base
+  to the next one on the same land), then a Timber Belt at a base that pollutes, then a Mast beside growth; it keeps its goal until it is done or
+  taken, and stands down after 3 turns without a job or a step (the side builds no new one for 15 turns). Idle workers stay at 3 turns at most.
+- ABI 12, additive: result 19, act code 11, events 36 (worked) and 37 (stood down), unit fields 13 to 15, stock fields 9 to 12, `ac_work_ok`,
+  `ac_work_turns`. New unit and side state changes the save layout: a v0.28.3 save is refused as another layout.
+- Browser: a work bar over the map for a selected worker (a button for each job, Stop, the turns left, a refused order says why), the base view
+  offers the worker, roads, belts and masts are drawn, the tile line names them, notes and Auto events for finished jobs and stood-down workers,
+  F9 `custom.workers`; all in 4 languages. A worker on a job no longer holds back the automatic end of turn.
+- Tuning after test: the first try (one worker per two bases, from size 2, with field works giving way to workers in every branch) raised riots at the
+  hardest level (seed 1: 623 of 2,177 player base-turns = 28.6 %, it was 14.7 %) and broke three pinned checks (settler pods waiting 12 turns,
+  no contact by turn 111, no contact in 200 turns at level 3), because bases built workers instead of pods and scouts in the early turns. Now it is one per
+  four bases from size 3, and the throttle on pods keeps its field works; a sweep of nine settings (size 2 to 4, one worker per 3 to 5 bases) found two that passed the pod and contact checks (one worker per 4 or per 5 bases from size 3), and this is the first.
+  A worker that was walking counted as idle (stood down on the way): walking resets its rest. Roads went last at first and were never laid in three games
+  (class 4); they now share the class of plots and stone cuts, nearest first. The browser test needed an open job on the worker's tile (a new worker
+  stands on its base): it waits until Auto has walked it off.
+- Test infra: the gate keeps each browser test's full output in `gates/<hash>/out/` and prints the last 60 lines of a failed test into its log.
+
 ## ac v0.28.3 - energy budget and mood (2026-12-06)
 
 - **Budget** (our own rule, constants marked TESTING BASELINE in `ac-game.adb`): a base gathers energy, one per citizen plus its tiles' energy

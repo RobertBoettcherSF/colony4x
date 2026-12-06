@@ -108,12 +108,15 @@ package body AC.Game is
       return 0;
    end Unit_Ix;
 
+   --  v0.28.4: a scout or rover is armed; settler pods and workers are not
+   function Armed (K : Integer) return Boolean is (K = Kind_Scout or else K = Kind_Rover);
+
    --  armed units (scouts and rovers) of the base's side standing on the base
    function Armed_Home (G : State; Bi : Base_Index) return Natural is
       N : Natural := 0;
    begin
       for I in 1 .. G.U_N loop
-         if G.U (I).Alive and then G.U (I).Kind /= Kind_Pod and then G.U (I).Faction = G.B (Bi).Faction
+         if G.U (I).Alive and then Armed (G.U (I).Kind) and then G.U (I).Faction = G.B (Bi).Faction
            and then G.U (I).X = G.B (Bi).X and then G.U (I).Y = G.B (Bi).Y
          then
             N := N + 1;
@@ -467,7 +470,8 @@ package body AC.Game is
    function Build_Cost (K : Build_Kind) return Natural is
      (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost,
                 when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost, when Fac_Ring => Ring_Cost,
-                when Fac_Terraces => Terraces_Cost, when Fac_Hall => Hall_Cost, when Fac_Marsh => Marsh_Cost, when Kind_Works => Works_Cost);
+                when Fac_Terraces => Terraces_Cost, when Fac_Hall => Hall_Cost, when Fac_Marsh => Marsh_Cost, when Kind_Works => Works_Cost,
+                when Kind_Worker => Worker_Cost);
    --  v0.25.5 late-game pace, our own rule: each further settler pod costs
    --  more as its side's base count grows (Pod_Free bases at the plain price,
    --  then Pod_Step times the square of each base beyond), so the map never
@@ -555,7 +559,7 @@ package body AC.Game is
    function Police_At (G : State; Bi : Base_Index) return Natural is
    begin
       for I in 1 .. G.U_N loop
-         if G.U (I).Alive and then G.U (I).Faction = G.B (Bi).Faction and then G.U (I).Kind /= Kind_Pod
+         if G.U (I).Alive and then G.U (I).Faction = G.B (Bi).Faction and then Armed (G.U (I).Kind)
            and then G.U (I).X = G.B (Bi).X and then G.U (I).Y = G.B (Bi).Y
          then
             return Police_Calm;
@@ -691,8 +695,33 @@ package body AC.Game is
       return N / Impr_Div / (if Has_Fac (G.B (Bi), Fac_Marsh) then 2 else 1);
    end Impr_Of;
 
+   --  v0.28.4: the Timber Belts among the eight tiles around a base; each takes one point off what it gives past its allowance
+   function Timber_Near (G : State; Bi : Base_Index) return Natural is
+      N : Natural := 0;
+      T : Integer;
+   begin
+      for D in 0 .. 7 loop
+         T := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
+         if T >= 0 and then G.Is_Land (T) and then (G.Terr (T) / Terr_Timber) mod 2 = 1 then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Timber_Near;
+
+   function Workers_Alive (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Kind = Kind_Worker and then G.U (I).Faction = Slot then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Workers_Alive;
+
    function Pollution_Chance (G : State; Bi : Base_Index) return Natural is
-      Over : constant Integer := Impr_Of (G, Bi) + Gross_Prod (G, Bi) - Clean_Cap (G, G.B (Bi).Faction);
+      Over : constant Integer := Impr_Of (G, Bi) + Gross_Prod (G, Bi) - Clean_Cap (G, G.B (Bi).Faction) - Timber_Near (G, Bi);
    begin
       return Pollution_Pct ((if Has_Fac (G.B (Bi), Fac_Marsh) then Over / 2 else Over), Known_Count (G.Side (G.B (Bi).Faction).Known),
                             G.Level, G.Side (G.B (Bi).Faction).Planet);
@@ -822,7 +851,7 @@ package body AC.Game is
    begin
       if not U.Alive then
          Result := Err_No_Unit;
-      elsif U.Kind /= Kind_Pod then
+      elsif U.Kind /= Kind_Pod and then U.Kind /= Kind_Worker then   --  v0.28.4: a worker cleans blight like a pod
          Result := Err_Not_Pod;
       elsif U.Moves = 0 then
          Result := Err_No_Moves;
@@ -1088,7 +1117,7 @@ package body AC.Game is
       end if;
       G.U (Ix) :=
         (Id => G.Next_Id, Faction => Slot, Kind => Kind, X => X, Y => Y,
-         Moves => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Max => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Alive => True, Wins => 0, Home => Home, Age => 0);
+         Moves => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Max => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Alive => True, Wins => 0, Home => Home, Age => 0, Job => 0, Left => 0, Rest => 0);
       G.Next_Id := G.Next_Id + 1;
       Placed := True;
    end Place_Unit;
@@ -1342,7 +1371,7 @@ package body AC.Game is
             Coin_Pct => 50, Mood_Pct => 0,
             Cap_Pct => Integer'Max (Cap_Floor, Integer'Min (Cap_Start + 20, Cap_Start + Budget_Step * Integer'Max (-2, Integer'Min (2, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Economy))))),
             Support => Integer'Max (-4, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Support))), Sold => 0,
-            Disbanded => 0,
+            Disbanded => 0, Wk_Built => 0, Jobs => 0, Roads => 0, Idled => 0,
             Planet => Integer'Max (-3, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Planet))), Blooms => 0, Clean_Extra => 0,
             Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0,
             Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0, Joined => 0, Stood => 0, Escorts => 0, Gave_Up => 0);
@@ -1453,7 +1482,7 @@ package body AC.Game is
       Own : Natural := 0;
    begin
       for I in 1 .. G.U_N loop
-         if G.U (I).Alive and then G.U (I).Faction = Slot and then G.U (I).Kind /= Kind_Pod then
+         if G.U (I).Alive and then G.U (I).Faction = Slot and then Armed (G.U (I).Kind) then
             return 0;
          end if;
       end loop;
@@ -1474,15 +1503,52 @@ package body AC.Game is
       return 0;
    end Scout_Base;
 
+   --  v0.28.4: a side that knows Soil Lore keeps one worker per four bases (at most 3); a base builds one only when the side has fewer alive
+   --  and being built than that and the base can support it. While a side has a worker the bases' own field works give way to it
+   --  (food emergencies and the lack of room to support a unit still fall back to field works).
+   Road_Link : constant := 12;   --  a road is laid between two bases of a side this far apart or less
+
+   --  is there work a worker built at this base could reach: field works round it, or another base of the side on its land mass for a road
+   function Work_Near (G : State; Bi : Base_Index) return Boolean is
+   begin
+      if Works_Tile (G, Bi) >= 0 then
+         return True;
+      end if;
+      for Bj in 1 .. G.B_N loop
+         if Bj /= Bi and then G.B (Bj).Faction = G.B (Bi).Faction
+           and then G.Mass (Tile (G, G.B (Bj).X, G.B (Bj).Y)) = G.Mass (Tile (G, G.B (Bi).X, G.B (Bi).Y))
+           and then Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bj).X, G.B (Bj).Y) <= Road_Link
+         then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Work_Near;
+
+   function Workers_Wanted (G : State; Slot : Faction_Index) return Natural is
+     (if Bit_Set (G.Side (Slot).Known, Adv_Works) then Natural'Min (3, Own_Bases (G, Slot) / 4) else 0);
+
+   function Workers_Building (G : State; Slot : Faction_Index; Skip : Base_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if I /= Skip and then G.B (I).Faction = Slot and then G.B (I).Build = Kind_Worker then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Workers_Building;
+
    function Pick_Build (G : State; Bi : Base_Index) return Build_Kind is
       Slot : constant Faction_Index := G.B (Bi).Faction;
       Scouts, Own, Pods : Natural := 0;
+      Gear : constant Boolean := Workers_Alive (G, Slot) > 0;   --  v0.28.4: workers do the field works
    begin
       for I in 1 .. G.U_N loop
          if G.U (I).Alive and then G.U (I).Faction = Slot then
-            if G.U (I).Kind /= Kind_Pod then
+            if Armed (G.U (I).Kind) then
                Scouts := Scouts + 1;
-            else
+            elsif G.U (I).Kind = Kind_Pod then
                Pods := Pods + 1;
             end if;
          end if;
@@ -1510,7 +1576,13 @@ package body AC.Game is
       if Can_Fac (G, Bi, Fac_Marsh) and then Pollution_Chance (G, Bi) >= Pollute_Care and then Fac_Ok (G, Slot, Fac_Marsh) then
          return Fac_Marsh;
       end if;
-      if Blighted_Around (G, Bi) > 0 and then Works_Tile (G, Bi) >= 0 then
+      if G.B (Bi).Size >= 3 and then Workers_Alive (G, Slot) + Workers_Building (G, Slot, Bi) < Workers_Wanted (G, Slot)
+        and then Room_For_Unit (G, Bi) and then Work_Near (G, Bi)
+        and then (G.Side (Slot).Idled = 0 or else G.Turn >= G.Side (Slot).Idled + Worker_Hold)
+      then
+         return Kind_Worker;   --  v0.28.4
+      end if;
+      if Blighted_Around (G, Bi) > 0 and then Works_Tile (G, Bi) >= 0 and then not Gear then
          return Kind_Works;
       end if;
       --  v0.27.2: where a faction trait lowers the limit the ring comes before the extra scouts
@@ -1545,12 +1617,12 @@ package body AC.Game is
       end if;
       --  v0.25.8: from size 4 a base improves the tiles it works before it
       --  sends out more pods
-      if G.B (Bi).Size >= 4 and then Works_Pick (G, Bi) >= 0 then
+      if G.B (Bi).Size >= 4 and then Works_Pick (G, Bi) >= 0 and then not Gear then
          return Kind_Works;
       end if;
       --  v0.26.7: pods look for a site with one empty tile around it; while enough of them
       --  are out already, the base improves its tiles instead of sending more
-      if Pods >= 1 + Own / 3 and then Works_Pick (G, Bi) >= 0 then
+      if Pods >= 1 + Own / 3 and then Works_Pick (G, Bi) >= 0 then   --  (v0.28.4: this throttle on pods stays with a worker about)
          return Kind_Works;
       end if;
       --  v0.27.4: well past the sprawl limit the AI sends no more settlers: it builds what its bases can use
@@ -1560,7 +1632,7 @@ package body AC.Game is
                return K;
             end if;
          end loop;
-         if Works_Pick (G, Bi) >= 0 then
+         if Works_Pick (G, Bi) >= 0 and then not Gear then
             return Kind_Works;
          end if;
          if Scouts < 2 + Own / 2 and then Room_For_Unit (G, Bi) then
@@ -1927,10 +1999,33 @@ package body AC.Game is
       Push_Event (G, Ev_Beast_Base, G.B (Bi).Id, G.B (Bi).Size);
    end Hurt_Base;
 
+   --  v0.28.4: no beast wakes within Mast_Reach of a Beacon Mast, nor on growth next to a road
+   function Calm_Site (G : State; T : Integer) return Boolean is
+      X : constant Integer := Tile_X (G, T);
+      Y : constant Integer := Tile_Y (G, T);
+      Q : Integer;
+   begin
+      for DY0 in -Mast_Reach .. Mast_Reach loop
+         for DX0 in -2 * Mast_Reach .. 2 * Mast_Reach loop
+            if Dist (G, X, Y, X + DX0, Y + DY0) <= Mast_Reach then
+               Q := Tile (G, X + DX0, Y + DY0);
+               if Q >= 0 and then G.Is_Land (Q)
+                 and then ((G.Masts > 0 and then (G.Terr (Q) / Terr_Mast) mod 2 = 1)
+                           or else (Dist (G, X, Y, X + DX0, Y + DY0) <= 1 and then (G.Terr (Q) / Terr_Road) mod 2 = 1))
+               then
+                  return True;
+               end if;
+            end if;
+         end loop;
+      end loop;
+      return False;
+   end Calm_Site;
+
    function Wake_Ok (G : State; T : Integer) return Boolean is
      (T >= 0 and then G.Fungus (T) and then G.Base_At (T) = 0 and then not Unit_On (G, T)
       and then Beast_At (G, Tile_X (G, T), Tile_Y (G, T)) = 0
-      and then not Base_Within (G, Tile_X (G, T), Tile_Y (G, T), Wild_Keep_Off));
+      and then not Base_Within (G, Tile_X (G, T), Tile_Y (G, T), Wild_Keep_Off)
+      and then not Calm_Site (G, T));
 
    procedure Wake (G : in out State; T : Integer) is
       R : Natural;
@@ -2168,8 +2263,11 @@ package body AC.Game is
    --  Rough_Steps (a base of its own side counts as flat), the rest one move
    function Entry_Cost (G : State; Uix : Unit_Index; TI : Natural) return Natural is
       From : constant Integer := Tile (G, G.U (Uix).X, G.U (Uix).Y);
-      A : constant Natural := (if From >= 0 then G.Terr (From) else 0);
-      B : constant Natural := G.Terr (TI);
+      A0 : constant Natural := (if From >= 0 then G.Terr (From) else 0);
+      B0 : constant Natural := G.Terr (TI);
+      --  v0.28.4: a base counts as a road tile (a road runs into it)
+      A : constant Natural := (if From >= 0 and then G.Base_At (From) /= 0 and then (A0 / Terr_Road) mod 2 = 0 then A0 + Terr_Road else A0);
+      B : constant Natural := (if G.Base_At (TI) /= 0 and then (B0 / Terr_Road) mod 2 = 0 then B0 + Terr_Road else B0);
    begin
       if (A / Terr_River) mod 2 = 1 and then (B / Terr_River) mod 2 = 1 then
          return River_Steps;
@@ -2201,7 +2299,7 @@ package body AC.Game is
       if K = 0 or else I < 0 or else not G.Is_Land (I) or else not Adjacent (G, G.U (K).X, G.U (K).Y, X, Y)
         or else Beast_At (G, X, Y) /= 0
         or else (G.Base_At (I) /= 0 and then G.B (G.Base_At (I)).Faction /= G.U (K).Faction)
-        or else (G.U (K).Kind /= Kind_Pod and then Rival_At (G, G.U (K).Faction, X, Y) /= 0)   --  an attack is not a step
+        or else (Armed (G.U (K).Kind) and then Rival_At (G, G.U (K).Faction, X, Y) /= 0)   --  an attack is not a step
       then
          return -1;
       elsif Zone_Blocks (G, K, X, Y) then
@@ -2218,6 +2316,160 @@ package body AC.Game is
    end In_Zone;
 
    function Zone_Stops (G : State) return Natural is (G.Zone_Stops);
+
+   --  v0.28.4 workers. Whether the worker in slot Uix may start the job where it stands (see the table in ac-game.ads)
+   function Work_Turns (Job : Integer) return Natural is
+     (case Job is when T_Road => 2, when T_Field => 3, when T_Mine => 4, when T_Clear => 3, when T_Timber => 4, when T_Mast => 6, when others => 0);
+
+   --  may the side's worker do this job on tile T (a land tile with no base, stone or blight; only clearing on growth)
+   function Tile_Job_Ok (G : State; Slot : Faction_Index; T, Job : Integer) return Boolean is
+   begin
+      if Job not in T_Road .. T_Mast or else T < 0 or else not G.Is_Land (T)
+        or else G.Base_At (T) /= 0 or else G.Stone (T) or else G.Blight (T)
+      then
+         return False;
+      elsif G.Fungus (T) then
+         return Job = T_Clear;   --  only clearing works on native growth
+      end if;
+      case Job is
+         when T_Road   => return (G.Terr (T) / Terr_Road) mod 2 = 0;
+         when T_Field  => return Bit_Set (G.Side (Slot).Known, Adv_Works) and then not G.Farmed (T) and then G.Yld (T).N < 9
+                                 and then (G.Terr (T) / Terr_Timber) mod 2 = 0;
+         when T_Mine   => return Bit_Set (G.Side (Slot).Known, Adv_Works) and then Bit_Set (G.Side (Slot).Known, Adv_Mine)
+                                 and then G.Farmed (T) and then not G.Mined (T) and then G.Yld (T).M < 9;
+         when T_Timber => return not G.Farmed (T) and then (G.Terr (T) / Terr_Timber) mod 2 = 0;
+         when T_Mast   => return (G.Terr (T) / Terr_Mast) mod 2 = 0;
+         when others   => return False;
+      end case;
+   end Tile_Job_Ok;
+
+   function Job_Open (G : State; Uix : Unit_Index; Job : Integer) return Boolean is
+     (G.U (Uix).Alive and then G.U (Uix).Kind = Kind_Worker
+      and then Tile_Job_Ok (G, G.U (Uix).Faction, Tile (G, G.U (Uix).X, G.U (Uix).Y), Job));
+
+   function Work_Ok (G : State; Id : Natural; Job : Integer) return Boolean is
+      K : constant Natural := Unit_Slot (G, Id);
+   begin
+      return K /= 0 and then Job_Open (G, K, Job);
+   end Work_Ok;
+
+   --  the job is done: the tile changes, the side's counts grow, and every worker of the side on the tile with that job is free again
+   procedure Finish_Job (G : in out State; Uix : Unit_Index) is
+      Job : constant Natural := G.U (Uix).Job;
+      Slot : constant Faction_Index := G.U (Uix).Faction;
+      X : constant Natural := G.U (Uix).X;
+      Y : constant Natural := G.U (Uix).Y;
+      T : constant Integer := Tile (G, X, Y);
+   begin
+      case Job is
+         when T_Road =>
+            G.Terr (T) := G.Terr (T) + Terr_Road;
+            G.Side (Slot).Roads := G.Side (Slot).Roads + 1;
+         when T_Field =>
+            G.Farmed (T) := True;
+            G.Yld (T).N := G.Yld (T).N + 1;
+         when T_Mine =>
+            G.Mined (T) := True;
+            G.Yld (T).M := G.Yld (T).M + 1;
+         when T_Clear =>
+            G.Fungus (T) := False;
+            G.Yld (T) := G.Under (T);
+         when T_Timber =>
+            G.Terr (T) := G.Terr (T) + Terr_Timber + (if G.Terr (T) mod 2 = 0 then Terr_Rough else 0);
+            G.Yld (T).N := Natural'Max (G.Yld (T).N, 1);
+            G.Yld (T).M := Natural'Max (G.Yld (T).M, 1);
+         when others =>
+            G.Terr (T) := G.Terr (T) + Terr_Mast;
+            G.Masts := G.Masts + 1;
+            Reveal_Around (G, Slot, X, Y, Mast_Sight);
+      end case;
+      G.Side (Slot).Jobs := G.Side (Slot).Jobs + 1;
+      Push_Event (G, Ev_Worked, G.U (Uix).Id, Job);
+      for K in 1 .. G.U_N loop
+         if G.U (K).Alive and then G.U (K).Kind = Kind_Worker and then G.U (K).Faction = Slot and then G.U (K).X = X and then G.U (K).Y = Y
+           and then G.U (K).Job = Job
+         then
+            G.U (K).Job := 0;
+            G.U (K).Left := 0;
+         end if;
+      end loop;
+      Refresh_Yields (G);
+   end Finish_Job;
+
+   --  the end of a turn: each group of workers (one side, one tile, one job) does a turn of work for each worker in it
+   procedure Work_Turn (G : in out State) is
+      Lead : Boolean;
+      N, L : Natural;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Kind = Kind_Worker and then G.U (I).Job /= 0 then
+            if not Job_Open (G, I, G.U (I).Job) then
+               G.U (I).Job := 0;   --  the tile changed under it (growth, blight, a base)
+               G.U (I).Left := 0;
+            else
+               Lead := True;
+               N := 0;
+               L := G.U (I).Left;
+               for K in 1 .. G.U_N loop
+                  if G.U (K).Alive and then G.U (K).Kind = Kind_Worker and then G.U (K).Faction = G.U (I).Faction
+                    and then G.U (K).X = G.U (I).X and then G.U (K).Y = G.U (I).Y and then G.U (K).Job = G.U (I).Job
+                  then
+                     N := N + 1;
+                     L := Natural'Min (L, G.U (K).Left);
+                     if K < I then
+                        Lead := False;
+                     end if;
+                  end if;
+               end loop;
+               if Lead then
+                  L := L - Natural'Min (L, N);
+                  for K in 1 .. G.U_N loop
+                     if G.U (K).Alive and then G.U (K).Kind = Kind_Worker and then G.U (K).Faction = G.U (I).Faction
+                       and then G.U (K).X = G.U (I).X and then G.U (K).Y = G.U (I).Y and then G.U (K).Job = G.U (I).Job
+                     then
+                        G.U (K).Left := L;
+                     end if;
+                  end loop;
+                  if L = 0 then
+                     Finish_Job (G, I);
+                  end if;
+               end if;
+            end if;
+         end if;
+      end loop;
+   end Work_Turn;
+
+   procedure Do_Work (G : in out State; Uix : Unit_Index; Job : Integer; Result : out Result_Code) is
+   begin
+      if G.U (Uix).Kind /= Kind_Worker then
+         Result := Err_Task;
+      elsif Job = T_None then
+         G.U (Uix).Job := 0;
+         G.U (Uix).Left := 0;
+         Result := OK;
+      elsif not Job_Open (G, Uix, Job) then
+         Result := Err_Task;
+      else
+         G.U (Uix).Job := Job;
+         G.U (Uix).Left := Work_Turns (Job);
+         Result := OK;
+      end if;
+   end Do_Work;
+
+   function Idle_Workers (G : State; Min_Rest : Natural) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Kind = Kind_Worker and then G.U (I).Rest >= Min_Rest then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Idle_Workers;
+
+   function Yield_Value (G : State; Tile, K : Integer) return Integer is
+     (if Tile in 0 .. G.Tiles - 1 and then K in 0 .. 2
+      then (case K is when 0 => G.Yld (Tile).N, when 1 => G.Yld (Tile).M, when others => G.Yld (Tile).E) else 0);
 
    procedure Do_Move
      (G : in out State; Uix : Unit_Index; X, Y : Integer; Result : out Result_Code;
@@ -2251,7 +2503,7 @@ package body AC.Game is
          Bs : constant Natural := Beast_At (G, X, TY);
       begin
          if Bs /= 0 then
-            if U.Kind = Kind_Pod then
+            if not Armed (U.Kind) then
                Result := Err_Beast;
                return;
             end if;
@@ -2262,7 +2514,7 @@ package body AC.Game is
          end if;
       end;
       --  v0.25.3: onto a rival at war, a scout or rover fights or raids
-      if U.Kind /= Kind_Pod then
+      if Armed (U.Kind) then
          declare
             Def : constant Natural := Rival_At (G, U.Faction, X, TY);
          begin
@@ -2330,6 +2582,8 @@ package body AC.Game is
                U.Moves := (if Left <= Cost then 0 else Left - Cost);
             elsif Left >= Cost then
                U.Moves := Left - Cost;
+            elsif U.Kind = Kind_Worker then
+               U.Moves := 0;   --  v0.28.4: a worker always gets in
             else
                AC.Random.Below (G.Rng, Cost, Roll);
                U.Moves := 0;
@@ -2349,6 +2603,10 @@ package body AC.Game is
       end if;
       U.X := TX;
       U.Y := Natural (TY);
+      if U.Job /= 0 then
+         U.Job := 0;   --  v0.28.4: a step ends a worker's job
+         U.Left := 0;
+      end if;
       if not Quiet then   --  v0.24.4: AI steps are not listed one by one (they filled the event list)
          Push_Event (G, Ev_Moved, U.Id, I);
       end if;
@@ -2495,7 +2753,7 @@ package body AC.Game is
    function Escorted (G : State; Uix : Unit_Index) return Boolean is
    begin
       for I in 1 .. G.U_N loop
-         if G.U (I).Alive and then G.U (I).Kind /= Kind_Pod and then G.U (I).Faction = G.U (Uix).Faction
+         if G.U (I).Alive and then Armed (G.U (I).Kind) and then G.U (I).Faction = G.U (Uix).Faction
            and then G.U (I).X = G.U (Uix).X and then G.U (I).Y = G.U (Uix).Y
          then
             return True;
@@ -2803,6 +3061,271 @@ package body AC.Game is
       Refresh_Yields (G);
    end Plan_Budget;
 
+   --  v0.28.4 the AI's workers. A worker with no job looks (within Worker_Reach of itself, on its land mass) for the best job its side's bases
+   --  want and no other worker of the side stands on: class 0 clear blight (cleanse) and growth round a base, class 1 field and mine
+   --  works, class 2 a Timber Belt at a base that pollutes, class 3 a Beacon Mast where growth lies near a base, class 4 a road along a
+   --  greedy line from each base to the next one (the later base of the pair). It walks there (round beasts), starts the job and
+   --  keeps to it. With none for Worker_Rest_Turns turns it stands down (Ev_Stood). TESTING BASELINE, retune before release.
+   Worker_Reach : constant := 12;
+   Mast_Growth  : constant := 2;    --  growth tiles round a base (within 3) that call for a Beacon Mast
+
+   type Goal_Rec is record
+      Tile : Integer := -1;
+      Job  : Natural := 0;
+      Cls  : Natural := 99;
+      D    : Natural := 0;
+   end record;
+
+   --  another worker of the side stands on the tile
+   function Claimed (G : State; Uix : Unit_Index; T : Integer) return Boolean is
+   begin
+      for K in 1 .. G.U_N loop
+         if K /= Uix and then G.U (K).Alive and then G.U (K).Kind = Kind_Worker and then G.U (K).Faction = G.U (Uix).Faction
+           and then Tile (G, G.U (K).X, G.U (K).Y) = T
+         then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Claimed;
+
+   procedure Consider (G : State; Uix : Unit_Index; T, Job, Cls : Integer; Best : in out Goal_Rec) is
+      D : Natural;
+   begin
+      if T < 0 or else not G.Is_Land (T) then
+         return;
+      end if;
+      D := Dist (G, G.U (Uix).X, G.U (Uix).Y, Tile_X (G, T), Tile_Y (G, T));
+      if D > Worker_Reach or else G.Mass (T) /= G.Mass (Tile (G, G.U (Uix).X, G.U (Uix).Y)) then
+         return;
+      end if;
+      if Claimed (G, Uix, T) then
+         return;
+      end if;
+      if Cls < Best.Cls or else (Cls = Best.Cls and then (D < Best.D or else (D = Best.D and then T < Best.Tile))) then
+         Best := (Tile => T, Job => Job, Cls => Cls, D => D);
+      end if;
+   end Consider;
+
+   function Mast_Within (G : State; X, Y : Integer; R : Natural) return Boolean is
+   begin
+      for DY0 in -Integer (R) .. Integer (R) loop
+         for DX0 in -(2 * Integer (R)) .. 2 * Integer (R) loop
+            if Dist (G, X, Y, X + DX0, Y + DY0) <= R then
+               declare
+                  Q : constant Integer := Tile (G, X + DX0, Y + DY0);
+               begin
+                  if Q >= 0 and then G.Is_Land (Q) and then (G.Terr (Q) / Terr_Mast) mod 2 = 1 then
+                     return True;
+                  end if;
+               end;
+            end if;
+         end loop;
+      end loop;
+      return False;
+   end Mast_Within;
+
+   function Growth_Round (G : State; X, Y : Integer; R : Natural) return Natural is
+      N : Natural := 0;
+   begin
+      for DY0 in -Integer (R) .. Integer (R) loop
+         for DX0 in -(2 * Integer (R)) .. 2 * Integer (R) loop
+            if Dist (G, X, Y, X + DX0, Y + DY0) <= R then
+               declare
+                  Q : constant Integer := Tile (G, X + DX0, Y + DY0);
+               begin
+                  if Q >= 0 and then G.Is_Land (Q) and then G.Fungus (Q) then
+                     N := N + 1;
+                  end if;
+               end;
+            end if;
+         end loop;
+      end loop;
+      return N;
+   end Growth_Round;
+
+   procedure Pick_Job (G : State; Uix : Unit_Index; Best : out Goal_Rec) is
+      Slot : constant Faction_Index := G.U (Uix).Faction;
+      T, Q, V, Low, LowT, Near, NearD, CX, CY, Nx, Ny, BestD, BestV, Hops : Integer;
+   begin
+      Best := (others => <>);
+      for Bi in 1 .. G.B_N loop
+         if G.B (Bi).Faction = Slot then
+            --  class 0 and 1: what the base's own field works would do
+            T := Works_Tile (G, Bi);
+            if T >= 0 then
+               if G.Blight (T) and then not G.Fungus (T) then
+                  Consider (G, Uix, T, 0, 0, Best);
+               elsif G.Fungus (T) then
+                  Consider (G, Uix, T, T_Clear, 0, Best);
+               elsif G.Farmed (T) then
+                  Consider (G, Uix, T, T_Mine, 1, Best);
+               else
+                  Consider (G, Uix, T, T_Field, 1, Best);
+               end if;
+            end if;
+            --  class 2: a Timber Belt on the base's poorest free neighbour tile
+            if Pollution_Chance (G, Bi) >= Pollute_Care then
+               LowT := -1;
+               Low := 1000;
+               for D in 0 .. 7 loop
+                  Q := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
+                  if Tile_Job_Ok (G, Slot, Q, T_Timber) then
+                     V := 3 * G.Yld (Q).N + 2 * G.Yld (Q).M + G.Yld (Q).E;
+                     if V < Low then
+                        Low := V;
+                        LowT := Q;
+                     end if;
+                  end if;
+               end loop;
+               Consider (G, Uix, LowT, T_Timber, 2, Best);
+            end if;
+            --  class 3: a Beacon Mast next to a base with growth about it and no mast near
+            if G.Life > 0 and then Growth_Round (G, G.B (Bi).X, G.B (Bi).Y, 3) >= Mast_Growth
+              and then not Mast_Within (G, G.B (Bi).X, G.B (Bi).Y, Mast_Reach)
+            then
+               for D in 0 .. 7 loop
+                  Q := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
+                  if Tile_Job_Ok (G, Slot, Q, T_Mast) then
+                     Consider (G, Uix, Q, T_Mast, 3, Best);
+                     exit;
+                  end if;
+               end loop;
+            end if;
+            --  class 4: the road from this base to the nearest later base of the side
+            Near := 0;
+            NearD := Road_Link + 1;
+            for Bj in Bi + 1 .. G.B_N loop
+               if G.B (Bj).Faction = Slot
+                 and then G.Mass (Tile (G, G.B (Bj).X, G.B (Bj).Y)) = G.Mass (Tile (G, G.B (Bi).X, G.B (Bi).Y))
+                 and then Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bj).X, G.B (Bj).Y) < NearD
+               then
+                  Near := Bj;
+                  NearD := Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bj).X, G.B (Bj).Y);
+               end if;
+            end loop;
+            if Near /= 0 then
+               CX := G.B (Bi).X;
+               CY := G.B (Bi).Y;
+               Hops := 0;
+               while Hops <= Road_Link loop
+                  Hops := Hops + 1;
+                  BestD := Dist (G, CX, CY, G.B (Near).X, G.B (Near).Y);
+                  exit when BestD <= 1;
+                  Nx := -1;
+                  Ny := -1;
+                  BestV := BestD;
+                  for D in 0 .. 7 loop
+                     Q := Tile (G, CX + DX (D), CY + DY (D));
+                     if Q >= 0 and then G.Is_Land (Q) and then not G.Fungus (Q) and then not G.Stone (Q) and then G.Base_At (Q) = 0
+                       and then Dist (G, CX + DX (D), CY + DY (D), G.B (Near).X, G.B (Near).Y) < BestV
+                     then
+                        BestV := Dist (G, CX + DX (D), CY + DY (D), G.B (Near).X, G.B (Near).Y);
+                        Nx := CX + DX (D);
+                        Ny := CY + DY (D);
+                     end if;
+                  end loop;
+                  exit when Nx < 0;
+                  CX := Nx;
+                  CY := Ny;
+                  Q := Tile (G, CX, CY);
+                  if Tile_Job_Ok (G, Slot, Q, T_Road) then
+                     Consider (G, Uix, Q, T_Road, 1, Best);
+                     exit;
+                  end if;
+               end loop;
+            end if;
+         end if;
+      end loop;
+   end Pick_Job;
+
+   procedure Worker_Turn (G : in out State; Uix : Unit_Index; Acts : in out Natural) is
+      Best : Goal_Rec;
+      R : Result_Code;
+      Cur, Here, BestV, V, Dir : Integer;
+      NX, NY : Integer;
+      Moved : Boolean := False;
+      procedure Stand is
+      begin
+         G.U (Uix).Alive := False;
+         G.Side (G.U (Uix).Faction).Idled := G.Turn;
+         Push_Event (G, Ev_Stood, G.U (Uix).Home, Kind_Worker);
+         Acts := Acts + 1;
+      end Stand;
+   begin
+      if G.U (Uix).Job /= 0 then
+         return;   --  at work: Work_Turn carries it on
+      end if;
+      --  a goal chosen on an earlier turn (kept in Left as 1 + 8 * tile + job) is kept while it is still open and free
+      if G.U (Uix).Left > 0 then
+         Best.Tile := (G.U (Uix).Left - 1) / 8;
+         Best.Job := (G.U (Uix).Left - 1) mod 8;
+         if Claimed (G, Uix, Best.Tile)
+           or else (if Best.Job = 0 then not (G.Blight (Best.Tile) and then not G.Fungus (Best.Tile))
+                    else not Tile_Job_Ok (G, G.U (Uix).Faction, Best.Tile, Best.Job))
+         then
+            Best := (others => <>);
+            G.U (Uix).Left := 0;
+         end if;
+      end if;
+      if Best.Tile < 0 then
+         Pick_Job (G, Uix, Best);
+         G.U (Uix).Left := (if Best.Tile >= 0 then 1 + 8 * Best.Tile + Best.Job else 0);
+      end if;
+      if Best.Tile < 0 then
+         if G.U (Uix).Rest >= Worker_Rest_Turns then
+            Stand;
+         end if;
+         return;
+      end if;
+      for Step in 1 .. G.U (Uix).Max / Steps_Per_Move loop
+         Cur := Tile (G, G.U (Uix).X, G.U (Uix).Y);
+         exit when G.U (Uix).Moves = 0 or else Cur = Best.Tile;
+         Here := Dist (G, G.U (Uix).X, G.U (Uix).Y, Tile_X (G, Best.Tile), Tile_Y (G, Best.Tile));
+         Dir := -1;
+         BestV := 1000;
+         for D in 0 .. 7 loop
+            NX := G.U (Uix).X + DX (D);
+            NY := G.U (Uix).Y + DY (D);
+            if Can_Step (G, Uix, NX, NY) and then not G.Stone (Tile (G, NX, NY)) and then not Beast_Within (G, NX, NY, Pod_Keep_Off)
+              and then Dist (G, NX, NY, Tile_X (G, Best.Tile), Tile_Y (G, Best.Tile)) < Here
+            then
+               V := 10 * Dist (G, NX, NY, Tile_X (G, Best.Tile), Tile_Y (G, Best.Tile))
+                    + (if G.Fungus (Tile (G, NX, NY)) and then Tile (G, NX, NY) /= Best.Tile then 5 else 0);
+               if V < BestV then
+                  BestV := V;
+                  Dir := D;
+               end if;
+            end if;
+         end loop;
+         exit when Dir < 0;
+         Do_Move (G, Uix, G.U (Uix).X + DX (Dir), G.U (Uix).Y + DY (Dir), R, Quiet => True);
+         exit when R /= OK;
+         Acts := Acts + 1;
+         Moved := True;
+         G.U (Uix).Rest := 0;   --  a worker on its way is not idle
+      end loop;
+      if G.U (Uix).Alive and then Tile (G, G.U (Uix).X, G.U (Uix).Y) = Best.Tile then
+         if Best.Job = 0 then
+            if G.U (Uix).Moves > 0 then
+               Do_Cleanse (G, Uix, R);
+               if R = OK then
+                  Acts := Acts + 1;
+               end if;
+            end if;
+         elsif not Beast_Within (G, G.U (Uix).X, G.U (Uix).Y, 1) and then Job_Open (G, Uix, Best.Job) then
+            Do_Work (G, Uix, Best.Job, R);
+            if R = OK then
+               Acts := Acts + 1;
+            end if;
+         end if;
+      end if;
+      --  no job started and no step made for Worker_Rest_Turns turns (blocked, or a job it cannot start): it stands down
+      if G.U (Uix).Alive and then G.U (Uix).Job = 0 and then not Moved and then G.U (Uix).Rest >= Worker_Rest_Turns then
+         Stand;
+      end if;
+   end Worker_Turn;
+
    procedure AI_Side (G : in out State; Slot : Faction_Index) is
       R : Result_Code;
       Acts : Natural := 0;
@@ -2970,6 +3493,8 @@ package body AC.Game is
                      end if;
                   end if;
                end if;
+            elsif G.U (I).Kind = Kind_Worker then
+               Worker_Turn (G, I, Acts);   --  v0.28.4
             else
                --  a scout steps once, a rover (v0.24.9) up to twice
                for Step in 1 .. G.U (I).Max / Steps_Per_Move loop
@@ -3264,6 +3789,8 @@ package body AC.Game is
                G.B (I).Prod := 0;
                if Kind = Kind_Pod then
                   G.B (I).Size := G.B (I).Size - 1;
+               elsif Kind = Kind_Worker then
+                  G.Side (G.B (I).Faction).Wk_Built := G.Side (G.B (I).Faction).Wk_Built + 1;
                end if;
                Push_Event (G, Ev_Built, G.B (I).Id, Kind);
                if not G.B (I).Chosen then
@@ -3568,6 +4095,9 @@ package body AC.Game is
          for I in 1 .. G.U_N loop   --  v0.27.8: units grow older
             if G.U (I).Alive then
                G.U (I).Age := G.U (I).Age + 1;
+               if G.U (I).Kind = Kind_Worker then   --  v0.28.4: turns with no job
+                  G.U (I).Rest := (if G.U (I).Job = 0 then G.U (I).Rest + 1 else 0);
+               end if;
             end if;
          end loop;
          for J in 1 .. G.Side_N loop
@@ -3576,6 +4106,7 @@ package body AC.Game is
                AI_Side (G, S);
             end if;
          end loop;
+         Work_Turn (G);   --  v0.28.4
          Base_Turn (G);
          Research_Turn (G);
          Planet_Turn (G);
@@ -3632,6 +4163,20 @@ package body AC.Game is
                   Do_Move (G, Uix, B, C, Result);
                end if;
             end if;
+         when Act_Work =>
+            --  v0.28.4: the player's own worker starts (B = 1 .. 6) or stops (B = 0) a tile job where it stands
+            if not G.Ready then
+               Result := Err_Not_Ready;
+            elsif C /= 0 or else B < T_None or else B > T_Mast then
+               Result := Err_Bad_Argument;
+            else
+               Uix := Find_Unit (G, A);
+               if Uix = 0 or else not G.U (Uix).Alive or else G.U (Uix).Faction /= G.Player then
+                  Result := Err_No_Unit;
+               else
+                  Do_Work (G, Uix, B, Result);
+               end if;
+            end if;
          when Act_Auto_Side =>
             if not G.Ready then
                Result := Err_Not_Ready;
@@ -3662,7 +4207,8 @@ package body AC.Game is
                if not G.Ready then
                   Result := Err_Not_Ready;
                elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
-                 or else B < -1 or else B > Fac_Marsh
+                 or else B < -1 or else B > Kind_Worker
+                 or else (B = Kind_Worker and then not Bit_Set (G.Side (G.Player).Known, Adv_Works))
                  or else (B = Kind_Rover and then not Bit_Set (G.Side (G.Player).Known, Adv_Rover))
                  or else (Is_Fac (B) and then not Can_Fac (G, Bi, B))
                  or else (B = Kind_Works and then Works_Tile (G, Bi) < 0)
@@ -3850,7 +4396,11 @@ package body AC.Game is
          when S_Coin_Pct  => G.Side (Slot).Coin_Pct,
          when S_Mood_Pct  => G.Side (Slot).Mood_Pct,
          when S_Study_Pct => 100 - G.Side (Slot).Coin_Pct - G.Side (Slot).Mood_Pct,
-         when S_Cap       => G.Side (Slot).Cap_Pct);
+         when S_Cap       => G.Side (Slot).Cap_Pct,
+         when S_Workers   => Workers_Alive (G, Slot),
+         when S_Wk_Built  => G.Side (Slot).Wk_Built,
+         when S_Tasks     => G.Side (Slot).Jobs,
+         when S_Roads     => G.Side (Slot).Roads);
 
    function Research (G : State; Slot : Faction_Index; F : Research_Field) return Integer is
       S : Faction_Rec renames G.Side (Slot);
@@ -3925,6 +4475,9 @@ package body AC.Game is
          when U_Vet     => return (if U.Wins >= 1 then 1 else 0);
          when U_Home    => return U.Home;
          when U_Age     => return U.Age;
+         when U_Task    => return U.Job;
+         when U_Left    => return U.Left;
+         when U_Rest    => return U.Rest;
       end case;
    end Unit_Value;
 
@@ -4122,8 +4675,14 @@ package body AC.Game is
    procedure Set_Terrain_For_Test (G : in out State; X, Y : Integer; Bits : Natural) is
       I : constant Integer := Tile (G, X, Y);
    begin
-      if I >= 0 and then G.Is_Land (I) and then Bits <= 7 then
+      if I >= 0 and then G.Is_Land (I) and then Bits <= 31 then
          G.Terr (I) := Bits;
+         G.Masts := 0;
+         for K in 0 .. G.Tiles - 1 loop
+            if (G.Terr (K) / Terr_Mast) mod 2 = 1 then
+               G.Masts := G.Masts + 1;
+            end if;
+         end loop;
       end if;
    end Set_Terrain_For_Test;
 
@@ -4338,10 +4897,10 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Hurt);
             AC.Hash.Add_Int (H, G.Side (S).Glow);
          end if;
-         if G.Side (S).Joined /= 0 or else G.Side (S).Stood /= 0 or else G.Side (S).Escorts /= 0 then   --  v0.27.8
+         if G.Side (S).Joined /= 0 or else G.Side (S).Idled /= 0 or else G.Side (S).Escorts /= 0 then   --  v0.27.8
             AC.Hash.Add_Char (H, 'j');
             AC.Hash.Add_Int (H, G.Side (S).Joined);
-            AC.Hash.Add_Int (H, G.Side (S).Stood);
+            AC.Hash.Add_Int (H, G.Side (S).Idled);
             AC.Hash.Add_Int (H, G.Side (S).Escorts);
             AC.Hash.Add_Int (H, G.Side (S).Gave_Up);
          end if;
@@ -4350,6 +4909,13 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Coin_Pct);
             AC.Hash.Add_Int (H, G.Side (S).Mood_Pct);
             AC.Hash.Add_Int (H, G.Side (S).Cap_Pct);
+         end if;
+         if G.Side (S).Wk_Built /= 0 or else G.Side (S).Jobs /= 0 or else G.Side (S).Roads /= 0 or else G.Side (S).Idled /= 0 then   --  v0.28.4
+            AC.Hash.Add_Char (H, 'k');
+            AC.Hash.Add_Int (H, G.Side (S).Wk_Built);
+            AC.Hash.Add_Int (H, G.Side (S).Jobs);
+            AC.Hash.Add_Int (H, G.Side (S).Roads);
+            AC.Hash.Add_Int (H, G.Side (S).Idled);
          end if;
          if G.Side (S).Cut /= 0 then   --  v0.27.2
             AC.Hash.Add_Char (H, 'c');
@@ -4408,6 +4974,12 @@ package body AC.Game is
             if G.U (I).Age > 0 then   --  v0.27.8
                AC.Hash.Add_Char (H, 'a');
                AC.Hash.Add_Int (H, G.U (I).Age);
+            end if;
+            if G.U (I).Job /= 0 or else G.U (I).Rest /= 0 or else G.U (I).Left /= 0 then   --  v0.28.4
+               AC.Hash.Add_Char (H, 'k');
+               AC.Hash.Add_Int (H, G.U (I).Job);
+               AC.Hash.Add_Int (H, G.U (I).Left);
+               AC.Hash.Add_Int (H, G.U (I).Rest);
             end if;
             if G.U (I).Wins > 0 then   --  v0.26.4
                AC.Hash.Add_Char (H, 'v');
@@ -4468,6 +5040,10 @@ package body AC.Game is
             if G.Blight (I) then   --  v0.27.6
                NF := NF + 1;
                AC.Hash.Add_Int (H, 300_000 + I);
+            end if;
+            if G.Terr (I) >= 4 then   --  v0.28.4: roads, Timber Belts and Beacon Masts
+               NF := NF + 1;
+               AC.Hash.Add_Int (H, 400_000 + 8 * I + G.Terr (I) / 4);
             end if;
          end loop;
          AC.Hash.Add_Int (H, NF);
