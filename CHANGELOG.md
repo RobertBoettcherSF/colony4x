@@ -4,6 +4,14 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.29.0 - research complete (2026-12-06)
+
+- **Research complete panel** (Robert's request, step 2 of 5): learning an advance now shows a panel in the map with its name, what it unlocks, "Choose next"
+  (opens the Research window) and "Pick for me"; with Auto-pick on it names the advance picked. The automatic end of turn waits while it asks for a choice.
+- **Sound:** in zip mode the matching `voices/tech<N>` file of your cached files if there is one (our advance has a fixed number for the original's voice list),
+  otherwise our own generated chime. It follows the sound setting and the UI sound rules (cut, no retrigger). F9: `custom.research.completed` and `audio.plays`.
+  The core, the saves and every pinned game are unchanged.
+
 ## ac v0.28.9 - base names (2026-12-06)
 
 - **Base names** (Robert's request, 2026-12-06, step 1 of 5): every side names its bases from its own list, no longer "<side> <number>". The built-in

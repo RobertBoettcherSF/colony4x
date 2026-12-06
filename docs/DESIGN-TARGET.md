@@ -356,6 +356,18 @@ Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial,
   first; with a glut of energy it moves budget share to study; its scouts may explore through growth
   (two sides on seed 7919 once never met); a pod 11 turns old only acts where it stands.
 
+- **Research complete (v0.29.0, Robert's request 2026-12-06):**
+  - **As in the original:** learning an advance stops play with a window that names it, says what it brings and asks for the next
+    study; its voice line plays.
+  - **Implemented:** when the player's side learns an advance (not under Auto, which has its summary) a panel in the map names it
+    and what it unlocks and offers "Choose next" (the Research window) and "Pick for me"; with Auto-pick on it names the advance
+    already picked. It is a panel, not a modal window, so nothing else is blocked; the automatic end of turn waits while it asks
+    for a choice. Sound: in zip mode the cached `voices/tech<N>.mp3` (or `.wav`) whose number `ADV_VOICE` gives for our advance
+    (a number of the original's voice list picked by theme, no names or audio in the repo), else our own generated chime (three
+    sine notes, no copied audio). It follows the sound setting and the UI sound rules (cut at 6 s for the voice, no retrigger within
+    0.25 s). F9: `custom.research.completed` (turn, advance, name, what played) and `custom.audio.plays`.
+  - **Tuning after test:** none; no rule of the core changed.
+
 ## 13. Facilities
 
 - **Testing baseline:**

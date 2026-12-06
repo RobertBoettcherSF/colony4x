@@ -69,6 +69,7 @@ for (const name of names) {
     const a1 = await page.evaluate(() => ({ cur: researchInfo().player.current, me: resPicksMe, open: document.getElementById("resDlg").open }));
     need(a1.cur >= 0 && a1.me === before.me + 1 && !a1.open && (await panel()).shown === false, "Pick for me: " + JSON.stringify(a1));
     // 2. the next one: Choose next opens the Research window
+    await page.waitForTimeout(300);   // the same sound is not played again within 0.25 s
     const k2 = await learnNext();
     need(k2.known.length === k1.known.length + 1 && (await panel()).shown && (await panel()).name !== p1.name, "the second panel: " + JSON.stringify(await panel()));
     await page.click("#resDoneChoose");
@@ -77,6 +78,7 @@ for (const name of names) {
     await page.evaluate(() => act(5, -1, 0, 0, "test"));
     // 3. Auto-pick on: the panel names the next one, no buttons to choose with
     await page.evaluate(() => localStorage.setItem("ac.respick", "on"));
+    await page.waitForTimeout(300);
     const k3 = await learnNext();
     const p3 = await panel(), cur3 = await page.evaluate(() => advName(researchInfo().player.current));
     need(k3.known.length === k2.known.length + 1 && p3.shown && !p3.choose && !p3.pick && !p3.nextHidden && p3.next.includes(cur3), "the panel with Auto-pick: " + JSON.stringify(p3) + " next " + cur3);
@@ -86,7 +88,7 @@ for (const name of names) {
     // 4. the sound rules: the same sound again within 0.25 s is skipped, a sound under 'sound off' is logged and silent
     await page.waitForTimeout(400);
     const r4 = await page.evaluate(async () => { const n0 = audioLog.plays.length; await playResearchDone(3); await playResearchDone(3); soundOn = false; await playResearchDone(3); soundOn = true;
-      return audioLog.plays.slice(n0).map((p) => ({ kind: p.kind, ok: p.ok, error: p.error || "" })); });
+      return audioLog.plays.slice(n0).filter((p) => p.why === "research 3").map((p) => ({ kind: p.kind, ok: p.ok, error: p.error || "", why: p.why })); });
     need(r4.length === 3 && r4[0].ok === true && r4[1].ok === false && /retrigger/.test(r4[1].error) && r4[2].ok === false && /sound off/.test(r4[2].error), "sound rules: " + JSON.stringify(r4));
     // 5. F9
     const f9 = await page.evaluate(() => { const r = acReport("", "research").custom; return { done: r.research.completed, plays: r.audio.plays.filter((p) => p.kind === "research").length, known: r.research.player.known }; });
