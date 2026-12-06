@@ -4381,6 +4381,7 @@ procedure AC_Check is
          Last := Last + Text'Length;
       end Add;
    begin
+      AC.Rules.Builtin.Load (Rules);
       for Sd of Sds loop
          Fresh_Game (G1, Sd, AC.Setup.Standard_Rules);
          AC.Game.Set_Difficulty (G1, 5);
