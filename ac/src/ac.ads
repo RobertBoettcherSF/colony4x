@@ -16,6 +16,7 @@ package AC with Pure is
    --  v0.24.4 adds action 4, events 7-9 and base fields 5-8; v0.24.9 adds action 5,
    --  event 10, unit kind 2 and the research exports; no existing export changes
    --  meaning, so the ABI stays 12.
+   --  v0.28.3 adds result 18 (a budget split the rules refuse), Act code 10 and ac_budget_cap_set, stock fields 5 .. 8 and base fields 33 .. 38: additive, ABI 12.
    --  v0.28.2 adds result 17 (a zone of control holds the unit) and the exports ac_terrain, ac_step_cost, ac_in_zone, ac_zone_stops: additive, ABI 12.
    --  v0.28.1 adds result 16, event 35 and the victory exports (ac_over, ac_end, ac_score, ac_term_set, ac_term_year): additive, ABI 12.
    --  v0.28.0 adds the save exports (ac_save, ac_save_check, ac_load, ac_save_buffer, ac_save_capacity, ac_save_version): additive, ABI 12.
@@ -42,8 +43,9 @@ package AC with Pure is
    Err_Bogged        : constant := 14;   --  v0.27.1: the unit tried to enter native growth and stuck (it stays, no steps left)
    Err_Beast         : constant := 15;   --  v0.27.7: a wild beast stands there; a settler pod cannot strike it
    Err_Game_Over     : constant := 16;   --  v0.28.1: the term has ended (a winner stands); no action is accepted
+   Err_Budget        : constant := 18;   --  v0.28.3: a budget split that is not in steps of 10, has a share above the side's cap, or sums past 100
    Err_Zone          : constant := 17;   --  v0.28.2: a zone of control holds the unit: no step from a tile next to a rival unit to another one
-   subtype Result_Code is Integer range OK .. Err_Zone;
+   subtype Result_Code is Integer range OK .. Err_Budget;
 
    --  Action codes. One entry point (AC.Game.Act) takes all of them.
    Act_End_Turn : constant := 1;
@@ -54,6 +56,7 @@ package AC with Pure is
    Act_Buy       : constant := 7;  --  v0.26.5: A = base id: spend energy to finish its current build (not a pod)
    Act_Specialists : constant := 8;  --  v0.27.4: A = base id, B = citizens taken off the tiles (0 .. its size); the Auto side sets them itself
    Act_Cleanse   : constant := 9;  --  v0.27.6: A = pod unit id standing on blight: it clears the blight and uses all its moves
+   Act_Budget    : constant := 10; --  v0.28.3: A = coin %, B = mood % (steps of 10; study is the rest), C = 0: the player's own side splits its energy
    Act_Build     : constant := 6;  --  v0.25.1: A = base id, B = unit kind (0-2, kept) or facility (3-4), or -1 to let the AI choose
    subtype Action_Code is Integer;
 

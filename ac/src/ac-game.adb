@@ -448,8 +448,20 @@ package body AC.Game is
 
    function Prod_Rate (G : State; Bi : Base_Index) return Natural is
      (Integer'Max (0, Gross_Prod (G, Bi) - Support_Cost (G, Bi)));
+   --  v0.28.3 energy budget (our own rule; TESTING BASELINE, retune before release). A base gathers energy: one per citizen plus
+   --  its tiles' energy (its pool). The side's budget splits the pool into coin (the reserve), mood and study in steps of 10 %, no share
+   --  above the side's cap. Coin and mood are the share per cent rounded down, study is the rest, so the three always sum to the pool.
+   --  Every Mood_Per energy of mood turns one restless citizen of the base content, then (none left) one content citizen inspired.
+   Budget_Step : constant := 10;    --  shares move in steps of this many per cent
+   Cap_Start   : constant := 60;    --  the cap on any one share at the start (a faction's economy setting moves it by 10 a step, 40 .. 80)
+   Cap_Floor   : constant := 40;    --  the lowest cap (three shares of 40 can still make 100)
+   Mood_Per    : constant := 2;     --  mood energy that moves one citizen one step
+   function Pool_Of (G : State; Bi : Base_Index) return Natural is (G.B (Bi).Size + Gathered (G, Bi).E);
+   function Coin_E_Of (G : State; Bi : Base_Index) return Natural is (Pool_Of (G, Bi) * G.Side (G.B (Bi).Faction).Coin_Pct / 100);
+   function Mood_E_Of (G : State; Bi : Base_Index) return Natural is (Pool_Of (G, Bi) * G.Side (G.B (Bi).Faction).Mood_Pct / 100);
+   function Study_E_Of (G : State; Bi : Base_Index) return Natural is (Pool_Of (G, Bi) - Coin_E_Of (G, Bi) - Mood_E_Of (G, Bi));
    function Labs_Rate (G : State; Bi : Base_Index) return Natural is
-     (Gathered (G, Bi).E + (if (G.B (Bi).Facs / 2) mod 2 = 1 then 2 else 0));
+     (Study_E_Of (G, Bi) + (if (G.B (Bi).Facs / 2) mod 2 = 1 then 2 else 0));
    Facility_Cost : constant := 30;   --  v0.25.2
    Works_Cost : constant := 20;      --  v0.25.8
    function Build_Cost (K : Build_Kind) return Natural is
@@ -557,24 +569,35 @@ package body AC.Game is
 
    --  the restless citizens before any specialist: those past the content ones, the sprawl and a faction's extra drones, never
    --  more than the base holds, less what calms them
-   function Restless_Bare (G : State; Bi : Base_Index) return Natural is
+   function Restless_Pre (G : State; Bi : Base_Index) return Natural is
       B : constant Base_Rec := G.B (Bi);
       Dp : constant Natural := G.Side (B.Faction).Drone_Per;
       Raw : constant Natural := Natural'Min (B.Size, Integer'Max (0, B.Size - Content_Citizens (G)) + Sprawl_Share (G, Bi)
                                                      + (if Dp > 0 then B.Size / Dp else 0));
    begin
       return Integer'Max (0, Raw - Calm_Of (G, Bi));
-   end Restless_Bare;
+   end Restless_Pre;
+
+   --  v0.28.3: the steps its mood energy makes; the first calm restless citizens, the rest inspire content ones
+   function Mood_Steps (G : State; Bi : Base_Index) return Natural is (Mood_E_Of (G, Bi) / Mood_Per);
+   function Mood_Calm_Of (G : State; Bi : Base_Index) return Natural is (Natural'Min (Mood_Steps (G, Bi), Restless_Pre (G, Bi)));
+   function Restless_Bare (G : State; Bi : Base_Index) return Natural is (Restless_Pre (G, Bi) - Mood_Calm_Of (G, Bi));
 
    function Restless_Of (G : State; Bi : Base_Index) return Natural is
      (Integer'Max (0, Restless_Bare (G, Bi) - Spec_Of (G.B (Bi))));
 
-   function Inspired_Of (G : State; Bi : Base_Index) return Natural is
+   function Trait_Inspired (G : State; Bi : Base_Index) return Natural is
       B : constant Base_Rec := G.B (Bi);
       Tp : constant Natural := G.Side (B.Faction).Talent_Per;
    begin
       return (if Tp > 0 then Natural'Min (B.Size, (B.Size + Tp - 1) / Tp) else 0);
-   end Inspired_Of;
+   end Trait_Inspired;
+
+   function Mood_Insp_Of (G : State; Bi : Base_Index) return Natural is
+     (Natural'Min (Mood_Steps (G, Bi) - Mood_Calm_Of (G, Bi),
+                   Integer'Max (0, G.B (Bi).Size - Restless_Bare (G, Bi) - Trait_Inspired (G, Bi))));
+
+   function Inspired_Of (G : State; Bi : Base_Index) return Natural is (Trait_Inspired (G, Bi) + Mood_Insp_Of (G, Bi));
 
    function Riots_Now (G : State; Bi : Base_Index) return Boolean is (Restless_Of (G, Bi) > Inspired_Of (G, Bi));
 
@@ -875,21 +898,45 @@ package body AC.Game is
       return Best_T;
    end Works_Tile;
 
+   --  v0.28.3: make a side's split valid under its cap: no share above the cap, the three sum to 100. The shares that were short are refilled
+   --  in the order study, coin, mood (study is the rest, so only coin and mood are stored)
+   procedure Fit_Budget (F : in out Faction_Rec) is
+      Cap : constant Integer := F.Cap_Pct;
+      C : Integer := Integer'Min (F.Coin_Pct, Cap);
+      M : Integer := Integer'Min (F.Mood_Pct, Cap);
+      S, D, Add : Integer;
+   begin
+      if C + M > 100 then
+         C := 100 - M;
+      end if;
+      S := 100 - C - M;
+      if S > Cap then
+         D := S - Cap;
+         Add := Integer'Min (D, Cap - C);
+         C := C + Add;
+         M := M + D - Add;
+      end if;
+      F.Coin_Pct := C;
+      F.Mood_Pct := M;
+   end Fit_Budget;
+
    procedure Refresh_Yields (G : in out State) is
-      N, L : Natural;
+      N, L, P : Natural;
    begin
       for S in 0 .. G.Side_N - 1 loop
          N := 0;
          L := 0;
+         P := 0;
          for I in 1 .. G.B_N loop
             if G.B (I).Faction = S then
-               N := N + G.B (I).Size;
+               N := N + Coin_E_Of (G, I);   --  v0.28.3: the coin share of every base is the income
                L := L + Labs_Rate (G, I);
+               P := P + Mood_E_Of (G, I);
             end if;
          end loop;
          G.Side (S).Econ := N;
          G.Side (S).Labs := L;
-         G.Side (S).Psych := 0;
+         G.Side (S).Psych := P;
       end loop;
    end Refresh_Yields;
 
@@ -1292,11 +1339,14 @@ package body AC.Game is
             Drone_Per => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Drone, 99),
             Talent_Per => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Talent, 99),
             Calm_Trait => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Nodrone, 9), Riots => 0,
+            Coin_Pct => 50, Mood_Pct => 0,
+            Cap_Pct => Integer'Max (Cap_Floor, Integer'Min (Cap_Start + 20, Cap_Start + Budget_Step * Integer'Max (-2, Integer'Min (2, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Economy))))),
             Support => Integer'Max (-4, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Support))), Sold => 0,
             Disbanded => 0,
             Planet => Integer'Max (-3, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Planet))), Blooms => 0, Clean_Extra => 0,
             Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0,
             Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0, Joined => 0, Stood => 0, Escorts => 0, Gave_Up => 0);
+         Fit_Budget (G.Side (S));   --  v0.28.3: a lowered cap may need the start split moved
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          Scout_Tile (G, Starts (S).X, Starts (S).Y, Scout_X, Scout_Y);
          Place_Unit (G, S, Kind_Scout, Scout_X, Scout_Y);
@@ -1346,7 +1396,7 @@ package body AC.Game is
    begin
       for I in 1 .. G.B_N loop
          if G.B (I).Faction = Slot then
-            N := N + G.B (I).Size;
+            N := N + Coin_E_Of (G, I);   --  v0.28.3
          end if;
       end loop;
       return N;
@@ -2676,6 +2726,83 @@ package body AC.Game is
       Push_Event (G, Ev_Pod_Join, (if Near = 0 then 0 else G.B (Near).Id), 0);
    end Do_Stand;
 
+   --  v0.28.3 the AI and Auto budget (our own rule). Citizens a base's calming cannot hold, with its mood as it is now (specialists not counted:
+   --  they are the last resort). A side raises mood while that helps (the first level that leaves the fewest bases needing calm, up to
+   --  its cap), takes a step of mood back when nobody needs it, and otherwise nudges coin up when its reserve is low and study up when it is high.
+   AI_Mood_Max        : constant := 60;   --  the most mood the AI buys
+   Reserve_Low_Turns  : constant := 3;     --  a reserve below this many turns of upkeep (at least 1) raises coin
+   Reserve_High_Floor : constant := 100;   --  a reserve past this plus 6 turns of upkeep raises study
+   function Calm_Needed (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot and then Restless_Bare (G, I) > Inspired_Of (G, I) then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Calm_Needed;
+
+   procedure Set_Shares (G : in out State; Slot : Faction_Index; C, M : Natural) is
+   begin
+      G.Side (Slot).Coin_Pct := C;
+      G.Side (Slot).Mood_Pct := M;
+      Fit_Budget (G.Side (Slot));
+   end Set_Shares;
+
+   procedure Plan_Budget (G : in out State; Slot : Faction_Index) is
+      Need0, Need, Best : Natural;
+      C0 : constant Natural := G.Side (Slot).Coin_Pct;
+      M0 : constant Natural := G.Side (Slot).Mood_Pct;
+      Cap : constant Natural := G.Side (Slot).Cap_Pct;
+      M, Best_M : Natural;
+      Bill : constant Natural := Upkeep_Bill (G, Slot);
+   begin
+      Need0 := Calm_Needed (G, Slot);
+      if Need0 > 0 then
+         Best := Need0;
+         Best_M := M0;
+         M := M0;
+         while M + Budget_Step <= Integer'Min (Cap, AI_Mood_Max) loop
+            M := M + Budget_Step;
+            Set_Shares (G, Slot, C0, M);
+            Need := Calm_Needed (G, Slot);
+            if Need < Best then
+               Best := Need;
+               Best_M := M;
+            end if;
+            exit when Need = 0;
+         end loop;
+         Set_Shares (G, Slot, C0, Best_M);
+      elsif M0 > 0 then
+         Set_Shares (G, Slot, C0, M0 - Budget_Step);
+         if Calm_Needed (G, Slot) > 0 then
+            Set_Shares (G, Slot, C0, M0);
+         end if;
+      elsif G.Side (Slot).Energy < Reserve_Low_Turns * Integer'Max (1, Bill) then
+         if C0 + Budget_Step <= Cap and then 100 - C0 - M0 >= Budget_Step then
+            Set_Shares (G, Slot, C0 + Budget_Step, M0);
+         end if;
+      elsif G.Side (Slot).Energy >= Reserve_High_Floor + 6 * Bill then
+         if C0 >= Budget_Step and then 100 - C0 - M0 + Budget_Step <= Cap then
+            Set_Shares (G, Slot, C0 - Budget_Step, M0);
+         end if;
+      end if;
+      --  a reserve that the income cannot save from selling a facility (income and reserve below the upkeep) comes before mood and study:
+      --  coin takes a step from study, then from mood, until the bill is covered or coin is at its cap
+      loop
+         exit when G.Side (Slot).Coin_Pct + Budget_Step > Cap or else G.Side (Slot).Energy + Income_Of (G, Slot) >= Bill + 1;
+         if 100 - G.Side (Slot).Coin_Pct - G.Side (Slot).Mood_Pct >= Budget_Step then
+            Set_Shares (G, Slot, G.Side (Slot).Coin_Pct + Budget_Step, G.Side (Slot).Mood_Pct);
+         elsif G.Side (Slot).Mood_Pct >= Budget_Step then
+            Set_Shares (G, Slot, G.Side (Slot).Coin_Pct + Budget_Step, G.Side (Slot).Mood_Pct - Budget_Step);
+         else
+            exit;
+         end if;
+      end loop;
+      Refresh_Yields (G);
+   end Plan_Budget;
+
    procedure AI_Side (G : in out State; Slot : Faction_Index) is
       R : Result_Code;
       Acts : Natural := 0;
@@ -2689,6 +2816,7 @@ package body AC.Game is
       if G.Side (Slot).Current < 0 then
          G.Side (Slot).Current := First_Open (G.Side (Slot).Known, G.Side (Slot).Cut > 0);
       end if;
+      Plan_Budget (G, Slot);   --  v0.28.3
       --  v0.27.5: a base whose supported units take all its production lets its oldest unit that is not a pod go, one a turn
       for I in 1 .. G.B_N loop
          if G.B (I).Faction = Slot and then Supported (G, I) > Free_Of (G, I) and then Prod_Rate (G, I) = 0 then
@@ -3571,6 +3699,23 @@ package body AC.Game is
                   Result := OK;
                end if;
             end;
+         when Act_Budget =>
+            --  v0.28.3: the player's side splits its energy: A per cent coin, B per cent mood, the rest study
+            if not G.Ready then
+               Result := Err_Not_Ready;
+            elsif C /= 0 then
+               Result := Err_Bad_Argument;
+            elsif A < 0 or else B < 0 or else A > 100 or else B > 100 or else A mod Budget_Step /= 0 or else B mod Budget_Step /= 0
+              or else A + B > 100 or else A > G.Side (G.Player).Cap_Pct or else B > G.Side (G.Player).Cap_Pct
+              or else 100 - A - B > G.Side (G.Player).Cap_Pct
+            then
+               Result := Err_Budget;
+            else
+               G.Side (G.Player).Coin_Pct := A;
+               G.Side (G.Player).Mood_Pct := B;
+               Refresh_Yields (G);
+               Result := OK;
+            end if;
          when Act_Buy =>
             declare
                Bi : Natural := 0;
@@ -3701,7 +3846,11 @@ package body AC.Game is
          when S_Econ   => G.Side (Slot).Econ,
          when S_Psych  => G.Side (Slot).Psych,
          when S_Labs   => G.Side (Slot).Labs,
-         when S_Upkeep => Upkeep_Bill (G, Slot));
+         when S_Upkeep => Upkeep_Bill (G, Slot),
+         when S_Coin_Pct  => G.Side (Slot).Coin_Pct,
+         when S_Mood_Pct  => G.Side (Slot).Mood_Pct,
+         when S_Study_Pct => 100 - G.Side (Slot).Coin_Pct - G.Side (Slot).Mood_Pct,
+         when S_Cap       => G.Side (Slot).Cap_Pct);
 
    function Research (G : State; Slot : Faction_Index; F : Research_Field) return Integer is
       S : Faction_Rec renames G.Side (Slot);
@@ -3820,6 +3969,13 @@ package body AC.Game is
       G.B (Bi).Faction := Slot;
       Rehome (G, Bi, Old);
    end Set_Owner_For_Test;
+
+   procedure Set_Budget_Cap (G : in out State; Slot : Faction_Index; Cap : Integer) is
+   begin
+      G.Side (Slot).Cap_Pct := Integer'Max (Cap_Floor, Integer'Min (100, Cap)) / Budget_Step * Budget_Step;
+      Fit_Budget (G.Side (Slot));
+      Refresh_Yields (G);
+   end Set_Budget_Cap;
 
    procedure Set_Energy_For_Test (G : in out State; Slot : Faction_Index; Energy : Natural) is
    begin
@@ -4058,6 +4214,12 @@ package body AC.Game is
          when B_Upkeep    => return Base_Upkeep (B);
          when B_Pollution => return Pollution_Chance (G, I);
          when B_Blight    => return Blighted_Around (G, I);
+         when B_Pool      => return Pool_Of (G, I);
+         when B_Coin_E    => return Coin_E_Of (G, I);
+         when B_Mood_E    => return Mood_E_Of (G, I);
+         when B_Study_E   => return Study_E_Of (G, I);
+         when B_Mood_Calm => return Mood_Calm_Of (G, I);
+         when B_Mood_Insp => return Mood_Insp_Of (G, I);
       end case;
    end Base_Value;
 
@@ -4182,6 +4344,12 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Stood);
             AC.Hash.Add_Int (H, G.Side (S).Escorts);
             AC.Hash.Add_Int (H, G.Side (S).Gave_Up);
+         end if;
+         if G.Side (S).Coin_Pct /= 50 or else G.Side (S).Mood_Pct /= 0 or else G.Side (S).Cap_Pct /= Cap_Start then   --  v0.28.3
+            AC.Hash.Add_Char (H, 'u');
+            AC.Hash.Add_Int (H, G.Side (S).Coin_Pct);
+            AC.Hash.Add_Int (H, G.Side (S).Mood_Pct);
+            AC.Hash.Add_Int (H, G.Side (S).Cap_Pct);
          end if;
          if G.Side (S).Cut /= 0 then   --  v0.27.2
             AC.Hash.Add_Char (H, 'c');

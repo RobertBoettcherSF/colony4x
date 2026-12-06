@@ -1,10 +1,10 @@
 S seed=7919 factions=2 pod=46,34 units=4 bases=2 actions=3 fog=34 hash=18254e27 replay=ok
-S seed=7919 factions=3 pod=46,34 units=6 bases=3 actions=3 fog=34 hash=244e8d01 replay=ok
+S seed=7919 factions=3 pod=46,34 units=6 bases=3 actions=3 fog=34 hash=e287aa4e replay=ok
 S seed=1 factions=2 pod=0,56 units=4 bases=2 actions=3 fog=34 hash=fde2dcb3 replay=ok
-S seed=1 factions=3 pod=0,56 units=6 bases=3 actions=3 fog=34 hash=aed17b1e replay=ok
+S seed=1 factions=3 pod=0,56 units=6 bases=3 actions=3 fog=34 hash=cef528b5 replay=ok
 S seed=4242 factions=2 pod=49,35 units=4 bases=2 actions=3 fog=34 hash=da89e5de replay=ok
-S seed=4242 factions=3 pod=49,35 units=6 bases=3 actions=3 fog=34 hash=90d3ce77 replay=ok
+S seed=4242 factions=3 pod=49,35 units=6 bases=3 actions=3 fog=34 hash=6437007a replay=ok
 S seed=-5 factions=2 pod=39,33 units=4 bases=2 actions=3 fog=34 hash=2b185d8f replay=ok
-S seed=-5 factions=3 pod=39,33 units=6 bases=3 actions=3 fog=34 hash=ad9daf60 replay=ok
+S seed=-5 factions=3 pod=39,33 units=6 bases=3 actions=3 fog=34 hash=d30c6861 replay=ok
 S seed=99991 factions=2 pod=72,12 units=4 bases=2 actions=3 fog=34 hash=f1ebda75 replay=ok
-S seed=99991 factions=3 pod=72,12 units=6 bases=3 actions=3 fog=34 hash=a40d8cf7 replay=ok
+S seed=99991 factions=3 pod=72,12 units=6 bases=3 actions=3 fog=34 hash=6904895c replay=ok

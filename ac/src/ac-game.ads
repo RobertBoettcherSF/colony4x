@@ -113,7 +113,13 @@ package AC.Game is
    B_Upkeep    : constant := 30;  --  v0.27.5: energy a turn its facilities cost
    B_Pollution : constant := 31;  --  v0.27.6: its chance in % a turn to pollute
    B_Blight    : constant := 32;  --  v0.27.6: blighted tiles around it
-   subtype Base_Field is Integer range B_Id .. B_Blight;
+   B_Pool      : constant := 33;  --  v0.28.3: energy it gathers a turn (its citizens plus its tiles) before the budget splits it
+   B_Coin_E    : constant := 34;  --  v0.28.3: its share for the reserve
+   B_Mood_E    : constant := 35;  --  v0.28.3: its share for mood
+   B_Study_E   : constant := 36;  --  v0.28.3: its share for study (a Study Hall adds more, see B_Labs_Rate)
+   B_Mood_Calm : constant := 37;  --  v0.28.3: restless citizens its mood energy made content
+   B_Mood_Insp : constant := 38;  --  v0.28.3: content citizens its mood energy made inspired
+   subtype Base_Field is Integer range B_Id .. B_Mood_Insp;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -121,7 +127,11 @@ package AC.Game is
    S_Psych  : constant := 2;
    S_Labs   : constant := 3;
    S_Upkeep : constant := 4;      --  v0.27.5: energy a turn the side's facilities cost (its income is S_Econ)
-   subtype Stock_Field is Integer range S_Energy .. S_Upkeep;
+   S_Coin_Pct  : constant := 5;      --  v0.28.3: the budget: per cent of base energy for the reserve, for mood, for study; the cap on any one
+   S_Mood_Pct  : constant := 6;
+   S_Study_Pct : constant := 7;
+   S_Cap       : constant := 8;
+   subtype Stock_Field is Integer range S_Energy .. S_Cap;
 
    type Faction_Id_Array is array (Faction_Index) of Faction_Id;
 
@@ -328,6 +338,10 @@ package AC.Game is
    function Fac_Upkeep (Kind : Integer) return Natural;
    function Free_Units (Rating, Size : Integer) return Natural;
    function Unit_Price (Rating : Integer) return Positive;
+   --  v0.28.3 energy budget (see the table in the body): a side splits the energy of its bases into coin, mood and study in steps of 10 %,
+   --  no share above its cap (40 .. 100 in steps of 10, 60 at the start; a faction's social setting moves it). Act_Budget sets it for the player.
+   procedure Set_Budget_Cap (G : in out State; Slot : Faction_Index; Cap : Integer)
+   with Pre => Slot < Factions (G);
    function Support_Rating (G : State; Slot : Faction_Index) return Integer
    with Pre => Slot < Factions (G);
    procedure Set_Support_Rating (G : in out State; Slot : Faction_Index; Value : Integer)
@@ -543,6 +557,9 @@ private
       Talent_Per : Natural range 0 .. 99 := 0;   --  v0.27.4: one more inspired citizen per this many, rounded up (0 = none)
       Calm_Trait : Natural range 0 .. 9 := 0;    --  v0.27.4: restless citizens fewer in every base of the side
       Riots  : Natural := 0;                       --  v0.27.4: base-turns its bases spent rioting
+      Coin_Pct : Natural range 0 .. 100 := 50;     --  v0.28.3: the budget: per cent of its base energy for the reserve
+      Mood_Pct : Natural range 0 .. 100 := 0;      --  v0.28.3: ... for mood (study is the rest)
+      Cap_Pct  : Natural range 40 .. 100 := 60;    --  v0.28.3: no share may be above this
       Planet : Integer range -3 .. 3 := 0;         --  v0.27.6: planet rating (a faction trait): the harmony factor of the pollution chance
       Blooms : Natural := 0;                       --  v0.27.6: backlashes it has had (each raises its clean allowance)
       Clean_Extra : Natural := 0;                  --  v0.27.6: Filter Marshes it built after its first backlash (each raises the allowance)

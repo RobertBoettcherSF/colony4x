@@ -301,6 +301,13 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_support_set";
    function Stock (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_stock";
+   --  v0.28.3 energy budget (ABI 12, additive). Act code 10 (A coin %, B mood %, study the rest) sets the player's split; result 18 refuses a
+   --  split that is not in steps of 10, has a share above the cap or sums past 100. Stock fields 5 .. 8 are the coin, mood and study
+   --  shares in per cent and the cap on any one; base fields 33 .. 38 the base's pool, coin, mood and study energy and the citizens its
+   --  mood energy calmed and inspired. ac_budget_cap_set (slot, cap) sets a side's cap (40 .. 100, rounded down to 10; the host reads it
+   --  from a faction's economy setting) and fits the split to it.
+   function Budget_Cap_Set (Slot, Value : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_budget_cap_set";
    --  v0.27.6 pollution: a slot's planet rating (-3 .. 3, from the faction's social rules; the higher the less pollution), 1 if the
    --  map tile is blighted (-1 off the map), the planet's anger (backlashes of all sides) and the wild life it owes (it wakes beasts, see Wild). Base fields 31 and 32 are the base's pollution chance in per cent and the blighted tiles around it, war fields 19 ..
    --  22 the pollution hits, backlashes, tiles cleansed and growth tiles spread.

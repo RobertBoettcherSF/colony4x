@@ -726,6 +726,15 @@ package body AC.API is
       return OK;
    end Support_Set;
 
+   function Budget_Cap_Set (Slot, Value : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) or else Value not in 0 .. 100 then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Set_Budget_Cap (The_Game, Slot, Value);
+      return OK;
+   end Budget_Cap_Set;
+
    function Stock (Slot, Fld : Integer) return Integer is
    begin
       if Slot < 0 or else Slot >= AC.Game.Factions (The_Game)

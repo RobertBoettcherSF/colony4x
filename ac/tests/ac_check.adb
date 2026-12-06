@@ -1563,9 +1563,9 @@ procedure AC_Check is
       Fresh (0);
       Set_Size (7);
       AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
-      pragma Assert (R = AC.OK and then V (AC.Game.B_Riot) = 0 and then V (AC.Game.B_Spec) + V (AC.Game.B_Calm) >= 1);
+      pragma Assert (R = AC.OK and then V (AC.Game.B_Riot) = 0 and then V (AC.Game.B_Spec) + V (AC.Game.B_Calm) + V (AC.Game.B_Mood_Calm) >= 1);   --  v0.28.3: mood energy comes first
       --  ... but never so many that the base would starve: with poor land it rather riots
-      Fresh (0);
+      Fresh (5);   --  v0.28.3: at the hardest level the restless citizens are more than mood energy can calm
       Flat (1);
       Set_Size (7);
       AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
@@ -4367,7 +4367,6 @@ procedure AC_Check is
    --  v0.28.3 budget lines (mirrored by wasm_check budget): the refusals of Act_Budget, a base's split, then Auto plays all sides for 150
    --  turns at level 5 on 3 seeds. The player's side starts at 50/0/50; the AI moves the shares, always in steps of 10 under the cap.
    procedure Budget_Lines is
-      use Save_Objs;
       type Int_Array is array (Positive range <>) of Integer;
       Sds : constant Int_Array := [7919, 1, 4242];
       Try_C : constant Int_Array := [45, 70, 40, 20, 10, 60];

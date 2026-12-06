@@ -60,7 +60,7 @@ Status words, checked against the code in `ac/src` and the [`CHANGELOG`](../CHAN
 | 25 | Save and load | done | 16 |
 | 26 | Sea, air and covert units | missing | 41, 42, 43 |
 
-Count (checked against v0.28.2 on 2026-12-06): 26 systems, **3 done, 20 partial, 3 missing**.
+Count (checked against v0.28.3 on 2026-12-06): 26 systems, **3 done, 20 partial, 3 missing**.
 
 ## 1. Turn flow and calendar
 
@@ -222,14 +222,17 @@ Count (checked against v0.28.2 on 2026-12-06): 26 systems, **3 done, 20 partial,
     - projects.
   - **Flourishing.** A base with no restless citizens and many inspired ones gets an economy and
     growth boost.
-- **Now:** partial (v0.27.4). Content and restless citizens by level, the sprawl limit with its
+- **Now:** partial (v0.28.3). Content and restless citizens by level, the sprawl limit with its
   warning and AI brake, riots that stop production, specialists (the governor sets them to stop a
-  riot unless the base would starve), the Lantern Hall.
-- **Left:** mood spending, units at home keeping order, Flourishing, a second hall, extra restlessness
+  riot unless the base would starve), the Lantern Hall, mood spending (every 2 energy of a base's mood
+  share calms a restless citizen, then inspires a content one; the AI and Auto raise it while a base
+  would riot).
+- **Left:** units at home keeping order, Flourishing, a second hall, extra restlessness
   in a newly joined base, a riot marker on the map.
 - **Tuning after test:** (v0.27.4) the first sprawl brake let bases keep founding, so a base also holds
   a finished pod back when its side is well past the limit; specialists are only taken when they stop
-  the riot completely and never when the base would starve.
+  the riot completely and never when the base would starve; (v0.28.3) at the hardest level riots took a
+  third to a half of the base-turns, so mood now comes first (17.6 %, 14.7 % and 20.0 % on the three seeds).
 
 ## 8. Upkeep and unit support
 
@@ -438,11 +441,14 @@ Count (checked against v0.28.2 on 2026-12-06): 26 systems, **3 done, 20 partial,
     Distance from the capital wastes some of it.
   - The reserve pays upkeep, buys builds, funds trades and covert work.
   - Specialists add coin, mood or study.
-- **Now:** partial. Income of one energy per citizen into the reserve; upkeep from it (v0.27.5); buying
-  (v0.26.5); research comes from tile energy.
-- **Left:** the coin / mood / study budget split, waste with distance from the capital, specialists
-  adding coin or study, trade.
-- **Tuning after test:** (v0.26.5) the AI buys only when the price is low and a reserve is left over.
+- **Now:** partial. A base's energy (one per citizen plus its tiles) is split by the side's budget into
+  coin (the reserve), mood and study in steps of 10 %, no share above the side's cap (60, moved by a
+  faction's economy setting; v0.28.3); upkeep from the reserve (v0.27.5); buying (v0.26.5).
+- **Left:** waste with distance from the capital, specialists adding coin, mood or study, trade, the cap
+  from social settings (a hook now).
+- **Tuning after test:** (v0.26.5) the AI buys only when the price is low and a reserve is left over;
+  (v0.28.3) the AI may use mood up to the whole cap (smaller limits left riots above a quarter), and keeps
+  coin up first when the reserve and income cannot cover the upkeep.
 
 ## 20. Exploration finds
 
@@ -578,7 +584,7 @@ state hash.
 
 State on 2026-12-06 (v0.28.1): the done-when check passes (`m1_test`: 3 seeds end on the result window,
 and a save and load of the end gives the same hash). Every game so far ended by score, none by
-Unification. Still open in M1: steps 17, 18, 20, 22, 14, the coin/study budget from step 8, and 44 once
+Unification. Still open in M1: steps 18, 20, 22, 14, and 44 once
 Robert decides.
 
 | Order | Step | Build | Visible in play |
@@ -592,7 +598,7 @@ Robert decides.
 | 7 | 16 | Save and load (done v0.28.0) | Save and Load buttons, autosave, a save file |
 | 8 | 15 | Growth store, food use and starving (done v0.27.3) | hungry bases shrink |
 | 9 | 7 | Unrest, sprawl, riots, Lantern Hall (done v0.27.4; order from units and a riot marker left) | production stops in a riot |
-| 10 | 8 | Upkeep (done v0.27.5; the coin/study budget left) | energy income and upkeep shown |
+| 10 | 8 | Upkeep and the energy budget (done v0.27.5, v0.28.3) | energy income and upkeep shown; a Budget window |
 | 11 | 9 | Unit support from the home base (done v0.27.5) | disbanded units |
 | 12 | 17 | Terrain movement and zones of control (done v0.28.2) | slow rough ground; no slipping past rivals |
 | 13 | 18 | Workers and Dirt Roads | worker unit; faster roads |
@@ -610,7 +616,7 @@ Robert decides.
 - Step 6: spires and peak season.
 - Step 19: Timber Belt, Beacon Mast, Burn Back and Seed Growth by workers.
 - Step 21: research tree, first wave.
-- Step 23: specialists, mood budget, Flourishing.
+- Step 23: specialists, Flourishing (the mood budget came in v0.28.3).
 - Step 24: social settings.
 - Step 25: taming and breeding.
 - Step 26: morale levels.

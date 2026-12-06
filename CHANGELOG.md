@@ -4,6 +4,36 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.3 - energy budget and mood (2026-12-06)
+
+- **Budget** (our own rule, constants marked TESTING BASELINE in `ac-game.adb`): a base gathers energy, one per citizen plus its tiles' energy
+  (its pool). A side splits every pool into coin (the reserve), mood and study in steps of 10 %, no share above the side's cap. Coin and mood are the
+  share rounded down, study is the rest, so the three always sum to the pool; a Study Hall still adds 2 to study. The start is 50/0/50 and the
+  cap is 60 (a faction's economy setting moves it by 10 a step, 40 to 80; `ac_budget_cap_set` lets the host set it from a faction file).
+  Before this step the income was one energy per citizen and study the tiles' energy; both now come out of the pool.
+- **Mood**: every 2 energy of a base's mood share turns one restless citizen content; once none is restless it turns a content one inspired.
+  It sits in front of the riot rule (a base riots while restless citizens outnumber inspired ones), after the hall and units at home, before
+  specialists. Act code 10 (`Act_Budget`, A coin %, B mood %) sets the player's split; result 18 (`Err_Budget`) refuses a split that is not
+  in steps of 10, has a share above the cap, or sums past 100.
+- **AI and Auto** (`Plan_Budget`, once per side turn): while a base would riot the side raises mood to the first level that leaves the fewest bases
+  needing calm (never past its cap), takes a step of mood back when nobody needs it (and only if nobody then does), and keeps coin up when the
+  reserve and income cannot cover the upkeep (coin first from study, then from mood); with no riot to fix a low reserve raises coin and a high one
+  study. The governor still turns the citizens mood cannot calm into specialists, and never starves a base for it.
+- ABI 12, additive: result 18, Act code 10, `ac_budget_cap_set`, stock fields 5 to 8 (coin, mood, study shares, cap) and base fields 33 to 38 (pool,
+  coin, mood, study energy, citizens calmed and inspired by mood). Each side gains three bytes, so the save blob layout changes and a v0.28.2 save
+  is refused as another layout.
+- Browser: a Budget button under the status block opens a window with the three shares and a plus and a minus on each (a step takes 10 from the
+  first of study, coin, mood that has it); a step past the cap says why, in 4 languages; the strip shows the shares; the base view has a "Mood
+  energy" line; F9 `custom.budget`. `moves_browser_test` (test only): the note wait is 10 s and a timeout names which call it was.
+- Tuning after test: at the hardest level (5) riots were a third of the player's base-turns on seed 7919 (837 of 2,478; all sides 1,918 of 6,597), half
+  on 4242 (1,273 of 2,569) and a tenth on seed 1; with mood they are 17.6 % (411 of 2,336; all sides 15.6 %), 14.7 % on seed 1 (328 of 2,236) and 20.0 % on 4242
+  (499 of 2,499); at level 2 a few hundredths (16 of 3,625 on 7919). The first try let the AI buy mood up to its cap whenever a base
+  rioted; limits of 20 %, 30 % and 40 % were tried and left riots above a quarter on some seed, so the AI may use the whole cap. The price: on a
+  hard level the AI sits at the cap for most of a long game, with study near 0 then. Some sold facilities before (a Dwelling Ring sold from a size 8 base)
+  led to the coin-first rule for upkeep. Auto games changed, so the pinned lines `auto`, `start`, `save`, `victory`, `conquest`, `terrain`,
+  `economy` and `unrest` were regenerated; idle pods are still 0. The two unrest checks that relied on the governor now say mood comes first,
+  and the poor-land check runs at level 5.
+
 ## ac v0.28.2 - terrain movement and zones of control (2026-12-06)
 
 - **Terrain costs** (steps, 3 to a move; constants in `ac-game.ads`, marked TESTING BASELINE): flat land 3, rocky land or forest 6
