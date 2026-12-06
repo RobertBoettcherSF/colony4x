@@ -1,7 +1,7 @@
 # Colony4X design target
 
 Status: written 2026-12-05 against `ac/` v0.26.8, revised the same day after a review against our
-values. This is the whole game we are building toward, one system at a time, with the order of small
+values; statuses brought up to v0.28.1 on 2026-12-06. This is the whole game we are building toward, one system at a time, with the order of small
 builds that gets us there.
 
 **Method:**
@@ -34,14 +34,14 @@ Status words, checked against the code in `ac/src` and the [`CHANGELOG`](../CHAN
 | # | System | Status | Steps |
 |---|---|---|---|
 | 1 | Turn flow and calendar | partial | 1, 44 |
-| 2 | Start and founding | partial | queued fix |
+| 2 | Start and founding | done | — |
 | 3 | Growth and size limits | partial | 2, 15 |
 | 4 | Tiles and yields | partial | 4, 19 |
 | 5 | Native growth | partial | 3, 4 |
-| 6 | Wild life | missing | 5, 6, 25 |
-| 7 | Unrest | missing | 7, 23 |
-| 8 | Upkeep and unit support | missing | 8, 9 |
-| 9 | Pollution and planet backlash | missing | 10 |
+| 6 | Wild life | partial | 5, 6, 25 |
+| 7 | Unrest | partial | 7, 23 |
+| 8 | Upkeep and unit support | done | 8, 9 |
+| 9 | Pollution and planet backlash | partial | 10 |
 | 10 | Terrain movement and zones of control | missing | 17 |
 | 11 | Terrain improvement | partial | 18, 19 |
 | 12 | Research | partial | 20, 21, 38 |
@@ -56,11 +56,11 @@ Status words, checked against the code in `ac/src` and the [`CHANGELOG`](../CHAN
 | 21 | Planet events | partial | 10, 33 |
 | 22 | Computer sides (AI) and Auto | partial | every step |
 | 23 | Difficulty levels | partial | 40 |
-| 24 | Victory, score and end of term | partial (end of term and unification, v0.28.1) | 37, 39 |
-| 25 | Save and load | done (v0.28.0) | 16 |
+| 24 | Victory, score and end of term | partial | 37a (done), 37, 39 |
+| 25 | Save and load | done | 16 |
 | 26 | Sea, air and covert units | missing | 41, 42, 43 |
 
-Count: 26 systems, **0 done, 17 partial, 9 missing**.
+Count (checked against v0.28.1 on 2026-12-06): 26 systems, **3 done, 19 partial, 4 missing**.
 
 ## 1. Turn flow and calendar
 
@@ -70,11 +70,13 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - The colony year moves on as turns pass.
   - The term ends at a last turn (later on easier levels), with an early warning.
   - Inside a base, a turn runs food, production, growth, support, energy.
-- **Our current value:** two turns per colony year. Automatic end of turn (v0.24.2). End of term by
-  level.
+- **Now:** partial. Automatic end of turn (v0.24.2); the term now really ends at the last turn and shows
+  a result window (v0.28.1). **Our current value:** two turns per colony year.
+- **Left:** the calendar pace (open for Robert); an early warning before the last turn.
 - **Unclear:** whether the automatic end of turn is an option. Black-box: look for it in the
   preferences.
-- **Tuning after test:**
+- **Tuning after test:** (v0.28.1) the browser Auto cap is one turn past 300 so turn 300 is played and
+  ends the game; long browser runs at the harder levels stop on their earlier term end.
 
 ## 2. Start and founding
 
@@ -82,11 +84,13 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - Each side lands with a settler pod and a scout. At the easiest level the first base founds itself.
   - A base can't be founded on an Elder stone.
   - Our own rule (Robert): a new base needs one empty tile around it.
-- **Now:** partial. Start rules (v0.24.1, v0.24.3) and the one-tile gap (v0.26.7) are in. `Do_Found`
-  does not yet refuse an Elder stone tile; that fix is queued.
-- **Housekeeping (low priority):** rename the `LM_*` landmark identifiers in `ac/src/ac-map.ads` to
-  neutral names.
-- **Tuning after test:** (v0.26.7) one-tile gap between bases, Robert's rule.
+- **Now:** done. Start rules (v0.24.1, v0.24.3), the one-tile gap (v0.26.7), and no base or start on an
+  Elder stone (v0.27.0, with a refusal note).
+- **Left:** the start option with a second pod (ROADMAP item 1, a black-box run is still owed).
+  Housekeeping (low priority): rename the `LM_*` landmark identifiers in `ac/src/ac-map.ads` to neutral
+  names.
+- **Tuning after test:** (v0.26.7) one-tile gap between bases, Robert's rule; (v0.27.0) a start that
+  falls on a stone moves to the next free tile.
 
 ## 3. Growth and size limits
 
@@ -103,15 +107,16 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     it has spare food. A very poor setting stops growth.
   - **Nursery.** It improves its base's growth setting.
   - **Settler pods.** A pod costs one size.
-- **Our current value:**
-  - flat size cap 12;
-  - store 10 + 8 × size;
-  - citizens eat 1 food;
-  - no starving;
-  - pods wait for size 2.
+- **Now:** partial. Size limit with Dwelling Ring and High Terraces and their advances (v0.26.9); a
+  faction trait that lowers or raises the limit (v0.27.2, v0.27.3); the growing food store, citizens
+  eating, and starving (v0.27.3).
+- **Left:** the growth setting (comes with social settings, system 18), the Nursery, a growth project
+  (system 14), every-turn growth at a top setting.
 - **Unclear:** the store and note behaviour at the limit. Black-box: grow a base to its limit and
   watch it for 5 turns.
-- **Tuning after test:**
+- **Tuning after test:** (v0.27.3) faithful food use stalled bases at size 1, so food use stays and our
+  governor and AI changed instead: they work food tiles first when a base would starve, and pods found
+  only where a small base can feed itself; (v0.26.9) the housing advances come early in the AI's order.
 
 ## 4. Tiles and yields
 
@@ -121,9 +126,9 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     exempt.
   - A base works its own tile plus one tile per citizen.
   - Elder stones give food, minerals and energy on any ground. Landmark regions add a resource.
-- **Our current value:**
-  - at most 2 of each per tile until the advances (v0.25.0);
-  - one worked neighbour per size, in a ring of 8.
+- **Now:** partial. Yields, the early per-tile cap and the base view (v0.25.0).
+- **Our current value:** one worked neighbour per size, in a ring of 8.
+- **Left:** a wider working radius, the advances that lift the per-tile cap, growth yields (system 5).
 - **Tuning after test:** (v0.25.0) a base works one neighbour per size, our pace.
 
 ## 5. Native growth
@@ -146,15 +151,17 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     needs a later advance.
   - **Spread.** Growth spreads through backlash (system 9) and from growth spires (system 6). It never
     covers a base tile.
-- **Now:** partial.
-  - Growth is on the map (v0.24.6) and yields nothing.
-  - Every step costs 1 move, growth included.
-  - There is no combat effect.
-  - Field works can raise food on a growth tile without clearing it. That goes against the baseline
-    and is fixed in step 3.
+- **Now:** partial. Slow entry with a chance try and a "stuck" note, moves kept in thirds, defence in
+  growth, works clear growth first (v0.27.1); growth spreads with backlash (v0.27.6); creatures wake in
+  it (v0.27.7).
+- **Left:** the growth advances that make growth yield; Burn Back and Seed Growth by workers; growth
+  spires; roads and rivers overriding the cost (system 10); no falling back into growth (needs combat
+  rounds).
 - **Unclear:** whether growth hides units. Black-box: a rival unit in growth at 1, 2 and 3 tiles from
   a scout.
-- **Tuning after test:**
+- **Tuning after test:** (v0.27.1) the pods-in-flight bound of the Auto check was raised because growth
+  slows pods; the AI's first growth weighting left pods bouncing next to bases, so it weighs the
+  distance gained and may cross growth when no plain step gains.
 
 ## 6. Wild life
 
@@ -182,13 +189,19 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     on growth need no support.
   - **Breeding.** Sides can later breed their own beasts.
   - **Bases.** When a base's last defender is defeated, the base loses one size.
-- **Now:** missing. The native-life map setting already scales growth cover.
-- **Unclear:**
-  - The brood level of new beasts over time.
-  - How beasts pick targets.
-  - Whether they can empty a size-1 base.
-  - Black-box: meet wild life early, mid and late game; leave a small base unguarded near growth.
-- **Tuning after test:**
+- **Now:** partial (v0.27.7, v0.27.8). Creatures wake in land and sea growth away from bases, roam along
+  growth, strike units and bases next to them, are driven off for glow seeds, are stronger by brood level
+  and in growth, and are weaker early. A base is hurt at most every so many turns and a size-1 base is
+  never reduced. The creature cap rises with the turn; the planet's backlash adds to the wake chance.
+  Pods keep clear of creatures unless escorted.
+- **Left:** creature art (placeholder now), taming and breeding (M2), growth spires and the peak season,
+  different creature kinds beyond brood level, nests that can be cleared, a page setting for native
+  life, hunting further than one tile, crossing from sea to land.
+- **Unclear:** brood level of new creatures over time; how they pick targets. Black-box: meet wild life
+  early, mid and late game.
+- **Tuning after test:** (v0.27.7) the first strengths killed most scouts early and sides never met, so
+  the growth bonus is smaller, the early grace is longer and bases are hurt less often; (v0.27.8) the
+  creature cap now rises with the turn.
 
 ## 7. Unrest
 
@@ -209,8 +222,14 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     - projects.
   - **Flourishing.** A base with no restless citizens and many inspired ones gets an economy and
     growth boost.
-- **Now:** missing. Mood is always 0.
-- **Tuning after test:**
+- **Now:** partial (v0.27.4). Content and restless citizens by level, the sprawl limit with its
+  warning and AI brake, riots that stop production, specialists (the governor sets them to stop a
+  riot unless the base would starve), the Lantern Hall.
+- **Left:** mood spending, units at home keeping order, Flourishing, a second hall, extra restlessness
+  in a newly joined base, a riot marker on the map.
+- **Tuning after test:** (v0.27.4) the first sprawl brake let bases keep founding, so a base also holds
+  a finished pod back when its side is well past the limit; specialists are only taken when they stop
+  the riot completely and never when the base would starve.
 
 ## 8. Upkeep and unit support
 
@@ -220,9 +239,14 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - **Support.** Every unit has a home base. A base supports a few units for free, depending on the
     support setting. Each further unit costs minerals from its home base. If the base can't pay, a
     unit is sent home for good (disbanded).
-- **Now:** missing. Facilities and units cost nothing after they are built. Energy comes from founding,
-  raids and ruins and is spent on buying (v0.26.5).
-- **Tuning after test:**
+- **Now:** done for this system (v0.27.5). Facility upkeep from the reserve with a random sale when it
+  can't be paid; every built unit has a home base; units past the free count cost their base
+  production, and a base that can't pay disbands one; the free count is a faction trait.
+- **Left:** support changes from social settings (system 18). The coin/study split of income belongs to
+  the economy (system 19).
+- **Tuning after test:** (v0.27.5) at the hardest level the AI's emergency Lantern Hall pushed upkeep
+  past income, so that exception now needs a reserve; a base whose units take all its production now
+  lets its oldest unit go.
 
 ## 9. Pollution and planet backlash
 
@@ -235,9 +259,14 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     chance.
   - **Backlash.** When the roll hits, growth blooms around the base, wiping the tile works under it, and
     beasts wake.
-- **Now:** missing. Our "spore bloom" planet event (v0.25.4) stands in for it and goes when backlash
-  lands.
-- **Tuning after test:**
+- **Now:** partial (v0.27.6). A pollution chance per base from minerals and tile works over the side's
+  clean allowance; backlash spreads growth over nearby tiles and wipes their works; the allowance grows
+  with each backlash and with Filter Marshes built after it; blight on tiles that bases and pods clear.
+  The old "spore bloom" event is gone.
+- **Left:** the peak season, the Harmony effect (system 18), the life and level settings as real inputs,
+  forests (Timber Belt) lowering it, clean-up without a keyboard.
+- **Tuning after test:** (v0.27.6) the first clean allowance gave no pollution at our base sizes, so it
+  starts lower; the AI keeps nearly all blight cleared.
 
 ## 10. Terrain movement and zones of control
 
@@ -248,8 +277,9 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     non-friendly unit may not slip to another tile next to one, unless a friendly base or unit is
     there. Wild units and truce partners hold zones too.
   - A slowed unit keeps at least one move.
-- **Now:** missing. Every step costs 1 move.
-- **Tuning after test:**
+- **Now:** missing. Only growth slows units (system 5); every other step costs one move.
+- **Left:** rough ground and forest costs, river and road speed, zones of control.
+- **Tuning after test:** nothing yet: not built.
 
 ## 11. Terrain improvement
 
@@ -264,8 +294,10 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - Timber Belts spread slowly and lower pollution.
   - Roads speed moves and make beasts rarer.
   - A Beacon Mast keeps beasts from waking nearby and widens sight.
-- **Now:** partial. Bases buy field works (+1 food, v0.25.8) and mine works (+1 minerals, v0.26.0)
-  with production. There are no workers yet.
+- **Now:** partial. Bases buy field works and mine works with production (v0.25.8, v0.26.0); works clear
+  growth first (v0.27.1); bases and pods clean blight (v0.27.6).
+- **Left:** worker units, Dirt Road, Rail Spur, Timber Belt, Mirror Array, Watchtower, Landing Pad,
+  Beacon Mast, Burn Back and Seed Growth, reshaping the land.
 - **Tuning after test:** (v0.25.8, v0.26.0) works are bought with base production until workers exist.
 
 ## 12. Research
@@ -276,8 +308,12 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - Cost grows with advances known and with level, eases slowly over time, and is lower for a side
     that is behind the leader. Map size scales it.
   - Research comes from the energy share set to study.
-- **Our current value:** ten advances; cost 10 + 8 × advances known (v0.24.9).
-- **Tuning after test:**
+- **Now:** partial. Twelve advances of our own (v0.24.9, v0.26.9).
+- **Our current value:** cost grows by a fixed step per advance known.
+- **Left:** the cost rules of the baseline (time, level, catch-up, map size), a study panel, the deep
+  tree in four directions, steering by direction.
+- **Tuning after test:** (v0.26.9, v0.27.4) the AI's research order puts housing and the Lantern Hall
+  advance early.
 
 ## 13. Facilities
 
@@ -288,9 +324,12 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     - forestry and preserves against pollution;
     - orbital ones.
   - Buying a build costs energy, more for projects, more again when little is stored.
-- **Our current value:** Greenhouse Ring and Study Hall, cost 30 each (v0.25.2); our own buying rule
-  (v0.26.5).
-- **Tuning after test:**
+- **Now:** partial. Greenhouse Ring, Study Hall (v0.25.2), Dwelling Ring, High Terraces (v0.26.9),
+  Lantern Hall (v0.27.4), Filter Marsh (v0.27.6); upkeep (v0.27.5); our own buying rule (v0.26.5).
+- **Left:** Nursery, labs and vaults, a defence wall, a command post, preserves, orbital facilities,
+  the rest of the set.
+- **Tuning after test:** (v0.27.4) the AI buys a Lantern Hall at once for a rioting base;
+  (v0.27.5) with a reserve check at the hardest level.
 
 ## 14. Great projects
 
@@ -305,7 +344,8 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     - stronger bred beasts.
   - A final project wins the game.
 - **Now:** missing.
-- **Tuning after test:**
+- **Left:** everything in this system.
+- **Tuning after test:** nothing yet: not built.
 
 ## 15. Units and unit design
 
@@ -319,8 +359,9 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - Settler pods, scouts and workers are fixed designs.
 - **Excluded by our values:** no gas-style attacks, no plague or poison, no mass-destruction or
   base-destruction payloads, and no real-world weapon names.
-- **Now:** partial. Settler pod, scout, rover (v0.24.9). No designs.
-- **Tuning after test:**
+- **Now:** partial. Settler pod, scout, rover (v0.24.9); units have home bases (v0.27.5). No designs.
+- **Left:** design from body, strike and guard modules, power plant and abilities; first-of-a-kind cost.
+- **Tuning after test:** nothing yet beyond the fixed kinds.
 
 ## 16. Combat and morale
 
@@ -338,9 +379,13 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - **Bases.** When a base's last defender is defeated, the base loses one size and can be taken.
 - **Our current value:**
   - one roll per contest;
-  - rover 2, others 1, +1 on own base (v0.25.3);
+  - rover stronger than scout, a bonus on own base (v0.25.3);
+  - defence in growth (v0.27.1);
+  - creatures fight by brood level (v0.27.7);
   - veterans (v0.26.4);
   - small bases change hands (v0.26.1).
+- **Now:** partial.
+- **Left:** rounds and wear, repair, falling back, rough-ground defence, ranged support, morale levels.
 - **Tuning after test:** (v0.25.6) raids only by rovers on size 3+ bases, with a cool-down.
 
 ## 17. Contact, diplomacy and territory
@@ -358,8 +403,11 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     Units inside a partner's land annoy it.
   - **Charter breach.** Breaking a truce or treaty brings sanctions and a trust penalty.
 - **Our current value:** meeting starts a 10-turn truce, then conflict (v0.25.3). Standings are shown
-  (v0.25.9).
-- **Tuning after test:** (v0.25.3) truce length 10 turns.
+  (v0.25.9). Scouts head for unseen ground so sides meet (v0.27.8).
+- **Now:** partial.
+- **Left:** treaties and pacts, moods, the trust record, trade, territory, charter breach.
+- **Tuning after test:** (v0.25.3) truce length 10 turns; (v0.27.8) scouts seek unseen ground because
+  some sides never met.
 
 ## 18. Social settings and council
 
@@ -371,8 +419,9 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - **Transition cost.** Changing a setting has a transition cost.
   - **Council.** Once all sides are in contact, a council votes, with votes by population. A chair
     holds a veto. A council-wide mandate with 75% of the votes, after a late advance, wins the game.
-- **Now:** missing.
-- **Tuning after test:**
+- **Now:** missing. Faction traits already change the size limit, unit support and restlessness.
+- **Left:** everything in this system.
+- **Tuning after test:** nothing yet: not built.
 
 ## 19. Economy
 
@@ -381,8 +430,11 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     Distance from the capital wastes some of it.
   - The reserve pays upkeep, buys builds, funds trades and covert work.
   - Specialists add coin, mood or study.
-- **Now:** partial. The reserve and buying are in (v0.26.5). Base energy goes to study only.
-- **Tuning after test:**
+- **Now:** partial. Income of one energy per citizen into the reserve; upkeep from it (v0.27.5); buying
+  (v0.26.5); research comes from tile energy.
+- **Left:** the coin / mood / study budget split, waste with distance from the capital, specialists
+  adding coin or study, trade.
+- **Tuning after test:** (v0.26.5) the AI buys only when the price is low and a reserve is left over.
 
 ## 20. Exploration finds
 
@@ -400,7 +452,9 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     - a gate that moves the unit.
   - **Elder stones** give one morale level per unit, rarely used up, and full recovery.
   - **Landmark regions** give yield bonuses, mostly lost if their height is changed.
-- **Now:** partial. Ruins with three finds (v0.26.6). Elder stones yield. Landmarks read in zip mode.
+- **Now:** partial. Ruins with three finds (v0.26.6). Elder stones yield and refuse bases (v0.27.0).
+  Landmarks read in zip mode.
+- **Left:** the full supply-pod set, nests, Elder stone visits, landmark regions in clean mode.
 - **Tuning after test:** (v0.26.6) up to 10 ruins near the starts, finds fixed by tile.
 
 ## 21. Planet events
@@ -415,8 +469,12 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
     - a communications blackout.
   - **When:** none early (earlier on harder levels), none at small bases or a side's only base. Good
     events skip the leaders and bad ones skip the trailers.
-- **Our current value:** three events of our own, one turn in ten (v0.25.4).
-- **Tuning after test:**
+- **Our current value:** two events of our own, one turn in ten (v0.25.4; the third, a food loss, went
+  when backlash came in v0.27.6).
+- **Now:** partial.
+- **Left:** facility-gated pairs, yield swings, resources found or lost, storms, a volcano, a blackout,
+  the timing and leader/trailer rules.
+- **Tuning after test:** (v0.27.6) the food-loss event was removed so only pollution brings backlash.
 
 ## 22. Computer sides (AI) and Auto
 
@@ -430,6 +488,8 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   unseen near its bases, builds one at once; pods keep two tiles off creatures and out of growth
   near them unless an armed unit stands with them, and armed units go to a threatened pod; a scout
   with nothing unseen about it heads for the nearest unseen ground within twelve steps.
+- **Left:** trading, conflict by mood, waiting for the player on the easiest level, hunting creatures
+  out, using the systems still to come.
 - **Tuning after test:** v0.27.8 (pods out at turn 200 and 300 on three seeds: 9 to 20 before, 0 to 3
   after; pods a dozen turns old: 8 to 18 before, none after; creature cap by turn 51: 9 before, now
   at most 6).
@@ -443,8 +503,13 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - a short research delay;
   - the sprawl limit;
   - small easy-level protections.
-- **Now:** partial. The level is chosen at setup and sets the end of term only.
-- **Tuning after test:**
+- **Now:** partial. The level sets the content citizens and the sprawl limit (v0.27.4) and the end of
+  term (v0.28.1).
+- **Left:** the computer's build cost, event timing, a research delay, easy-level protections.
+- **Unclear:** the setup's default level differs from the core's own default; a started game passes its
+  level through.
+- **Tuning after test:** (v0.27.5) up to 10 % of facilities sold is accepted at the hardest level as its
+  cost.
 
 ## 24. Victory, score and end of term
 
@@ -460,7 +525,8 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   side that holds every base while the rest hold none wins by unification (the setup's `win_conquest` flag); a side with no bases and no pods
   is eliminated; a win window and a loss window with the final standings; Auto stops on it; save and load carry the end. Score is citizens +
   2 per advance + 3 per project + commerce (energy / 20) + a win bonus (25 at term end; 50 + half the turns left for unification).
-  Not yet: council mandate, buy-out win, the final great project.
+- **Left:** council mandate, buy-out win, the final great project; Unification has not yet happened in
+  a 300-turn Auto game.
 - **Tuning after test:** all three M1 seeds ended by score, none by unification (the sides rarely capture every base), so the unification
   bonus and rule stay as the baseline until the war systems (37) change that; the bonus numbers are still TESTING BASELINE.
 
@@ -472,7 +538,9 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   flow, lineup) behind a versioned, checksummed header, and a load gives the same state hash and the same play (3 seeds x 2 levels at turns
   1, 51, 150 and 300; native = wasm). The browser keeps an autosave after every turn and a manual slot in localStorage, and downloads or
   uploads a file. The replay still exists as the old check.
-- **Tuning after test:** none yet beyond the build notes in the changelog.
+- **Left:** nothing for this system.
+- **Tuning after test:** (v0.28.0) the Load button waits for the engine only where needed; the save
+  tests set a longer term after v0.28.1 so they can play past the usual end.
 
 ## 26. Sea, air and covert units
 
@@ -481,8 +549,9 @@ Count: 26 systems, **0 done, 17 partial, 9 missing**.
   - Air units with range limits.
   - **Covert teams** that copy an advance, disrupt a build, or win a base over by persuasion. There is
     no plague, no poison and no action against people.
-- **Now:** missing.
-- **Tuning after test:**
+- **Now:** missing (sea creatures exist, v0.27.7).
+- **Left:** everything in this system.
+- **Tuning after test:** nothing yet: not built.
 
 ## Implementation path
 
@@ -499,23 +568,28 @@ No hour estimates have been made for these steps yet. Each step is sized when it
 **Done when** 300-turn Auto games reach a win screen on 3 seeds and save/load round-trips with the
 state hash.
 
+State on 2026-12-06 (v0.28.1): the done-when check passes (`m1_test`: 3 seeds end on the result window,
+and a save and load of the end gives the same hash). Every game so far ended by score, none by
+Unification. Still open in M1: steps 17, 18, 20, 22, 14, the coin/study budget from step 8, and 44 once
+Robert decides.
+
 | Order | Step | Build | Visible in play |
 |---|---|---|---|
 | 1 | 1 | v0.26.8 F9 keeps Auto running (done) | Auto goes on behind the report dialog |
-| 2 | 2 | Size limits with Dwelling Ring and High Terraces | bases stop at the limit; "needs a Dwelling Ring" note |
-| 3 | 3 | Native growth bites: slow entry, defence in growth, works clear growth (early because Robert raised it) | units bog down in growth; a "stuck" note |
+| 2 | 2 | Size limits with Dwelling Ring and High Terraces (done v0.26.9, v0.27.2) | bases stop at the limit; "needs a Dwelling Ring" note |
+| 3 | 3 | Native growth bites: slow entry, defence in growth, works clear growth (done v0.27.1) | units bog down in growth; a "stuck" note |
 | 4 | 11 | Idle settler pods rejoin a base or disband (done v0.27.8) | fewer wandering pods |
 | 5 | 12 | Auto sends a new scout when it has none (done v0.27.8) | Auto keeps exploring |
 | 6 | 13 | Turn notes and Auto events in the lower-right panel (done v0.27.9) | the empty panel fills |
 | 7 | 16 | Save and load (done v0.28.0) | Save and Load buttons, autosave, a save file |
-| 8 | 15 | Growth store, food use and starving | hungry bases shrink |
-| 9 | 7 | Unrest, sprawl, riots, Lantern Hall, order from units | riot marker; production stops |
-| 10 | 8 | Upkeep and a coin/study budget | energy income and upkeep shown |
-| 11 | 9 | Unit support from the home base | "supports n"; disbanded units |
+| 8 | 15 | Growth store, food use and starving (done v0.27.3) | hungry bases shrink |
+| 9 | 7 | Unrest, sprawl, riots, Lantern Hall (done v0.27.4; order from units and a riot marker left) | production stops in a riot |
+| 10 | 8 | Upkeep (done v0.27.5; the coin/study budget left) | energy income and upkeep shown |
+| 11 | 9 | Unit support from the home base (done v0.27.5) | disbanded units |
 | 12 | 17 | Terrain movement and zones of control | slow rough ground; no slipping past rivals |
 | 13 | 18 | Workers and Dirt Roads | worker unit; faster roads |
-| 14 | 5 | Basic wild life: beasts wake in growth, contests, pressure on bases, glow seeds | beasts on the map |
-| 15 | 10 | Pollution and planet backlash | pollution in the base view; blooms near dirty bases |
+| 14 | 5 | Basic wild life: creatures wake in growth, contests, pressure on bases, glow seeds (done v0.27.7; art is a placeholder) | creatures on the map |
+| 15 | 10 | Pollution and planet backlash (done v0.27.6) | blight near dirty bases; growth spreads |
 | 16 | 20 | Research cost and a study panel | cost and turns shown |
 | 17 | 22 | Facilities, first wave | new builds |
 | 18 | 14 | Help for weak starts | fewer stalled sides |
