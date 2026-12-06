@@ -521,6 +521,8 @@ package AC.Game is
    with Pre => Slot < Factions (G);
    function Best_Research (G : State; Slot : Faction_Index) return Integer   --  -1: nothing left to study
    with Pre => Slot < Factions (G);
+   function Workers_Wanted (G : State; Slot : Faction_Index) return Natural   --  v0.29.2: workers the side wants now (0 before Soil Lore)
+   with Pre => Slot < Factions (G);
    function Sees_Beast (G : State; Slot : Faction_Index; X, Y : Integer; R : Natural) return Boolean
    with Pre => Slot < Factions (G);   --  a creature within R of (X, Y) on a tile the side sees now
 

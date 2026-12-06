@@ -1670,25 +1670,24 @@ package body AC.Game is
    --  (food emergencies and the lack of room to support a unit still fall back to field works).
    Road_Link : constant := 12;   --  a road is laid between two bases of a side this far apart or less
 
-   --  is there work a worker built at this base could reach: field works round it, or another base of the side on its land mass for a road
-   function Work_Near (G : State; Bi : Base_Index) return Boolean is
+   --  v0.29.2 land to improve: field or mine works are open round the base, or blight lies round it (roads do not count: a worker built
+   --  for a road stood down as soon as it was laid, and the side built the next one)
+   function Land_To_Improve (G : State; Bi : Base_Index) return Boolean is (Works_Tile (G, Bi) >= 0 or else Blighted_Around (G, Bi) > 0);
+
+   --  v0.29.2 the worker share (was one in four bases, at most three): one worker for two bases, and no more than the bases with land to improve
+   function Workers_Wanted (G : State; Slot : Faction_Index) return Natural is
+      Land : Natural := 0;
    begin
-      if Works_Tile (G, Bi) >= 0 then
-         return True;
+      if not Bit_Set (G.Side (Slot).Known, Adv_Works) then
+         return 0;
       end if;
-      for Bj in 1 .. G.B_N loop
-         if Bj /= Bi and then G.B (Bj).Faction = G.B (Bi).Faction
-           and then G.Mass (Tile (G, G.B (Bj).X, G.B (Bj).Y)) = G.Mass (Tile (G, G.B (Bi).X, G.B (Bi).Y))
-           and then Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bj).X, G.B (Bj).Y) <= Road_Link
-         then
-            return True;
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot and then Land_To_Improve (G, I) then
+            Land := Land + 1;
          end if;
       end loop;
-      return False;
-   end Work_Near;
-
-   function Workers_Wanted (G : State; Slot : Faction_Index) return Natural is
-     (if Bit_Set (G.Side (Slot).Known, Adv_Works) then Natural'Min (3, Own_Bases (G, Slot) / 4) else 0);
+      return Natural'Min (Own_Bases (G, Slot) / 2, Land);
+   end Workers_Wanted;
 
    function Workers_Building (G : State; Slot : Faction_Index; Skip : Base_Index) return Natural is
       N : Natural := 0;
@@ -3106,7 +3105,7 @@ package body AC.Game is
    --  v0.28.3 the AI and Auto budget (our own rule). Citizens a base's calming cannot hold, with its mood as it is now (specialists not counted:
    --  they are the last resort). A side raises mood while that helps (the first level that leaves the fewest bases needing calm, up to
    --  its cap), takes a step of mood back when nobody needs it, and otherwise nudges coin up when its reserve is low and study up when it is high.
-   AI_Mood_Max        : constant := 60;   --  the most mood the AI buys
+   AI_Mood_Max        : constant := 70;   --  the most mood the AI buys (v0.29.2: 70, was 60; a side's cap is 40 to 80)
    Reserve_Low_Turns  : constant := 3;     --  a reserve below this many turns of upkeep (at least 1) raises coin
    Glut_Floor         : constant := 20;    --  v0.28.5: ... but coin keeps at least this share (the buying goes on)
    Reserve_Glut       : constant := 200;   --  v0.28.5: this much more and coin gives to study even while mood is up
@@ -3177,7 +3176,11 @@ package body AC.Game is
       --  a reserve that the income cannot save from selling a facility (income and reserve below the upkeep) comes before mood and study:
       --  coin takes a step from study, then from mood, until the bill is covered or coin is at its cap
       loop
-         exit when G.Side (Slot).Coin_Pct + Budget_Step > Cap or else G.Side (Slot).Energy + Income_Of (G, Slot) >= Bill + 1;
+         --  v0.29.2: and a side whose income is under the bill keeps coin up until its reserve holds six turns of the bill (mood above 60 per cent had
+         --  sides running a deficit until the reserve was gone and a facility was sold)
+         exit when G.Side (Slot).Coin_Pct + Budget_Step > Cap
+           or else (G.Side (Slot).Energy + Income_Of (G, Slot) >= Bill + 1
+                    and then (Income_Of (G, Slot) >= Bill or else G.Side (Slot).Energy >= 6 * Bill));
          if 100 - G.Side (Slot).Coin_Pct - G.Side (Slot).Mood_Pct >= Budget_Step then
             Set_Shares (G, Slot, G.Side (Slot).Coin_Pct + Budget_Step, G.Side (Slot).Mood_Pct);
          elsif G.Side (Slot).Mood_Pct >= Budget_Step then

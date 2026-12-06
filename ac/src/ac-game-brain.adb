@@ -10,6 +10,43 @@ package body Brain is
    Rule_Step : constant := 100;
    function Weight (Rank : Natural) return Integer is (Rule_Top - Rule_Step * Rank);
 
+   --  v0.29.2 terms. Near_Riot: the base has restless citizens and no more content ones than restless (one more would make it riot or it riots). Unrest: one base in five of the side riots. Threat: a rival
+   --  unit at war with the side that the side sees now within three steps of the base, or a base that was raided.
+   function Near_Riot (G : State; Bi : Base_Index) return Boolean is
+     (Restless_Bare (G, Bi) >= 1 and then Restless_Bare (G, Bi) >= Inspired_Of (G, Bi));
+
+   function Unrest (G : State; Slot : Faction_Index) return Boolean is
+      Riots, Own : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot then
+            Own := Own + 1;
+            if Riots_Now (G, I) then
+               Riots := Riots + 1;
+            end if;
+         end if;
+      end loop;
+      return Riots >= 1 and then Riots * 5 >= Own;
+   end Unrest;
+
+   Threat_Reach : constant := 2;
+   function Threat (G : State; Bi : Base_Index) return Boolean is
+      Slot : constant Faction_Index := G.B (Bi).Faction;
+   begin
+      if G.B (Bi).Hits > 0 and then G.Turn <= G.B (Bi).Raided + 2 * Side_Raid_Gap then
+         return True;
+      end if;
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then Armed (G.U (I).Kind) and then At_War (G, Slot, G.U (I).Faction)
+           and then Dist (G, G.U (I).X, G.U (I).Y, G.B (Bi).X, G.B (Bi).Y) <= Threat_Reach
+           and then Visible (G, Slot, Tile (G, G.U (I).X, G.U (I).Y))
+         then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Threat;
+
    --  builds: the rules in their order (rank 1 first); a rule that fires gives its kind its weight, a kind keeps its best
    function Build_Table_Of (G : State; Bi : Base_Index) return Build_Table is
       T : Build_Table := [others => Integer'First];
@@ -25,6 +62,13 @@ package body Brain is
             T (K) := Weight (Rank);
          end if;
       end Propose;
+
+      procedure Propose_Fit (K : Build_Kind; Fit : Integer) is
+      begin
+         if Fit > T (K) then
+            T (K) := Fit;
+         end if;
+      end Propose_Fit;
 
       --  the first facility of From .. To the base can build and the side can carry
       procedure Propose_First (From, To : Integer; Rank : Natural; Only_Fac : Boolean := False) is
@@ -53,6 +97,11 @@ package body Brain is
       then
          Propose (Fac_Hall, 1);
       end if;
+      --  1c v0.29.2 defence: a base that was raided, or has an enemy unit it sees within three steps, and nobody armed at home builds a guard
+      --  (an armed unit at home also calms one citizen; tried as a rule for rioting bases it kept scouts at home and the sides stopped meeting)
+      if Armed_Home (G, Bi) = 0 and then Room_For_Unit (G, Bi) and then Threat (G, Bi) then
+         Propose_Fit (Scout_Kind, Weight (4) - 50);   --  after the Filter Marsh, before the worker
+      end if;
       --  2  v0.27.7: a base with a wild beast it sees close and no armed unit at home builds one first
       if Armed_Home (G, Bi) = 0 and then Sees_Beast (G, Slot, G.B (Bi).X, G.B (Bi).Y, Wild_Guard_Reach) and then Room_For_Unit (G, Bi) then
          Propose (Scout_Kind, 2);
@@ -67,7 +116,7 @@ package body Brain is
       end if;
       --  5  v0.28.4: a worker
       if G.B (Bi).Size >= 3 and then Workers_Alive (G, Slot) + Workers_Building (G, Slot, Bi) < Workers_Wanted (G, Slot)
-        and then Room_For_Unit (G, Bi) and then Work_Near (G, Bi)
+        and then Room_For_Unit (G, Bi) and then Land_To_Improve (G, Bi)
         and then (G.Side (Slot).Idled = 0 or else G.Turn >= G.Side (Slot).Idled + Worker_Hold)
       then
          Propose (Kind_Worker, 5);
@@ -77,8 +126,8 @@ package body Brain is
          Propose (Kind_Works, 6);
       end if;
       --  7  v0.27.2: where a faction trait lowers the limit the ring comes before the extra scouts
-      if G.Side (Slot).Cut > 0 and then G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
-         Propose_First (Fac_Ring, Fac_Terraces, 7);
+      if G.Side (Slot).Cut > 0 and then G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 and then not Near_Riot (G, Bi) then
+         Propose_First (Fac_Ring, Fac_Terraces, 7);   --  (v0.29.2 growth: not on a base near a riot, it would only hold more restless)
       end if;
       --  8  v0.27.3: a base that would not feed its citizens (or never grow) improves its food tiles first
       if Food_Rate (G, Bi) < Food_Margin and then Works_Pick (G, Bi) >= 0 then
@@ -89,7 +138,7 @@ package body Brain is
          Propose (Scout_Kind, 9);
       end if;
       --  10 v0.26.9: a base at (or one short of) its size limit builds what lifts it first (a ring, then a high terraces)
-      if G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
+      if G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 and then not Near_Riot (G, Bi) then
          Propose_First (Fac_Ring, Fac_Terraces, 10);
       end if;
       --  11 the basic facilities from size 3
@@ -113,7 +162,8 @@ package body Brain is
          Propose (Kind_Works, 14);
       end if;
       --  15 .. 17 v0.27.4: well past the sprawl limit no more settlers: what its bases can use, field works, scouts
-      if Sprawl_Excess (G, Slot) >= Sprawl_Brake then
+      --  v0.29.2 slow founding: with unrest in the side the brake is on from the sprawl limit, not two bases past it
+      if Sprawl_Excess (G, Slot) >= (if Unrest (G, Slot) then 1 else Sprawl_Brake) or else (Unrest (G, Slot) and then Own >= 2 + Sprawl_Limit (G) / 2) then
          Propose_First (Fac_Greenhouse, Fac_Hall, 15, Only_Fac => True);
          if Works_Pick (G, Bi) >= 0 and then not Gear then
             Propose (Kind_Works, 16);

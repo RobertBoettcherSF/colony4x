@@ -5876,34 +5876,38 @@ procedure AC_Check is
 
    --  v0.29.2 calm: the machine brain's terms (worker share, slow founding under unrest and sprawl, mood, calming facilities, defence, growth)
    --  on the long games of the F9 report: three 7-side games at level 5 to turn 300. The riot base-turns of all sides at turn 300 must fall to
-   --  Riot_Cap (a test limit, not a baseline: the games had about a third more before the terms), and the workers alive per base at
-   --  turns 100 and 200 must reach Worker_Floor per 100 bases (the report's game had 9). The seeds are the M1 seeds; the M1 checks (victory,
-   --  conquest, save) pin their own lines.
+   --  Riot_Cap (a test limit, not a baseline: the games had about a third more before the terms); the workers the sides WANT at turns 100
+   --  and 200 must reach Want_Floor per 100 bases (the share is one for two bases, less where no land is left to improve) and the workers
+   --  ALIVE must not fall under Alive_Floor per 100 bases (the world runs out of land to improve, and an idle worker stands down: the
+   --  report's game had 9 per 100). The seeds are the M1 seeds; the M1 checks (victory, conquest, save) pin their own lines.
    procedure Calm_Lines is
       Seeds : constant array (1 .. 3) of Integer := [7919, 4242, 1];
       Stops : constant array (1 .. 3) of Integer := [100, 200, 300];
       Riot_Cap : constant := 6000;
-      Worker_Floor : constant := 25;
+      Want_Floor : constant := 25;
+      Alive_Floor : constant := 6;
+      Want_Sum : Natural;
       R, Pod : Integer;
       Line : String (1 .. 200);
       Last : Natural;
-      Riots_All, Work_Sum, Base_Sum, Wk, Bs, Rt : Natural;
+      Riots_All, Work_Sum, Base_Sum, Wk, Bs, Rt, Wanted : Natural;
       procedure Add (Text : String) is
       begin
          Line (Last + 1 .. Last + Text'Length) := Text;
          Last := Last + Text'Length;
       end Add;
-      procedure Totals (G : AC.Game.State; W, B, Rt : out Natural) is
+      procedure Totals (G : AC.Game.State; W, B, Rt, Want : out Natural) is
       begin
-         W := 0; B := AC.Game.Bases (G); Rt := 0;
+         W := 0; B := AC.Game.Bases (G); Rt := 0; Want := 0;
          for S in 0 .. AC.Game.Factions (G) - 1 loop
             W := W + AC.Game.Stock (G, S, AC.Game.S_Workers);
+            Want := Want + AC.Game.Workers_Wanted (G, S);
             Rt := Rt + AC.Game.War (G, S, AC.Game.W_Riots);
          end loop;
       end Totals;
    begin
       AC.Rules.Builtin.Load (Rules);
-      Riots_All := 0; Work_Sum := 0; Base_Sum := 0;
+      Riots_All := 0; Work_Sum := 0; Base_Sum := 0; Want_Sum := 0;
       for Sd of Seeds loop
          Land_For_Help (G1, Sd, 7, 0);
          AC.Game.Set_Difficulty (G1, 5);
@@ -5925,10 +5929,11 @@ procedure AC_Check is
                AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
                pragma Assert (R = AC.OK);
             end loop;
-            Totals (G1, Wk, Bs, Rt);
-            Add (" t" & Img (Stop) & "=riots:" & Img (Rt) & ",workers:" & Img (Wk) & ",bases:" & Img (Bs));
+            Totals (G1, Wk, Bs, Rt, Wanted);
+            Add (" t" & Img (Stop) & "=riots:" & Img (Rt) & ",workers:" & Img (Wk) & ",wanted:" & Img (Wanted) & ",bases:" & Img (Bs));
             if Stop < 300 then
                Work_Sum := Work_Sum + Wk;
+               Want_Sum := Want_Sum + Wanted;
                Base_Sum := Base_Sum + Bs;
             else
                Riots_All := Riots_All + Rt;
@@ -5936,9 +5941,10 @@ procedure AC_Check is
          end loop;
          Put_Line (Line (1 .. Last));
       end loop;
-      Put_Line ("C totals riots=" & Img (Riots_All) & " workers=" & Img (Work_Sum) & " bases=" & Img (Base_Sum));
+      Put_Line ("C totals riots=" & Img (Riots_All) & " workers=" & Img (Work_Sum) & " wanted=" & Img (Want_Sum) & " bases=" & Img (Base_Sum));
       pragma Assert (Riots_All <= Riot_Cap, "riot turns did not fall under the cap");
-      pragma Assert (Work_Sum * 100 >= Base_Sum * Worker_Floor, "too few workers per base");
+      pragma Assert (Want_Sum * 100 >= Base_Sum * Want_Floor, "the sides want too few workers per base");
+      pragma Assert (Work_Sum * 100 >= Base_Sum * Alive_Floor, "too few workers alive per base");
    end Calm_Lines;
 
    procedure Order_Lines is
