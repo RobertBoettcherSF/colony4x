@@ -4,6 +4,18 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.29.2 - workers, founding and mood in the machine's score (2026-12-06)
+
+- **Step 4 of 5 (Robert's request; design doc section 22):** the machine brain's score gained the terms that were missing in his F9 report (78 bases, 1,400 riot turns, one worker for four bases):
+  - **Workers:** a side wants about one worker for two bases, but only as many as there are bases with land to improve or blight to clear nearby (it asked for one per 3-4 bases before and
+    counted a base "near work" in a narrow ring); a worker that finds no job still stands down after three turns.
+  - **Founding under unrest:** when one base in five is rioting, or a side's sprawl is past its limit, new bases wait (a side with riots stops founding sooner, at the limit
+    plus half again).
+  - **Mood budget:** the AI buys up to 70 mood (was 60) when restless citizens need it, and the budget loop no longer gives mood back while the income is still under the bill.
+  - **Calming and growth:** a base close to a riot builds no Dwelling Ring or Terraces (growth adds restless citizens); a base with no armed unit at home builds one when a rival armed unit has
+    raided it lately or stands within two steps (the defence term).
+  - New check `ac_check calm` (three 7-side level-5 games to turn 300: riot turns under a cap, workers wanted and alive over floors). Fixtures re-pinned (the games changed).
+
 ## ac v0.29.1 - one machine brain (2026-12-06)
 
 - **One chooser** (Robert's request, step 3 of 5; design doc section 22): the next build of a base, the next advance of a side and a worker's tile job now come

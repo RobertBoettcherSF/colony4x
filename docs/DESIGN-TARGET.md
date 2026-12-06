@@ -561,7 +561,11 @@ Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial,
     (`Sees_Beast`) for the guard build, the Bulwark, the guard that stays at home and the escort. The AI buys a build only while it keeps
     50 energy or one turn's upkeep bill (a reserve under the bill sells a facility at random). The choosers keep the old rules as weights,
     so with the gate and the reserve off the picks are the old ones to the byte; the terms of the next step (workers, founding, mood,
-    calming, defence, growth) come in v0.29.2.
+    calming, defence, growth) came in v0.29.2.
+  - **Implemented (v0.29.2):** the terms, each a rule weight or a gate: workers wanted = bases / 2, capped by the bases with land to improve (`Land_To_Improve`); new bases wait when a
+    side is in unrest (one base in five rioting) or past its sprawl limit; Ring and Terraces wait in a base near a riot (`Near_Riot`); a base with no armed unit at home and a
+    raid or a rival armed unit within two steps builds one (`Threat`); the AI mood budget reaches 70 and keeps its coin while the income is under the bill. `ac_check calm`
+    pins riot turns under a cap and workers over floors on three long 7-side games.
   - **Tuning after test:** the numbers are the testing baseline (private, in the wiki pass); the table before and after goes in each release report.
 - **Left:** trading, conflict by mood, waiting for the player on the easiest level, hunting creatures
   out, using the systems still to come. Raids and base takings still read a rival base's size and raid record from the state

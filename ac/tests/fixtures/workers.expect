@@ -2,6 +2,6 @@ T seed=7919 arena=57,3 turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=
 T seed=1 arena=5,19 turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=ok belt=ok mast=ok wakes=0/0 blight=ok zone=-2 hash=ea7fd015
 T seed=4242 arena=71,7 turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=ok belt=ok mast=ok wakes=0/0 blight=ok zone=-2 hash=e510fc62
 B base=1 gate=ok built=ok supports=1 police=none belts=4/3/2/4 hash=d5153b50
-W seed=7919 turns=150 idle_max=3 s0=7/2/12/5 s1=2/2/0/0 s2=2/0/3/1 hash=45de7db0
-W seed=1 turns=150 idle_max=3 s0=5/2/34/16 s1=5/3/39/16 s2=3/2/31/24 hash=c6a9c636
-W seed=4242 turns=150 idle_max=3 s0=4/2/41/16 s1=5/3/37/20 s2=3/2/38/27 hash=24b0349a
+W seed=7919 turns=150 idle_max=3 s0=9/2/21/10 s1=5/0/9/6 s2=3/3/8/3 hash=2b0ad48e
+W seed=1 turns=150 idle_max=3 s0=7/2/35/26 s1=5/3/64/22 s2=4/4/18/13 hash=832ced7
+W seed=4242 turns=150 idle_max=2 s0=10/7/76/30 s1=8/3/46/22 s2=7/3/36/21 hash=4bdea707
