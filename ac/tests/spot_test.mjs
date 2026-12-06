@@ -30,13 +30,18 @@ for (const name of names) {
   const need = (ok, what) => { checks++; if (!ok) bad.push(what); };
   let got = "";
   try {
-    await page.goto(base + "?mapseed=4242&menudelay=20&autocap=300");
+    // v0.29.1: the first seed of these with a raid or a take on a seen tile (the games shift with every change of the machine sides)
+    let h1 = null, s1 = null;
+    for (const sd of [4242, 3, 2, 4, 5, 7]) {
+    await page.goto(base + "?mapseed=" + sd + "&menudelay=20&autocap=300");
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
     await page.evaluate(() => { speedIx = SPEEDS.length - 1; refreshButtons(); });
     await page.click("#autoBtn");
     // read everything in the same tick the condition holds (Auto keeps running and moves the view on)
-    const h1 = await page.waitForFunction(() => { if (!(typeof spotOn === "function" && spotOn() && !document.getElementById("autoSpot").hidden && spotsDrawn >= 1)) return null; const sp = autoRun.spot; return { sp, turn: ada.ac_turn(), text: document.getElementById("autoSpot").textContent, seen: fogAt(ada_index(sp.x, sp.y)) !== 0, drawn: spotsDrawn, running: !autoRun.done, names: Array.from({ length: ada.ac_faction_count() }, (_, k) => sideName(k)) }; }, null, { timeout: 240000, polling: 20 });
-    const s1 = await h1.jsonValue();
+    h1 = await page.waitForFunction(() => { if (!(typeof spotOn === "function" && spotOn() && !document.getElementById("autoSpot").hidden && spotsDrawn >= 1)) return autoRun && autoRun.done ? { none: true } : null; const sp = autoRun.spot; return { sp, turn: ada.ac_turn(), text: document.getElementById("autoSpot").textContent, seen: fogAt(ada_index(sp.x, sp.y)) !== 0, drawn: spotsDrawn, running: !autoRun.done, names: Array.from({ length: ada.ac_faction_count() }, (_, k) => sideName(k)) }; }, null, { timeout: 240000, polling: 20 });
+    s1 = await h1.jsonValue();
+    if (!s1.none) break;
+    }
     need(["auto_ev_raid", "auto_ev_taken"].includes(s1.sp.key) && s1.seen, "spot kind / seen tile: " + JSON.stringify(s1));
     need(/^Spotlight: .+ (raided a base of|took a base from) /.test(s1.text), "panel line: " + s1.text);
     need(s1.sp.slot !== s1.sp.other && s1.text.includes(s1.names[s1.sp.slot]) && s1.text.includes(s1.names[s1.sp.other]), "panel line names both sides: " + s1.text);

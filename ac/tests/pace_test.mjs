@@ -31,6 +31,20 @@ for (const name of names) {
   const need = (ok, what) => { checks++; if (!ok) bad.push(what); };
   let achieved = "";
   try {
+    // the base view of an own base building a pod shows the rising price and the rule (v0.29.1: checked at turn 60, while the term runs:
+    // after the end of the term no action is taken, so a base's build can no longer be set, and the machine brain may be building anything then)
+    await page.goto(base + "?mapseed=" + SEED + "&menudelay=20&autocap=60");
+    await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
+    await page.evaluate(() => { speedIx = 2; refreshButtons(); });
+    await page.click("#autoBtn");
+    await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 60, null, { timeout: 60000 });
+    const bv = await page.evaluate(() => {
+      const me = ada.ac_player_slot(), own = listBases().filter((b) => b.faction === me);
+      const b = own[0]; act(6, b.id, 0, 0, "test"); openBaseView(b.id); renderBaseView();
+      const info = baseInfo(baseIndexById(b.id)), n = own.length;
+      return { cost: info.cost, want: 32 + 3 * Math.max(0, n - 3) ** 2, rows: document.getElementById("baseRows").textContent, hitsShown: own.some((q) => ada.ac_base(baseIndexById(q.id), 17) > 0) };
+    });
+    need(bv.cost === bv.want && bv.rows.includes("/" + bv.want + " ") && /costs more for each base beyond 3/.test(bv.rows), "base view price: " + JSON.stringify(bv));
     // no autocap: Auto runs to the page's own 300-turn cap at the fastest speed
     await page.goto(base + "?mapseed=" + SEED + "&menudelay=20");
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
@@ -58,14 +72,6 @@ for (const name of names) {
     await page.waitForTimeout(600);
     const again = await page.evaluate(() => ({ turn: ada.ac_turn(), on: autoOn, timer: !!autoTimer }));
     need(again.turn === 300 && !again.on && !again.timer, "Auto at the cap: " + JSON.stringify(again));
-    // the base view of an own base building a pod shows the rising price and the rule
-    const bv = await page.evaluate(() => {
-      const me = ada.ac_player_slot(), own = listBases().filter((b) => b.faction === me);
-      const b = own[0]; act(6, b.id, 0, 0, "test"); openBaseView(b.id); renderBaseView();
-      const info = baseInfo(baseIndexById(b.id)), n = own.length;
-      return { cost: info.cost, want: 32 + 3 * Math.max(0, n - 3) ** 2, rows: document.getElementById("baseRows").textContent, hitsShown: own.some((q) => ada.ac_base(baseIndexById(q.id), 17) > 0) };
-    });
-    need(bv.cost === bv.want && bv.rows.includes("/" + bv.want + " ") && /costs more for each base beyond 3/.test(bv.rows), "base view price: " + JSON.stringify(bv));
     const raided = await page.evaluate(() => { const b = listBases().find((q) => ada.ac_base(baseIndexById(q.id), 17) > 0); if (!b) return null; openBaseView(b.id); renderBaseView(); return { hits: ada.ac_base(baseIndexById(b.id), 17), rows: document.getElementById("baseRows").textContent }; });
     need(!raided || raided.rows.includes("Raided " + raided.hits + " times") && raided.rows.includes(10 * raided.hits + " turns"), "raided base view: " + JSON.stringify(raided));
     need(errs.length === 0, "page errors " + errs.join("; "));

@@ -4081,17 +4081,33 @@ package body AC.Game is
 
    --  v0.27.5: the facilities' upkeep comes out of the reserve after the income; a reserve that cannot pay sells a facility of the
    --  side, chosen at random, for half its cost, until it can
+   --  v0.29.1: a sale passes over a Dwelling Ring or High Terraces that holds the base's size (the base would stand past its limit
+   --  without it) while any other facility of the side can go; only when nothing else is left may such a facility be sold
+   function Holds_Size (G : State; Bi : Base_Index; K : Natural) return Boolean is
+     ((K = Fac_Terraces and then G.B (Bi).Size > Base_Limit - G.Side (G.B (Bi).Faction).Cut + (if Has_Fac (G.B (Bi), Fac_Ring) then Ring_Add else 0))
+      or else (K = Fac_Ring and then not Has_Fac (G.B (Bi), Fac_Terraces) and then G.B (Bi).Size > Base_Limit - G.Side (G.B (Bi).Faction).Cut));
+
    procedure Upkeep_Turn (G : in out State) is
       Count, Pick, Seen : Natural;
-      Done : Boolean;
+      Done, Free : Boolean;
    begin
       for S in 0 .. G.Side_N - 1 loop
          while Upkeep_Bill (G, S) > G.Side (S).Energy loop
             Count := 0;
+            Free := False;
             for I in 1 .. G.B_N loop
                if G.B (I).Faction = S then
                   for K in Fac_Greenhouse .. Fac_Drill loop
-                     if Is_Fac (K) and then Has_Fac (G.B (I), K) then
+                     if Is_Fac (K) and then Has_Fac (G.B (I), K) and then not Holds_Size (G, I, K) then
+                        Free := True;
+                     end if;
+                  end loop;
+               end if;
+            end loop;
+            for I in 1 .. G.B_N loop
+               if G.B (I).Faction = S then
+                  for K in Fac_Greenhouse .. Fac_Drill loop
+                     if Is_Fac (K) and then Has_Fac (G.B (I), K) and then (not Free or else not Holds_Size (G, I, K)) then
                         Count := Count + 1;
                      end if;
                   end loop;
@@ -4104,7 +4120,7 @@ package body AC.Game is
             for I in 1 .. G.B_N loop
                if G.B (I).Faction = S and then not Done then
                   for K in Fac_Greenhouse .. Fac_Drill loop
-                     if not Done and then Is_Fac (K) and then Has_Fac (G.B (I), K) then
+                     if not Done and then Is_Fac (K) and then Has_Fac (G.B (I), K) and then (not Free or else not Holds_Size (G, I, K)) then
                         if Seen = Pick then
                            G.B (I).Facs := G.B (I).Facs - Fac_Bit (K);
                            G.Side (S).Energy := G.Side (S).Energy + Build_Cost (K) / Sale_Div;

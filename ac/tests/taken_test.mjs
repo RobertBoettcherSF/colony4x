@@ -32,7 +32,7 @@ for (const name of names) {
   try {
     // v0.26.5: buying changed the games; the first seed (of three) with a take by turn 300 is used
     let r = null, sd = 0;
-    for (sd of [1, 7919, 4242]) {
+    for (sd of [1, 7919, 4242, 3, 2, 4, 5]) {   // v0.29.1: four more seeds, the games shifted again (seeds 1 and 4242 now run without a raid)
     await page.goto(base + "?mapseed=" + sd + "&menudelay=20&autocap=3");
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
     await page.evaluate(() => { speedIx = 2; refreshButtons(); });
@@ -48,7 +48,7 @@ for (const name of names) {
     });
     if (r.taken >= 1) break;
     }
-    need(r.taken >= 1 && r.turn < 300, "no base taken by turn 300 on seeds 1, 7919, 4242: " + JSON.stringify(r));
+    need(r.taken >= 1 && r.turn < 300, "no base taken by turn 300 on seeds 1, 7919, 4242, 3, 2, 4, 5: " + JSON.stringify(r));
     need(r.logHas, "the event log has no 'took base' line");
     need(r.ev && r.ev.a !== r.owner && r.owner >= 0, "event 15 (a = old side, base now of another side): " + JSON.stringify(r.ev));
     // texts: Auto log line, the event log line, notes both ways, 4 languages

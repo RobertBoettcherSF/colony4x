@@ -14,6 +14,10 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 - **A reserve for the upkeep:** the AI buys a build only while it keeps 50 energy or one turn's upkeep bill, whichever is more; a reserve under the bill
   sold a facility at random (in one long game a Dwelling Ring, leaving a base above its size limit). New: `ac_check brain`, `ac_check batch` (before and after
   tables), the ABI call `ac_brain` (additive). Fixtures re-pinned: the games changed because of the gate and the reserve.
+- **A sale keeps the size:** when the reserve cannot pay the upkeep, the random sale passes over a Dwelling Ring or High Terraces that holds its base's size while any
+  other facility of the side can go (found by the browser cut test: a machine base of 10 stood past its limit of 7 after its ring was sold). Browser checks that
+  depended on one lucky game now say so: the pod price in the base view is read at turn 60 (after the term has ended no action is taken, so it only passed when the
+  first base happened to be building a pod), the take test tries seven seeds instead of three, and the spotlight test takes the first of six seeds with a raid on a seen tile.
 
 ## ac v0.29.0 - research complete (2026-12-06)
 
