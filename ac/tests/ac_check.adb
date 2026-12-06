@@ -1983,6 +1983,40 @@ procedure AC_Check is
       pragma Assert (Sold = 1 and then Bits (V (AC.Game.B_Facs)) = 2 and then Sold_Kind in AC.Fac_Greenhouse | AC.Fac_Study_Hall | AC.Fac_Hall);
       pragma Assert (Energy0 = (if Sold_Kind = AC.Fac_Hall then 19 else 14) and then AC.Game.War (G2, 0, AC.Game.W_Sold) = 1);
       pragma Assert (V (AC.Game.B_Facs) = 19 - (case Sold_Kind is when AC.Fac_Greenhouse => 1, when AC.Fac_Study_Hall => 2, when others => 16));
+      --  v0.29.1: a sale passes over a Dwelling Ring that holds the base's size: a base of 9 with the ring and any mix of the other nine
+      --  facilities (no energy from its tiles, so the bill is past the income and some are sold) keeps the ring, whatever the draw
+      declare
+         Rest : constant array (0 .. 7) of Integer := (1, 2, 16, 32, 64, 128, 256, 512);
+         Mix, Sales : Natural := 0;
+         Rounds : Natural := 0;
+      begin
+         for M in 1 .. 255 loop
+            Mix := 4;
+            for J in Rest'Range loop
+               if (M / 2 ** J) mod 2 = 1 then
+                  Mix := Mix + Rest (J);
+               end if;
+            end loop;
+            Fresh;
+            for Warm in 1 .. M mod 13 loop   --  turns without a sale move the draw on (a fresh game repeats the same first draw)
+               Turn;
+            end loop;
+            AC.Game.Set_Base_For_Test (G2, 1, 9, 0);
+            AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), 1, 1, 0);
+            for K in 0 .. 7 loop
+               AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX + DX (K), BY + DY (K)), 1, 1, 0);
+            end loop;
+            AC.Game.Set_Facs_For_Test (G2, 1, Mix);
+            AC.Game.Set_Energy_For_Test (G2, 0, 0);
+            Turn;
+            Rounds := Rounds + 1;
+            if Sold >= 1 then
+               Sales := Sales + 1;
+               pragma Assert ((V (AC.Game.B_Facs) / 4) mod 2 = 1, "the ring that holds the size was sold while another facility could go");
+            end if;
+         end loop;
+         pragma Assert (Rounds = 255 and then Sales >= 100, "the sale check did not sell often enough to mean anything");
+      end;
       --  a base that changes hands: the units it supported go to the nearest base of their own side
       Fresh;
       declare
