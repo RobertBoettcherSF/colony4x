@@ -105,6 +105,13 @@ if ! cmp -s obj/native-help.txt tests/fixtures/help.expect; then
   exit 1
 fi
 echo "help ok: $(grep -c '^H ' obj/native-help.txt) H lines (40 seeds at 2 and at 3 sides: the stored rating is the site's, the help follows it, the extra pods and the event are there, the best site gets none, who plays changes nothing, the same seed lands the same)"
+./obj/native/ac_check brain > obj/native-brain.txt
+if ! cmp -s obj/native-brain.txt tests/fixtures/brain.expect; then
+  echo "machine brain lines differ from tests/fixtures/brain.expect:" >&2
+  diff tests/fixtures/brain.expect obj/native-brain.txt | head -6 >&2
+  exit 1
+fi
+echo "brain ok: $(grep -c '^K ' obj/native-brain.txt) K lines (the pick is the best fitness for every base and side in three Auto games, a tie goes to the lower option, and the brain sees a creature only where the side sees)"
 ./obj/native/ac_check order > obj/native-order.txt
 if ! cmp -s obj/native-order.txt tests/fixtures/order.expect; then
   echo "turn order lines differ from tests/fixtures/order.expect:" >&2

@@ -509,6 +509,21 @@ package AC.Game is
    --  v0.28.6, tests only: a raid on the base as if a rival rover made it, and a beast's strike on it
    procedure Raid_For_Test (G : in out State; Bi : Base_Index);
    procedure Hurt_For_Test (G : in out State; Bi : Base_Index);
+   --  v0.29.1 the machine brain (our own rules; the weights are TESTING BASELINE, retune before release). One chooser serves Auto, every
+   --  machine side, a base's own pick and the player's Pick for me. An option's fitness is a rule weight plus terms; Integer'First means
+   --  the option is not allowed now; the best fitness wins and a tie goes to the lower option. Information as the side sees it: a creature
+   --  counts only on a tile the side sees now (Sees_Beast).
+   function Build_Score (G : State; Bi : Base_Index; K : Build_Kind) return Integer
+   with Pre => Bi <= Bases (G);
+   function Best_Build (G : State; Bi : Base_Index) return Build_Kind
+   with Pre => Bi <= Bases (G);
+   function Research_Score (G : State; Slot : Faction_Index; A : Advance) return Integer
+   with Pre => Slot < Factions (G);
+   function Best_Research (G : State; Slot : Faction_Index) return Integer   --  -1: nothing left to study
+   with Pre => Slot < Factions (G);
+   function Sees_Beast (G : State; Slot : Faction_Index; X, Y : Integer; R : Natural) return Boolean
+   with Pre => Slot < Factions (G);   --  a creature within R of (X, Y) on a tile the side sees now
+
    procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural)
    with Pre => Slot < Factions (G) and then Known < 2 ** Advance_Count;
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean);

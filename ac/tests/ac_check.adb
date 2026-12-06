@@ -5618,6 +5618,215 @@ procedure AC_Check is
       pragma Assert (Helped_Wins * 10 >= Helped_Games * 3 and then Helped_Wins * 10 <= Helped_Games * 7, "helped sides win too rarely or too often");
    end Balance_Lines;
 
+   --  v0.29.1 batch compare (a tool, not a pinned check): long games with the whole game played by Auto and the machine sides, printed
+   --  per game and in total, so a rule change can be judged before and after: riots by side, workers by side, scores, slot 0 wins.
+   --  Argument 2 is the number of sides (default 7, the F9 report that started the work), argument 3 the games (default 8).
+   procedure Batch_Lines is
+      Sides : constant Natural := (if Ada.Command_Line.Argument_Count >= 2 then Natural'Value (Ada.Command_Line.Argument (2)) else 7);
+      Games : constant Natural := (if Ada.Command_Line.Argument_Count >= 3 then Natural'Value (Ada.Command_Line.Argument (3)) else 8);
+      Line : String (1 .. 300);
+      Last : Natural;
+      Slot0_Wins, Riot_Sum, Work_Sum, Base_Sum, Score_Sum : Natural := 0;
+      Seeds : constant array (1 .. 24) of Integer := [7919, 4242, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+      R, Sd, Pod : Integer;
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+      function Bases_Of (G : AC.Game.State; S : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Bases (G) loop
+            if AC.Game.Base_Value (G, I, AC.Game.B_Faction) = S then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Bases_Of;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for N in 1 .. Games loop
+         Sd := Seeds (N);
+         Land_For_Help (G1, Sd, Sides, 0);
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+               exit;
+            end if;
+         end loop;
+         AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         while not AC.Game.Over (G1) loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+         end loop;
+         if AC.Game.Winner (G1) = 0 then
+            Slot0_Wins := Slot0_Wins + 1;
+         end if;
+         Last := 0;
+         Add ("X seed=" & Img (Sd) & " sides=" & Img (Sides) & " turns=" & Img (AC.Game.Turn (G1)) & " winner=" & Img (AC.Game.Winner (G1)));
+         Add (" riots=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (AC.Game.War (G1, S, AC.Game.W_Riots)) & (if S < Sides - 1 then "/" else ""));
+            Riot_Sum := Riot_Sum + AC.Game.War (G1, S, AC.Game.W_Riots);
+         end loop;
+         Add (" workers=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (AC.Game.Stock (G1, S, AC.Game.S_Workers)) & "+" & Img (AC.Game.Stock (G1, S, AC.Game.S_Wk_Built)) & (if S < Sides - 1 then "/" else ""));
+            Work_Sum := Work_Sum + AC.Game.Stock (G1, S, AC.Game.S_Workers);
+         end loop;
+         Add (" bases=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (Bases_Of (G1, S)) & (if S < Sides - 1 then "/" else ""));
+            Base_Sum := Base_Sum + Bases_Of (G1, S);
+         end loop;
+         Add (" score=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (AC.Game.Score (G1, S, 0) - AC.Game.Score (G1, S, 5)) & (if S < Sides - 1 then "/" else ""));
+            Score_Sum := Score_Sum + (AC.Game.Score (G1, S, 0) - AC.Game.Score (G1, S, 5));
+         end loop;
+         Put_Line (Line (1 .. Last));
+      end loop;
+      Put_Line ("X total games=" & Img (Games) & " sides=" & Img (Sides) & " riot_turns=" & Img (Riot_Sum) & " workers_end=" & Img (Work_Sum)
+                & " bases_end=" & Img (Base_Sum) & " score_sum=" & Img (Score_Sum) & " slot0_wins=" & Img (Slot0_Wins));
+   end Batch_Lines;
+
+   --  v0.29.1 machine brain: (1) the pick is the best fitness: for every base of every side in three Auto games the pick scores at least as
+   --  much as every other kind, a tie goes to the lower kind, the pick is allowed; the same for the advance a side would study (open, best
+   --  score, lowest on a tie); (2) information as the side sees it: a creature three tiles from a base that nothing of the side sees is not
+   --  seen, the same creature two tiles away is, a creature four tiles from the base with a unit of the side beside it is, a dead one is not,
+   --  and an unseen creature does not move the guard build while a seen one does; (3) one H line per game pins the picks.
+   procedure Brain_Lines is
+      Seeds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
+      R, Pod, BX, BY, Slot, Far : Integer;
+      H, Cks, Picks : Natural;
+      Line : String (1 .. 120);
+      Last : Natural;
+      Sc_Before, Sc_Seen : Integer;
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+      procedure Check_Base (G : AC.Game.State; Bi : Positive) is
+         B : constant Integer := AC.Game.Best_Build (G, Bi);
+         Best : Integer := Integer'First;
+      begin
+         pragma Assert (AC.Game.Build_Score (G, Bi, B) > Integer'First, "the pick is not allowed");
+         for K in AC.Build_Kind loop
+            Best := Integer'Max (Best, AC.Game.Build_Score (G, Bi, K));
+         end loop;
+         pragma Assert (AC.Game.Build_Score (G, Bi, B) = Best, "the pick is not the best fitness");
+         for K in AC.Kind_Pod .. B - 1 loop
+            pragma Assert (AC.Game.Build_Score (G, Bi, K) < Best, "a tie went to the higher kind");
+         end loop;
+         H := (H * 31 + B + 7) mod 1000003;
+         Picks := Picks + 1;
+      end Check_Base;
+      procedure Check_Study (G : AC.Game.State; S : Natural) is
+         A : constant Integer := AC.Game.Best_Research (G, S);
+         Known : constant Integer := AC.Game.Research (G, S, AC.Game.R_Known);
+         Best : Integer := Integer'First;
+         Open : Natural := 0;
+      begin
+         for X in AC.Game.Advance loop
+            if AC.Game.Research_Score (G, S, X) > Integer'First then
+               Open := Open + 1;
+               pragma Assert ((Known / 2 ** X) mod 2 = 0, "a known advance is a candidate");
+               Best := Integer'Max (Best, AC.Game.Research_Score (G, S, X));
+            end if;
+         end loop;
+         if Open = 0 then
+            pragma Assert (A = -1, "a pick with nothing open");
+         else
+            pragma Assert (A >= 0 and then AC.Game.Research_Score (G, S, A) = Best, "the study pick is not the best fitness");
+            for X in 0 .. A - 1 loop
+               pragma Assert (AC.Game.Research_Score (G, S, X) < Best, "a research tie went to the higher advance");
+            end loop;
+            H := (H * 31 + A + 3) mod 1000003;
+         end if;
+      end Check_Study;
+      procedure Arena is
+      begin
+         Land_For_Help (G2, 7919, 2, 0);
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+               exit;
+            end if;
+         end loop;
+         AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         BX := AC.Game.Base_Value (G2, 1, AC.Game.B_X);
+         BY := AC.Game.Base_Value (G2, 1, AC.Game.B_Y);
+         Far := (if BX >= 8 then BX - 8 else BX + 8);
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
+               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), Far, BY, 3);
+            end if;
+         end loop;
+         pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a beast is seen where there is none");
+         AC.Game.Place_Beast_For_Test (G2, BX + 3, BY, 1, Slot);
+         pragma Assert (Slot > 0);
+         pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a beast three tiles from the base is seen by nothing of the side");
+         Sc_Before := AC.Game.Build_Score (G2, 1, AC.Kind_Scout);
+         AC.Game.Kill_Beast_For_Test (G2, Slot);
+         AC.Game.Place_Beast_For_Test (G2, BX + 2, BY, 1, Slot);
+         pragma Assert (AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a beast two tiles from the base is not seen");
+         pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 1), "a beast two tiles away is within one");
+         Sc_Seen := AC.Game.Build_Score (G2, 1, AC.Kind_Scout);
+         pragma Assert (Sc_Seen > Sc_Before, "a seen beast does not raise the guard build");
+         AC.Game.Kill_Beast_For_Test (G2, Slot);
+         pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a dead beast is seen");
+         AC.Game.Place_Beast_For_Test (G2, BX + 4, BY, 1, Slot);
+         pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 4));
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
+               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), BX + 5, BY, 3);
+               exit;
+            end if;
+         end loop;
+         pragma Assert (AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a beast next to a unit of the side is not seen");
+      end Arena;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      Arena;
+      for Sd of Seeds loop
+         Land_For_Help (G1, Sd, 3, 0);
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+               exit;
+            end if;
+         end loop;
+         AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         H := 0; Cks := 0; Picks := 0;
+         for T in 1 .. 120 loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            if T mod 10 = 0 then
+               Cks := Cks + 1;
+               for B in 1 .. AC.Game.Bases (G1) loop
+                  Check_Base (G1, B);
+               end loop;
+               for S in 0 .. AC.Game.Factions (G1) - 1 loop
+                  Check_Study (G1, S);
+               end loop;
+            end if;
+         end loop;
+         Last := 0;
+         Add ("K seed=" & Img (Sd) & " checks=" & Img (Cks) & " picks=" & Img (Picks) & " hash=" & Img (H));
+         Put_Line (Line (1 .. Last));
+      end loop;
+   end Brain_Lines;
+
    procedure Order_Lines is
       Sds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
       R, Id, Cycle : Integer;
@@ -5792,6 +6001,14 @@ begin
      and then Ada.Command_Line.Argument (1) = "balance"
    then
       Balance_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "brain"
+   then
+      Brain_Lines;
+   elsif Ada.Command_Line.Argument_Count >= 1
+     and then Ada.Command_Line.Argument (1) = "batch"
+   then
+      Batch_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "order"
    then

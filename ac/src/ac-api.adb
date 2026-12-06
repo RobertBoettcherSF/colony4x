@@ -757,6 +757,23 @@ package body AC.API is
       return AC.Game.Stock (The_Game, Slot, Fld);
    end Stock;
 
+   function Brain (What, A, B : Integer) return Integer is
+   begin
+      case What is
+         when 0 =>
+            return (if A in 1 .. AC.Game.Bases (The_Game) then AC.Game.Best_Build (The_Game, A) else -1);
+         when 1 =>
+            return (if A in 0 .. AC.Game.Factions (The_Game) - 1 then AC.Game.Best_Research (The_Game, A) else -1);
+         when 2 =>
+            return (if A in 1 .. AC.Game.Bases (The_Game) and then B in AC.Build_Kind then AC.Game.Build_Score (The_Game, A, B) else -1);
+         when 3 =>
+            return (if A in 0 .. AC.Game.Factions (The_Game) - 1 and then B in AC.Game.Advance
+                    then AC.Game.Research_Score (The_Game, A, B) else -1);
+         when others =>
+            return -1;
+      end case;
+   end Brain;
+
    function Unit_Count return Integer is (AC.Game.Units (The_Game));
 
    function Unit (I, Fld : Integer) return Integer is

@@ -311,6 +311,11 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_support_set";
    function Stock (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_stock";
+   --  v0.29.1 machine brain (ABI 12, additive): ac_brain (what, a, b) reads the shared chooser: 0 the base a's best build, 1 the side a's best
+   --  advance (-1 none), 2 the fitness of build kind b at base a, 3 the fitness of advance b for side a (the lowest integer: not allowed);
+   --  anything else, or a number out of range, gives -1.
+   function Brain (What, A, B : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_brain";
    --  v0.28.3 energy budget (ABI 12, additive). Act code 10 (A coin %, B mood %, study the rest) sets the player's split; result 18 refuses a
    --  split that is not in steps of 10, has a share above the cap or sums past 100. Stock fields 5 .. 8 are the coin, mood and study
    --  shares in per cent and the cap on any one; base fields 33 .. 38 the base's pool, coin, mood and study energy and the citizens its

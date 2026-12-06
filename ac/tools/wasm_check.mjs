@@ -522,6 +522,30 @@ if (mode === "oracle") {
     }
     out.push(`H count=${count} seed=${sd} rate=${rate.join("/")} help=${help.join("/")} pods=${pods.join("/")}`);
   }
+} else if (mode === "brain") {
+  // v0.29.1: the same K lines as `ac_check brain`: three Auto games of 120 turns; every ten turns the pick of every base and the study pick of
+  // every side are read through ac_brain and folded into one number (the fitness checks run natively; the lines pin the picks)
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  for (const sd of [7919, 1, 4242]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    let pod = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) { pod = x.ac_unit(i, 0); break; }
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+    let h = 0, cks = 0, picks = 0;
+    for (let t = 1; t <= 120; t++) {
+      x.ac_act(4, 0, 0, 0);
+      x.ac_act(1, 0, 0, 0);
+      if (t % 10 === 0) {
+        cks++;
+        for (let b = 1; b <= x.ac_base_count(); b++) { h = (h * 31 + x.ac_brain(0, b, 0) + 7) % 1000003; picks++; }
+        for (let s = 0; s < 3; s++) { const a = x.ac_brain(1, s, 0); if (a >= 0) h = (h * 31 + a + 3) % 1000003; }
+      }
+    }
+    out.push(`K seed=${sd} checks=${cks} picks=${picks} hash=${h}`);
+  }
 } else if (mode === "economy" || mode === "unrest") {
   // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1.
   // v0.27.4: at the default level (E lines); `unrest` plays levels 2 and 5 (U lines) and every line counts riots

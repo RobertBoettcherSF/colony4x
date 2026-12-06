@@ -1890,6 +1890,33 @@ package body AC.Game is
       return Kind_Pod;
    end Pick_Build;
 
+   --  v0.29.1 RED STUBS: the machine brain is not written yet
+   function Build_Score (G : State; Bi : Base_Index; K : Build_Kind) return Integer is
+      pragma Unreferenced (G, Bi, K);
+   begin
+      return Integer'First;
+   end Build_Score;
+   function Best_Build (G : State; Bi : Base_Index) return Build_Kind is
+      pragma Unreferenced (G, Bi);
+   begin
+      return Kind_Pod;
+   end Best_Build;
+   function Research_Score (G : State; Slot : Faction_Index; A : Advance) return Integer is
+      pragma Unreferenced (G, Slot, A);
+   begin
+      return Integer'First;
+   end Research_Score;
+   function Best_Research (G : State; Slot : Faction_Index) return Integer is
+      pragma Unreferenced (G, Slot);
+   begin
+      return -1;
+   end Best_Research;
+   function Sees_Beast (G : State; Slot : Faction_Index; X, Y : Integer; R : Natural) return Boolean is
+      pragma Unreferenced (G, Slot, X, Y, R);
+   begin
+      return True;
+   end Sees_Beast;
+
    procedure Do_Found (G : in out State; Uix : Unit_Index; Result : out Result_Code) is
       U : Unit_Rec renames G.U (Uix);
       I : Integer;
