@@ -1600,6 +1600,199 @@ procedure AC_Check is
       end;
    end Unrest_Checks;
 
+   --  v0.28.3 energy budget and mood (written first: these fail on a core without the budget). A side splits the energy of its bases
+   --  into coin, mood and study in steps of 10 %, no share above the side's cap; mood energy calms restless citizens, then inspires
+   --  content ones, and plugs into the riot rule; the AI and Auto raise mood while a base would riot and take it back when safe.
+   procedure Budget_Checks is
+      Ids : constant AC.Game.Faction_Id_Array := [others => 0];
+      R, Res, Pod, BX, BY : Integer;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      function My_Pod return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               return AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         return 0;
+      end My_Pod;
+      function V (F : Integer) return Integer is (AC.Game.Base_Value (G2, 1, F));
+      function St (F : Integer) return Integer is (AC.Game.Stock (G2, 0, F));
+      procedure Flat (N : Natural) is
+      begin
+         AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), N, 1, 1);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX + DX (K), BY + DY (K)), N, 1, 1);
+         end loop;
+      end Flat;
+      procedure Fresh (Level : Natural) is
+         Far : Integer;
+      begin
+         AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+         AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+         pragma Assert (R = AC.OK);
+         Pod := My_Pod;
+         AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         BX := V (AC.Game.B_X);
+         BY := V (AC.Game.B_Y);
+         AC.Game.Set_Difficulty (G2, Level);
+         Far := (if BX >= 6 then BX - 6 else BX + 6);
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
+               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), Far, BY, 3);
+            end if;
+         end loop;
+         AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Kind_Pod, 0, R);
+         pragma Assert (R = AC.OK);
+         Flat (2);
+      end Fresh;
+      procedure Budget (C, M, Want : Integer) is
+      begin
+         AC.Game.Act (G2, AC.Act_Budget, C, M, 0, R);
+         pragma Assert (R = Want);
+      end Budget;
+      function Sum_Ok return Boolean is
+        (St (AC.Game.S_Coin_Pct) + St (AC.Game.S_Mood_Pct) + St (AC.Game.S_Study_Pct) = 100
+         and then St (AC.Game.S_Coin_Pct) mod 10 = 0 and then St (AC.Game.S_Mood_Pct) mod 10 = 0 and then St (AC.Game.S_Study_Pct) mod 10 = 0
+         and then St (AC.Game.S_Coin_Pct) <= St (AC.Game.S_Cap) and then St (AC.Game.S_Mood_Pct) <= St (AC.Game.S_Cap)
+         and then St (AC.Game.S_Study_Pct) <= St (AC.Game.S_Cap));
+      type Pair is record
+         C, M : Integer;
+      end record;
+      type Pairs is array (Positive range <>) of Pair;
+      Bad_P : constant Pairs := [(45, 0), (70, 0), (30, 70), (60, 60), (-10, 20), (10, 10), (0, 0), (50, 60), (20, -10)];
+      Good_P : constant Pairs := [(40, 20), (20, 20), (60, 0), (0, 40), (30, 30), (20, 60), (40, 0)];
+      Split_P : constant Pairs := [(50, 0), (40, 20), (20, 60), (60, 0), (30, 30), (0, 40)];
+      Mood_P : constant Pairs := [(40, 20), (30, 30), (20, 60), (0, 40)];
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      pragma Assert (AC.Act_Budget = 10 and then AC.Err_Budget = 18 and then AC.Game.S_Coin_Pct = 5 and then AC.Game.S_Mood_Pct = 6
+                     and then AC.Game.S_Study_Pct = 7 and then AC.Game.S_Cap = 8 and then AC.Game.B_Pool = 33 and then AC.Game.B_Mood_Insp = 38);
+      --  the start: half coin, half study, no mood, a cap of 60 % on any share
+      Fresh (0);
+      pragma Assert (St (AC.Game.S_Coin_Pct) = 50 and then St (AC.Game.S_Mood_Pct) = 0 and then St (AC.Game.S_Study_Pct) = 50
+                     and then St (AC.Game.S_Cap) = 60 and then Sum_Ok);
+      --  refusals leave the budget as it was: not a step of 10, a share above the cap, a total past 100, a negative share, a rest above the cap
+      for P of Bad_P loop
+         Budget (P.C, P.M, AC.Err_Budget);
+         pragma Assert (St (AC.Game.S_Coin_Pct) = 50 and then St (AC.Game.S_Mood_Pct) = 0 and then St (AC.Game.S_Study_Pct) = 50);
+      end loop;
+      AC.Game.Act (G2, AC.Act_Budget, 40, 20, 1, R);
+      pragma Assert (R = AC.Err_Bad_Argument);
+      for P of Good_P loop
+         Budget (P.C, P.M, AC.OK);
+         pragma Assert (St (AC.Game.S_Coin_Pct) = P.C and then St (AC.Game.S_Mood_Pct) = P.M and then St (AC.Game.S_Study_Pct) = 100 - P.C - P.M and then Sum_Ok);
+      end loop;
+      --  each base splits its energy exactly: coin and mood by their share (rounded down), study the rest; the side's income, mood and
+      --  labs are the sums of its bases' shares; a Study Hall adds 2 to study
+      for Sz in 1 .. 9 loop
+         AC.Game.Set_Base_For_Test (G2, 1, Sz, 0);
+         for P of Split_P loop
+            Budget (P.C, P.M, AC.OK);
+            pragma Assert (V (AC.Game.B_Pool) >= Sz and then V (AC.Game.B_Coin_E) = V (AC.Game.B_Pool) * P.C / 100
+                           and then V (AC.Game.B_Mood_E) = V (AC.Game.B_Pool) * P.M / 100
+                           and then V (AC.Game.B_Coin_E) + V (AC.Game.B_Mood_E) + V (AC.Game.B_Study_E) = V (AC.Game.B_Pool)
+                           and then V (AC.Game.B_Labs_Rate) = V (AC.Game.B_Study_E)
+                           and then St (AC.Game.S_Econ) = V (AC.Game.B_Coin_E) and then St (AC.Game.S_Psych) = V (AC.Game.B_Mood_E)
+                           and then St (AC.Game.S_Labs) = V (AC.Game.B_Labs_Rate));
+         end loop;
+      end loop;
+      --  at the easiest level a size 7 base has one restless citizen and riots; mood energy calms it, then inspires content ones
+      Fresh (0);
+      AC.Game.Set_Base_For_Test (G2, 1, 7, 0);
+      Budget (50, 0, AC.OK);
+      pragma Assert (V (AC.Game.B_Restless) = 1 and then V (AC.Game.B_Riot) = 1 and then V (AC.Game.B_Mood_Calm) = 0 and then V (AC.Game.B_Mood_Insp) = 0);
+      Budget (20, 20, AC.OK);   --  2 energy of mood or more calm one citizen: no riot
+      pragma Assert (V (AC.Game.B_Mood_E) >= 2 and then V (AC.Game.B_Restless) = 0 and then V (AC.Game.B_Riot) = 0 and then V (AC.Game.B_Mood_Calm) = 1);
+      Budget (20, 60, AC.OK);   --  4 steps or more: one calms, the rest inspire
+      pragma Assert (V (AC.Game.B_Mood_E) / 2 >= 2 and then V (AC.Game.B_Mood_Calm) = 1 and then V (AC.Game.B_Mood_Insp) = Integer'Min (7, V (AC.Game.B_Mood_E) / 2 - 1)
+                     and then V (AC.Game.B_Inspired) = V (AC.Game.B_Mood_Insp) and then V (AC.Game.B_Restless) = 0);
+      --  the order at a hard level: restless citizens first (Calm and Restless add up to what was restless), then inspired ones, never more
+      --  citizens than the base holds; a base still riots while restless citizens outnumber the inspired
+      Fresh (5);
+      for Sz in 3 .. 9 loop
+         AC.Game.Set_Base_For_Test (G2, 1, Sz, 0);
+         Budget (50, 0, AC.OK);
+         declare
+            R0 : constant Integer := V (AC.Game.B_Restless);
+            I0 : constant Integer := V (AC.Game.B_Inspired);
+         begin
+            for P of Mood_P loop
+               Budget (P.C, P.M, AC.OK);
+               declare
+                  Steps : constant Integer := V (AC.Game.B_Mood_E) / 2;
+                  Calm : constant Integer := Integer'Min (Steps, R0);
+               begin
+                  pragma Assert (V (AC.Game.B_Mood_Calm) = Calm and then V (AC.Game.B_Restless) = R0 - Calm
+                                 and then V (AC.Game.B_Inspired) = Integer'Min (Sz - (R0 - Calm), I0 + Steps - Calm)
+                                 and then V (AC.Game.B_Mood_Insp) = V (AC.Game.B_Inspired) - I0
+                                 and then (V (AC.Game.B_Riot) = 1) = (V (AC.Game.B_Restless) > V (AC.Game.B_Inspired)));
+               end;
+            end loop;
+         end;
+      end loop;
+      --  a riot calmed by mood energy is calm in the turn too: production counts again
+      Fresh (0);
+      AC.Game.Set_Base_For_Test (G2, 1, 7, 0);
+      Budget (20, 20, AC.OK);
+      AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+      pragma Assert (R = AC.OK and then AC.Game.War (G2, 0, AC.Game.W_Riots) = 0);
+      Budget (50, 0, AC.OK);
+      AC.Game.Act (G2, AC.Act_End_Turn, 0, 0, 0, R);
+      pragma Assert (R = AC.OK and then AC.Game.War (G2, 0, AC.Game.W_Riots) = 1);
+      --  the cap is a hook for a social setting: 40 .. 100 in steps of 10; a split above a lowered cap is made to fit
+      Fresh (2);
+      AC.Game.Set_Budget_Cap (G2, 0, 10);
+      pragma Assert (St (AC.Game.S_Cap) = 40 and then Sum_Ok);
+      AC.Game.Set_Budget_Cap (G2, 0, 130);
+      pragma Assert (St (AC.Game.S_Cap) = 100 and then Sum_Ok);
+      AC.Game.Set_Budget_Cap (G2, 0, 55);
+      pragma Assert (St (AC.Game.S_Cap) = 50 and then Sum_Ok);
+      Budget (60, 0, AC.Err_Budget);
+      Budget (50, 0, AC.OK);
+      Budget (0, 50, AC.OK);
+      AC.Game.Set_Budget_Cap (G2, 0, 40);
+      pragma Assert (Sum_Ok and then St (AC.Game.S_Mood_Pct) <= 40);
+      AC.Game.Set_Budget_Cap (G2, 0, 100);
+      Budget (100, 0, AC.OK);
+      Budget (0, 100, AC.OK);
+      Budget (0, 0, AC.OK);
+      pragma Assert (St (AC.Game.S_Study_Pct) = 100);
+      --  the AI and Auto: a base that would riot gets mood energy before a specialist; mood goes back when it is not needed; shares stay
+      --  in steps of 10 under the cap; a low reserve raises coin, a high one study
+      Fresh (0);
+      AC.Game.Set_Base_For_Test (G2, 1, 7, 0);
+      pragma Assert (V (AC.Game.B_Riot) = 1);
+      AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+      pragma Assert (R = AC.OK and then St (AC.Game.S_Mood_Pct) > 0 and then V (AC.Game.B_Riot) = 0 and then V (AC.Game.B_Spec) = 0 and then Sum_Ok);
+      AC.Game.Set_Base_For_Test (G2, 1, 3, 0);
+      for K in 1 .. 8 loop
+         AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+         pragma Assert (R = AC.OK and then Sum_Ok and then V (AC.Game.B_Riot) = 0);
+      end loop;
+      pragma Assert (St (AC.Game.S_Mood_Pct) = 0);
+      AC.Game.Set_Energy_For_Test (G2, 0, 0);
+      for K in 1 .. 4 loop
+         AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+         AC.Game.Set_Energy_For_Test (G2, 0, 0);
+         pragma Assert (Sum_Ok);
+      end loop;
+      pragma Assert (St (AC.Game.S_Coin_Pct) = St (AC.Game.S_Cap) and then St (AC.Game.S_Mood_Pct) = 0);
+      AC.Game.Set_Energy_For_Test (G2, 0, 900);
+      for K in 1 .. 8 loop
+         AC.Game.Act (G2, AC.Act_Auto_Side, 0, 0, 0, R);
+         AC.Game.Set_Energy_For_Test (G2, 0, 900);
+         pragma Assert (Sum_Ok);
+      end loop;
+      pragma Assert (St (AC.Game.S_Study_Pct) = St (AC.Game.S_Cap) and then St (AC.Game.S_Mood_Pct) = 0);
+   end Budget_Checks;
+
    --  v0.27.5 upkeep and unit support: facility upkeep from the reserve and the sale of a facility, units supported by their home
    --  base (free count by the side's rating), the unit disbanded when the base cannot pay, the AI's awareness
    procedure Upkeep_Checks is
@@ -2349,6 +2542,7 @@ procedure AC_Check is
             pragma Assert (Sold_All * (if Level <= 2 then 20 else 10) <= Fac_Built);   --  facilities sold stay rare: 5% of those built (10% at the hardest level)
             pragma Assert (Mine_Max <= 4 or else Mine_Ring + Mine_Top >= 1);
             pragma Assert (Level > 2 or else (Riot_Mine * 10 < Bt_Mine and then Riot_All * 10 < Bt_All));   --  riots stay rare while the economy is not choked
+            pragma Assert (Level < 5 or else (Riot_Mine * 4 < Bt_Mine and then Riot_All * 4 < Bt_All));   --  v0.28.3: at the hardest level a quarter of the base-turns at most (it was a third before mood energy)
          end loop;
       end loop;
    end Economy_Lines;
@@ -4170,6 +4364,66 @@ procedure AC_Check is
       end;
    end Terrain_Lines;
 
+   --  v0.28.3 budget lines (mirrored by wasm_check budget): the refusals of Act_Budget, a base's split, then Auto plays all sides for 150
+   --  turns at level 5 on 3 seeds. The player's side starts at 50/0/50; the AI moves the shares, always in steps of 10 under the cap.
+   procedure Budget_Lines is
+      use Save_Objs;
+      type Int_Array is array (Positive range <>) of Integer;
+      Sds : constant Int_Array := [7919, 1, 4242];
+      Try_C : constant Int_Array := [45, 70, 40, 20, 10, 60];
+      Try_M : constant Int_Array := [0, 0, 20, 60, 10, 0];
+      R, Riots, Bt, Mood_Turns, Max_Mood : Integer;
+      Codes : String (1 .. 24);
+      Last : Natural;
+      function St (F : Integer) return Integer is (AC.Game.Stock (G1, 0, F));
+      procedure Add (Text : String) is
+      begin
+         Codes (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+   begin
+      for Sd of Sds loop
+         Fresh_Game (G1, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Set_Difficulty (G1, 5);
+         Last := 0;
+         for K in Try_C'Range loop
+            AC.Game.Act (G1, AC.Act_Budget, Try_C (K), Try_M (K), 0, R);
+            Add ((if K > Try_C'First then "/" else "") & Img (R));
+         end loop;
+         --  the last accepted order was 60/0/40 (the one before, 20/60/20, was accepted too, then 10/10 refused)
+         pragma Assert (St (AC.Game.S_Coin_Pct) = 60 and then St (AC.Game.S_Mood_Pct) = 0 and then St (AC.Game.S_Study_Pct) = 40);
+         AC.Game.Act (G1, AC.Act_Budget, 40, 20, 0, R);
+         pragma Assert (R = AC.OK);
+         Put_Line ("K seed=" & Img (Sd) & " codes=" & Codes (1 .. Last) & " base1=" & Img (AC.Game.Base_Value (G1, 1, AC.Game.B_Pool)) & "/"
+                   & Img (AC.Game.Base_Value (G1, 1, AC.Game.B_Coin_E)) & "/" & Img (AC.Game.Base_Value (G1, 1, AC.Game.B_Mood_E)) & "/"
+                   & Img (AC.Game.Base_Value (G1, 1, AC.Game.B_Study_E)) & " income=" & Img (St (AC.Game.S_Econ)) & " mood=" & Img (St (AC.Game.S_Psych))
+                   & " labs=" & Img (St (AC.Game.S_Labs)));
+         Riots := 0; Bt := 0; Mood_Turns := 0; Max_Mood := 0;
+         for T in 1 .. 150 loop
+            Step_Turn (G1);
+            for B in 1 .. AC.Game.Bases (G1) loop
+               if AC.Game.Base_Value (G1, B, AC.Game.B_Faction) = 0 then
+                  Bt := Bt + 1;
+                  Riots := Riots + AC.Game.Base_Value (G1, B, AC.Game.B_Riot);
+               end if;
+            end loop;
+            if St (AC.Game.S_Mood_Pct) > 0 then
+               Mood_Turns := Mood_Turns + 1;
+            end if;
+            Max_Mood := Integer'Max (Max_Mood, St (AC.Game.S_Mood_Pct));
+            pragma Assert (St (AC.Game.S_Coin_Pct) + St (AC.Game.S_Mood_Pct) + St (AC.Game.S_Study_Pct) = 100);
+            pragma Assert (St (AC.Game.S_Coin_Pct) <= St (AC.Game.S_Cap) and then St (AC.Game.S_Mood_Pct) <= St (AC.Game.S_Cap)
+                           and then St (AC.Game.S_Study_Pct) <= St (AC.Game.S_Cap));
+            pragma Assert (St (AC.Game.S_Coin_Pct) mod 10 = 0 and then St (AC.Game.S_Mood_Pct) mod 10 = 0);
+         end loop;
+         pragma Assert (AC.Game.Over (G1) or else Mood_Turns > 0 or else Riots = 0, "bases rioted and the side never raised mood");
+         Put_Line ("L seed=" & Img (Sd) & " level=5 turns=150 budget=" & Img (St (AC.Game.S_Coin_Pct)) & "/" & Img (St (AC.Game.S_Mood_Pct)) & "/"
+                   & Img (St (AC.Game.S_Study_Pct)) & " mood_turns=" & Img (Mood_Turns) & " max_mood=" & Img (Max_Mood) & " riots=" & Img (Riots)
+                   & " bt=" & Img (Bt) & " hash=" & Hex (AC.Game.Hash (G1)));
+         pragma Assert (Riots * 4 < Bt, "a quarter of the base-turns or more were riots");
+      end loop;
+   end Budget_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "intro"
@@ -4236,6 +4490,7 @@ begin
       Cut_Checks;
       Food_Checks;
       Unrest_Checks;
+      Budget_Checks;
       Upkeep_Checks;
       Pollution_Checks;
       Wild_Checks;
@@ -4249,6 +4504,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "terrain"
    then
       Terrain_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "budget"
+   then
+      Budget_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "victory"
    then

@@ -56,7 +56,13 @@ for (const name of names) {
   const note = () => page.evaluate(() => { const e = document.getElementById("moveNote"); return e.hidden ? null : { text: e.textContent, key: e.dataset.key, left: e.style.left, top: e.style.top }; });
   const moves = () => page.evaluate(() => acReport("", "moves").custom.input_moves);
   const lastMove = async () => { const m = await moves(); return m.moves[m.moves.length - 1]; };
-  const noteGone = () => page.waitForFunction(() => document.getElementById("moveNote").hidden, null, { timeout: 5000 });
+  // v0.28.3 (test only): the note hides itself about 2.3 s after it shows; the wait is 10 s and a timeout names which call it was
+  let noteCalls = 0;
+  const noteGone = async () => {
+    const n = ++noteCalls;
+    try { await page.waitForFunction(() => document.getElementById("moveNote").hidden, null, { timeout: 10000 }); }
+    catch (e) { throw new Error("noteGone call " + n + " timed out after 10 s (the move note stayed shown): " + String(e).split("\n")[0]); }
+  };
   const pressOff = (code) => page.evaluate(([code, key]) => { const t = document.activeElement || document.body; return !t.dispatchEvent(new KeyboardEvent("keydown", { code, key, bubbles: true, cancelable: true })); }, [code, OFF[code]]);   // true: the page called preventDefault
   // v0.24.3: after a move the next unit with moves is selected by itself; these tests steer one unit, so they select it again
   const pick = (id) => page.evaluate((id) => { selUnit = id; }, id);

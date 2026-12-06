@@ -70,6 +70,13 @@ if ! cmp -s obj/native-terrain.txt tests/fixtures/terrain.expect; then
   exit 1
 fi
 echo "terrain ok: $(grep -c '^T ' obj/native-terrain.txt) arenas (costs, zones, scouts, own base and unit, beast) and $(grep -c '^Z ' obj/native-terrain.txt) Auto games of 150 turns with no refused AI step"
+./obj/native/ac_check budget > obj/native-budget.txt
+if ! cmp -s obj/native-budget.txt tests/fixtures/budget.expect; then
+  echo "budget lines differ from tests/fixtures/budget.expect:" >&2
+  diff tests/fixtures/budget.expect obj/native-budget.txt | head -6 >&2
+  exit 1
+fi
+echo "budget ok: $(grep -c '^K ' obj/native-budget.txt) scripted splits and $(grep -c '^L ' obj/native-budget.txt) Auto games of 150 turns at level 5 (shares in steps of 10 under the cap, riots under a quarter of the base-turns)"
 ./obj/native/ac_check economy > obj/native-economy.txt
 if ! cmp -s obj/native-economy.txt tests/fixtures/economy.expect; then
   echo "economy faction play differs from tests/fixtures/economy.expect:" >&2

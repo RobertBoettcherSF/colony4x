@@ -386,6 +386,36 @@ if (mode === "oracle") {
     out.push(`Z seed=${sd} turns=150 stops=${stops} oldest_pod_lt12=yes zoned=${zoned} hash=${hex(x.ac_hash())}`);
   }
   if (total === 0) throw new Error("no unit stood in a zone");
+} else if (mode === "budget") {
+  // v0.28.3: the same K and L lines as `ac_check budget`: the refusals of Act_Budget, a base's split, then Auto plays every side for 150 turns
+  // at level 5 on 3 seeds; the shares stay in steps of 10 under the cap and the side's riots stay under a quarter of its base-turns
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  for (const sd of [7919, 1, 4242]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    let pod = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+    if (x.ac_difficulty_set(5) !== 0) throw new Error("difficulty");
+    const codes = [[45, 0], [70, 0], [40, 20], [20, 60], [10, 10], [60, 0]].map(([c, m]) => x.ac_act(10, c, m, 0));
+    if (x.ac_stock(0, 5) !== 60 || x.ac_stock(0, 6) !== 0 || x.ac_stock(0, 7) !== 40) throw new Error("budget after the orders");
+    if (x.ac_act(10, 40, 20, 0) !== 0) throw new Error("budget 40/20");
+    out.push(`K seed=${sd} codes=${codes.join("/")} base1=${x.ac_base(1, 33)}/${x.ac_base(1, 34)}/${x.ac_base(1, 35)}/${x.ac_base(1, 36)} income=${x.ac_stock(0, 1)} mood=${x.ac_stock(0, 2)} labs=${x.ac_stock(0, 3)}`);
+    let riots = 0, bt = 0, moodTurns = 0, maxMood = 0;
+    for (let t = 1; t <= 150; t++) {
+      if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (K)");
+      if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (K)");
+      for (let b = 1; b <= x.ac_base_count(); b++) if (x.ac_base(b, 1) === 0) { bt++; riots += x.ac_base(b, 23); }
+      const c = x.ac_stock(0, 5), m = x.ac_stock(0, 6), st = x.ac_stock(0, 7), cap = x.ac_stock(0, 8);
+      if (m > 0) moodTurns++;
+      maxMood = Math.max(maxMood, m);
+      if (c + m + st !== 100 || c > cap || m > cap || st > cap || c % 10 || m % 10) throw new Error("budget out of its rules");
+    }
+    out.push(`L seed=${sd} level=5 turns=150 budget=${x.ac_stock(0, 5)}/${x.ac_stock(0, 6)}/${x.ac_stock(0, 7)} mood_turns=${moodTurns} max_mood=${maxMood} riots=${riots} bt=${bt} hash=${hex(x.ac_hash())}`);
+    if (riots * 4 >= bt) throw new Error("a quarter of the base-turns or more were riots");
+  }
 } else if (mode === "economy" || mode === "unrest") {
   // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1.
   // v0.27.4: at the default level (E lines); `unrest` plays levels 2 and 5 (U lines) and every line counts riots
