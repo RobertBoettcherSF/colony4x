@@ -45,7 +45,7 @@ for (const name of names) {
     await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 3, null, { timeout: 30000 });
     let r = await res();
     need(r && r.list.length === 12 && new Set(r.list.map((a) => a.name)).size === 12, "twelve named advances: " + JSON.stringify(r && r.list.map((a) => a.name)));
-    need(r.list.filter((a) => a.gives).length === 10, "ten advances say what they give");   // v0.25.8 Soil Lore, v0.26.0 Deep Survey, v0.27.4 Commons Charter
+    need(r.list.filter((a) => a.gives).length === 12, "twelve advances say what they give");   // v0.25.8 Soil Lore, v0.26.0 Deep Survey, v0.27.4 Commons Charter, v0.28.6 Signal Craft and Grid Logic
     need(r.player.current >= 0 && r.sides.every((s) => s.current >= 0), "Auto and the rival sides picked: " + JSON.stringify(r.sides.map((s) => s.current)));
     need(r.auto_pick === false, "Auto-pick is off by default");
     // the window: open advances are buttons, locked ones say what they need

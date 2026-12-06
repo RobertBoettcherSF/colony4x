@@ -53,7 +53,7 @@ for (const name of names) {
           const turns = level === 2 ? 120 : 100;
           const drain0 = drainEvents;
           drainEvents = function () { for (let e = 1; e <= ada.ac_event_count(); e++) { const k = ada.ac_event(e, 1); if (k === 25) out.disbEv++; else if (k === 26) out.soldEv++; } return drain0(); };
-          const FU = { 3: 1, 4: 1, 8: 1, 6: 2, 7: 4, 9: 2 };
+          const FU = { 3: 1, 4: 1, 8: 1, 6: 2, 7: 4, 9: 2, 11: 1, 12: 2, 13: 1, 14: 1 };   // v0.28.6: the wave facilities
           const note = (m) => { out.bad++; if (out.shown.length < 3) out.shown.push(m); };
           while (ada.ac_turn() < turns) {
             autoStep();
@@ -65,7 +65,7 @@ for (const name of names) {
               const price = rating <= -4 ? 2 : 1;
               if (q.free !== free) note("free " + q.free + " want " + free + " rating " + rating);
               if (q.support_cost !== Math.max(0, q.supports - free) * price) note("cost " + q.support_cost + " supports " + q.supports + " free " + free);
-              let up = 0; for (const k of [3, 4, 6, 7, 8, 9]) if (q.facs & FAC_BIT[k]) up += FU[k];
+              let up = 0; for (const k of [3, 4, 6, 7, 8, 9, 11, 12, 13, 14]) if (q.facs & FAC_BIT[k]) up += FU[k];
               if (q.upkeep !== up) note("upkeep " + q.upkeep + " want " + up);
               if (q.prod_rate < 0) note("prod rate " + q.prod_rate);
               sideUp[q.faction] += up;
