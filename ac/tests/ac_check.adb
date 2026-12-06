@@ -5413,6 +5413,265 @@ procedure AC_Check is
       pragma Assert (Total_Drill >= 1, "no Drill Yard was built in three games");
    end Facility_Lines;
 
+   --  v0.28.7 weak-start help and a fair turn order. (1) `help`: the sites the sides land on are rated (Site_Rating: the best 8 tile values
+   --  within 2 steps plus the free land within 6); the side whose site rates under half of the best one gets 2 extra settler pods, under two
+   --  thirds 1, the best site none; decided at landing from the map and the seed alone (the same seed lands the same, whoever plays);
+   --  the stock fields 13 and 14 hold the rating and the help, Ev_Helped (39, a = side, b = level) is pushed for every helped side. 40 seeds
+   --  at 2 and at 3 sides; H lines are mirrored by wasm_check help. (2) `balance` (native only): 40 two-side games at level 0 under Auto, the
+   --  M1 shape: slot 0 wins between 14 and 26 of them (it won 60 of 80 before), and a side that got help wins between 30 and 70 per cent of
+   --  the games it was helped in (a side with a site under two thirds of the best won 18 per cent before). (3) `order`: Auto and the AI see
+   --  the same state: the pod of a side that has roamed Pod_Patience + 2 turns joins its base in the same turn cycle whether the side is
+   --  played by Auto (the player's) or by the AI (End_Turn); before, Auto saw the unit one turn younger than the AI did.
+   function Level_For (Rate, Best : Natural) return Natural is
+     (if Rate * 2 < Best then 2 elsif Rate * 3 < Best * 2 then 1 else 0);
+
+   procedure Land_For_Help (G : in out AC.Game.State; Sd, Count, Player : Integer) is
+      use Save_Objs;
+      Ids : constant AC.Game.Faction_Id_Array := [0 => 0, 1 => 1, 2 => 2, others => 0];
+      Res, R : Integer;
+   begin
+      AC.Map.Generate (Map_L, Rules, Sd, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      AC.Game.Start (G, Sd, AC.Setup.Standard_Rules);
+      AC.Game.Land (G, Map_L, Rules, Player, Ids, Count, R);
+      pragma Assert (R = AC.OK);
+   end Land_For_Help;
+
+   procedure Help_Lines is
+      use Save_Objs;
+      Line : String (1 .. 200);
+      Last : Natural;
+      Helped_2, Helped_3 : Natural := 0;
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+      function Pods_Of (G : AC.Game.State; S : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G, I, AC.Game.U_Faction) = S
+              and then AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Pod
+            then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Pods_Of;
+      function Pod_At (G : AC.Game.State; S, F : Integer) return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G, I, AC.Game.U_Faction) = S
+              and then AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Pod
+            then
+               return AC.Game.Unit_Value (G, I, F);
+            end if;
+         end loop;
+         return -1;
+      end Pod_At;
+      function Ev_Helped_Count (G : AC.Game.State; S, Level : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Events (G) loop
+            if AC.Game.Event_Value (G, I, 1) = AC.Ev_Helped and then AC.Game.Event_Value (G, I, 2) = S and then AC.Game.Event_Value (G, I, 3) = Level then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Ev_Helped_Count;
+      function Ev_Helped_All (G : AC.Game.State) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Events (G) loop
+            if AC.Game.Event_Value (G, I, 1) = AC.Ev_Helped then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Ev_Helped_All;
+      Best, Rate, Lv, Helped_Sides : Natural;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for Count in 2 .. 3 loop
+         for Sd in 1 .. 40 loop
+            Land_For_Help (G1, Sd, Count, 0);
+            Land_For_Help (G2, Sd, Count, Count - 1);
+            pragma Assert (AC.Game.Hash (G1) /= 0);
+            Best := 0;
+            for S in 0 .. Count - 1 loop
+               Best := Natural'Max (Best, AC.Game.Stock (G1, S, AC.Game.S_Start_Rate));
+            end loop;
+            pragma Assert (Best > 0, "no site rated");
+            Helped_Sides := 0;
+            Last := 0;
+            Add ("H count=" & Integer'Image (Count) (2 .. Integer'Image (Count)'Last) & " seed=" & Integer'Image (Sd) (2 .. Integer'Image (Sd)'Last) & " rate=");
+            for S in 0 .. Count - 1 loop
+               Rate := AC.Game.Stock (G1, S, AC.Game.S_Start_Rate);
+               Lv := Level_For (Rate, Best);
+               pragma Assert (Rate = AC.Game.Site_Rating (G1, Pod_At (G1, S, AC.Game.U_X), Pod_At (G1, S, AC.Game.U_Y)), "the stored rating is the site's");
+               pragma Assert (AC.Game.Stock (G1, S, AC.Game.S_Start_Help) = Lv, "the help does not follow the rating");
+               pragma Assert (Pods_Of (G1, S) = 1 + Lv, "the helped side did not get its extra pods");
+               pragma Assert (Ev_Helped_Count (G1, S, Lv) = (if Lv > 0 then 1 else 0), "the helped event is missing or doubled");
+               pragma Assert (AC.Game.Stock (G2, S, AC.Game.S_Start_Rate) = Rate and then AC.Game.Stock (G2, S, AC.Game.S_Start_Help) = Lv, "the help depends on who plays");
+               pragma Assert (Lv = 0 or else Rate < Best, "the best site was helped");
+               if Lv > 0 then
+                  Helped_Sides := Helped_Sides + 1;
+               end if;
+               Add (Integer'Image (Rate) (2 .. Integer'Image (Rate)'Last) & (if S < Count - 1 then "/" else ""));
+            end loop;
+            pragma Assert (Ev_Helped_All (G1) = Helped_Sides);
+            Add (" help=");
+            for S in 0 .. Count - 1 loop
+               Add (Integer'Image (AC.Game.Stock (G1, S, AC.Game.S_Start_Help)) (2 .. 2) & (if S < Count - 1 then "/" else ""));
+            end loop;
+            Add (" pods=");
+            for S in 0 .. Count - 1 loop
+               Add (Integer'Image (Pods_Of (G1, S)) (2 .. 2) & (if S < Count - 1 then "/" else ""));
+            end loop;
+            Put_Line (Line (1 .. Last));
+            if Helped_Sides > 0 then
+               if Count = 2 then
+                  Helped_2 := Helped_2 + 1;
+               else
+                  Helped_3 := Helped_3 + 1;
+               end if;
+            end if;
+            --  the same landing twice is the same game
+            Land_For_Help (G2, Sd, Count, 0);
+            pragma Assert (AC.Game.Hash (G1) = AC.Game.Hash (G2), "a seed did not land the same twice");
+         end loop;
+      end loop;
+      pragma Assert (Helped_2 in 8 .. 39, "help in two-side games is too rare or too common");
+      pragma Assert (Helped_3 in 8 .. 40, "help in three-side games is too rare");
+   end Help_Lines;
+
+   procedure Balance_Lines is
+      use Save_Objs;
+      Line : String (1 .. 120);
+      Last : Natural;
+      Slot0_Wins, Helped_Games, Helped_Wins : Natural := 0;
+      R, Pod, W, Hs : Integer;
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+      function Img (V : Integer) return String is (Integer'Image (V) (Integer'Image (V)'First + (if V < 0 then 0 else 1) .. Integer'Image (V)'Last));
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for Sd in 1 .. 40 loop
+         Land_For_Help (G1, Sd, 2, 0);
+         AC.Game.Set_Difficulty (G1, 0);
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+               exit;
+            end if;
+         end loop;
+         AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         while not AC.Game.Over (G1) loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+         end loop;
+         W := AC.Game.Winner (G1);
+         Hs := (if AC.Game.Stock (G1, 0, AC.Game.S_Start_Help) > 0 then 0 elsif AC.Game.Stock (G1, 1, AC.Game.S_Start_Help) > 0 then 1 else -1);
+         Last := 0;
+         Add ("B seed=" & Img (Sd) & " winner=" & Img (W) & " score=" & Img (AC.Game.Score (G1, 0, 0) - AC.Game.Score (G1, 0, 5)) & "/"
+              & Img (AC.Game.Score (G1, 1, 0) - AC.Game.Score (G1, 1, 5)) & " help=" & Img (AC.Game.Stock (G1, 0, AC.Game.S_Start_Help)) & "/"
+              & Img (AC.Game.Stock (G1, 1, AC.Game.S_Start_Help)));
+         Put_Line (Line (1 .. Last));
+         if W = 0 then
+            Slot0_Wins := Slot0_Wins + 1;
+         end if;
+         if Hs >= 0 then
+            Helped_Games := Helped_Games + 1;
+            if W = Hs then
+               Helped_Wins := Helped_Wins + 1;
+            end if;
+         end if;
+      end loop;
+      Put_Line ("B slot0_wins=" & Img (Slot0_Wins) & " helped_games=" & Img (Helped_Games) & " helped_wins=" & Img (Helped_Wins));
+      pragma Assert (Slot0_Wins in 14 .. 26, "slot 0 still wins (or loses) most two-side games");
+      pragma Assert (Helped_Games >= 10, "too few helped games to judge");
+      pragma Assert (Helped_Wins * 10 >= Helped_Games * 3 and then Helped_Wins * 10 <= Helped_Games * 7, "helped sides win too rarely or too often");
+   end Balance_Lines;
+
+   procedure Order_Lines is
+      use Save_Objs;
+      Sds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
+      R, Id, Cycle : Integer;
+      Placed : Boolean;
+      Auto_Cycle, Ai_Cycle : Integer;
+      function Alive (G : AC.Game.State; Uid : Integer) return Boolean is
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Id) = Uid then
+               return AC.Game.Unit_Value (G, I, AC.Game.U_Alive) = 1;
+            end if;
+         end loop;
+         return False;
+      end Alive;
+      --  side 0 lands, is played for one turn cycle (so it has founded), gets a pod on its base tile one turn short of joining, and the
+      --  turn cycle in which the pod is gone is returned; Pl = 0: side 0 is the player's (Auto, then End_Turn), Pl = 1: the AI plays it
+      function Gone_In (G : in out AC.Game.State; Sd, Pl : Integer) return Integer is
+         X, Y : Integer;
+      begin
+         Land_For_Help (G, Sd, 2, Pl);
+         if Pl = 0 then
+            AC.Game.Act (G, AC.Act_Auto_Side, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+         end if;
+         AC.Game.Act (G, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         pragma Assert (AC.Game.Bases (G) >= 1 and then AC.Game.Base_Value (G, 1, AC.Game.B_Faction) = 0, "side 0 has not founded");
+         X := AC.Game.Base_Value (G, 1, AC.Game.B_X);
+         Y := AC.Game.Base_Value (G, 1, AC.Game.B_Y);
+         AC.Game.Set_Sites_For_Test (G, False);
+         AC.Game.Set_Base_For_Test (G, 1, 3, 0);
+         AC.Game.Place_For_Test (G, 0, X, Y, Placed, AC.Kind_Pod);
+         pragma Assert (Placed);
+         Id := 0;
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Id) > Id and then AC.Game.Unit_Value (G, I, AC.Game.U_Faction) = 0 then
+               Id := AC.Game.Unit_Value (G, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         AC.Game.Set_Unit_Age_For_Test (G, Id, AC.Game.Pod_Patience + 2);
+         for C in 1 .. 4 loop
+            if Pl = 0 then
+               AC.Game.Act (G, AC.Act_Auto_Side, 0, 0, 0, R);
+               pragma Assert (R = AC.OK);
+               if not Alive (G, Id) then
+                  return C;
+               end if;
+            end if;
+            AC.Game.Act (G, AC.Act_End_Turn, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            if not Alive (G, Id) then
+               return C;
+            end if;
+         end loop;
+         return 99;
+      end Gone_In;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for Sd of Sds loop
+         Auto_Cycle := Gone_In (G1, Sd, 0);
+         Ai_Cycle := Gone_In (G2, Sd, 1);
+         Cycle := Auto_Cycle;
+         Put_Line ("O seed=" & Integer'Image (Sd) (2 .. Integer'Image (Sd)'Last) & " auto_cycle=" & Integer'Image (Auto_Cycle) (2 .. Integer'Image (Auto_Cycle)'Last)
+                   & " ai_cycle=" & Integer'Image (Ai_Cycle) (2 .. Integer'Image (Ai_Cycle)'Last));
+         pragma Assert (Auto_Cycle < 99 and then Ai_Cycle < 99, "the pod never joined");
+         pragma Assert (Auto_Cycle = Ai_Cycle, "Auto and the AI see a unit's age differently");
+      end loop;
+      pragma Assert (Cycle > 0);
+   end Order_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "intro"
@@ -5509,6 +5768,18 @@ begin
      and then Ada.Command_Line.Argument (1) = "facilities"
    then
       Facility_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "help"
+   then
+      Help_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "balance"
+   then
+      Balance_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "order"
+   then
+      Order_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "victory"
    then

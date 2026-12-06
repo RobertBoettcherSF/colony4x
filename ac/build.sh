@@ -63,6 +63,8 @@ cmp -s obj/native-research-cp.txt obj/wasm-research.txt || { echo "native and wa
 grep '^F ' obj/native-facilities.txt > obj/native-facilities-f.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm facilities > obj/wasm-facilities.txt
 cmp -s obj/native-facilities-f.txt obj/wasm-facilities.txt || { echo "native and wasm facility play differ" >&2; diff obj/native-facilities-f.txt obj/wasm-facilities.txt | head -5 >&2; exit 1; }
+node tools/wasm_check.mjs obj/wasm/ac.wasm help > obj/wasm-help.txt
+cmp -s obj/native-help.txt obj/wasm-help.txt || { echo "native and wasm start help differ" >&2; diff obj/native-help.txt obj/wasm-help.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm builtin > obj/wasm-builtin.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-rules.txt > obj/wasm-sample.txt
 cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm built-in rules differ" >&2; exit 1; }

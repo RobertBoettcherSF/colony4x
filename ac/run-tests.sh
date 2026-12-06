@@ -98,6 +98,27 @@ if ! cmp -s obj/native-facilities.txt tests/fixtures/facilities.expect; then
   exit 1
 fi
 echo "facilities ok: table, Exchange, Forge, Bulwark and Drill Yard effects, $(grep -c '^F ' obj/native-facilities.txt) F lines from 3 Auto games of 300 turns (bases and wave facilities per side at turns 100, 200, 300; nothing starved, none sold)"
+./obj/native/ac_check help > obj/native-help.txt
+if ! cmp -s obj/native-help.txt tests/fixtures/help.expect; then
+  echo "start help lines differ from tests/fixtures/help.expect:" >&2
+  diff tests/fixtures/help.expect obj/native-help.txt | head -6 >&2
+  exit 1
+fi
+echo "help ok: $(grep -c '^H ' obj/native-help.txt) H lines (40 seeds at 2 and at 3 sides: the stored rating is the site's, the help follows it, the extra pods and the event are there, the best site gets none, who plays changes nothing, the same seed lands the same)"
+./obj/native/ac_check order > obj/native-order.txt
+if ! cmp -s obj/native-order.txt tests/fixtures/order.expect; then
+  echo "turn order lines differ from tests/fixtures/order.expect:" >&2
+  diff tests/fixtures/order.expect obj/native-order.txt | head -6 >&2
+  exit 1
+fi
+echo "order ok: a pod one turn short of joining joins in the same turn cycle under Auto and under the AI ($(grep -c '^O ' obj/native-order.txt) seeds)"
+./obj/native/ac_check balance > obj/native-balance.txt
+if ! cmp -s obj/native-balance.txt tests/fixtures/balance.expect; then
+  echo "balance lines differ from tests/fixtures/balance.expect:" >&2
+  diff tests/fixtures/balance.expect obj/native-balance.txt | head -6 >&2
+  exit 1
+fi
+echo "balance ok: $(tail -1 obj/native-balance.txt) (40 two-side games at level 0 under Auto)"
 ./obj/native/ac_check economy > obj/native-economy.txt
 if ! cmp -s obj/native-economy.txt tests/fixtures/economy.expect; then
   echo "economy faction play differs from tests/fixtures/economy.expect:" >&2

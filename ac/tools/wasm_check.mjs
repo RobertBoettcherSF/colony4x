@@ -504,6 +504,24 @@ if (mode === "oracle") {
       out.push(`F seed=${sd} t=${t} bases=${bases.join("/")} ex=${fac[0].join("/")} fg=${fac[1].join("/")} bw=${fac[2].join("/")} dr=${fac[3].join("/")}`);
     }
   }
+} else if (mode === "help") {
+  // v0.28.7: the same H lines as `ac_check help`: 40 seeds at 2 and at 3 sides, landed with no player acting; per side the site rating (stock 13),
+  // the help level (stock 14) and the settler pods it landed with
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  for (const count of [2, 3]) for (let sd = 1; sd <= 40; sd++) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, count) !== 0) throw new Error("land");
+    const rate = [], help = [], pods = [];
+    for (let s = 0; s < count; s++) {
+      rate.push(x.ac_stock(s, 13)); help.push(x.ac_stock(s, 14));
+      let n = 0;
+      for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === s && x.ac_unit(i, 2) === 0 && x.ac_unit(i, 7) === 1) n++;
+      pods.push(n);
+    }
+    out.push(`H count=${count} seed=${sd} rate=${rate.join("/")} help=${help.join("/")} pods=${pods.join("/")}`);
+  }
 } else if (mode === "economy" || mode === "unrest") {
   // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1.
   // v0.27.4: at the default level (E lines); `unrest` plays levels 2 and 5 (U lines) and every line counts riots
