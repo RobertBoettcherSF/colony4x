@@ -34,7 +34,7 @@ Status words, checked against the code in `ac/src` and the [`CHANGELOG`](../CHAN
 | # | System | Status | Steps |
 |---|---|---|---|
 | 1 | Turn flow and calendar | partial | 1, 44 |
-| 2 | Start and founding | done | — |
+| 2 | Start and founding | done | 14 (done) |
 | 3 | Growth and size limits | partial | 2, 15 |
 | 4 | Tiles and yields | partial | 4, 19 |
 | 5 | Native growth | partial | 3, 4 |
@@ -85,8 +85,10 @@ Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial,
   - A base can't be founded on an Elder stone.
   - Our own rule (Robert): a new base needs one empty tile around it.
 - **Now:** done. Start rules (v0.24.1, v0.24.3), the one-tile gap (v0.26.7), and no base or start on an
-  Elder stone (v0.27.0, with a refusal note).
+  Elder stone (v0.27.0, with a refusal note). Step 14, help for weak starts (v0.28.7): landing rates each
+  start site and a poor one gets 1 or 2 extra settler pods (our own rule, TESTING BASELINE).
 - **Left:** the start option with a second pod (ROADMAP item 1, a black-box run is still owed).
+  (The help for weak starts, step 14, is done: see Now.)
   Housekeeping (low priority): rename the `LM_*` landmark identifiers in `ac/src/ac-map.ads` to neutral
   names.
 - **Tuning after test:** (v0.26.7) one-tile gap between bases, Robert's rule; (v0.27.0) a start that
@@ -590,6 +592,9 @@ something you can see in play. Each step brings:
 - a 300-turn Auto run on three seeds in Chromium, Firefox and WebKit (one after another);
 - native = wasm hashes.
 
+Step 14 is the help for weak starts (system 2, Start and founding; done v0.28.7). It is not the system
+"14. Great projects", which is built by steps 32, 38 and 39.
+
 No hour estimates have been made for these steps yet. Each step is sized when it is picked up.
 
 ### M1: feels like the original, single player, Auto plays to a win
@@ -597,10 +602,10 @@ No hour estimates have been made for these steps yet. Each step is sized when it
 **Done when** 300-turn Auto games reach a win screen on 3 seeds and save/load round-trips with the
 state hash.
 
-State on 2026-12-06 (v0.28.1): the done-when check passes (`m1_test`: 3 seeds end on the result window,
-and a save and load of the end gives the same hash). Every game so far ended by score, none by
-Unification. Still open in M1 (v0.28.7: steps 20, 22 and the weak-start help are done): step 44 once
-Robert decides.
+State on 2026-12-06 (v0.28.7): the done-when check passes (`m1_test`: 3 seeds end on the result window,
+and a save and load of the end gives the same hash; at v0.28.7 seeds 7919 and 4242 were won and seed 1 lost).
+Every game so far ended by score, none by Unification. Every M1 step is done except step 44 (the calendar),
+which waits for Robert's decision.
 
 | Order | Step | Build | Visible in play |
 |---|---|---|---|
@@ -621,7 +626,7 @@ Robert decides.
 | 15 | 10 | Pollution and planet backlash (done v0.27.6) | blight near dirty bases; growth spreads |
 | 16 | 20 | Research cost and a study panel (done v0.28.5) | cost and turns shown |
 | 17 | 22 | Facilities, first wave (done v0.28.6) | new builds |
-| 18 | 14 | Help for weak starts (done v0.28.7: a poor start site lands with extra settler pods; Auto and the AI see the same ages) | fewer stalled sides |
+| 18 | 14 (weak starts) | Help for weak starts (done v0.28.7: a poor start site lands with extra settler pods; Auto and the AI see the same ages) | fewer stalled sides |
 | 19 | 37a | Score win at the end of term, and Unification by capture (done v0.28.1) | a win screen |
 | 20 | 44 | Calendar, once Robert decides | year per Robert's choice |
 
