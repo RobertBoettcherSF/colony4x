@@ -6678,6 +6678,7 @@ async function beginPlay(st) {
   lastTurnLog = { land: r, units: ada.ac_unit_count(), player, count, ids };
   hlog("game", "land " + JSON.stringify(lastTurnLog));
   if (r !== 0) { errors.push({ kind: "land", file: "", line: 0, detail: "ac_land " + r }); return; }
+  drainEvents();   // v0.28.7: the help a weak start got (event 39) is told at once: your note, a log line for every helped side
   // v0.27.2 size-limit trait: with your own game files each faction's bases hold less by the value of its base-size
   // rule (rule 11); a faction file without it takes nothing off. Our own data (and names only) keeps the built-in table.
   if (!clean && zipNames && zipNames.facFiles) {
