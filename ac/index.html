@@ -332,7 +332,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.28.5 b20261206-0759 21965c3</span>
+  <span id="stamp">v0.28.5 b20261206-0803 cd380c7</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -579,7 +579,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "21965c3422ec595e57a0fd5a1a95fe3510647e3e";
+const COMMIT = "cd380c767ffd20650bf23dac7d10f2d2a34e9a6e";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
