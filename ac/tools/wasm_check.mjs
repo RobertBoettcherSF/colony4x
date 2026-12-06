@@ -448,6 +448,37 @@ if (mode === "oracle") {
   }
   if (allRoads < 1) throw new Error("no road was laid in three games");
   if (allBuilt < 3 || allTasks < 3) throw new Error("too few workers or tasks");
+} else if (mode === "research") {
+  // v0.28.5: the same C and P lines as `ac_check research` (the K, M and R lines need test hooks and are native only): the cost of the first
+  // advance by level and side, then Auto plays every side for 300 turns on 3 seeds (advances per side at turns 100, 200 and 300)
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  const open = (sd) => {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    let pod = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+  };
+  for (let level = 0; level <= 5; level++) {
+    open(7919);
+    if (x.ac_difficulty_set(level) !== 0) throw new Error("difficulty");
+    out.push(`C seed=7919 level=${level} cost=${[0, 1, 2].map((s) => x.ac_research(s, 3)).join("/")}`);
+  }
+  for (const sd of [7919, 1, 4242]) {
+    open(sd);
+    let idle = 0, line = `P seed=${sd} `;
+    for (let t = 1; t <= 300; t++) {
+      if (x.ac_over() !== 0) throw new Error("the game ended early");
+      if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (P)");
+      if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (P)");
+      for (let s = 0; s < 3; s++) if (x.ac_research(s, 4) < 12 && x.ac_research(s, 1) < 0) idle++;
+      if (t % 100 === 0) line += `t${t}=${[0, 1, 2].map((s) => x.ac_research(s, 4)).join("/")} `;
+    }
+    if (x.ac_over() !== 1 || x.ac_turn() !== 300) throw new Error("the game did not reach its end");
+    out.push(`${line}over=${x.ac_turn()} idle=${idle} hash=${hex(x.ac_hash())}`);
+  }
 } else if (mode === "economy" || mode === "unrest") {
   // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1.
   // v0.27.4: at the default level (E lines); `unrest` plays levels 2 and 5 (U lines) and every line counts riots

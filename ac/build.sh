@@ -57,6 +57,9 @@ cmp -s obj/native-budget.txt obj/wasm-budget.txt || { echo "native and wasm budg
 grep '^W ' obj/native-workers.txt > obj/native-workers-w.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm workers > obj/wasm-workers.txt
 cmp -s obj/native-workers-w.txt obj/wasm-workers.txt || { echo "native and wasm worker play differ" >&2; diff obj/native-workers-w.txt obj/wasm-workers.txt | head -5 >&2; exit 1; }
+grep '^[CP] ' obj/native-research.txt > obj/native-research-cp.txt
+node tools/wasm_check.mjs obj/wasm/ac.wasm research > obj/wasm-research.txt
+cmp -s obj/native-research-cp.txt obj/wasm-research.txt || { echo "native and wasm research play differ" >&2; diff obj/native-research-cp.txt obj/wasm-research.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm builtin > obj/wasm-builtin.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm rules tests/fixtures/sample-rules.txt > obj/wasm-sample.txt
 cmp -s obj/native-builtin.txt obj/wasm-builtin.txt || { echo "native and wasm built-in rules differ" >&2; exit 1; }

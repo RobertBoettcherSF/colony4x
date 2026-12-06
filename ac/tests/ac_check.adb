@@ -4882,6 +4882,188 @@ procedure AC_Check is
       end;
    end Worker_Lines;
 
+   --  v0.28.5 research cost and a study panel (our own rules, written before the core: this block did not build). The cost of the next
+   --  advance is Raw (advances known) = 60 + 40 K + 12 K x K, scaled in turn (each step rounded down) by the level (60 + 20 per level, %),
+   --  the map size (75 + 25 x tiles / 3200, %, at most 200) and the faction's study rating (100 - 5 per point, %). Points come from the study
+   --  share of the budget (v0.28.3). C lines (mirrored by wasm_check research): the cost of the first advance by level and side; P lines: Auto
+   --  plays all sides for 300 turns, no side sits without a study, nobody is through the tree early, and the game reaches its end.
+   --  K, M and R lines are native only (they need test hooks).
+   procedure Research_Lines is
+      use Save_Objs;
+      type Int_Array is array (Positive range <>) of Integer;
+      Sds : constant Int_Array := [7919, 1, 4242];
+      Ids : constant AC.Game.Faction_Id_Array := [0 => 0, 1 => 1, 2 => 2, others => 0];
+      function Raw (K : Integer) return Integer is (60 + 40 * K + 12 * K * K);
+      function Expect (K, Level, Tiles, Study : Integer) return Integer is
+        (Integer'Max (1, ((Raw (K) * (60 + 20 * Level) / 100) * Integer'Min (200, 75 + 25 * Tiles / 3200) / 100) * (100 - 5 * Study) / 100));
+      Res, R, Pod : Integer;
+      Line : String (1 .. 240);
+      Last : Natural;
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+      procedure Open_Game (G : in out AC.Game.State; Sd, Size : Integer) is
+      begin
+         AC.Map.Generate (Map_L, Rules, Sd, Size, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         AC.Game.Start (G, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Land (G, Map_L, Rules, 0, Ids, 3, R);
+         pragma Assert (R = AC.OK);
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         AC.Game.Act (G, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end Open_Game;
+      function Rs (G : AC.Game.State; S, F : Integer) return Integer is (AC.Game.Research (G, S, F));
+      function Is_Open_Now (G : AC.Game.State; A : Integer) return Boolean is
+        ((Rs (G, 0, AC.Game.R_Known) / 2 ** A) mod 2 = 0
+         and then (AC.Game.Prereq (A, 1) < 0 or else (Rs (G, 0, AC.Game.R_Known) / 2 ** AC.Game.Prereq (A, 1)) mod 2 = 1)
+         and then (AC.Game.Prereq (A, 2) < 0 or else (Rs (G, 0, AC.Game.R_Known) / 2 ** AC.Game.Prereq (A, 2)) mod 2 = 1));
+      Level_Costs : Int_Array (1 .. 3);
+      Tile_Costs : Int_Array (1 .. 3);
+      Sizes : constant Int_Array := [0, 2, 4];
+      Known_Tries : constant Int_Array := [0, 1, 2, 3, 5, 8, 11];
+      Counts : Int_Array (1 .. 3);
+      Idle_Turns, Prev : Integer;
+      Labs, Cost, Turns_Slow, Turns_Fast, Learned_After, Known_Before : Integer;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      --  C and K lines: the cost by level, side and advances known
+      for Level in 0 .. 5 loop
+         Open_Game (G1, 7919, 2);
+         AC.Game.Set_Difficulty (G1, Level);
+         Last := 0;
+         Add ("C seed=7919 level=" & Img (Level) & " cost=");
+         for S in 0 .. 2 loop
+            pragma Assert (Rs (G1, S, AC.Game.R_Cost) = Expect (0, Level, Map_L.Count, AC.Game.Study_Rating (G1, S)), "first advance cost");
+            Add (Img (Rs (G1, S, AC.Game.R_Cost)) & (if S < 2 then "/" else ""));
+         end loop;
+         Put_Line (Line (1 .. Last));
+         if Level = 2 then
+            pragma Assert (AC.Game.Study_Rating (G1, 0) = 2 and then AC.Game.Study_Rating (G1, 1) = 0, "the study rating of the built-in factions");
+            pragma Assert (Rs (G1, 0, AC.Game.R_Cost) < Rs (G1, 1, AC.Game.R_Cost), "a faction with a study trait pays less");
+            pragma Assert (Rs (G1, 0, AC.Game.R_Scale) = ((60 + 20 * Level) * Integer'Min (200, 75 + 25 * Map_L.Count / 3200) / 100) * 90 / 100
+                           and then Rs (G1, 1, AC.Game.R_Scale) = (60 + 20 * Level) * Integer'Min (200, 75 + 25 * Map_L.Count / 3200) / 100, "cost scale");
+            Last := 0;
+            Add ("K level=2 side=1 costs=");
+            for K of Known_Tries loop
+               AC.Game.Set_Known_For_Test (G1, 1, 2 ** K - 1);
+               pragma Assert (Rs (G1, 1, AC.Game.R_Count) = K);
+               pragma Assert (Rs (G1, 1, AC.Game.R_Cost) = Expect (K, Level, Map_L.Count, 0), "cost at" & K'Img & " known");
+               Add (Img (Rs (G1, 1, AC.Game.R_Cost)) & (if K < 11 then "/" else ""));
+            end loop;
+            Put_Line (Line (1 .. Last));
+            --  each advance known costs more than the one before; a better study rating is cheaper, a worse one dearer, ratings are clamped
+            for K in 0 .. 10 loop
+               AC.Game.Set_Known_For_Test (G1, 1, 2 ** K - 1);
+               Prev := Rs (G1, 1, AC.Game.R_Cost);
+               AC.Game.Set_Known_For_Test (G1, 1, 2 ** (K + 1) - 1);
+               pragma Assert (Rs (G1, 1, AC.Game.R_Cost) > Prev, "the cost did not grow with advances known");
+            end loop;
+            AC.Game.Set_Known_For_Test (G1, 1, 0);
+            Prev := Rs (G1, 1, AC.Game.R_Cost);
+            AC.Game.Set_Study_Rating (G1, 1, 3);
+            pragma Assert (Rs (G1, 1, AC.Game.R_Cost) < Prev and then Rs (G1, 1, AC.Game.R_Cost) = Expect (0, Level, Map_L.Count, 3));
+            AC.Game.Set_Study_Rating (G1, 1, -2);
+            pragma Assert (Rs (G1, 1, AC.Game.R_Cost) > Prev and then Rs (G1, 1, AC.Game.R_Cost) = Expect (0, Level, Map_L.Count, -2));
+            AC.Game.Set_Study_Rating (G1, 1, 9);
+            pragma Assert (Rs (G1, 1, AC.Game.R_Study_Rating) = 4 and then Rs (G1, 1, AC.Game.R_Cost) = Expect (0, Level, Map_L.Count, 4));
+            AC.Game.Set_Study_Rating (G1, 1, -9);
+            pragma Assert (Rs (G1, 1, AC.Game.R_Study_Rating) = -4);
+         end if;
+         Level_Costs (Integer'Min (3, Level / 2 + 1)) := Rs (G1, 1, AC.Game.R_Cost);
+      end loop;
+      --  M lines: a bigger map costs more
+      for I in Sizes'Range loop
+         Open_Game (G1, 7919, Sizes (I));
+         Counts (I) := Map_L.Count;
+         Tile_Costs (I) := Rs (G1, 1, AC.Game.R_Cost);
+         pragma Assert (Tile_Costs (I) = Expect (0, 2, Map_L.Count, 0), "map size cost");
+      end loop;
+      pragma Assert (Counts (1) < Counts (2) and then Counts (2) < Counts (3), "the map sizes are not in order");
+      pragma Assert (Tile_Costs (1) < Tile_Costs (2) and then Tile_Costs (2) < Tile_Costs (3), "a bigger map did not cost more");
+      Put_Line ("M tiles=" & Img (Counts (1)) & "/" & Img (Counts (2)) & "/" & Img (Counts (3)) & " cost=" & Img (Tile_Costs (1)) & "/"
+                & Img (Tile_Costs (2)) & "/" & Img (Tile_Costs (3)));
+      --  R lines: the study panel's numbers. Turns left follow the study share of the budget; the advance is learned in that many turns
+      Open_Game (G1, 7919, 2);
+      pragma Assert (Rs (G1, 0, AC.Game.R_Turns) = -1, "turns left with no study chosen");
+      for T in 1 .. 30 loop
+         Step_Turn (G1);
+      end loop;
+      Known_Before := Rs (G1, 0, AC.Game.R_Count);
+      if Rs (G1, 0, AC.Game.R_Current) < 0 then
+         AC.Game.Act (G1, AC.Act_Research, -1, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end if;
+      AC.Game.Act (G1, AC.Act_Budget, 60, 20, 0, R);
+      pragma Assert (R = AC.OK);
+      Turns_Slow := Rs (G1, 0, AC.Game.R_Turns);
+      Labs := AC.Game.Stock (G1, 0, AC.Game.S_Labs);
+      Cost := Rs (G1, 0, AC.Game.R_Cost);
+      pragma Assert (Labs > 0 and then Turns_Slow = Integer'Max (1, (Cost - Rs (G1, 0, AC.Game.R_Progress) + Labs - 1) / Labs), "turns left (20 % study)");
+      AC.Game.Act (G1, AC.Act_Budget, 20, 20, 0, R);
+      pragma Assert (R = AC.OK);
+      pragma Assert (AC.Game.Stock (G1, 0, AC.Game.S_Labs) > Labs, "a bigger study share gave no more study points");
+      Labs := AC.Game.Stock (G1, 0, AC.Game.S_Labs);
+      Turns_Fast := Rs (G1, 0, AC.Game.R_Turns);
+      pragma Assert (Turns_Fast = Integer'Max (1, (Cost - Rs (G1, 0, AC.Game.R_Progress) + Labs - 1) / Labs) and then Turns_Fast < Turns_Slow, "turns left (60 % study)");
+      Learned_After := 0;
+      while Rs (G1, 0, AC.Game.R_Count) = Known_Before and then Learned_After < 200 loop
+         AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         Learned_After := Learned_After + 1;
+      end loop;
+      pragma Assert (Rs (G1, 0, AC.Game.R_Count) = Known_Before + 1 and then Learned_After <= Turns_Fast, "learned later than the turns left said");
+      pragma Assert (Rs (G1, 0, AC.Game.R_Current) = -1 and then Rs (G1, 0, AC.Game.R_Turns) = -1, "no study chosen after learning");
+      --  'pick for me' (action 5 with -1) takes an open advance, a pick by name is refused when locked
+      AC.Game.Act (G1, AC.Act_Research, -1, 0, 0, R);
+      pragma Assert (R = AC.OK and then Rs (G1, 0, AC.Game.R_Current) >= 0 and then Is_Open_Now (G1, Rs (G1, 0, AC.Game.R_Current)), "pick for me");
+      Put_Line ("R seed=7919 labs20=" & Img (Labs) & " turns_slow=" & Img (Turns_Slow) & " turns_fast=" & Img (Turns_Fast) & " learned_after=" & Img (Learned_After)
+                & " next=" & Img (Rs (G1, 0, AC.Game.R_Current)));
+      --  P lines: three games of 300 turns, Auto plays every side
+      for Sd of Sds loop
+         Open_Game (G1, Sd, 2);
+         Idle_Turns := 0;
+         Last := 0;
+         Add ("P seed=" & Img (Sd) & " ");
+         for T in 1 .. 300 loop
+            pragma Assert (not AC.Game.Over (G1), "the game ended early");
+            Step_Turn (G1);
+            for S in 0 .. 2 loop
+               if Rs (G1, S, AC.Game.R_Count) < AC.Game.Advance_Count and then Rs (G1, S, AC.Game.R_Current) < 0 then
+                  Idle_Turns := Idle_Turns + 1;
+               end if;
+            end loop;
+            if T mod 100 = 0 then
+               Add ("t" & Img (T) & "=");
+               for S in 0 .. 2 loop
+                  Add (Img (Rs (G1, S, AC.Game.R_Count)) & (if S < 2 then "/" else " "));
+               end loop;
+               pragma Assert (T > 100 or else (Rs (G1, 0, AC.Game.R_Count) <= 7 and then Rs (G1, 1, AC.Game.R_Count) <= 7 and then Rs (G1, 2, AC.Game.R_Count) <= 7),
+                              "research ran too fast: more than 7 advances by turn 100");
+               pragma Assert (T > 200 or else (Rs (G1, 0, AC.Game.R_Count) <= 10 and then Rs (G1, 1, AC.Game.R_Count) <= 10 and then Rs (G1, 2, AC.Game.R_Count) <= 10),
+                              "research ran too fast: more than 10 advances by turn 200");
+               pragma Assert (T < 300 or else Integer'Max (Rs (G1, 0, AC.Game.R_Count), Integer'Max (Rs (G1, 1, AC.Game.R_Count), Rs (G1, 2, AC.Game.R_Count))) >= 10,
+                              "research ran too slow: no side has 10 advances by turn 300");
+               pragma Assert (T < 100 or else Integer'Min (Rs (G1, 0, AC.Game.R_Count), Integer'Min (Rs (G1, 1, AC.Game.R_Count), Rs (G1, 2, AC.Game.R_Count))) >= 1,
+                              "a side learned nothing in 100 turns");
+               pragma Assert (T < 300 or else Integer'Min (Rs (G1, 0, AC.Game.R_Count), Integer'Min (Rs (G1, 1, AC.Game.R_Count), Rs (G1, 2, AC.Game.R_Count))) >= 6,
+                              "a side has fewer than 6 advances at turn 300");
+            end if;
+         end loop;
+         pragma Assert (Idle_Turns = 0, "a side sat without a study");
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.Turn (G1) = 300 and then AC.Game.End_Reason (G1) = AC.Game.End_Term, "the game did not reach its end");
+         Add ("over=" & Img (AC.Game.Turn (G1)) & " idle=" & Img (Idle_Turns) & " hash=" & Hex (AC.Game.Hash (G1)));
+         Put_Line (Line (1 .. Last));
+      end loop;
+   end Research_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "intro"
@@ -4970,6 +5152,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "workers"
    then
       Worker_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "research"
+   then
+      Research_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "victory"
    then
