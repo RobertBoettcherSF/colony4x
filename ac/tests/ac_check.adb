@@ -5098,6 +5098,315 @@ procedure AC_Check is
       end;
    end Research_Lines;
 
+   --  v0.28.6 the first wave of facilities (our own rules, written before the core: this block did not build). Four more facilities, each with a
+   --  prerequisite advance, a cost, an upkeep and an effect in a system that exists: a Trade Exchange (kind 11, bit 64, Signal Craft, 40, upkeep 1: the
+   --  base's coin energy plus half of it and 1 when there is any), a Forge (12, bit 128, Foundry Work, 60, upkeep 2: the base's gross production plus a
+   --  quarter and 1; more production pollutes more), a Bulwark (13, bit 256, Light Frames, 40, upkeep 1: defenders on the base are twice as strong;
+   --  a raid or a beast's strike costs no size; Ev_Walled says so) and a Drill Yard (14, bit 512, Grid Logic, 50, upkeep 1: every armed unit the
+   --  base builds starts as a veteran). F lines (mirrored by wasm_check facilities): Auto plays all sides for 300 turns on 3 seeds; per side the
+   --  bases and the wave facilities built at turns 100, 200 and 300. The AI expectations: bases and armed units at turns 100 and 200 are not fewer
+   --  than three quarters of what the AI had before the wave (nothing starved), no pod is 12 turns old, no facility is sold for upkeep, a side
+   --  with three bases or more has built an Exchange by turn 300 and at least one wave facility to every four bases, and over the three games a
+   --  Bulwark and a Drill Yard get built. Hooks: Raid_For_Test, Hurt_For_Test.
+   procedure Facility_Lines is
+      use Save_Objs;
+      type Int_Array is array (Positive range <>) of Integer;
+      Sds : constant Int_Array := [7919, 1, 4242];
+      Kinds : constant Int_Array := [AC.Fac_Exchange, AC.Fac_Forge, AC.Fac_Bulwark, AC.Fac_Drill];
+      Advs : constant Int_Array := [1, 7, 4, 6];
+      Costs : constant Int_Array := [40, 60, 40, 50];
+      Ups : constant Int_Array := [1, 2, 1, 1];
+      Bits : constant Int_Array := [64, 128, 256, 512];
+      --  what the AI had at turns 100 and 200 before the wave: bases and armed units per side, seed by seed
+      Base_100 : constant Int_Array := [10, 8, 4, 8, 2, 10, 11, 12, 7];
+      Base_200 : constant Int_Array := [16, 15, 10, 15, 2, 14, 14, 19, 14];
+      Arm_100 : constant Int_Array := [3, 6, 4, 4, 2, 2, 4, 4, 3];
+      Arm_200 : constant Int_Array := [7, 7, 6, 6, 2, 5, 5, 14, 5];
+      Ids : constant AC.Game.Faction_Id_Array := [0 => 0, 1 => 1, 2 => 2, others => 0];
+      Res, R, Pod : Integer;
+      Line : String (1 .. 240);
+      Last : Natural;
+      Total_Wall, Total_Drill : Natural := 0;
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+      procedure Open_Game (G : in out AC.Game.State; Sd : Integer) is
+      begin
+         AC.Map.Generate (Map_L, Rules, Sd, 2, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         AC.Game.Start (G, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Land (G, Map_L, Rules, 0, Ids, 3, R);
+         pragma Assert (R = AC.OK);
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         AC.Game.Act (G, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end Open_Game;
+      function V (G : AC.Game.State; F : Integer) return Integer is (AC.Game.Base_Value (G, 1, F));
+      procedure Turn (G : in out AC.Game.State) is
+      begin
+         AC.Game.Act (G, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end Turn;
+      function Ev_Count (G : AC.Game.State; Kind : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Events (G) loop
+            if AC.Game.Event_Value (G, I, 1) = Kind then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Ev_Count;
+      function Gain (Coin : Integer) return Integer is (Coin / 2 + (if Coin > 0 then 1 else 0));
+      function Bases_Of (G : AC.Game.State; S : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for B in 1 .. AC.Game.Bases (G) loop
+            if AC.Game.Base_Value (G, B, AC.Game.B_Faction) = S then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Bases_Of;
+      function Fac_Of (G : AC.Game.State; S, Bit : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for B in 1 .. AC.Game.Bases (G) loop
+            if AC.Game.Base_Value (G, B, AC.Game.B_Faction) = S and then (AC.Game.Base_Value (G, B, AC.Game.B_Facs) / Bit) mod 2 = 1 then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Fac_Of;
+      function Wave_Of (G : AC.Game.State; S : Integer) return Natural is (Fac_Of (G, S, 64) + Fac_Of (G, S, 128) + Fac_Of (G, S, 256) + Fac_Of (G, S, 512));
+      function Armed_Of (G : AC.Game.State; S : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G, I, AC.Game.U_Faction) = S
+              and then (AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Scout or else AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Rover)
+            then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Armed_Of;
+      procedure Table_Checks is
+         G : AC.Game.State renames G1;
+         Bid : Integer;
+      begin
+         Open_Game (G, 7919);
+         Bid := V (G, AC.Game.B_Id);
+         AC.Game.Act (G, AC.Act_Build, Bid, 15, 0, R);
+         pragma Assert (R = AC.Err_Bad_Argument, "a facility kind past the table was taken");
+         for K in Kinds'Range loop
+            AC.Game.Set_Known_For_Test (G, 0, 0);
+            AC.Game.Act (G, AC.Act_Build, Bid, Kinds (K), 0, R);
+            pragma Assert (R = AC.Err_Bad_Argument, "a wave facility was taken before its advance");
+            AC.Game.Set_Known_For_Test (G, 0, 2 ** Advs (K));
+            AC.Game.Act (G, AC.Act_Build, Bid, Kinds (K), 0, R);
+            pragma Assert (R = AC.OK and then V (G, AC.Game.B_Build) = Kinds (K) and then V (G, AC.Game.B_Cost) = Costs (K), "wave facility cost or build");
+            pragma Assert (AC.Game.Fac_Upkeep (Kinds (K)) = Ups (K), "wave facility upkeep");
+            AC.Game.Set_Facs_For_Test (G, 1, Bits (K));
+            pragma Assert (V (G, AC.Game.B_Facs) = Bits (K) and then V (G, AC.Game.B_Upkeep) = Ups (K), "wave facility bit or base upkeep");
+            AC.Game.Act (G, AC.Act_Build, Bid, Kinds (K), 0, R);
+            pragma Assert (R = AC.Err_Bad_Argument, "a second wave facility in one base");
+            AC.Game.Set_Facs_For_Test (G, 1, 0);
+         end loop;
+         AC.Game.Set_Facs_For_Test (G, 1, 64 + 128 + 256 + 512 + 63);
+         pragma Assert (V (G, AC.Game.B_Facs) = 1023 and then V (G, AC.Game.B_Upkeep) = 16,
+                        "all ten facilities: base upkeep");
+         AC.Game.Set_Facs_For_Test (G, 1, 0);
+      end Table_Checks;
+      --  Exchange: coin energy plus half and 1; the side's income rises by that, the upkeep by 1; no coin share, no gain
+      procedure Exchange_Checks is
+         Coin, Econ_A, Econ_B, Up_A : Integer;
+      begin
+         for Share in 1 .. 2 loop
+            Open_Game (G1, 7919);
+            Open_Game (G2, 7919);
+            AC.Game.Set_Base_For_Test (G1, 1, 6, 0);
+            AC.Game.Set_Base_For_Test (G2, 1, 6, 0);
+            AC.Game.Act (G1, AC.Act_Budget, (if Share = 1 then 60 else 10), (if Share = 1 then 0 else 50), 0, R);
+            pragma Assert (R = AC.OK);
+            AC.Game.Act (G2, AC.Act_Budget, (if Share = 1 then 60 else 10), (if Share = 1 then 0 else 50), 0, R);
+            pragma Assert (R = AC.OK);
+            AC.Game.Set_Facs_For_Test (G2, 1, 64);
+            Coin := V (G2, AC.Game.B_Coin_E);
+            pragma Assert (V (G1, AC.Game.B_Coin_E) = Coin and then V (G1, AC.Game.B_Trade) = 0, "the Exchange changed the coin share");
+            pragma Assert (V (G2, AC.Game.B_Trade) = Gain (Coin), "Exchange gain: coin / 2 and 1");
+            pragma Assert (Share = 2 or else Gain (Coin) >= 2, "a 60 % coin share gains at least 2");
+            Up_A := V (G1, AC.Game.B_Upkeep);
+            pragma Assert (V (G2, AC.Game.B_Upkeep) = Up_A + 1);
+            Turn (G1);
+            Turn (G2);
+            Econ_A := AC.Game.Stock (G1, 0, AC.Game.S_Econ);
+            Econ_B := AC.Game.Stock (G2, 0, AC.Game.S_Econ);
+            pragma Assert (Econ_B = Econ_A + V (G2, AC.Game.B_Trade), "the side's income did not rise by the Exchange gain");
+         end loop;
+      end Exchange_Checks;
+      --  Forge: gross production plus a quarter and 1; a base that already pollutes pollutes more
+      procedure Forge_Checks is
+         P0, P1, Dirt0, Dirt1 : Integer;
+      begin
+         Open_Game (G1, 7919);
+         AC.Game.Set_Base_For_Test (G1, 1, 6, 0);
+         AC.Game.Set_Yield_For_Test (G1, AC.Map.Index_Of (Map_L, V (G1, AC.Game.B_X), V (G1, AC.Game.B_Y)), 2, 12, 1);
+         P0 := V (G1, AC.Game.B_Prod_Rate);
+         Dirt0 := V (G1, AC.Game.B_Pollution);
+         pragma Assert (P0 >= 12 and then V (G1, AC.Game.B_Forge) = 0 and then V (G1, AC.Game.B_Support_Cost) = 0);
+         AC.Game.Set_Facs_For_Test (G1, 1, 128);
+         P1 := V (G1, AC.Game.B_Prod_Rate);
+         Dirt1 := V (G1, AC.Game.B_Pollution);
+         pragma Assert (V (G1, AC.Game.B_Forge) = P0 / 4 + 1 and then P1 = P0 + P0 / 4 + 1, "Forge gain: a quarter of the gross production and 1");
+         pragma Assert (Dirt1 > Dirt0, "a Forge did not raise the pollution chance of a heavy producer");
+      end Forge_Checks;
+      --  Bulwark: defenders on the base twice as strong (1 : 3 odds become 1 : 5), a raid or a beast costs no size
+      procedure Bulwark_Checks is
+         Won : Natural;
+         Att_Won : Boolean;
+         Size0, Walled : Natural;
+         procedure Duels (Lo, Hi : Natural) is
+         begin
+            Won := 0;
+            for T in 1 .. 10_000 loop
+               AC.Game.Duel_For_Test (G1, V (G1, AC.Game.B_X) + 2, V (G1, AC.Game.B_Y), V (G1, AC.Game.B_X), V (G1, AC.Game.B_Y), Att_Won);
+               if Att_Won then
+                  Won := Won + 1;
+               end if;
+               if T mod 100 = 0 then
+                  AC.Game.Clear_Events (G1);
+               end if;
+            end loop;
+            pragma Assert (Won in Lo .. Hi, "Bulwark duel odds");
+         end Duels;
+      begin
+         Open_Game (G1, 7919);
+         AC.Game.Set_Owner_For_Test (G1, 1, 1);   --  the defender (side 1) stands on its own base
+         Duels (3_100, 3_550);   --  attack 1 against 1 + 1 for the base: one time in three
+         AC.Game.Set_Facs_For_Test (G1, 1, 256);
+         Duels (1_800, 2_200);   --  1 against (1 + 1) x 2: one time in five
+         --  a raid: a size step and half the store without a wall, half the store only with one (and the event)
+         Open_Game (G1, 7919);
+         AC.Game.Set_Base_For_Test (G1, 1, 4, 0);
+         Size0 := V (G1, AC.Game.B_Size);
+         AC.Game.Clear_Events (G1);
+         AC.Game.Raid_For_Test (G1, 1);
+         pragma Assert (V (G1, AC.Game.B_Size) = Size0 - 1 and then Ev_Count (G1, AC.Ev_Walled) = 0 and then V (G1, AC.Game.B_Hits) = 1);
+         AC.Game.Set_Base_For_Test (G1, 1, 4, 0);
+         AC.Game.Set_Facs_For_Test (G1, 1, 256);
+         AC.Game.Clear_Events (G1);
+         AC.Game.Raid_For_Test (G1, 1);
+         pragma Assert (V (G1, AC.Game.B_Size) = 4 and then Ev_Count (G1, AC.Ev_Walled) = 1 and then V (G1, AC.Game.B_Hits) = 2, "a raid cost a walled base a size");
+         --  a beast's strike: the same
+         Open_Game (G1, 7919);
+         AC.Game.Set_Base_For_Test (G1, 1, 4, 0);
+         AC.Game.Clear_Events (G1);
+         AC.Game.Hurt_For_Test (G1, 1);
+         pragma Assert (V (G1, AC.Game.B_Size) = 3 and then Ev_Count (G1, AC.Ev_Walled) = 0 and then AC.Game.War (G1, 0, AC.Game.W_Hurt) = 1);
+         Open_Game (G1, 7919);
+         AC.Game.Set_Base_For_Test (G1, 1, 4, 0);
+         AC.Game.Set_Facs_For_Test (G1, 1, 256);
+         AC.Game.Clear_Events (G1);
+         AC.Game.Hurt_For_Test (G1, 1);
+         Walled := Ev_Count (G1, AC.Ev_Walled);
+         pragma Assert (V (G1, AC.Game.B_Size) = 4 and then Walled = 1 and then AC.Game.War (G1, 0, AC.Game.W_Hurt) = 1, "a beast cost a walled base a size");
+      end Bulwark_Checks;
+      --  Drill Yard: the armed unit a base builds is a veteran, with the yard; without it, not
+      procedure Drill_Checks is
+         After, Newest : Integer;
+      begin
+         for With_Yard in Boolean loop
+            Open_Game (G1, 7919);
+            AC.Game.Set_Facs_For_Test (G1, 1, (if With_Yard then 512 else 0));
+            AC.Game.Act (G1, AC.Act_Build, V (G1, AC.Game.B_Id), AC.Kind_Scout, 0, R);
+            pragma Assert (R = AC.OK);
+            Newest := 0;
+            for T in 1 .. 60 loop
+               Turn (G1);
+               After := 0;
+               for I in 1 .. AC.Game.Units (G1) loop
+                  if AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Home) = V (G1, AC.Game.B_Id)
+                    and then AC.Game.Unit_Value (G1, I, AC.Game.U_Id) > Newest
+                  then
+                     Newest := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+                     After := After + 1;
+                  end if;
+               end loop;
+               exit when After > 0 and then Newest > 0 and then T > 1;
+            end loop;
+            pragma Assert (Newest > 0, "the base built no scout");
+            for I in 1 .. AC.Game.Units (G1) loop
+               if AC.Game.Unit_Value (G1, I, AC.Game.U_Id) = Newest then
+                  pragma Assert (AC.Game.Unit_Value (G1, I, AC.Game.U_Vet) = (if With_Yard then 1 else 0), "veteran start only with a Drill Yard");
+               end if;
+            end loop;
+         end loop;
+      end Drill_Checks;
+      Sold, Wave, Arms, Bases_Now, Ex_Mine : Natural;
+      Seed_Ix : Natural := 0;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      Table_Checks;
+      Exchange_Checks;
+      Forge_Checks;
+      Bulwark_Checks;
+      Drill_Checks;
+      for Sd of Sds loop
+         Seed_Ix := Seed_Ix + 1;
+         Open_Game (G1, Sd);
+         for T in 1 .. 300 loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            pragma Assert (R = AC.OK);
+            pragma Assert (AC.Game.Idle_Pods (G1, 12) = 0, "a settler pod was 12 turns old while the wave was built");
+            if T mod 100 = 0 then
+               Last := 0;
+               Add ("F seed=" & Img (Sd) & " t=" & Img (T) & " bases=");
+               for S in 0 .. 2 loop
+                  Add (Img (Bases_Of (G1, S)) & (if S < 2 then "/" else ""));
+               end loop;
+               for K in Bits'Range loop
+                  Add ((case K is when 1 => " ex=", when 2 => " fg=", when 3 => " bw=", when others => " dr="));
+                  for S in 0 .. 2 loop
+                     Add (Img (Fac_Of (G1, S, Bits (K))) & (if S < 2 then "/" else ""));
+                  end loop;
+               end loop;
+               Put_Line (Line (1 .. Last));
+               for S in 0 .. 2 loop
+                  Bases_Now := Bases_Of (G1, S);
+                  Arms := Armed_Of (G1, S);
+                  if T = 100 then
+                     pragma Assert (Bases_Now * 4 >= Base_100 (3 * (Seed_Ix - 1) + S + 1) * 3, "the wave starved the bases at turn 100");
+                     pragma Assert (Arms * 4 >= Arm_100 (3 * (Seed_Ix - 1) + S + 1) * 3, "the wave starved the armed units at turn 100");
+                  elsif T = 200 then
+                     pragma Assert (Bases_Now * 4 >= Base_200 (3 * (Seed_Ix - 1) + S + 1) * 3, "the wave starved the bases at turn 200");
+                     pragma Assert (Arms * 4 >= Arm_200 (3 * (Seed_Ix - 1) + S + 1) * 3, "the wave starved the armed units at turn 200");
+                  else
+                     Wave := Wave_Of (G1, S);
+                     Ex_Mine := Fac_Of (G1, S, 64);
+                     Sold := AC.Game.War (G1, S, AC.Game.W_Sold);
+                     pragma Assert (Sold = 0, "a facility was sold for upkeep");
+                     pragma Assert (Bases_Now < 3 or else (Ex_Mine >= 1 and then Wave * 4 >= Bases_Now), "a side with bases built too few wave facilities");
+                  end if;
+               end loop;
+            end if;
+         end loop;
+         Total_Wall := Total_Wall + Fac_Of (G1, 0, 256) + Fac_Of (G1, 1, 256) + Fac_Of (G1, 2, 256);
+         Total_Drill := Total_Drill + Fac_Of (G1, 0, 512) + Fac_Of (G1, 1, 512) + Fac_Of (G1, 2, 512);
+      end loop;
+      pragma Assert (Total_Wall >= 1, "no Bulwark was built in three games");
+      pragma Assert (Total_Drill >= 1, "no Drill Yard was built in three games");
+   end Facility_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "intro"
@@ -5190,6 +5499,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "research"
    then
       Research_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "facilities"
+   then
+      Facility_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "victory"
    then

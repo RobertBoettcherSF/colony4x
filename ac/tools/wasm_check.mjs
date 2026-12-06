@@ -479,6 +479,31 @@ if (mode === "oracle") {
     if (x.ac_over() !== 1 || x.ac_turn() !== 300) throw new Error("the game did not reach its end");
     out.push(`${line}over=${x.ac_turn()} idle=${idle} hash=${hex(x.ac_hash())}`);
   }
+} else if (mode === "facilities") {
+  // v0.28.6: the same F lines as `ac_check facilities` (the effect checks need test hooks and are native only): Auto plays every side for 300
+  // turns on 3 seeds; per side the bases and the wave facilities (Trade Exchange 64, Forge 128, Bulwark 256, Drill Yard 512) at turns 100, 200, 300
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  for (const sd of [7919, 1, 4242]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    let pod = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+    for (let t = 1; t <= 300; t++) {
+      if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (F)");
+      if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (F)");
+      if (t % 100 !== 0) continue;
+      const bases = [0, 0, 0], fac = [[0, 0, 0], [0, 0, 0], [0, 0, 0], [0, 0, 0]];
+      for (let b = 1; b <= x.ac_base_count(); b++) {
+        const s = x.ac_base(b, 1), f = x.ac_base(b, 16);
+        bases[s]++;
+        for (let k = 0; k < 4; k++) fac[k][s] += (f >> (6 + k)) & 1;
+      }
+      out.push(`F seed=${sd} t=${t} bases=${bases.join("/")} ex=${fac[0].join("/")} fg=${fac[1].join("/")} bw=${fac[2].join("/")} dr=${fac[3].join("/")}`);
+    }
+  }
 } else if (mode === "economy" || mode === "unrest") {
   // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1.
   // v0.27.4: at the default level (E lines); `unrest` plays levels 2 and 5 (U lines) and every line counts riots

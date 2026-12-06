@@ -91,6 +91,13 @@ if ! cmp -s obj/native-research.txt tests/fixtures/research.expect; then
   exit 1
 fi
 echo "research ok: $(grep -c '^C ' obj/native-research.txt) cost lines (level 0 to 5), study panel numbers and $(grep -c '^P ' obj/native-research.txt) Auto games of 300 turns (advances per side at turns 100, 200, 300; none without a study; the end is reached)"
+./obj/native/ac_check facilities > obj/native-facilities.txt
+if ! cmp -s obj/native-facilities.txt tests/fixtures/facilities.expect; then
+  echo "facility lines differ from tests/fixtures/facilities.expect:" >&2
+  diff tests/fixtures/facilities.expect obj/native-facilities.txt | head -6 >&2
+  exit 1
+fi
+echo "facilities ok: table, Exchange, Forge, Bulwark and Drill Yard effects, $(grep -c '^F ' obj/native-facilities.txt) F lines from 3 Auto games of 300 turns (bases and wave facilities per side at turns 100, 200, 300; nothing starved, none sold)"
 ./obj/native/ac_check economy > obj/native-economy.txt
 if ! cmp -s obj/native-economy.txt tests/fixtures/economy.expect; then
   echo "economy faction play differs from tests/fixtures/economy.expect:" >&2
