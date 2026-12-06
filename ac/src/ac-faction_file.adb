@@ -324,6 +324,10 @@ package body AC.Faction_File is
                      Part := Part_Data_1;
                   elsif Is_Word (Text, N, "DATALINKS2  ") then
                      Part := Part_Data_2;
+                  elsif Is_Word (Text, N, "BASES       ") then
+                     Part := Part_Bases;
+                  elsif Is_Word (Text, N, "WATERBASES  ") then
+                     Part := Part_Water;
                   elsif not Seen then
                      Part := Part_Faction;
                      Seen := True;
@@ -336,7 +340,7 @@ package body AC.Faction_File is
                      F.Found (Part) := True;
                   end if;
                end;
-            elsif Part = Part_Faction and then Text (S) = 59 then   --  ';' comment
+            elsif (Part = Part_Faction or else Part in Part_Bases | Part_Water) and then Text (S) = 59 then   --  ';' comment
                null;
             elsif Part >= 0 then
                if F.Lines_N (Part) < Max_Lines then

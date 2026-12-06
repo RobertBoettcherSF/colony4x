@@ -171,10 +171,10 @@ if (mode === "oracle") {
   for (let i = 0; i < x.ac_map_warn_count(); i++) out.push(`W ${[0, 1, 2].map((f) => x.ac_map_warn(i, f)).join(" ")}`);
 } else if (mode === "faction" || mode === "factions") {
   const dump = () => {
-    const found = [0, 1, 2, 3].map((p) => x.ac_faction_found(p)).join("");
-    out.push(`F found=${found} lines=${[0, 1, 2, 3].map((p) => x.ac_faction_lines(p)).join(",")} rules=${x.ac_faction_rules()} warnings=${x.ac_faction_warn_count()} dropped=${x.ac_faction_warn_dropped()} hash=${hex(x.ac_faction_hash())}`);
+    const found = [0, 1, 2, 3, 4, 5].map((p) => x.ac_faction_found(p)).join("");
+    out.push(`F found=${found} lines=${[0, 1, 2, 3, 4, 5].map((p) => x.ac_faction_lines(p)).join(",")} rules=${x.ac_faction_rules()} warnings=${x.ac_faction_warn_count()} dropped=${x.ac_faction_warn_dropped()} hash=${hex(x.ac_faction_hash())}`);
     out.push("V " + [0, 1, 2, 3, 4, 5, 6, 7].map((v) => x.ac_faction_value(v)).join(" "));
-    for (let p = 0; p < 4; p++) for (let i = 0; i < x.ac_faction_lines(p); i++) out.push(`L ${p} ${i} ${x.ac_faction_line(p, i, 0)} ${x.ac_faction_line(p, i, 1)}`);
+    for (let p = 0; p < 6; p++) for (let i = 0; i < x.ac_faction_lines(p); i++) out.push(`L ${p} ${i} ${x.ac_faction_line(p, i, 0)} ${x.ac_faction_line(p, i, 1)}`);
     for (let l = 0; l < 8; l++) for (let k = 0; k < x.ac_faction_fields(l); k++) out.push(`D ${l} ${k} ${x.ac_faction_field(l, k, 0)} ${x.ac_faction_field(l, k, 1)}`);
     for (let i = 0; i < x.ac_faction_rules(); i++) out.push(`R ${i} ${[0, 1, 2, 3, 4, 5, 6].map((w) => x.ac_faction_rule(i, w)).join(" ")}`);
     for (let i = 0; i < x.ac_faction_warn_count(); i++) out.push(`W ${[0, 1, 2].map((f) => x.ac_faction_warn(i, f)).join(" ")}`);

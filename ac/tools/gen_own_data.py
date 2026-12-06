@@ -33,6 +33,29 @@ TECH_TIERS = [
     ["Adaptive Armour", "Life Engineering", "Swarm Intelligence", "Zero-Point Power", "Unified Society"],
 ]
 TECH = [n for tier in TECH_TIERS for n in tier]
+
+# ------------------------------------------------------------ base names ----
+# v0.28.9: sixteen names for each of the 14 factions (our own words, one list a faction in the order of FAC); the page
+# names a side's n-th base after the n-th entry and appends a number once the list is used up (the 17th base is the
+# first name and 2). In zip mode a faction file's own #BASES and #WATERBASES lines are used instead.
+BASE_NAMES = [
+    "Folio Hall, Vellum Reach, Codex Landing, Margin Rest, Index Point, Scroll Ford, Quire Hill, Ledger Mere, Annal Cross, Tome Hollow, Glossary Bay, Colophon Step, Binding Ridge, Marginalia, Stack Haven, Reading Light",
+    "Anvil Rest, Slag Hill, Crucible Hold, Bellows Gate, Ingot Ford, Temper Works, Quench Pool, Forgeside, Cinder Row, Tong Hollow, Ore Landing, Mould Reach, Hammerfall, Girder Point, Rivet Cross, Smelter Rise",
+    "Keel Harbour, Spindrift, Tideway, Anchor Reach, Bowline Cove, Wake Landing, Fathom Point, Gunwale Bay, Mooring, Windward Quay, Lee Shore, Halyard, Ballast Strand, Brine Haven, Chart House, Swell Point",
+    "Seedfall, Greenmantle, Loam Hollow, Furrow Rise, Blossom Reach, Sapling Ford, Trellis Hill, Bramble Rest, Dewfield, Pollen Cross, Sprout Landing, Orchard Gate, Root Haven, Tendril Bay, Mulch Row, Fern Hold",
+    "Kindling, Embers Rest, Hearthstone, Warmwall, Lamp Row, Cairn Fold, Shelter Ford, Flue Hill, Mantle Gate, Stove Hollow, Candle Reach, Ash Haven, Blanket Cross, Bellhouse, Ladle Point, Tinder Rise",
+    "Ledger Quay, Tally Row, Margin Square, Escrow Gate, Barter Hollow, Toll Cross, Mint Landing, Abacus Hill, Voucher Rest, Parcel Point, Haggle Ford, Stamp House, Tariff Bay, Receipt Reach, Surety, Proxy Rise",
+    "Accord Hall, Treaty Ford, Parley Hill, Concord Rest, Charter Gate, Gavel Row, Compact Reach, Witness Point, Seal Haven, Clause Cross, Mediate Bay, Amity, Quorum Hollow, Verdict Landing, Oath Rise, Bridgeline",
+    "Scorch Hold, Ashfall, Brand Ridge, Embergate, Soot Row, Charwick, Blaze Ford, Pyre Hill, Clinker Reach, Smoulder, Torchlit, Burnside, Flint Cross, Kiln Landing, Ravage Point, Slagmoor",
+    "Warp Hollow, Weft Row, Loomgate, Shuttle Ford, Thread Reach, Knot Hill, Selvage, Skein Landing, Relay Point, Tangle Cross, Spindle Rest, Patch Haven, Mesh Rise, Bobbin Bay, Stitchwick, Lattice",
+    "Sheaf Row, Stubble Hill, Gleanfield, Barley Ford, Harvest Rest, Chaff Hollow, Binder Cross, Granary Gate, Rakewell, Reaper Landing, Threshing Point, Straw Reach, Haymarket, Mowlea, Furlong, Corner Field",
+    "Updraft, Windcatch, Skyhook, Cloudstep, Altitude Point, Thermal Rise, Gale Landing, Aerie Hill, Vane Cross, Contrail Reach, Glidepath, Zephyr Gate, Lofthold, Tether Row, Rotor Ford, Canopy",
+    "Deepwell, Shaft Hollow, Lode Rest, Seam Landing, Gallery Cross, Pit Prop, Drift Ford, Stope Hill, Adit Gate, Cavern Reach, Rockfall, Vein Haven, Strata Point, Undergate, Pick Row, Bedrock",
+    "Fallow Rest, Lea Hollow, Restfield, Stillwater, Quiet Furrow, Meadow Ford, Mend Hill, Lull Landing, Idle Reach, Settle Cross, Slow Haven, Clover Row, Renewal Point, Calm Gate, Dormant Rise, Patience",
+    "Murmur, Flock Landing, Roost Hill, Wingbeat, Swoop Ford, Feather Row, Nestgate, Plume Reach, Migrate Point, Chirrup, Together Cross, Perch Haven, Twilight Rise, Downy Hollow, Formation, Skein Rest",
+]
+BASE_NAMES = [[n.strip() for n in row.split(",")] for row in BASE_NAMES]
+
 CHASSIS = ["Walker", "Wheeler", "Hoverskid", "Cutter", "Glider", "Lifter"]
 REACTORS = ["Basic Cell", "Dense Cell", "Deep Cell"]
 WEAPONS = ["Hand Rifle", "Pulse Rifle", "Arc Gun", "Rail Gun", "Missile Pod", "Beam Lance",
@@ -331,6 +354,8 @@ def js_block():
     s.append("const ORIGINAL_FAC = [")
     s.append(",\n".join(why_js) + ",")
     s.append("].map(([desc, leader, color, quote, gender, background, agenda, why]) => ({ desc, leader, color, quote, gender, background, agenda, why }));")
+    s.append("// Base names (v0.28.9): one list of 16 for each of the 14 factions.")
+    s.append("const OWN_BASE_NAMES = " + arr(BASE_NAMES) + ";")
     s.append("// END OWN DATA")
     return "\n".join(s)
 
@@ -348,6 +373,7 @@ def main():
         sys.stderr.write("template.html has no OWN DATA markers yet\n")
     # self-checks
     assert len(WB_VALUES) == 27 and len(TECH) == 40 and len(FAC) == 14
+    assert len(BASE_NAMES) == 14 and all(len(l) == 16 and len(set(l)) == 16 for l in BASE_NAMES)
     assert len(TERRAIN_ROWS) == len(TERRAIN) and len(RESOURCE_ROWS) == len(RESOURCES)
     assert len(CHASSIS_ROWS) == len(CHASSIS) and len(REACTOR_ROWS) == len(REACTORS)
     assert len(WEAPON_ROWS) == len(WEAPONS) and len(DEFENSE_ROWS) == len(DEFENSES)

@@ -10,7 +10,9 @@
 --      leader gender, five AI interests; line 2: special rules as
 --      keyword, parameter pairs);
 --    #BLURB (the leader's quote), #DATALINKS1 and #DATALINKS2 (the
---      faction's profile, strengths and weaknesses) as lines.
+--      faction's profile, strengths and weaknesses) as lines;
+--    #BASES and #WATERBASES (v0.28.9): the names the faction gives its
+--      bases, one a line (a line starting with ";" is a comment).
 --
 --  A bad value never stops the read: it becomes a warning with its line
 --  and field, and the value is kept as Unknown.
@@ -24,7 +26,9 @@ package AC.Faction_File with Pure is
    Part_Blurb   : constant := 1;
    Part_Data_1  : constant := 2;
    Part_Data_2  : constant := 3;
-   subtype Part_Id is Integer range Part_Faction .. Part_Data_2;
+   Part_Bases   : constant := 4;   --  v0.28.9: #BASES, one base name a line, up to the next #END
+   Part_Water   : constant := 5;   --  v0.28.9: #WATERBASES, the same for the names of coastal bases
+   subtype Part_Id is Integer range Part_Faction .. Part_Water;
 
    Max_Lines      : constant := 40;   --  per part
    Max_Head_Lines : constant := 8;    --  faction lines split into fields

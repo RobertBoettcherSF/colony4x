@@ -256,13 +256,14 @@ procedure AC_Check is
 
    procedure Faction_Dump is
       package FF renames AC.Faction_File;
-      Found : String (1 .. 4);
+      Found : String (1 .. 6);   --  v0.28.9: parts 4 and 5 are #BASES and #WATERBASES
    begin
       for P in FF.Part_Id loop
          Found (P + 1) := (if Fac.Found (P) then '1' else '0');
       end loop;
       Put_Line ("F found=" & Found & " lines=" & Img (Fac.Lines_N (0)) & "," & Img (Fac.Lines_N (1))
                 & "," & Img (Fac.Lines_N (2)) & "," & Img (Fac.Lines_N (3))
+                & "," & Img (Fac.Lines_N (4)) & "," & Img (Fac.Lines_N (5))
                 & " rules=" & Img (Fac.Rules_N) & " warnings=" & Img (Fac.Warn_N)
                 & " dropped=" & Img (Fac.Warn_Dropped) & " hash=" & Hex (FF.Hash (Fac)));
       Put ("V");

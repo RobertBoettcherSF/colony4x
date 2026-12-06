@@ -1421,7 +1421,17 @@ function newGame(s) {
 // stay until the next turn ends; not during an Auto run (its log says it all). localStorage ac.notes = "off" hides them.
 let turnNotes = [];
 function notesOn() { try { return localStorage.getItem("ac.notes") !== "off"; } catch (e) { return true; } }
-function noteBaseName(bi) { const f = ada.ac_base(bi, 1); return playName(f, factionKind(f)) + " " + ada.ac_base(bi, 4); }
+// v0.28.9: a base is named from its side's own list: our own names in the built-in data, the #BASES and #WATERBASES lines of the
+// faction file in zip mode; the base's number (stock field 4: 1 + the bases the side has founded) picks the name, and once the
+// list is used up the name is used again with a number (the 17th of 16 names is the first name and 2).
+function baseLabelFrom(list, idx) {
+  const n = list ? list.length : 0;
+  if (n === 0) return String(idx);
+  return idx <= n ? list[idx - 1] : list[(idx - 1) % n] + " " + (Math.floor((idx - 1) / n) + 1);
+}
+function baseNamesOf(kind) { const f = facFile(kind); return f && f.bases && f.bases.length ? f.bases : OWN_BASE_NAMES[kind] || OWN_BASE_NAMES[0]; }
+function baseLabel(faction, idx) { return baseLabelFrom(baseNamesOf(factionKind(faction)), idx); }
+function noteBaseName(bi) { return baseLabel(ada.ac_base(bi, 1), ada.ac_base(bi, 4)); }
 // v0.27.9: a note's category colours its button in the notes panel: bad (riot, hunger, blight, creatures, a facility sold),
 // good (a build or growth, blight cleared, a base taken), warn (a base is full, sprawl) and info (contact, learning, ruins)
 const NOTE_CAT = { note_starved: "bad", note_riot: "bad", note_pollution: "bad", note_backlash: "bad", note_beast_base: "bad", note_beast_won: "bad", note_sold: "bad", note_disband: "bad", note_raided: "bad", note_taken: "bad",
@@ -1661,6 +1671,14 @@ function facilitiesReport() {
   const n = ada.ac_faction_count(), cnt = (bit) => { const a = new Array(n).fill(0); for (const b of listBases()) if (ada.ac_base(baseIndexById(b.id), 16) & bit) a[b.faction]++; return a; };
   const mine = listBases().filter((q) => q.faction === ada.ac_player_slot()).map((q) => baseInfo(baseIndexById(q.id)));
   return { exchanges: cnt(64), forges: cnt(128), bulwarks: cnt(256), drills: cnt(512), trade_gain: mine.reduce((a, q) => a + q.trade, 0), forge_gain: mine.reduce((a, q) => a + q.forge, 0) };
+}
+// v0.28.9: F9 custom.base_names: where each side's names come from ("file" or "own") and every base with the name it shows
+function baseNamesReport() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
+  const n = ada.ac_faction_count(), src = [];
+  for (let s = 0; s < n; s++) { const f = facFile(factionKind(s)); src.push(f && f.bases && f.bases.length ? "file" : "own"); }
+  return { source: src.every((q) => q === "own") ? "own" : src.every((q) => q === "file") ? "file" : "mixed", source_by_side: src,
+    bases: listBases().slice(0, 400).map((b) => ({ id: b.id, side: b.faction, number: b.name, name: b.label })) };
 }
 // v0.28.7: F9 custom.start_help: per side the rating of the start site (stock 13) and the help it got (stock 14: 0 none, 1 one extra pod, 2 two)
 function startHelpReport() {
@@ -1968,7 +1986,7 @@ function readFactionFile(d, file) {
   const leaderFull = leaderLine ? leaderLine.replace(/^\^?\s*LEADER\s*:\s*/i, "").replace(/[{}]/g, "").trim() : "";
   return { file, formal: field(0, 0), desc: field(0, 1), noun: field(0, 2), leader: field(0, 5), title: field(6, 0), leaderFull, adjective: field(4, 0),
     leaderGender: /^f/i.test(field(0, 6)) ? 1 : 0,
-    blurb: lines(1), data1, data2: lines(3), rules, warnings, values: [0, 1, 2, 3, 4, 5, 6, 7].map((v) => ada.ac_faction_value(v)), hash: hex(ada.ac_faction_hash()) };
+    blurb: lines(1), data1, data2: lines(3), bases: lines(4).concat(lines(5)).map((l) => l.trim()).filter(Boolean), rules, warnings, values: [0, 1, 2, 3, 4, 5, 6, 7].map((v) => ada.ac_faction_value(v)), hash: hex(ada.ac_faction_hash()) };
 }
 // v0.27.2: the size-limit trait of a faction file: the number of its base-size rule (11); above 0 it takes that many off the
 // limit, v0.27.3: below 0 it adds that many (the core holds it to 6 either way)
@@ -4414,6 +4432,8 @@ const ORIGINAL_FAC = [
   ["The Starlings", "Pilot Nia Okoro", "#c87aa0", "We travel light and arrive together.", 1, "Flock navigator", "Move as one",
     { 3: "Gifted flock-mates", 2: "Light packers" }],
 ].map(([desc, leader, color, quote, gender, background, agenda, why]) => ({ desc, leader, color, quote, gender, background, agenda, why }));
+// Base names (v0.28.9): one list of 16 for each of the 14 factions.
+const OWN_BASE_NAMES = [["Folio Hall", "Vellum Reach", "Codex Landing", "Margin Rest", "Index Point", "Scroll Ford", "Quire Hill", "Ledger Mere", "Annal Cross", "Tome Hollow", "Glossary Bay", "Colophon Step", "Binding Ridge", "Marginalia", "Stack Haven", "Reading Light"], ["Anvil Rest", "Slag Hill", "Crucible Hold", "Bellows Gate", "Ingot Ford", "Temper Works", "Quench Pool", "Forgeside", "Cinder Row", "Tong Hollow", "Ore Landing", "Mould Reach", "Hammerfall", "Girder Point", "Rivet Cross", "Smelter Rise"], ["Keel Harbour", "Spindrift", "Tideway", "Anchor Reach", "Bowline Cove", "Wake Landing", "Fathom Point", "Gunwale Bay", "Mooring", "Windward Quay", "Lee Shore", "Halyard", "Ballast Strand", "Brine Haven", "Chart House", "Swell Point"], ["Seedfall", "Greenmantle", "Loam Hollow", "Furrow Rise", "Blossom Reach", "Sapling Ford", "Trellis Hill", "Bramble Rest", "Dewfield", "Pollen Cross", "Sprout Landing", "Orchard Gate", "Root Haven", "Tendril Bay", "Mulch Row", "Fern Hold"], ["Kindling", "Embers Rest", "Hearthstone", "Warmwall", "Lamp Row", "Cairn Fold", "Shelter Ford", "Flue Hill", "Mantle Gate", "Stove Hollow", "Candle Reach", "Ash Haven", "Blanket Cross", "Bellhouse", "Ladle Point", "Tinder Rise"], ["Ledger Quay", "Tally Row", "Margin Square", "Escrow Gate", "Barter Hollow", "Toll Cross", "Mint Landing", "Abacus Hill", "Voucher Rest", "Parcel Point", "Haggle Ford", "Stamp House", "Tariff Bay", "Receipt Reach", "Surety", "Proxy Rise"], ["Accord Hall", "Treaty Ford", "Parley Hill", "Concord Rest", "Charter Gate", "Gavel Row", "Compact Reach", "Witness Point", "Seal Haven", "Clause Cross", "Mediate Bay", "Amity", "Quorum Hollow", "Verdict Landing", "Oath Rise", "Bridgeline"], ["Scorch Hold", "Ashfall", "Brand Ridge", "Embergate", "Soot Row", "Charwick", "Blaze Ford", "Pyre Hill", "Clinker Reach", "Smoulder", "Torchlit", "Burnside", "Flint Cross", "Kiln Landing", "Ravage Point", "Slagmoor"], ["Warp Hollow", "Weft Row", "Loomgate", "Shuttle Ford", "Thread Reach", "Knot Hill", "Selvage", "Skein Landing", "Relay Point", "Tangle Cross", "Spindle Rest", "Patch Haven", "Mesh Rise", "Bobbin Bay", "Stitchwick", "Lattice"], ["Sheaf Row", "Stubble Hill", "Gleanfield", "Barley Ford", "Harvest Rest", "Chaff Hollow", "Binder Cross", "Granary Gate", "Rakewell", "Reaper Landing", "Threshing Point", "Straw Reach", "Haymarket", "Mowlea", "Furlong", "Corner Field"], ["Updraft", "Windcatch", "Skyhook", "Cloudstep", "Altitude Point", "Thermal Rise", "Gale Landing", "Aerie Hill", "Vane Cross", "Contrail Reach", "Glidepath", "Zephyr Gate", "Lofthold", "Tether Row", "Rotor Ford", "Canopy"], ["Deepwell", "Shaft Hollow", "Lode Rest", "Seam Landing", "Gallery Cross", "Pit Prop", "Drift Ford", "Stope Hill", "Adit Gate", "Cavern Reach", "Rockfall", "Vein Haven", "Strata Point", "Undergate", "Pick Row", "Bedrock"], ["Fallow Rest", "Lea Hollow", "Restfield", "Stillwater", "Quiet Furrow", "Meadow Ford", "Mend Hill", "Lull Landing", "Idle Reach", "Settle Cross", "Slow Haven", "Clover Row", "Renewal Point", "Calm Gate", "Dormant Rise", "Patience"], ["Murmur", "Flock Landing", "Roost Hill", "Wingbeat", "Swoop Ford", "Feather Row", "Nestgate", "Plume Reach", "Migrate Point", "Chirrup", "Together Cross", "Perch Haven", "Twilight Rise", "Downy Hollow", "Formation", "Skein Rest"]];
 // END OWN DATA
 
 // Clean-mode sides for the first turn (item 10): original names, colours,
@@ -6639,7 +6659,7 @@ function listUnits() {
 function listBases() {
   if (!ada || !ada.ac_base_count) return [];
   const out = [];
-  for (let i = 1; i <= ada.ac_base_count(); i++) out.push({ id: ada.ac_base(i, 0), faction: ada.ac_base(i, 1), x: ada.ac_base(i, 2), y: ada.ac_base(i, 3), name: ada.ac_base(i, 4), size: ada.ac_base(i, 5), facs: ada.ac_base(i, 16) });
+  for (let i = 1; i <= ada.ac_base_count(); i++) out.push({ id: ada.ac_base(i, 0), faction: ada.ac_base(i, 1), x: ada.ac_base(i, 2), y: ada.ac_base(i, 3), name: ada.ac_base(i, 4), label: baseLabel(ada.ac_base(i, 1), ada.ac_base(i, 4)), size: ada.ac_base(i, 5), facs: ada.ac_base(i, 16) });
   return out;
 }
 function unitById(id) { return listUnits().find((u) => u.id === id && u.alive) || null; }
@@ -7523,7 +7543,7 @@ function tileLabel(i) {
   const bits = [t("tile_at", { a: d.x[i], b: d.y[i] }), t("lv" + lv)];
   if (lv >= 0) bits.push(t(["arid", "moist", "rainy"][d.rain[i]]), t(["flat", "rolling", "rocky"][d.rock[i]]));
   const b = listBases().find((x) => x.x === d.x[i] && x.y === d.y[i]);
-  if (b) bits.push(t("base_named", { a: playName(b.faction, factionKind(b.faction)) + " " + b.name }));
+  if (b) bits.push(t("base_named", { a: b.label }));
   const us = unitsAt(d.x[i], d.y[i]);
   for (const u of us) bits.push(kindName(u.kind));
   if (ada.ac_landed && ada.ac_landed() && ada.ac_blight(i) === 1) bits.push(t("tile_blight"));   // v0.27.6
@@ -7803,7 +7823,7 @@ function upkeepReport() {
 function baseInfo(bi) {
   if (!bi) return null;
   const f = (k) => ada.ac_base(bi, k), tiles = baseWorkedTiles(bi);
-  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), buy: f(19), limit: f(20), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), trade: f(39), forge: f(40), hits: f(17), works: f(18), restless: f(21), inspired: f(22), riot: f(23) === 1, spec: f(24), calm: f(25), riot_run: f(26), supports: f(27), free: f(28), support_cost: f(29), upkeep: f(30), pollution: f(31), blight: f(32), pool: f(33), coin_e: f(34), mood_e: f(35), study_e: f(36), mood_calm: f(37), mood_insp: f(38),
+  return { id: f(0), faction: f(1), x: f(2), y: f(3), name: f(4), label: baseLabel(f(1), f(4)), size: f(5), food: f(6), prod: f(7), build: f(8), food_rate: f(9), prod_rate: f(10), grow_at: f(11), cost: f(12), buy: f(19), limit: f(20), worked_mask: f(13), labs_rate: f(14), chosen: f(15) === 1, facs: f(16), trade: f(39), forge: f(40), hits: f(17), works: f(18), restless: f(21), inspired: f(22), riot: f(23) === 1, spec: f(24), calm: f(25), riot_run: f(26), supports: f(27), free: f(28), support_cost: f(29), upkeep: f(30), pollution: f(31), blight: f(32), pool: f(33), coin_e: f(34), mood_e: f(35), study_e: f(36), mood_calm: f(37), mood_insp: f(38),
     worked: tiles.map((i) => ({ tile: i, yields: [0, 1, 2].map((k) => tileYield(i, k)), farmed: ada.ac_farmed(i) === 1, mined: !!ada.ac_mined && ada.ac_mined(i) === 1 })) };
 }
 // v0.25.8: a tile's yield in play (the map's, capped at 9, +1 nutrients where field works improved it)
@@ -7953,7 +7973,7 @@ function renderBaseView() {
   const bi = baseView && ada && ada.ac_landed && ada.ac_landed() ? baseIndexById(baseView) : 0;
   if (!bi) { baseView = 0; p.hidden = true; return; }
   const b = baseInfo(bi); p.hidden = false;
-  document.getElementById("baseHead").textContent = t("base_title", { a: b.name, b: b.size }) + " · " + sideName(b.faction);
+  document.getElementById("baseHead").textContent = t("base_title", { a: baseLabel(b.faction, b.name), b: b.size }) + " · " + sideName(b.faction);
   const rows = [b.size >= b.limit ? t("base_food_full", { a: b.food }) : t("base_food", { a: b.food, b: b.grow_at, c: (b.food_rate > 0 ? "+" : "") + b.food_rate }), t("base_limit", { a: b.limit }),
     t("base_prod", { a: b.prod, b: b.cost, c: b.prod_rate, d: kindName(b.build) }), t("base_labs", { a: b.labs_rate }), t("base_tiles", { a: b.worked.length }),
     t("base_facs", { a: [3, 4, 6, 7, 8, 9, 11, 12, 13, 14].filter((k) => b.facs & FAC_BIT[k]).map((k) => t("fac" + k)).join(", ") || t("base_facs_none") })];
@@ -8064,7 +8084,7 @@ function drawPieces(g, w, h, vw, vh) {
       const bf = Math.max(9, Math.min(14, Math.round(w / 6)));
       g.font = "700 " + bf + "px Arial, Helvetica, sans-serif"; g.textAlign = "center"; g.textBaseline = "bottom"; g.lineWidth = 3; g.strokeStyle = "rgba(0,0,0,0.85)";
       const ny = sy + h * 0.25 - bh - 2;
-      g.strokeText(String(b.name), sx, ny); g.fillStyle = "#ffffff"; g.fillText(String(b.name), sx, ny);
+      g.strokeText(String(b.label), sx, ny); g.fillStyle = "#ffffff"; g.fillText(String(b.label), sx, ny);
       const pop = basePop(b), ps = Math.max(10, bf + 2), py = sy + h * 0.3;
       g.fillStyle = col; g.fillRect(sx - ps / 2, py, ps, ps); g.strokeStyle = "#000"; g.lineWidth = 1; g.strokeRect(sx - ps / 2 + 0.5, py + 0.5, ps - 1, ps - 1);
       g.fillStyle = "#000"; g.textBaseline = "middle"; g.fillText(String(pop), sx, py + ps / 2 + 0.5);
@@ -8468,7 +8488,7 @@ function buildReport(exp, reason) {
       end: endInfo(),
       terrain: terrainReport(),
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
-      unrest: unrestReport(), upkeep: upkeepReport(), budget: budgetReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(), workers: workersReport(), facilities: facilitiesReport(), start_help: startHelpReport(),
+      unrest: unrestReport(), upkeep: upkeepReport(), budget: budgetReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(), workers: workersReport(), facilities: facilitiesReport(), start_help: startHelpReport(), base_names: baseNamesReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],

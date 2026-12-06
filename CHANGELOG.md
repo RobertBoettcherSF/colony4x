@@ -4,6 +4,15 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.9 - base names (2026-12-06)
+
+- **Base names** (Robert's request, 2026-12-06, step 1 of 5): every side names its bases from its own list, no longer "<side> <number>". The built-in
+  data has sixteen names of our own for each of the 14 factions; the 17th base of a side is the first name and 2. In zip mode the names come from your
+  faction files (`#BASES`, then `#WATERBASES`), read when the page opens them and never stored. The name is on the map, in the base view, the event lines
+  and notes, and in F9 (`custom.base_names`). The core, the saves and every pinned game are unchanged.
+- `AC.Faction_File` reads two more parts (4 `#BASES`, 5 `#WATERBASES`; ABI unchanged, the part number is the argument that was always there), so the hashes
+  of the faction fixtures changed. Tests first: red commit `base_names_test.mjs` and the sample file's two new sections.
+
 ## ac v0.28.8 - one colony year per turn (2026-12-06)
 
 - **Calendar** (Robert's decision, 2026-12-06): a colony year is one turn, as in the original game. The year of a turn is the turn number (the colony
