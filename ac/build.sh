@@ -20,6 +20,7 @@ rm -rf obj/wasm
 mkdir -p obj/wasm
 cd obj/wasm
 for F in ../../src/*.adb ../../src/wasm/*.adb; do
+  grep -q '^separate (' "$F" && continue  # a subunit is compiled with its parent
   "$A/usr/bin/llvm-gcc" -c --target=wasm32 -O2 -gnat2022 -gnatwa -gnatwe -gnatp \
     --RTS="$RTS" -I../../src -I../../src/wasm "$F"
 done
