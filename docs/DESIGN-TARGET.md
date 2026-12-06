@@ -71,11 +71,18 @@ Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial,
   - The term ends at a last turn (later on easier levels), with an early warning.
   - Inside a base, a turn runs food, production, growth, support, energy.
 - **Now:** partial. Automatic end of turn (v0.24.2); the term now really ends at the last turn and shows
-  a result window (v0.28.1). **Our current value:** two turns per colony year.
-- **Left:** the calendar pace (open for Robert); an early warning before the last turn.
+  a result window (v0.28.1). Calendar (v0.28.8): one colony year per turn, the colony starts in year 1.
+- **As in the original:** one year passes with every turn (Robert, 2026-12-06, "like the original game, one year per turn").
+  Our own numbers: start year 1, so the year of a turn is the turn number; the term stays 300 turns (240 on the three hard
+  levels), which is now retire year 300 (240).
+- **Implemented:** `AC.Setup.Year (T) = Start_Year + T - 1`; `Retire_Year` 300 / 240; a term of N years ends on turn N
+  (`Default_Term_Year` 300); the conquest bonus still counts the turns left, halved. Page text unchanged: "Year N", the result
+  window says "colony year N".
+- **Left:** an early warning before the last turn.
 - **Unclear:** whether the automatic end of turn is an option. Black-box: look for it in the
   preferences.
-- **Tuning after test:** (v0.28.1) the browser Auto cap is one turn past 300 so turn 300 is played and
+- **Tuning after test:** (v0.28.8) none needed for the calendar: the turn limits did not change, so no long game or score moved; only
+  the year numbers, the short test terms (a 20-year term is 20 turns now) and the hashes of runs that set a term did. (v0.28.1) the browser Auto cap is one turn past 300 so turn 300 is played and
   ends the game; long browser runs at the harder levels stop on their earlier term end.
 
 ## 2. Start and founding
@@ -602,10 +609,9 @@ No hour estimates have been made for these steps yet. Each step is sized when it
 **Done when** 300-turn Auto games reach a win screen on 3 seeds and save/load round-trips with the
 state hash.
 
-State on 2026-12-06 (v0.28.7): the done-when check passes (`m1_test`: 3 seeds end on the result window,
+State on 2026-12-06 (v0.28.8): the done-when check passes (`m1_test`: 3 seeds end on the result window,
 and a save and load of the end gives the same hash; at v0.28.7 seeds 7919 and 4242 were won and seed 1 lost).
-Every game so far ended by score, none by Unification. Every M1 step is done except step 44 (the calendar),
-which waits for Robert's decision.
+Every game so far ended by score, none by Unification. Every M1 step is done; step 44, the calendar, was decided by Robert (one year per turn) and built in v0.28.8.
 
 | Order | Step | Build | Visible in play |
 |---|---|---|---|
@@ -628,7 +634,7 @@ which waits for Robert's decision.
 | 17 | 22 | Facilities, first wave (done v0.28.6) | new builds |
 | 18 | 14 (weak starts) | Help for weak starts (done v0.28.7: a poor start site lands with extra settler pods; Auto and the AI see the same ages) | fewer stalled sides |
 | 19 | 37a | Score win at the end of term, and Unification by capture (done v0.28.1) | a win screen |
-| 20 | 44 | Calendar, once Robert decides | year per Robert's choice |
+| 20 | 44 | Calendar: one year per turn (Robert's choice, done v0.28.8) | year = turn |
 
 ### M2: depth (does not start without Robert's go)
 
@@ -666,6 +672,6 @@ which waits for Robert's decision.
 Each item has a default that holds until Robert decides:
 - **Numbers:** baseline numbers in the public doc, or kept in a private baseline? (Default: private.)
 - **M1 scope:** the scope and order above. (Default: as listed.)
-- **Calendar:** two turns per year. (Default: unchanged.)
+- **Calendar:** one year per turn (Robert, 2026-12-06; done v0.28.8).
 - **Growth and sight:** does growth hide units? (Default: no.)
 - **Small bases:** can wild life empty a size-1 base? (Default: no.)

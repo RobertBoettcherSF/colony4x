@@ -189,12 +189,12 @@ S caps=0 scr=0 open=67 item=1 res=0 next=10 quick=1 setup=8bab7933 snd=1
 S caps=0 scr=10 open=1 item=0 res=0 next=11 quick=1 setup=8bab7933 snd=2
 E game_rules=16386 effective=543 faction=0 lineup=10,1,2,0,4,5,6 renamed=0 random=0 info=0 valid=1 gender=0 own_name=0
 Y turn=1 year=1
-Y turn=2 year=1
-Y turn=100 year=50
-Y turn=401 year=201
-Y difficulty=0 retire=150
-Y difficulty=1 retire=150
-Y difficulty=2 retire=150
-Y difficulty=3 retire=120
-Y difficulty=4 retire=120
-Y difficulty=5 retire=120
+Y turn=2 year=2
+Y turn=100 year=100
+Y turn=401 year=401
+Y difficulty=0 retire=300
+Y difficulty=1 retire=300
+Y difficulty=2 retire=300
+Y difficulty=3 retire=240
+Y difficulty=4 retire=240
+Y difficulty=5 retire=240

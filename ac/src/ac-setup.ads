@@ -290,12 +290,13 @@ package AC.Setup with Pure is
    --  FNV-1a over the fields in Field order.
    function Hash (S : Game_Setup) return U32;
 
-   --  Colony years: turn 1 is colony year 1 and every two turns make a
-   --  year. The colony's term ends in year 150 on the three easy levels
-   --  and in year 120 on the three hard ones.
+   --  Colony years (v0.28.8, as in the original game): every turn is one year and turn 1 is colony year 1. The colony's term ends in
+   --  year 300 on the three easy levels and in year 240 on the three hard ones, the turn limits it has always had. (Until v0.28.7 two
+   --  turns made a year and the terms were years 150 and 120.) AC.Game ends a term on the turn that equals the retire year, which is
+   --  the year of that turn because Start_Year is 1.
    Start_Year : constant := 1;
-   function Year (T : Turn_Number) return Integer is (Start_Year + (T - 1) / 2);
+   function Year (T : Turn_Number) return Integer is (Start_Year + T - 1);
    function Retire_Year (D : Difficulty_Level) return Integer is
-     (if D <= 2 then 150 else 120);
+     (if D <= 2 then 300 else 240);
 
 end AC.Setup;

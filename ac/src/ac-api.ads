@@ -226,7 +226,8 @@ package AC.API is
    --  setup's); ac_over is 1 once the term has ended. ac_end (field): 0 why (1 conquest, 2 term, 3 no side left), 1 winning slot (-1 none),
    --  2 the turn it ended, 3 the game's retire year, 4 whether the Conquest rule option is on. ac_score (slot, field): 0 total, 1 citizens,
    --  2 advances, 3 projects, 4 commerce, 5 win bonus, 6 bases, 7 still in play (see AC.Game.Score); -1 for a slot that is not a side.
-   --  After the end ac_act refuses everything with result 16.
+   --  After the end ac_act refuses everything with result 16. v0.28.8: a colony year is one turn (ac_year = turn), the retire years are 300 and
+   --  240, and a term of N years ends on turn N.
    function Term_Set (Years : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_term_set";
    function Term_Year return Integer

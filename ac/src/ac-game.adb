@@ -4293,7 +4293,7 @@ package body AC.Game is
       Bonus : Natural := 0;
    begin
       if G.Over and then G.Won_By = Slot then
-         Bonus := (if G.Why = End_Conquest then 50 + Natural'Max (0, 2 * G.Term_Year - G.Turn) / 2 else 25);   --  TESTING BASELINE, retune before release
+         Bonus := (if G.Why = End_Conquest then 50 + Natural'Max (0, G.Term_Year - G.Turn) / 2 else 25);   --  TESTING BASELINE, retune before release
       end if;
       case F is
          when 0 => return Score_Without_Bonus (G, Slot) + Bonus;
@@ -4338,7 +4338,7 @@ package body AC.Game is
             G.Over := True; G.Why := End_Conquest; G.Won_By := Holder;
          end if;
       end if;
-      if not G.Over and then G.Turn >= 2 * G.Term_Year then
+      if not G.Over and then G.Turn >= G.Term_Year then   --  v0.28.8: one colony year a turn
          for S in 0 .. G.Side_N - 1 loop
             if Best < 0 or else Score_Without_Bonus (G, S) > Score_Without_Bonus (G, Best)
               or else (Score_Without_Bonus (G, S) = Score_Without_Bonus (G, Best) and then Raw_Score (G, S, 1) > Raw_Score (G, Best, 1))

@@ -261,14 +261,14 @@ package AC.Game is
                  else not Landed (G) and then Units (G) = 0);
 
    --  v0.28.1 victory and end of term (our own rules). The term ends when the turn a side ends is the last of the term year
-   --  (2 * Term_Year); the highest score wins. Before that, Conquest wins when one side holds every base left and each other
+   --  (v0.28.8: a colony year is one turn, so that is turn Term_Year; it was 2 * Term_Year when a year took two turns); the highest score wins. Before that, Conquest wins when one side holds every base left and each other
    --  side has lost all its bases (it had some) or is eliminated (no bases, no pods), if the Conquest rule option is on; if every
    --  side is eliminated nobody wins. When the game is over the turn stays the last one played, no action is accepted
    --  (Err_Game_Over) and the end is part of the state hash.
    End_Conquest : constant := 1;
    End_Term     : constant := 2;
    End_Extinct  : constant := 3;
-   Default_Term_Year : constant := 150;
+   Default_Term_Year : constant := 300;   --  v0.28.8: was 150 (years of two turns); the term is still 300 turns
    function Over (G : State) return Boolean;
    function End_Reason (G : State) return Natural;
    function Winner (G : State) return Integer;   --  the winning slot, -1 for none (or not over)

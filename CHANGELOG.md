@@ -4,6 +4,14 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.8 - one colony year per turn (2026-12-06)
+
+- **Calendar** (Robert's decision, 2026-12-06): a colony year is one turn, as in the original game. The year of a turn is the turn number (the colony
+  starts in year 1); the terms keep their length, 300 turns (240 on the three hard levels), and are now retire years 300 and 240. A term of N years ends
+  on turn N, so the short test terms are as many turns as years (20 years: turn 20). The pinned long games, their scores and M1 are the same; only the 20-year victory games (now 20 turns) were re-pinned, and the hashes of runs that set a term, because the term is part of the hash.
+- Tests first: red commit asserts year = start + turn - 1 and the retire years; the victory, M1 and browser tests were updated for the new numbers.
+  Saves written by earlier builds are not read (no compatibility before a release); Continue and Autosave work with this build's saves.
+
 ## ac v0.28.7 - help for weak starts, and Auto sees what the AI sees (2026-12-06)
 
 - **Help for a weak start** (our own rule, constants marked TESTING BASELINE in `ac-game.adb`): landing rates every start site (the best 8 tile values
