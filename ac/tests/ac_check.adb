@@ -1986,7 +1986,7 @@ procedure AC_Check is
       --  v0.29.1: a sale passes over a Dwelling Ring that holds the base's size: a base of 9 with the ring and any mix of the other nine
       --  facilities (no energy from its tiles, so the bill is past the income and some are sold) keeps the ring, whatever the draw
       declare
-         Rest : constant array (0 .. 7) of Integer := (1, 2, 16, 32, 64, 128, 256, 512);
+         Rest : constant array (0 .. 7) of Integer := [1, 2, 16, 32, 64, 128, 256, 512];
          Mix, Sales : Natural := 0;
          Rounds : Natural := 0;
       begin
