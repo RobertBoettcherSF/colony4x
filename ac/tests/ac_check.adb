@@ -612,9 +612,13 @@ procedure AC_Check is
       end loop;
       for T of Year_Turns loop
          Put_Line ("Y turn=" & Img (T) & " year=" & Img (AC.Setup.Year (T)));
+         --  v0.28.8: one colony year for each turn (the colony starts in year 1), as in the original game
+         pragma Assert (AC.Setup.Year (T) = AC.Setup.Start_Year + T - 1, "the calendar does not count one year a turn");
       end loop;
       for D in AC.Setup.Difficulty_Level loop
          Put_Line ("Y difficulty=" & Img (D) & " retire=" & Img (AC.Setup.Retire_Year (D)));
+         --  v0.28.8: the term is the same 300 turns (240 on the hard levels), so the retire year is the last turn's year
+         pragma Assert (AC.Setup.Retire_Year (D) = AC.Setup.Year (if D <= 2 then 300 else 240), "the retire year is not the year of the last turn");
       end loop;
    end Flow_Lines;
 
@@ -3844,7 +3848,7 @@ procedure AC_Check is
             AC.Game.Land (G1, Map_A, Rules, 0, Ids, 3, R);
             pragma Assert (R = AC.OK);
             AC.Game.Set_Difficulty (G1, Lv);
-            AC.Game.Set_Term_Year (G1, 200);   --  v0.28.1: these runs play on past turn 300
+            AC.Game.Set_Term_Year (G1, 400);   --  v0.28.1: these runs play on past turn 300 (v0.28.8: a year is a turn, 400 for 200 years of 2 turns)
             Pod := 0;
             for I in 1 .. AC.Game.Units (G1) loop
                if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
@@ -3914,7 +3918,7 @@ procedure AC_Check is
    end Save_Lines;
 
 
-   --  v0.28.1 victory and end of term. Term lines: three seeds, a short term (20 years = 40 turns), Auto plays every side until the game
+   --  v0.28.1 victory and end of term. Term lines: three seeds, a short term (20 years = 20 turns since v0.28.8), Auto plays every side until the game
    --  is over; pinned (and the same in wasm). The game ends on the last turn of the term, the best score wins, nothing is accepted
    --  afterwards, and the end state survives a save and a load.
    procedure Fresh_Game (G : in out AC.Game.State; Sd : Integer; Bits : AC.Setup.Rule_Bits; Found_First : Boolean := True) is
@@ -3975,12 +3979,12 @@ procedure AC_Check is
          AC.Game.Set_Term_Year (G1, 20);
          Count := 0;
          while not AC.Game.Over (G1) loop
-            pragma Assert (AC.Game.Turn (G1) <= 40, "the term did not end");
+            pragma Assert (AC.Game.Turn (G1) <= 20, "the term did not end");
             Step_Turn (G1);
             Count := Count + 1;
-            pragma Assert (Count <= 40);
+            pragma Assert (Count <= 20);
          end loop;
-         pragma Assert (AC.Game.Turn (G1) = 40 and then AC.Game.End_Reason (G1) = AC.Game.End_Term, "ended at the wrong turn or for the wrong reason");
+         pragma Assert (AC.Game.Turn (G1) = 20 and then AC.Game.End_Reason (G1) = AC.Game.End_Term, "ended at the wrong turn or for the wrong reason");
          declare
             W : constant Integer := AC.Game.Winner (G1);
             Best : Integer := 0;
@@ -4007,7 +4011,7 @@ procedure AC_Check is
                AC.Game.Act (G1, C, 1, 0, 0, R);
                pragma Assert (R = AC.Err_Game_Over, "an action was accepted after the end");
             end loop;
-            pragma Assert (AC.Game.Turn (G1) = 40 and then AC.Game.Over (G1) and then AC.Game.Winner (G1) = W);
+            pragma Assert (AC.Game.Turn (G1) = 20 and then AC.Game.Over (G1) and then AC.Game.Winner (G1) = W);
             --  the end state is saved and loaded
             AC.Save.Write (G1, Map_L, Rules, Fac, Flow_S, Ids, Blob, Len);
             pragma Assert (AC.Save.Check (Blob, Len) = AC.Save.Save_OK);
@@ -4015,7 +4019,7 @@ procedure AC_Check is
             pragma Assert (Code = AC.Save.Save_OK);
             pragma Assert (AC.Game.Hash (G_B) = AC.Game.Hash (G1) and then AC.Game.Over (G_B) and then AC.Game.Winner (G_B) = W
                            and then AC.Game.End_Reason (G_B) = AC.Game.End_Term and then AC.Game.Term_Year (G_B) = 20
-                           and then AC.Game.Turn (G_B) = 40 and then AC.Game.Score (G_B, W, 0) = AC.Game.Score (G1, W, 0), "end state lost in a save");
+                           and then AC.Game.Turn (G_B) = 20 and then AC.Game.Score (G_B, W, 0) = AC.Game.Score (G1, W, 0), "end state lost in a save");
             AC.Game.Act (G_B, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.Err_Game_Over, "a loaded finished game went on");
             Last := 0;
@@ -4090,7 +4094,7 @@ procedure AC_Check is
          Kill_Pods (G1, 0);
          End_It (G1);
          pragma Assert (not AC.Game.Over (G1), "conquest won with the option off");
-         AC.Game.Set_Term_Year (G1, 31);
+         AC.Game.Set_Term_Year (G1, 62);   --  v0.28.8: the last turn is the term year (31 years of two turns before)
          End_It (G1);
          pragma Assert (not AC.Game.Over (G1) and then AC.Game.Turn (G1) = 62);
          End_It (G1);

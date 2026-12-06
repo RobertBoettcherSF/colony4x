@@ -354,7 +354,7 @@ for (const name of names) {
       if (!/drawn|gezeichnet/.test(await page.textContent("#artBtn"))) throw new Error("art switch");
       await page.click("#labelsBtn"); await page.click("#labelsBtn");
       await page.click("#endTurnBtn");
-      if (await page.textContent("#turn") !== "2" || await page.textContent("#year") !== "Year 1") throw new Error("turn/year after End turn");
+      if (await page.textContent("#turn") !== "2" || await page.textContent("#year") !== "Year 2") throw new Error("turn/year after End turn")   /* v0.28.8: a year is a turn */;
       if (!/^ok/.test(await page.textContent("#engineCheck"))) throw new Error("engine check");
       if (await page.evaluate(() => [setupInfo.slot_3, setupInfo.faction, setupInfo.renamed, setupInfo.gender, setupInfo.own_name].join()) !== "10,1,2,0,1") throw new Error("setup factions " + await page.evaluate(() => JSON.stringify(setupInfo)));
       const fr7 = await page.evaluate(() => { const r = acReport("", "test").custom; return [r.factions.player_name, r.factions.player_leader, r.factions.gender, r.audio.inventory.total, r.audio.cached_voices.join(), r.audio.matched_voices[0].file]; });
@@ -419,7 +419,7 @@ for (const name of names) {
       await pick(page, 5, SCR.RULES); await pick(page, 0, SCR.FACTIONS); await pick(page, 0, SCR.LANDING); await page.click("#pfOk"); await inGame(page);
       const cm = await page.evaluate(() => acMap().info);
       if (JSON.stringify(cm.settings) !== '{"ocean":2,"erosion":0,"life":2,"clouds":0}' || cm.size !== 0) throw new Error("customized map " + JSON.stringify([cm.settings, cm.size]));
-      if (await page.evaluate(() => ada.ac_retire_year()) !== 120) throw new Error("retire year for level 6");
+      if (await page.evaluate(() => ada.ac_retire_year()) !== 240) throw new Error("retire year for level 6");
       // Quick Start repeats that setup and goes straight to Landing.
       await page.goto(base + "?mapseed=7919");
       await page.waitForFunction(() => ada && document.querySelectorAll("#menuItems button").length === 7 && zipIndex);
@@ -512,7 +512,7 @@ for (const name of names) {
       const rr = rep.custom.rules;
       if (!rr || rr.source !== "builtin" || rr.hash !== builtinHash || rr.tables.technology.length !== 40) throw new Error("report rules " + JSON.stringify(rr && [rr.source, rr.hash]));
       const su = rep.custom.setup;
-      if (!su || su.map !== 0 || su.size !== 2 || su.difficulty !== 0 || su.rules !== 0 || su.caps !== 5 || su.year < 2 || su.year !== 1 + Math.floor((rep.custom.col_feedback.turn - 1) / 2)) throw new Error("report setup " + JSON.stringify(su));
+      if (!su || su.map !== 0 || su.size !== 2 || su.difficulty !== 0 || su.rules !== 0 || su.caps !== 5 || su.year < 2 || su.year !== rep.custom.col_feedback.turn) throw new Error("report setup " + JSON.stringify(su));
       const gr = rep.custom.game_rules;
       if (!gr || gr.bits !== 543 || gr.standard !== 543 || gr.on.length !== 6 || gr.live.join() !== "no_scatter" || gr.dormant.length !== 17 || su.game_rules !== 543 || su.effective_rules !== 543 || !rep.custom.summary[2].includes(" game_rules=543")) throw new Error("report game rules " + JSON.stringify([gr, su.game_rules]));
       const mp = rep.custom.map, shownHash = await page.getAttribute("#mapCard", "data-hash");
@@ -863,7 +863,7 @@ for (const name of names) {
         const h1 = await page.evaluate(() => acPlay().hash);
         await page.click("#endTurnBtn");
         const after = await page.evaluate(() => acPlay());
-        if (after.turn !== 2 || after.year !== 1 || !after.bases.length) throw new Error("turn not completed " + JSON.stringify(after));
+        if (after.turn !== 2 || after.year !== 2 || !after.bases.length) throw new Error("turn not completed " + JSON.stringify(after));
         const replay = await page.evaluate(() => acReport("", "quick-start").custom.play);
         if (!replay || replay.turn !== 2) throw new Error("F9 play " + JSON.stringify(replay));
         const q2 = await page.evaluate(() => acReport("", "quick-start").custom.quick_start);

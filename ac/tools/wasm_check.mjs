@@ -281,7 +281,7 @@ if (mode === "oracle") {
     if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
     for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
     if (x.ac_land(0, 3) !== 0) throw new Error("land");
-    if (x.ac_difficulty_set(level) !== 0 || x.ac_term_set(200) !== 0) throw new Error("difficulty");   // v0.28.1: these runs play on past turn 300
+    if (x.ac_difficulty_set(level) !== 0 || x.ac_term_set(400) !== 0) throw new Error("difficulty");   // v0.28.1: these runs play on past turn 300 (v0.28.8: a year is a turn)
     let pod = 0;
     for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
     if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
@@ -333,11 +333,11 @@ if (mode === "oracle") {
     if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
     let n = 0;
     while (x.ac_over() === 0) {
-      if (x.ac_turn() > 40 || ++n > 40) throw new Error("the term did not end");
+      if (x.ac_turn() > 20 || ++n > 20) throw new Error("the term did not end");
       if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (T)");
       if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (T)");
     }
-    if (x.ac_turn() !== 40 || x.ac_end(0) !== 2 || x.ac_end(2) !== 40 || x.ac_end(3) !== 20 || x.ac_end(4) !== 1) throw new Error("the end: " + [0, 1, 2, 3, 4].map((f) => x.ac_end(f)));
+    if (x.ac_turn() !== 20 || x.ac_end(0) !== 2 || x.ac_end(2) !== 20 || x.ac_end(3) !== 20 || x.ac_end(4) !== 1) throw new Error("the end: " + [0, 1, 2, 3, 4].map((f) => x.ac_end(f)));
     const w = x.ac_end(1), sc = [0, 1, 2].map((s) => x.ac_score(s, 0)), hEnd = x.ac_hash() >>> 0;
     let best = 0;
     for (let s = 0; s < 3; s++) {
@@ -349,10 +349,10 @@ if (mode === "oracle") {
     if (w < 0 || w > 2 || sc[w] - 25 !== best) throw new Error("the winner is not the best score");
     if (x.ac_score(3, 0) !== -1 || x.ac_score(0, 8) !== -1) throw new Error("score bounds");
     for (const c of [1, 4, 2, 3, 5, 6]) if (x.ac_act(c, 1, 0, 0) !== 16) throw new Error("an action was accepted after the end: " + c);
-    if (x.ac_turn() !== 40 || x.ac_over() !== 1) throw new Error("the end moved");
+    if (x.ac_turn() !== 20 || x.ac_over() !== 1) throw new Error("the end moved");
     const hSaved = x.ac_hash() >>> 0, len = x.ac_save();
     if (x.ac_save_check(len) !== 0 || x.ac_load(len) !== 0) throw new Error("save of the end");
-    if (x.ac_over() !== 1 || x.ac_end(1) !== w || x.ac_end(0) !== 2 || x.ac_end(3) !== 20 || x.ac_turn() !== 40 || sc[w] !== x.ac_score(w, 0)) throw new Error("end state lost in a save");
+    if (x.ac_over() !== 1 || x.ac_end(1) !== w || x.ac_end(0) !== 2 || x.ac_end(3) !== 20 || x.ac_turn() !== 20 || sc[w] !== x.ac_score(w, 0)) throw new Error("end state lost in a save");
     if ((x.ac_hash() >>> 0) !== hSaved || x.ac_act(1, 0, 0, 0) !== 16) throw new Error("a loaded finished game differs or went on");
     out.push(`T seed=${sd} term=20 turn=${x.ac_turn()} reason=${x.ac_end(0)} winner=${w} scores=${sc.join("/")} bases=${[0, 1, 2].map((s) => x.ac_score(s, 6)).join("/")} hash=${hex(hEnd)}`);
   }

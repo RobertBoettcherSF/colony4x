@@ -39,7 +39,7 @@ for (const name of names) {
         return { turn: ada.ac_turn(), year: ada.ac_year(), why: autoRun.stop_reason, open: document.getElementById("endDlg").open, title: document.getElementById("endTitle").textContent, cls: document.getElementById("endTitle").className,
           reason: ada.ac_end(0), winner: ada.ac_end(1), me: ada.ac_player_slot(), scores: Array.from({ length: ada.ac_faction_count() }, (_, s) => ada.ac_score(s, 0)), rows: rows.length, hash: hex(ada.ac_hash()), autoOn, timer: !!autoTimer };
       });
-      need(r.open && r.why === "over" && !r.autoOn && !r.timer && r.turn === 300 && r.year === 150 && (r.reason === 1 || r.reason === 2) && r.winner >= 0 && r.rows === r.scores.length, `seed ${sd}: no result screen: ${JSON.stringify(r)}`);
+      need(r.open && r.why === "over" && !r.autoOn && !r.timer && r.turn === 300 && r.year === 300 && (r.reason === 1 || r.reason === 2) && r.winner >= 0 && r.rows === r.scores.length, `seed ${sd}: no result screen: ${JSON.stringify(r)}`);
       // the finished game saves and loads back to the same hash
       const rt = await p.evaluate(async () => { for (let k = 0; k < 400 && (saveBusy || autosaveTimer); k++) await new Promise((r) => setTimeout(r, 25)); /* an autosave of the last turn may still be packing */ const ok = await saveNow("manual"); const h = hex(ada.ac_hash()); const okLoad = await saveLoadSlot("manual"); return { ok, okLoad, last: lastLoad, errs: errors.slice(-2), h, h2: hex(ada.ac_hash()), over: ada.ac_over(), winner: ada.ac_end(1), r: act(1, 0, 0, 0, "player") }; });
       need(rt.ok && rt.okLoad && rt.h === rt.h2 && rt.over === 1 && rt.winner === r.winner && rt.r === 16, `seed ${sd}: save/load of the finished game: ${JSON.stringify(rt)}`);

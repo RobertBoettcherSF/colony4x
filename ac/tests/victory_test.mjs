@@ -44,7 +44,7 @@ for (const name of names) {
     // the game's retire year is the setup's
     const term = await page.evaluate(() => ({ term: ada.ac_term_year(), retire: setupInfo.retire_year, over: ada.ac_over() }));
     need(term.term === term.retire && term.over === 0 && term.term >= 100, "the game's term is not the setup's retire year: " + JSON.stringify(term));
-    // a short term (8 years = 16 turns): End Turn until the term ends
+    // a short term (8 years = 8 turns since v0.28.8): End Turn until the term ends
     const run = await page.evaluate(() => {
       ada.ac_term_set(8);
       let n = 0, seenOver = -1;
@@ -52,7 +52,7 @@ for (const name of names) {
       const rows = []; for (let s = 0; s < ada.ac_faction_count(); s++) rows.push([s, ada.ac_score(s, 0), ada.ac_score(s, 5)]);
       return { turn: ada.ac_turn(), over: ada.ac_over(), reason: ada.ac_end(0), winner: ada.ac_end(1), endTurn: ada.ac_end(2), term: ada.ac_end(3), me: ada.ac_player_slot(), rows, lastRunning: seenOver };
     });
-    need(run.over === 1 && run.turn === 16 && run.endTurn === 16 && run.reason === 2 && run.lastRunning === 16, "the term did not end on turn 16: " + JSON.stringify(run));
+    need(run.over === 1 && run.turn === 8 && run.endTurn === 8 && run.reason === 2 && run.lastRunning === 8, "the term did not end on turn 8: " + JSON.stringify(run));
     await page.waitForFunction(() => document.getElementById("endDlg") && document.getElementById("endDlg").open, null, { timeout: 10000 });
     const scr = await page.evaluate(() => ({ title: document.getElementById("endTitle").textContent, cls: document.getElementById("endTitle").className, reason: document.getElementById("endReason").textContent,
       rows: Array.from(document.querySelectorAll("#endTable tr.side")).map((tr) => ({ slot: +tr.dataset.slot, score: +tr.querySelector("td.score").textContent, you: tr.classList.contains("you"), text: tr.textContent })), me: ada.ac_player_slot(), name: sideName(ada.ac_end(1)) }));
@@ -64,7 +64,7 @@ for (const name of names) {
     need(!VIOLENT.test(scr.title + " " + scr.reason), "violent words: " + scr.title + " / " + scr.reason);
     // nothing is accepted any more
     const after = await page.evaluate(() => { const h = ada.ac_hash(), t0 = ada.ac_turn(); const r = act(1, 0, 0, 0, "player"); return { r, turn: ada.ac_turn(), over: ada.ac_over(), same: ada.ac_turn() === t0 }; });
-    need(after.r === 16 && after.turn === 16 && after.over === 1, "End Turn after the end: " + JSON.stringify(after));
+    need(after.r === 16 && after.turn === 8 && after.over === 1, "End Turn after the end: " + JSON.stringify(after));
     // four languages, and the words stay neutral
     for (const code of ["de", "es", "fr", "en"]) {
       const r = await page.evaluate((c) => { lang = c; applyLang(); const out = [];
@@ -80,7 +80,7 @@ for (const name of names) {
     await page.waitForFunction(() => !!localStorage.getItem("ac.save.manual"), null, { timeout: 20000 });
     const saved = await page.evaluate(() => { const w = JSON.parse(localStorage.getItem("ac.save.manual")); return { hash: w.hash, turn: w.turn, text: localStorage.getItem("ac.save.manual") }; });
     const endHash = await page.evaluate(() => hex(ada.ac_hash()));
-    need(saved.turn === 16 && saved.hash === endHash, "manual save of the end: " + saved.turn + " " + saved.hash + " vs " + endHash);
+    need(saved.turn === 8 && saved.hash === endHash, "manual save of the end: " + saved.turn + " " + saved.hash + " vs " + endHash);
     const file = path.join(tmp, name + "-end.json"); writeFileSync(file, saved.text);
     // a fresh browser loads the finished game: the same end, the end screen, nothing accepted
     const ctx2 = await mk(); const p2 = await ctx2.newPage();
@@ -94,11 +94,11 @@ for (const name of names) {
     await p2.waitForFunction(() => document.getElementById("endDlg").open, null, { timeout: 10000 });
     const loaded = await p2.evaluate(() => ({ hash: hex(ada.ac_hash()), winner: ada.ac_end(1), reason: ada.ac_end(0), turn: ada.ac_turn(), term: ada.ac_term_year(), r: act(1, 0, 0, 0, "player"),
       title: document.getElementById("endTitle").textContent, scores: Array.from({ length: ada.ac_faction_count() }, (_, s) => ada.ac_score(s, 0)) }));
-    need(loaded.hash === endHash && loaded.winner === run.winner && loaded.reason === 2 && loaded.turn === 16 && loaded.term === 8 && loaded.r === 16 && JSON.stringify(loaded.scores) === JSON.stringify(run.rows.map((x) => x[1])),
+    need(loaded.hash === endHash && loaded.winner === run.winner && loaded.reason === 2 && loaded.turn === 8 && loaded.term === 8 && loaded.r === 16 && JSON.stringify(loaded.scores) === JSON.stringify(run.rows.map((x) => x[1])),
       "the loaded finished game: " + JSON.stringify(loaded) + " want winner " + run.winner + " hash " + endHash);
     need(/prevailed/.test(loaded.title), "end screen after load: " + loaded.title);
     const f9 = await p2.evaluate(() => acReport("", "end").custom.end);
-    need(f9 && f9.over === true && f9.winner === run.winner && f9.reason === 2 && f9.turn === 16 && Array.isArray(f9.scores) && f9.scores.length === run.rows.length, "F9 custom.end: " + JSON.stringify(f9));
+    need(f9 && f9.over === true && f9.winner === run.winner && f9.reason === 2 && f9.turn === 8 && Array.isArray(f9.scores) && f9.scores.length === run.rows.length, "F9 custom.end: " + JSON.stringify(f9));
     await ctx2.close();
     // Auto stops on the end screen: a new game with a short term
     const ctx3 = await mk(); const p3 = await ctx3.newPage();
@@ -111,7 +111,7 @@ for (const name of names) {
     await p3.evaluate(() => ada.ac_term_set(10));
     await p3.waitForFunction(() => ada.ac_over() === 1 && autoRun && autoRun.done, null, { timeout: 120000 });
     const au = await p3.evaluate(() => ({ turn: ada.ac_turn(), on: autoOn, timer: !!autoTimer, why: autoRun.stop_reason, open: document.getElementById("endDlg").open, sum: document.getElementById("autoSummary").textContent, reason: ada.ac_end(0) }));
-    need(au.turn === 20 && !au.on && !au.timer && au.why === "over" && au.open && /term has ended/i.test(au.sum), "Auto did not stop on the end: " + JSON.stringify(au));
+    need(au.turn === 10 && !au.on && !au.timer && au.why === "over" && au.open && /term has ended/i.test(au.sum), "Auto did not stop on the end: " + JSON.stringify(au));
     need(errs.length === 0, "page errors " + errs.join("; "));
     achieved = `term 8: winner slot ${run.winner} (${iWon ? "you" : "rival"}), reason ${run.reason}, scores ${run.rows.map((r) => r[1]).join("/")}; Auto stopped at turn ${au.turn}`;
     await ctx3.close();
