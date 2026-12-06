@@ -857,7 +857,9 @@ for (const name of names) {
         if (await page.isHidden("#console") || !/^1$/.test((await page.textContent("#conYear")).trim()))
           throw new Error("console " + await page.textContent("#console"));
         const mineU = play.units.filter((u) => u.alive && u.faction === play.player);
-        if (mineU.length !== 1 || mineU[0].kind !== 1 || play.bases.filter((b) => b.faction === play.player).length !== 1) throw new Error("start rules: auto-found " + JSON.stringify([mineU, play.bases]));
+        // v0.28.7: a weak start site lands with extra settler pods (stock 14 = 1 or 2): they are still on the map, beside the one scout
+        const extraPods = await page.evaluate(() => ada.ac_stock(ada.ac_player_slot(), 14));
+        if (mineU.length !== 1 + extraPods || mineU.filter((u) => u.kind === 1).length !== 1 || mineU.filter((u) => u.kind === 0).length !== extraPods || play.bases.filter((b) => b.faction === play.player).length !== 1) throw new Error("start rules: auto-found " + JSON.stringify([mineU, play.bases]));
         const h1 = await page.evaluate(() => acPlay().hash);
         await page.click("#endTurnBtn");
         const after = await page.evaluate(() => acPlay());

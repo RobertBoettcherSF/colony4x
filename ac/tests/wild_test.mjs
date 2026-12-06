@@ -52,7 +52,7 @@ for (const name of names) {
           const turns = long ? 300 : 120;
           const drain0 = drainEvents;
           let evWild = 0, evLost = 0, evWon = 0, evBase = 0, glow = 0;
-          drainEvents = function () { for (let e = 1; e <= ada.ac_event_count(); e++) { const k = ada.ac_event(e, 1); if (k === 30) evWild++; else if (k === 31) { evLost++; glow += ada.ac_event(e, 3); } else if (k === 32) evWon++; else if (k === 33) evBase++; } return drain0(); };
+          drainEvents = function () { for (let e = 1; e <= ada.ac_event_count(); e++) { const k = ada.ac_event(e, 1); if (k === 30) evWild++; else if (k === 31) { evLost++; glow += ada.ac_event(e, 3); } else if (k === 32) evWon++; else if (k === 33 || (k === 38 && ada.ac_event(e, 3) === 1)) evBase++; /* v0.28.7: a strike a Bulwark takes is event 38 (b = 1), not 33 (stale since v0.28.6) */ } return drain0(); };
           const note = (m) => { out.bad++; if (out.shown.length < 3) out.shown.push(m); };
           while (ada.ac_turn() < turns && !ada.ac_over()) {
             autoStep();
