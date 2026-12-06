@@ -2811,6 +2811,7 @@ package body AC.Game is
    Pod_Blight_Reach : constant := 8;
    Pod_Join_Reach   : constant := 16;
    Pod_Stand_Turns  : constant := Pod_Patience_Turns + 6;   --  from this age on only a goal one step away counts: found, clean or join at once, else stand down
+   Pod_Last_Turns   : constant := Pod_Stand_Turns + 2;   --  v0.28.5: from this age on only a goal on its own tile counts (no more steps to and fro round a beast)
    Pod_Keep_Off     : constant := 2;   --  a pod never ends a step this close to a wild beast (it routes round)
    Pod_Growth_Off   : constant := 4;   --  nor in growth this close to one, unless an armed unit of its side stands with it
    Escort_Reach     : constant := 6;   --  an armed unit this close to a threatened pod goes to it
@@ -2835,6 +2836,7 @@ package body AC.Game is
    procedure Pod_Plan (G : State; Uix : Unit_Index; Goal : out Pod_Goal; Dir : out Integer) is
       Join_Ok : constant Boolean := G.U (Uix).Age >= Pod_Join_Turns;
       Late : constant Boolean := G.U (Uix).Age >= Pod_Stand_Turns;
+      Last : constant Integer := (if G.U (Uix).Age >= Pod_Last_Turns then 0 else 1);   --  the farthest goal a late pod still takes, in steps
       Slot : constant Faction_Index := G.U (Uix).Faction;
       X0 : constant Integer := G.U (Uix).X;
       Y0 : constant Integer := G.U (Uix).Y;
@@ -2885,7 +2887,7 @@ package body AC.Game is
             NX := X0 + OX;
             NY := Y0 + OY;
             T := Tile (G, NX, NY);
-            if Site_Ok (NX, NY) and then D <= Pod_Reach and then (D <= 1 or else not Late) then
+            if Site_Ok (NX, NY) and then D <= Pod_Reach and then (D <= Last or else not Late) then
                Score := 30 * Integer'Min (Min_Base_Dist (G, NX, NY), Spacing) - 8 * D + Site_Food (G, NX, NY) / 2
                  - (if Growth_At (G, NX, NY) then 15 else 0);
                if Score > Best_F then
@@ -2893,12 +2895,12 @@ package body AC.Game is
                   Dir_F := Integer (First (Q));
                end if;
             end if;
-            if T >= 0 and then G.Blight (T) and then D <= Pod_Blight_Reach and then D < Best_B and then (D <= 1 or else not Late) then
+            if T >= 0 and then G.Blight (T) and then D <= Pod_Blight_Reach and then D < Best_B and then (D <= Last or else not Late) then
                Best_B := D;
                Dir_B := Integer (First (Q));
             end if;
             if T >= 0 and then G.Base_At (T) /= 0 and then G.B (G.Base_At (T)).Faction = Slot
-              and then G.B (G.Base_At (T)).Size < Pop_Limit (G, G.Base_At (T)) and then D < Best_J and then (D <= 1 or else not Late)
+              and then G.B (G.Base_At (T)).Size < Pop_Limit (G, G.Base_At (T)) and then D < Best_J and then (D <= Last or else not Late)
             then
                Best_J := D;
                Dir_J := Integer (First (Q));
