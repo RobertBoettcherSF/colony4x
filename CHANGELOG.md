@@ -4,6 +4,19 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.5 - research cost and a study panel (2026-12-06)
+
+- **Cost** (our own rule, constants marked TESTING BASELINE in `ac-game.adb`): the next advance costs `8 + 4 K + K^5 / 48` for K advances known,
+  times the level (`80 + 10 x level` %), the map size (`75 + 25 x tiles / 3200` %, at most 200) and the faction's study rating
+  (`100 - 5 x rating` %, from its research trait, new `ac_study_set` -4..4), each step rounded down, at least 1. Points are the study share of the
+  v0.28.3 budget. Research fields 5 to 7 (`R_Turns`, `R_Scale`, `R_Study_Rating`) are additive (ABI 12). Older saves do not load or replay
+  the same (the cost and the hash changed).
+- **Study panel** (4 languages, F9): the current advance, a progress bar, turns left at the present study share, the share and the cost scale;
+  pick the next advance from the open ones, or **Pick for me** (the AI's choice). F9 `custom.research` has `turns`, `scale`, `study_pct`, `picks_me`.
+- **AI and Auto**: from level 4, or once a base riots, a side goes for the Lantern Hall chain first; with a glut of energy it raises study at the
+  cost of coin (at least 20 % stays coin); scouts may explore through growth after a failed search. Seed 7919 on 3 sides, advances at turn 100/200/300:
+  8/7/7, 11/10/10, 12/12/11; every game still ends at turn 300.
+
 ## ac v0.28.4 - workers and roads (2026-12-06)
 
 - **Worker** (unit kind 10, our own rule, constants marked TESTING BASELINE in `ac-game.adb`): built after Soil Lore for 24 minerals, one

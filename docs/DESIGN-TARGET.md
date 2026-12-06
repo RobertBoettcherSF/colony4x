@@ -322,12 +322,19 @@ Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial,
   - Cost grows with advances known and with level, eases slowly over time, and is lower for a side
     that is behind the leader. Map size scales it.
   - Research comes from the energy share set to study.
-- **Now:** partial. Twelve advances of our own (v0.24.9, v0.26.9).
-- **Our current value:** cost grows by a fixed step per advance known.
-- **Left:** the cost rules of the baseline (time, level, catch-up, map size), a study panel, the deep
-  tree in four directions, steering by direction.
+- **Now:** partial. Twelve advances of our own (v0.24.9, v0.26.9). Cost by advances known, level, map
+  size and faction study rating, and a study panel with turns left and "pick for me" (v0.28.5).
+- **Our current value:** the next advance costs `8 + 4 K + K^5 / 48` (K = advances known), then, each
+  step rounded down: times `80 + 10 x level` per cent, times `75 + 25 x tiles / 3200` per cent (at most
+  200), times `100 - 5 x study rating` per cent (the faction's research trait, -4 to 4); at least 1.
+  Points come from the study share of the budget (v0.28.3). On seed 7919 the three sides know 8/7/7
+  advances at turn 100, 11/10/10 at 200 and 12/12/11 at 300.
+- **Left:** easing over time, a catch-up discount for a side behind the leader, the deep tree in four
+  directions, steering by direction.
 - **Tuning after test:** (v0.26.9, v0.27.4) the AI's research order puts housing and the Lantern Hall
-  advance early.
+  advance early. (v0.28.5) from level 4, or once a base riots, the AI goes for the Lantern Hall chain
+  first; with a glut of energy it moves budget share to study; its scouts may explore through growth
+  (two sides on seed 7919 once never met).
 
 ## 13. Facilities
 
@@ -587,7 +594,7 @@ state hash.
 
 State on 2026-12-06 (v0.28.1): the done-when check passes (`m1_test`: 3 seeds end on the result window,
 and a save and load of the end gives the same hash). Every game so far ended by score, none by
-Unification. Still open in M1 (v0.28.4: step 18 is done): steps 20, 22, 14, and 44 once
+Unification. Still open in M1 (v0.28.5: step 20 is done): steps 22, 14, and 44 once
 Robert decides.
 
 | Order | Step | Build | Visible in play |
@@ -607,7 +614,7 @@ Robert decides.
 | 13 | 18 | Workers and Dirt Roads (done v0.28.4) | worker unit; roads; Timber Belt and Beacon Mast |
 | 14 | 5 | Basic wild life: creatures wake in growth, contests, pressure on bases, glow seeds (done v0.27.7; art is a placeholder) | creatures on the map |
 | 15 | 10 | Pollution and planet backlash (done v0.27.6) | blight near dirty bases; growth spreads |
-| 16 | 20 | Research cost and a study panel | cost and turns shown |
+| 16 | 20 | Research cost and a study panel (done v0.28.5) | cost and turns shown |
 | 17 | 22 | Facilities, first wave | new builds |
 | 18 | 14 | Help for weak starts | fewer stalled sides |
 | 19 | 37a | Score win at the end of term, and Unification by capture (done v0.28.1) | a win screen |

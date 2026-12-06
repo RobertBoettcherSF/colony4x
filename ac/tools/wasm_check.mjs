@@ -531,8 +531,9 @@ if (mode === "oracle") {
     for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
     if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
     // v0.24.9 research: the same refused and accepted picks as ac_check
+    // v0.28.5: the first advance costs 8, scaled by level, map size and the faction study rating (+2: 90 %), here 6
     for (const a of [2, 10, -2]) if (x.ac_act(5, a, 0, 0) === 0) throw new Error("research " + a + " taken");
-    if (x.ac_research(0, 1) !== -1 || x.ac_act(5, 1, 0, 0) !== 0 || x.ac_research(0, 1) !== 1 || x.ac_research(0, 3) !== 10) throw new Error("research pick 1");
+    if (x.ac_research(0, 1) !== -1 || x.ac_act(5, 1, 0, 0) !== 0 || x.ac_research(0, 1) !== 1 || x.ac_research(0, 3) !== 6) throw new Error("research pick 1");
     if (x.ac_act(5, -1, 0, 0) !== 0 || x.ac_research(0, 1) !== 0 || x.ac_advance(1, 2) !== 1 || x.ac_advance(4, 2) !== 0) throw new Error("research AI pick");
     x.ac_events_clear();
     let built = 0, grew = 0, met = 0;
