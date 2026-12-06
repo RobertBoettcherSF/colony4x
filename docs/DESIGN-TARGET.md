@@ -347,10 +347,15 @@ Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial,
   - Buying a build costs energy, more for projects, more again when little is stored.
 - **Now:** partial. Greenhouse Ring, Study Hall (v0.25.2), Dwelling Ring, High Terraces (v0.26.9),
   Lantern Hall (v0.27.4), Filter Marsh (v0.27.6); upkeep (v0.27.5); our own buying rule (v0.26.5).
-- **Left:** Nursery, labs and vaults, a defence wall, a command post, preserves, orbital facilities,
-  the rest of the set.
+  First wave (v0.28.6): Trade Exchange (Signal Craft, 40, upkeep 1: coin energy +half, +1), Forge
+  (Foundry Work, 60, upkeep 2: production +a quarter, +1, more pollution), Bulwark (Light Frames, 40,
+  upkeep 1: defence x2, raids and beast strikes keep the size) and Drill Yard (Grid Logic, 50,
+  upkeep 1: veterans from the start). On seed 7919 the three sides hold 22/22/23 of them at turn 300.
+- **Left:** Nursery, labs and vaults, a repair facility (needs hit points first), a command post,
+  preserves, orbital facilities, the rest of the set.
 - **Tuning after test:** (v0.27.4) the AI buys a Lantern Hall at once for a rioting base;
-  (v0.27.5) with a reserve check at the hardest level.
+  (v0.27.5) with a reserve check at the hardest level. (v0.28.6) one base in four of a side builds a
+  wave facility at a time, after its units; the Exchange only where the base has 2 coin energy.
 
 ## 14. Great projects
 
@@ -594,7 +599,7 @@ state hash.
 
 State on 2026-12-06 (v0.28.1): the done-when check passes (`m1_test`: 3 seeds end on the result window,
 and a save and load of the end gives the same hash). Every game so far ended by score, none by
-Unification. Still open in M1 (v0.28.5: step 20 is done): steps 22, 14, and 44 once
+Unification. Still open in M1 (v0.28.6: steps 20 and 22 are done): steps 14 and 44 once
 Robert decides.
 
 | Order | Step | Build | Visible in play |
@@ -615,7 +620,7 @@ Robert decides.
 | 14 | 5 | Basic wild life: creatures wake in growth, contests, pressure on bases, glow seeds (done v0.27.7; art is a placeholder) | creatures on the map |
 | 15 | 10 | Pollution and planet backlash (done v0.27.6) | blight near dirty bases; growth spreads |
 | 16 | 20 | Research cost and a study panel (done v0.28.5) | cost and turns shown |
-| 17 | 22 | Facilities, first wave | new builds |
+| 17 | 22 | Facilities, first wave (done v0.28.6) | new builds |
 | 18 | 14 | Help for weak starts | fewer stalled sides |
 | 19 | 37a | Score win at the end of term, and Unification by capture (done v0.28.1) | a win screen |
 | 20 | 44 | Calendar, once Robert decides | year per Robert's choice |

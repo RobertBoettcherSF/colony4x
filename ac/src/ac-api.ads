@@ -315,6 +315,9 @@ package AC.API is
    --  shares in per cent and the cap on any one; base fields 33 .. 38 the base's pool, coin, mood and study energy and the citizens its
    --  mood energy calmed and inspired. ac_budget_cap_set (slot, cap) sets a side's cap (40 .. 100, rounded down to 10; the host reads it
    --  from a faction's economy setting) and fits the split to it.
+   --  v0.28.6 the first wave of facilities (ABI 12, additive): build kinds 11 Trade Exchange (needs Signal Craft), 12 Forge (Foundry Work),
+   --  13 Bulwark (Light Frames), 14 Drill Yard (Grid Logic); facility bits 64, 128, 256, 512 in base field 16; base field 39 the energy a turn
+   --  the Exchange adds, 40 the production a turn the Forge adds; event 38 (a = base id, b = 0 raid, 1 beast) a Bulwark kept a base's size.
    function Budget_Cap_Set (Slot, Value : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_budget_cap_set";
    --  v0.27.6 pollution: a slot's planet rating (-3 .. 3, from the faction's social rules; the higher the less pollution), 1 if the

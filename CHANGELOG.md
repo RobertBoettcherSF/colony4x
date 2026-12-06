@@ -4,6 +4,19 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.28.6 - the first wave of facilities (2026-12-06)
+
+- **Four facilities** (our own names and rules, constants marked TESTING BASELINE in `ac-game.adb`; one of each per base, bought like the others):
+  Trade Exchange (needs Signal Craft, 40, upkeep 1: a base's coin energy grows by half, +1, when it has any), Forge (Foundry Work, 60,
+  upkeep 2: +a quarter of the base's production, +1, which also raises its pollution), Bulwark (Light Frames, 40, upkeep 1: defenders on the base
+  are twice as strong, and a raid or a beast strike no longer costs size; new event 38, a note and an Auto line) and Drill Yard (Grid Logic,
+  50, upkeep 1: armed units built there start as veterans). A repair facility was left out on purpose: units have no hit points to repair.
+- **AI and Auto**: a base takes one after its scouts, pods and the Greenhouse and Study Hall rules, at most one base in four of a side builds one
+  at a time, and only when the side's income carries the upkeep. Seed 7919 at turn 300: 22, 22 and 23 wave facilities for 17, 17 and 18 bases.
+- **UI** (4 languages, F9 `custom.facilities`): the build queue offers them after their advance, the base view names them and shows the
+  energy and production the core reports, `adv_gives` lines for Signal Craft, Light Frames, Foundry Work and Grid Logic. Facilities bits 64 to 512
+  (base field 16), base fields 39 and 40, build kinds 11 to 14, event 38 are additive (ABI 12). Older saves do not load or replay the same.
+
 ## ac v0.28.5 - research cost and a study panel (2026-12-06)
 
 - **Cost** (our own rule, constants marked TESTING BASELINE in `ac-game.adb`): the next advance costs `8 + 4 K + K^5 / 48` for K advances known,
