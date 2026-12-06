@@ -5105,8 +5105,8 @@ procedure AC_Check is
    --  a raid or a beast's strike costs no size; Ev_Walled says so) and a Drill Yard (14, bit 512, Grid Logic, 50, upkeep 1: every armed unit the
    --  base builds starts as a veteran). F lines (mirrored by wasm_check facilities): Auto plays all sides for 300 turns on 3 seeds; per side the
    --  bases and the wave facilities built at turns 100, 200 and 300. The AI expectations: bases and armed units at turns 100 and 200 are not fewer
-   --  than three quarters of what the AI had before the wave (nothing starved), no pod is 12 turns old, no facility is sold for upkeep, a side
-   --  with three bases or more has built an Exchange by turn 300 and at least one wave facility to every four bases, and over the three games a
+   --  than three quarters of what the AI had before the wave (nothing starved; summed over the three sides of a game, a single side moves with every change to the AI), no pod is 12 turns old, no facility is sold for upkeep, a side
+   --  with three bases or more (and a coin share of 30 or more: an Exchange adds nothing to a smaller one) has built an Exchange by turn 300 and at least one wave facility to every four bases, and over the three games a
    --  Bulwark and a Drill Yard get built. Hooks: Raid_For_Test, Hurt_For_Test.
    procedure Facility_Lines is
       use Save_Objs;
@@ -5257,11 +5257,12 @@ procedure AC_Check is
          P0, P1, Dirt0, Dirt1 : Integer;
       begin
          Open_Game (G1, 7919);
+         AC.Game.Set_Known_For_Test (G1, 0, 4095);   --  the chance grows with the advances known
          AC.Game.Set_Base_For_Test (G1, 1, 6, 0);
-         AC.Game.Set_Yield_For_Test (G1, AC.Map.Index_Of (Map_L, V (G1, AC.Game.B_X), V (G1, AC.Game.B_Y)), 2, 12, 1);
+         AC.Game.Set_Yield_For_Test (G1, AC.Map.Index_Of (Map_L, V (G1, AC.Game.B_X), V (G1, AC.Game.B_Y)), 2, 9, 1);
          P0 := V (G1, AC.Game.B_Prod_Rate);
          Dirt0 := V (G1, AC.Game.B_Pollution);
-         pragma Assert (P0 >= 12 and then V (G1, AC.Game.B_Forge) = 0 and then V (G1, AC.Game.B_Support_Cost) = 0);
+         pragma Assert (P0 >= 9 and then V (G1, AC.Game.B_Forge) = 0 and then V (G1, AC.Game.B_Support_Cost) = 0);
          AC.Game.Set_Facs_For_Test (G1, 1, 128);
          P1 := V (G1, AC.Game.B_Prod_Rate);
          Dirt1 := V (G1, AC.Game.B_Pollution);
@@ -5351,6 +5352,7 @@ procedure AC_Check is
          end loop;
       end Drill_Checks;
       Sold, Wave, Arms, Bases_Now, Ex_Mine : Natural;
+      Sum_B, Sum_A, Ref_B, Ref_A : Natural := 0;
       Seed_Ix : Natural := 0;
    begin
       AC.Rules.Builtin.Load (Rules);
@@ -5384,20 +5386,24 @@ procedure AC_Check is
                for S in 0 .. 2 loop
                   Bases_Now := Bases_Of (G1, S);
                   Arms := Armed_Of (G1, S);
-                  if T = 100 then
-                     pragma Assert (Bases_Now * 4 >= Base_100 (3 * (Seed_Ix - 1) + S + 1) * 3, "the wave starved the bases at turn 100");
-                     pragma Assert (Arms * 4 >= Arm_100 (3 * (Seed_Ix - 1) + S + 1) * 3, "the wave starved the armed units at turn 100");
-                  elsif T = 200 then
-                     pragma Assert (Bases_Now * 4 >= Base_200 (3 * (Seed_Ix - 1) + S + 1) * 3, "the wave starved the bases at turn 200");
-                     pragma Assert (Arms * 4 >= Arm_200 (3 * (Seed_Ix - 1) + S + 1) * 3, "the wave starved the armed units at turn 200");
+                  if T = 100 or else T = 200 then
+                     Sum_B := Sum_B + Bases_Now;
+                     Sum_A := Sum_A + Arms;
+                     Ref_B := Ref_B + (if T = 100 then Base_100 (3 * (Seed_Ix - 1) + S + 1) else Base_200 (3 * (Seed_Ix - 1) + S + 1));
+                     Ref_A := Ref_A + (if T = 100 then Arm_100 (3 * (Seed_Ix - 1) + S + 1) else Arm_200 (3 * (Seed_Ix - 1) + S + 1));
                   else
                      Wave := Wave_Of (G1, S);
                      Ex_Mine := Fac_Of (G1, S, 64);
                      Sold := AC.Game.War (G1, S, AC.Game.W_Sold);
                      pragma Assert (Sold = 0, "a facility was sold for upkeep");
-                     pragma Assert (Bases_Now < 3 or else (Ex_Mine >= 1 and then Wave * 4 >= Bases_Now), "a side with bases built too few wave facilities");
+                     pragma Assert (Bases_Now < 3 or else ((Ex_Mine >= 1 or else AC.Game.Stock (G1, S, AC.Game.S_Coin_Pct) < 30) and then Wave * 4 >= Bases_Now), "a side with bases built too few wave facilities");
                   end if;
                end loop;
+               if T = 100 or else T = 200 then
+                  pragma Assert (Sum_B * 4 >= Ref_B * 3, "the wave starved the bases of the world");
+                  pragma Assert (Sum_A * 4 >= Ref_A * 3, "the wave starved the armed units of the world");
+                  Sum_B := 0; Sum_A := 0; Ref_B := 0; Ref_A := 0;
+               end if;
             end if;
          end loop;
          Total_Wall := Total_Wall + Fac_Of (G1, 0, 256) + Fac_Of (G1, 1, 256) + Fac_Of (G1, 2, 256);

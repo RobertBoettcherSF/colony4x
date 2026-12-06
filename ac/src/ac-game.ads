@@ -122,7 +122,9 @@ package AC.Game is
    B_Study_E   : constant := 36;  --  v0.28.3: its share for study (a Study Hall adds more, see B_Labs_Rate)
    B_Mood_Calm : constant := 37;  --  v0.28.3: restless citizens its mood energy made content
    B_Mood_Insp : constant := 38;  --  v0.28.3: content citizens its mood energy made inspired
-   subtype Base_Field is Integer range B_Id .. B_Mood_Insp;
+   B_Trade     : constant := 39;  --  v0.28.6: the energy a turn its Trade Exchange adds to the reserve (0 without one or without a coin share)
+   B_Forge     : constant := 40;  --  v0.28.6: the minerals a turn its Forge adds (0 without one)
+   subtype Base_Field is Integer range B_Id .. B_Forge;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -166,6 +168,11 @@ package AC.Game is
    Adv_Ring      : constant := 10;  --  v0.26.9: Stacked Housing (Dwelling Ring)
    Adv_Hall      : constant := 9;   --  v0.27.4: Commons Charter (Lantern Hall)
    Adv_Terraces        : constant := 11;  --  v0.26.9: Terrace Craft (High Terraces)
+   --  v0.28.6 the first wave of facilities: Signal Craft (Trade Exchange), Foundry Work (Forge), Light Frames (Bulwark), Grid Logic (Drill Yard)
+   Adv_Exchange : constant := 1;
+   Adv_Forge    : constant := 7;
+   Adv_Bulwark  : constant := 4;
+   Adv_Drill    : constant := 6;
    --  Research fields: known bits, current advance (-1 none), points stored,
    --  cost of the next advance, advances known.
    R_Known    : constant := 0;
@@ -493,7 +500,10 @@ package AC.Game is
    procedure Set_Yield_For_Test (G : in out State; Tile : Integer; N, M, E : Natural);
    --  v0.27.4, tests only: a base's facility bits
    procedure Set_Facs_For_Test (G : in out State; Bi : Base_Index; Facs : Natural)
-   with Pre => Facs <= 63;
+   with Pre => Facs <= 1023;
+   --  v0.28.6, tests only: a raid on the base as if a rival rover made it, and a beast's strike on it
+   procedure Raid_For_Test (G : in out State; Bi : Base_Index);
+   procedure Hurt_For_Test (G : in out State; Bi : Base_Index);
    procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural)
    with Pre => Slot < Factions (G) and then Known < 2 ** Advance_Count;
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean);
@@ -563,7 +573,7 @@ private
       Prod    : Natural := 0;
       Build   : Build_Kind := Kind_Pod;
       Chosen  : Boolean := False;   --  v0.25.1: the player's choice, kept after each unit
-      Facs    : Natural range 0 .. 63 := 0;   --  v0.25.2; bit 2 Dwelling Ring, bit 3 High Terraces (v0.26.9), bit 4 Lantern Hall (v0.27.4)
+      Facs    : Natural range 0 .. 1023 := 0;   --  v0.25.2; bit 2 Dwelling Ring, bit 3 High Terraces (v0.26.9), bit 4 Lantern Hall (v0.27.4)
       Cap_Seen : Natural := 0;  --  v0.26.9: the size limit its full notice was sent for
       Wild_At : Natural := 0;   --  v0.27.7: the turn a beast last hurt it (0 = never); at most one hurt in Wild_Gap turns
       Raided  : Natural := 0;   --  v0.25.3: the turn of the last raid (0 = never)

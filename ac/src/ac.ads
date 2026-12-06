@@ -102,7 +102,8 @@ package AC with Pure is
    Ev_Game_Over      : constant := 35;  --  v0.28.1: A = the winning side's slot (-1 none), B = why (AC.Game.End_Conquest, End_Term, End_Extinct)
    Ev_Worked         : constant := 36;  --  v0.28.4: A = worker unit id, B = the job it finished (AC.Game.T_*); the tile is where the worker stands
    Ev_Stood          : constant := 37;  --  v0.28.4: A = home base id, B = unit kind; a worker with no job left stood down
-   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Stood;
+   Ev_Walled         : constant := 38;  --  v0.28.6: A = base id a Bulwark spared, B = 0 a raid, 1 a beast's strike (no size lost)
+   subtype Event_Kind is Integer range Ev_Game_Started .. Ev_Walled;
 
    --  Unit kinds for the first turn (item 10).
    Kind_Pod   : constant := 0;
@@ -123,6 +124,11 @@ package AC with Pure is
    --  v0.27.4 unrest: a Lantern Hall calms two restless citizens in its base (after advance 9)
    Fac_Hall        : constant := 8;
    Fac_Marsh       : constant := 9;   --  v0.27.6: Filter Marsh, the clean-up facility (after Hydro Culture)
-   subtype Build_Kind is Integer range Kind_Pod .. Kind_Worker;
+   --  v0.28.6 the first wave of facilities (our own rules, TESTING BASELINE): kinds 11 to 14, each once a base, bits 64, 128, 256, 512 of a base's facilities
+   Fac_Exchange    : constant := 11;  --  Trade Exchange: the base's coin energy plus half of it and 1 (after advance 1, Signal Craft)
+   Fac_Forge       : constant := 12;  --  Forge: the base's gross production plus a quarter and 1 (after advance 7, Foundry Work)
+   Fac_Bulwark     : constant := 13;  --  Bulwark: defenders on the base twice as strong; a raid or a beast costs no size (after advance 4, Light Frames)
+   Fac_Drill       : constant := 14;  --  Drill Yard: every armed unit the base builds starts as a veteran (after advance 6, Grid Logic)
+   subtype Build_Kind is Integer range Kind_Pod .. Fac_Drill;
 
 end AC;

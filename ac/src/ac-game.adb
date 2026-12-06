@@ -180,6 +180,20 @@ package body AC.Game is
    --  TESTING BASELINE, retune before release
    Upkeep_Marsh      : constant := 2;   --  Filter Marsh
    Marsh_Cost        : constant := 50;
+   --  v0.28.6 the first wave of facilities: one table of values (our own rules)
+   --  TESTING BASELINE, retune before release
+   Exchange_Cost     : constant := 40;   --  production of a Trade Exchange: the base's coin energy plus half of it and 1 (none without a coin share)
+   Forge_Cost        : constant := 60;   --  a Forge: the base's gross production plus a quarter and 1
+   Bulwark_Cost      : constant := 40;   --  a Bulwark: defenders on the base twice as strong, a raid or a beast costs no size
+   Drill_Cost        : constant := 50;   --  a Drill Yard: armed units built there start as veterans
+   Upkeep_Exchange   : constant := 1;
+   Upkeep_Forge      : constant := 2;
+   Upkeep_Bulwark    : constant := 1;
+   Upkeep_Drill      : constant := 1;
+   Exchange_Size     : constant := 4;    --  the AI builds a Trade Exchange from this size when it would add 2 energy or more
+   Forge_Size        : constant := 5;    --  a Forge from this size when the base makes 6 minerals or more and does not pollute
+   Forge_Prod        : constant := 6;
+   Drill_Size        : constant := 4;    --  a Drill Yard from this size once its side is at war (or the base was raided)
    Clean_Base        : constant := 8;   --  a side's clean allowance at the start (+1 per backlash, +1 per marsh after the first); tuned down from 16 after test
    Impr_Div          : constant := 8;   --  improved tiles around a base (worked ones twice) count 1 in this many
    Pollute_Scale     : constant := 300;
@@ -469,9 +483,23 @@ package body AC.Game is
      (Gathered (G, Bi).N + Food_Bonus (G, Bi) - Food_Eat * G.B (Bi).Size);
    function Food_Rate_S (G : State; Bi : Base_Index; Spec : Natural) return Integer is
      (Gathered_S (G, Bi, Spec).N + Food_Bonus (G, Bi) - Food_Eat * G.B (Bi).Size);
+   --  v0.25.2 facilities (v0.28.6: kinds 11 to 14 too): which build kinds are facilities, their bit in a base's Facs and whether a base has one
+   function Is_Fac (K : Integer) return Boolean is
+     (K = Fac_Greenhouse or else K = Fac_Study_Hall or else K = Fac_Ring or else K = Fac_Terraces or else K = Fac_Hall
+      or else K = Fac_Marsh or else K in Fac_Exchange .. Fac_Drill);
+   function Fac_Bit (K : Build_Kind) return Natural is
+     (case K is when Fac_Greenhouse => 1, when Fac_Study_Hall => 2, when Fac_Ring => 4, when Fac_Terraces => 8, when Fac_Hall => 16,
+                when Fac_Marsh => 32, when Fac_Exchange => 64, when Fac_Forge => 128, when Fac_Bulwark => 256, when others => 512)
+   with Pre => Is_Fac (K);
+   function Has_Fac (B : Base_Rec; K : Build_Kind) return Boolean is ((B.Facs / Fac_Bit (K)) mod 2 = 1)
+   with Pre => Is_Fac (K);
    --  v0.27.5 unit support (see the table): the minerals a base gathers, the units it supports, and what the rest cost
-   function Gross_Prod (G : State; Bi : Base_Index) return Natural is
+   function Plain_Prod (G : State; Bi : Base_Index) return Natural is
      (Gathered (G, Bi).M + (if Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Prod) then 1 else 0));
+   --  v0.28.6 Forge: a quarter of the base's plain gross production and 1 more
+   function Forge_Of (G : State; Bi : Base_Index) return Natural is
+     (if Has_Fac (G.B (Bi), Fac_Forge) then Plain_Prod (G, Bi) / 4 + 1 else 0);
+   function Gross_Prod (G : State; Bi : Base_Index) return Natural is (Plain_Prod (G, Bi) + Forge_Of (G, Bi));
 
    function Free_Units (Rating, Size : Integer) return Natural is
      (case Rating is when Integer'First .. -3 => 0, when -2 | -1 => 1, when 0 => 2, when 1 => 3, when 2 => 4,
@@ -508,6 +536,9 @@ package body AC.Game is
    function Coin_E_Of (G : State; Bi : Base_Index) return Natural is (Pool_Of (G, Bi) * G.Side (G.B (Bi).Faction).Coin_Pct / 100);
    function Mood_E_Of (G : State; Bi : Base_Index) return Natural is (Pool_Of (G, Bi) * G.Side (G.B (Bi).Faction).Mood_Pct / 100);
    function Study_E_Of (G : State; Bi : Base_Index) return Natural is (Pool_Of (G, Bi) - Coin_E_Of (G, Bi) - Mood_E_Of (G, Bi));
+   --  v0.28.6 Trade Exchange: half of the base's coin energy and 1 more when it has any, on top of the share (the three shares still sum to the pool)
+   function Trade_Of (G : State; Bi : Base_Index) return Natural is
+     (if Has_Fac (G.B (Bi), Fac_Exchange) and then Coin_E_Of (G, Bi) > 0 then Coin_E_Of (G, Bi) / 2 + 1 else 0);
    function Labs_Rate (G : State; Bi : Base_Index) return Natural is
      (Study_E_Of (G, Bi) + (if (G.B (Bi).Facs / 2) mod 2 = 1 then 2 else 0));
    Facility_Cost : constant := 30;   --  v0.25.2
@@ -516,7 +547,8 @@ package body AC.Game is
      (case K is when Kind_Pod => Pod_Cost, when Kind_Scout => Scout_Cost, when Kind_Rover => Rover_Cost,
                 when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost, when Fac_Ring => Ring_Cost,
                 when Fac_Terraces => Terraces_Cost, when Fac_Hall => Hall_Cost, when Fac_Marsh => Marsh_Cost, when Kind_Works => Works_Cost,
-                when Kind_Worker => Worker_Cost);
+                when Kind_Worker => Worker_Cost, when Fac_Exchange => Exchange_Cost, when Fac_Forge => Forge_Cost,
+                when Fac_Bulwark => Bulwark_Cost, when Fac_Drill => Drill_Cost);
    --  v0.25.5 late-game pace, our own rule: each further settler pod costs
    --  more as its side's base count grows (Pod_Free bases at the plain price,
    --  then Pod_Step times the square of each base beyond), so the map never
@@ -537,17 +569,11 @@ package body AC.Game is
      (Pod_Cost + Pod_Step * Integer'Max (0, Own_Bases (G, Slot) - Pod_Free) ** 2);
    function Cost_Of (G : State; Bi : Base_Index) return Natural is
      (if G.B (Bi).Build = Kind_Pod then Pod_Price (G, G.B (Bi).Faction) else Build_Cost (G.B (Bi).Build));
-   function Is_Fac (K : Integer) return Boolean is
-     (K = Fac_Greenhouse or else K = Fac_Study_Hall or else K = Fac_Ring or else K = Fac_Terraces or else K = Fac_Hall
-      or else K = Fac_Marsh);
-   function Fac_Bit (K : Build_Kind) return Natural is
-     (case K is when Fac_Greenhouse => 1, when Fac_Study_Hall => 2, when Fac_Ring => 4, when Fac_Terraces => 8, when Fac_Hall => 16, when others => 32)
-   with Pre => Is_Fac (K);
-   function Has_Fac (B : Base_Rec; K : Build_Kind) return Boolean is ((B.Facs / Fac_Bit (K)) mod 2 = 1)
-   with Pre => Is_Fac (K);
    function Fac_Adv (K : Build_Kind) return Advance is
      (case K is when Fac_Greenhouse => Adv_Greenhouse, when Fac_Study_Hall => Adv_Study_Hall,
-                when Fac_Ring => Adv_Ring, when Fac_Terraces => Adv_Terraces, when Fac_Marsh => Adv_Food, when others => Adv_Hall)
+                when Fac_Ring => Adv_Ring, when Fac_Terraces => Adv_Terraces, when Fac_Marsh => Adv_Food,
+                when Fac_Exchange => Adv_Exchange, when Fac_Forge => Adv_Forge, when Fac_Bulwark => Adv_Bulwark, when Fac_Drill => Adv_Drill,
+                when others => Adv_Hall)
    with Pre => Is_Fac (K);
    --  a facility this base can start: known by its side and not built yet (a High Terraces needs a Dwelling Ring)
    function Can_Fac (G : State; Bi : Base_Index; K : Build_Kind) return Boolean is
@@ -682,12 +708,14 @@ package body AC.Game is
 
    function Fac_Upkeep (Kind : Integer) return Natural is
      (case Kind is when Fac_Greenhouse => Upkeep_Greenhouse, when Fac_Study_Hall => Upkeep_Study_Hall, when Fac_Hall => Upkeep_Hall,
-                   when Fac_Ring => Upkeep_Ring, when Fac_Terraces => Upkeep_Terraces, when Fac_Marsh => Upkeep_Marsh, when others => 0);
+                   when Fac_Ring => Upkeep_Ring, when Fac_Terraces => Upkeep_Terraces, when Fac_Marsh => Upkeep_Marsh,
+                   when Fac_Exchange => Upkeep_Exchange, when Fac_Forge => Upkeep_Forge, when Fac_Bulwark => Upkeep_Bulwark,
+                   when Fac_Drill => Upkeep_Drill, when others => 0);
 
    function Base_Upkeep (B : Base_Rec) return Natural is
       N : Natural := 0;
    begin
-      for K in Fac_Greenhouse .. Fac_Marsh loop
+      for K in Fac_Greenhouse .. Fac_Drill loop
          if Is_Fac (K) and then Has_Fac (B, K) then
             N := N + Fac_Upkeep (K);
          end if;
@@ -1024,7 +1052,7 @@ package body AC.Game is
          P := 0;
          for I in 1 .. G.B_N loop
             if G.B (I).Faction = S then
-               N := N + Coin_E_Of (G, I);   --  v0.28.3: the coin share of every base is the income
+               N := N + Coin_E_Of (G, I) + Trade_Of (G, I);   --  v0.28.3: the coin share of every base is the income (v0.28.6: and its Exchange)
                L := L + Labs_Rate (G, I);
                P := P + Mood_E_Of (G, I);
             end if;
@@ -1492,7 +1520,7 @@ package body AC.Game is
    begin
       for I in 1 .. G.B_N loop
          if G.B (I).Faction = Slot then
-            N := N + Coin_E_Of (G, I);   --  v0.28.3
+            N := N + Coin_E_Of (G, I) + Trade_Of (G, I);   --  v0.28.3, v0.28.6
          end if;
       end loop;
       return N;
@@ -1606,6 +1634,63 @@ package body AC.Game is
       return N;
    end Workers_Building;
 
+   --  v0.28.6 the first wave of facilities, the AI's picks (TESTING BASELINE). A base takes one when it is not needed for units or settlers:
+   --  at most one base in four of the side (and one) builds a wave facility at a time, after the scouts, pods and Greenhouse and Study Hall rules,
+   --  and only when the side's income carries the upkeep (Fac_Ok), so no unit or settler is starved and none is sold. Bulwark: a base that
+   --  was raided or hurt by a beast, or has one near, with room to hold; Trade Exchange: from size 4 when it would add 2 energy or more;
+   --  Forge: from size 5 where the base makes 6 minerals and does not pollute; Drill Yard: from size 4 once its side is at war.
+   function At_War (G : State; A, B : Faction_Index) return Boolean is
+     (A /= B and then (G.Side (A).Met / 2 ** B) mod 2 = 1
+      and then G.Turn >= G.Side (A).Met_At (B) + Truce_Turns);
+   function Side_At_War (G : State; Slot : Faction_Index) return Boolean is
+   begin
+      for S in 0 .. G.Side_N - 1 loop
+         if At_War (G, Slot, S) then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Side_At_War;
+
+   function Wave_Building (G : State; Slot : Faction_Index; Skip : Base_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if I /= Skip and then G.B (I).Faction = Slot and then G.B (I).Build in Fac_Exchange .. Fac_Drill then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Wave_Building;
+
+   --  the wave facility the base should build now, or -1
+   function Wave_Pick (G : State; Bi : Base_Index) return Integer is
+      Slot : constant Faction_Index := G.B (Bi).Faction;
+   begin
+      if G.B (Bi).Size < 2 or else Wave_Building (G, Slot, Bi) > Own_Bases (G, Slot) / 4 then
+         return -1;
+      end if;
+      if Can_Fac (G, Bi, Fac_Bulwark) and then Fac_Ok (G, Slot, Fac_Bulwark)
+        and then (G.B (Bi).Hits > 0 or else G.B (Bi).Wild_At /= 0 or else Beast_Within (G, G.B (Bi).X, G.B (Bi).Y, Wild_Guard_Reach))
+      then
+         return Fac_Bulwark;
+      end if;
+      if Can_Fac (G, Bi, Fac_Exchange) and then G.B (Bi).Size >= Exchange_Size and then Coin_E_Of (G, Bi) >= 2 and then Fac_Ok (G, Slot, Fac_Exchange) then
+         return Fac_Exchange;
+      end if;
+      if Can_Fac (G, Bi, Fac_Forge) and then G.B (Bi).Size >= Forge_Size and then Plain_Prod (G, Bi) >= Forge_Prod
+        and then Pollution_Chance (G, Bi) < Pollute_Care and then Fac_Ok (G, Slot, Fac_Forge)
+      then
+         return Fac_Forge;
+      end if;
+      if Can_Fac (G, Bi, Fac_Drill) and then G.B (Bi).Size >= Drill_Size and then (G.B (Bi).Hits > 0 or else Side_At_War (G, Slot))
+        and then Fac_Ok (G, Slot, Fac_Drill)
+      then
+         return Fac_Drill;
+      end if;
+      return -1;
+   end Wave_Pick;
+
    function Pick_Build (G : State; Bi : Base_Index) return Build_Kind is
       Slot : constant Faction_Index := G.B (Bi).Faction;
       Scouts, Own, Pods : Natural := 0;
@@ -1682,6 +1767,13 @@ package body AC.Game is
             end if;
          end loop;
       end if;
+      declare
+         Wave : constant Integer := Wave_Pick (G, Bi);   --  v0.28.6
+      begin
+         if Wave >= 0 then
+            return Wave;
+         end if;
+      end;
       --  v0.25.8: from size 4 a base improves the tiles it works before it
       --  sends out more pods
       if G.B (Bi).Size >= 4 and then Works_Pick (G, Bi) >= 0 and then not Gear then
@@ -1779,9 +1871,6 @@ package body AC.Game is
    --  have passed since they met. Strength: scout 1, rover 2; a pod defends
    --  with 1 and never attacks; a defender on its own base adds 1. The
    --  attacker wins with odds attack / (attack + defence); the loser is gone.
-   function At_War (G : State; A, B : Faction_Index) return Boolean is
-     (A /= B and then (G.Side (A).Met / 2 ** B) mod 2 = 1
-      and then G.Turn >= G.Side (A).Met_At (B) + Truce_Turns);
 
    function Strength (K : Unit_Kind) return Natural is (if K = Kind_Rover then 2 else 1);
    --  v0.26.4 veterans (our own rule): a unit that has won a fight is one stronger
@@ -1804,11 +1893,12 @@ package body AC.Game is
       return Found;
    end Rival_At;
 
+   --  v0.28.6: a defender on its own base with a Bulwark is twice as strong (the base's own +1 counts first)
    function Defence (G : State; D : Unit_Index) return Natural is
       T : constant Integer := Tile (G, G.U (D).X, G.U (D).Y);
+      Home : constant Boolean := T >= 0 and then G.Base_At (T) /= 0 and then G.B (G.Base_At (T)).Faction = G.U (D).Faction;
    begin
-      return Strength (G, D)
-        + (if T >= 0 and then G.Base_At (T) /= 0 and then G.B (G.Base_At (T)).Faction = G.U (D).Faction then 1 else 0);
+      return (Strength (G, D) + (if Home then 1 else 0)) * (if Home and then Has_Fac (G.B (G.Base_At (T)), Fac_Bulwark) then 2 else 1);
    end Defence;
 
    --  v0.27.1: the defender stands in native growth
@@ -1867,7 +1957,11 @@ package body AC.Game is
    procedure Raid (G : in out State; Att : Unit_Index; Bi : Base_Index) is
       SA : constant Faction_Index := G.U (Att).Faction;
    begin
-      G.B (Bi).Size := Positive'Max (1, G.B (Bi).Size - 1);
+      if Has_Fac (G.B (Bi), Fac_Bulwark) then
+         Push_Event (G, Ev_Walled, G.B (Bi).Id, 0);   --  v0.28.6: a Bulwark keeps the size (the stores still halve)
+      else
+         G.B (Bi).Size := Positive'Max (1, G.B (Bi).Size - 1);
+      end if;
       G.B (Bi).Prod := G.B (Bi).Prod / 2;
       G.B (Bi).Raided := G.Turn;
       G.B (Bi).Hits := G.B (Bi).Hits + 1;
@@ -2054,7 +2148,9 @@ package body AC.Game is
       if G.B (Bi).Wild_At /= 0 and then G.Turn < G.B (Bi).Wild_At + Wild_Hurt_Gap then
          return;
       end if;
-      if G.B (Bi).Size > 1 then
+      if Has_Fac (G.B (Bi), Fac_Bulwark) then
+         G.B (Bi).Prod := G.B (Bi).Prod / 2;   --  v0.28.6: a Bulwark keeps the size (the stores still halve)
+      elsif G.B (Bi).Size > 1 then
          G.B (Bi).Size := G.B (Bi).Size - 1;
          G.B (Bi).Prod := G.B (Bi).Prod / 2;
       else
@@ -2063,7 +2159,11 @@ package body AC.Game is
       end if;
       G.B (Bi).Wild_At := G.Turn;
       G.Side (G.B (Bi).Faction).Hurt := G.Side (G.B (Bi).Faction).Hurt + 1;
-      Push_Event (G, Ev_Beast_Base, G.B (Bi).Id, G.B (Bi).Size);
+      if Has_Fac (G.B (Bi), Fac_Bulwark) then
+         Push_Event (G, Ev_Walled, G.B (Bi).Id, 1);
+      else
+         Push_Event (G, Ev_Beast_Base, G.B (Bi).Id, G.B (Bi).Size);
+      end if;
    end Hurt_Base;
 
    --  v0.28.4: no beast wakes within Mast_Reach of a Beacon Mast, nor on growth next to a road
@@ -3867,6 +3967,13 @@ package body AC.Game is
          then
             Place_Unit (G, G.B (I).Faction, Kind, G.B (I).X, G.B (I).Y, Placed, G.B (I).Id);
             if Placed then
+               if Armed (Kind) and then Has_Fac (G.B (I), Fac_Drill) then   --  v0.28.6: a Drill Yard turns out veterans
+                  for U in 1 .. G.U_N loop
+                     if G.U (U).Alive and then G.U (U).Id = G.Next_Id - 1 then
+                        G.U (U).Wins := 1;
+                     end if;
+                  end loop;
+               end if;
                G.B (I).Prod := 0;
                if Kind = Kind_Pod then
                   G.B (I).Size := G.B (I).Size - 1;
@@ -3991,7 +4098,7 @@ package body AC.Game is
             Count := 0;
             for I in 1 .. G.B_N loop
                if G.B (I).Faction = S then
-                  for K in Fac_Greenhouse .. Fac_Marsh loop
+                  for K in Fac_Greenhouse .. Fac_Drill loop
                      if Is_Fac (K) and then Has_Fac (G.B (I), K) then
                         Count := Count + 1;
                      end if;
@@ -4004,7 +4111,7 @@ package body AC.Game is
             Done := False;
             for I in 1 .. G.B_N loop
                if G.B (I).Faction = S and then not Done then
-                  for K in Fac_Greenhouse .. Fac_Marsh loop
+                  for K in Fac_Greenhouse .. Fac_Drill loop
                      if not Done and then Is_Fac (K) and then Has_Fac (G.B (I), K) then
                         if Seen = Pick then
                            G.B (I).Facs := G.B (I).Facs - Fac_Bit (K);
@@ -4288,7 +4395,7 @@ package body AC.Game is
                if not G.Ready then
                   Result := Err_Not_Ready;
                elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
-                 or else B < -1 or else B > Kind_Worker
+                 or else B < -1 or else B > Fac_Drill
                  or else (B = Kind_Worker and then not Bit_Set (G.Side (G.Player).Known, Adv_Works))
                  or else (B = Kind_Rover and then not Bit_Set (G.Side (G.Player).Known, Adv_Rover))
                  or else (Is_Fac (B) and then not Can_Fac (G, Bi, B))
@@ -4659,6 +4766,29 @@ package body AC.Game is
       G.B (Bi).Facs := Facs;
    end Set_Facs_For_Test;
 
+   --  v0.28.6: a raid on a base by a rover of another side, as the turn does it (the rover is placed and spent)
+   procedure Raid_For_Test (G : in out State; Bi : Base_Index) is
+      Placed : Boolean;
+      Att : Natural := 0;
+      Slot : constant Faction_Index := (if G.B (Bi).Faction = 0 then 1 else 0);
+   begin
+      Place_Unit (G, Slot, Kind_Rover, G.B (Bi).X, G.B (Bi).Y, Placed);
+      for U in 1 .. G.U_N loop
+         if G.U (U).Alive and then G.U (U).Id = G.Next_Id - 1 then
+            Att := U;
+         end if;
+      end loop;
+      if Placed and then Att > 0 then
+         Raid (G, Att, Bi);
+         G.U (Att).Alive := False;
+      end if;
+   end Raid_For_Test;
+
+   procedure Hurt_For_Test (G : in out State; Bi : Base_Index) is
+   begin
+      Hurt_Base (G, Bi);
+   end Hurt_For_Test;
+
    procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural) is
    begin
       G.Side (Slot).Known := Known;
@@ -4863,6 +4993,8 @@ package body AC.Game is
          when B_Blight    => return Blighted_Around (G, I);
          when B_Pool      => return Pool_Of (G, I);
          when B_Coin_E    => return Coin_E_Of (G, I);
+         when B_Trade     => return Trade_Of (G, I);
+         when B_Forge     => return Forge_Of (G, I);
          when B_Mood_E    => return Mood_E_Of (G, I);
          when B_Study_E   => return Study_E_Of (G, I);
          when B_Mood_Calm => return Mood_Calm_Of (G, I);
