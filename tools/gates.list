@@ -3,8 +3,8 @@
 # Helper scripts wasm.sh, browser.sh and chain-tests.txt live on the box in /workspace/colony4x-gatelogs.
 gnat14	cd ac && GNATMAKE=gnatmake-14 ./run-tests.sh
 gnat12	cd ac && PATH=/workspace/gnat123/bin:$PATH GNATMAKE=/workspace/gnat123/bin/gnatmake ./run-tests.sh
-run-tests	cd ac && ./run-tests.sh
-wasm	sh /workspace/colony4x-gatelogs/wasm.sh
+run-tests	cd ac && GNATMAKE=gnatmake-14 ./run-tests.sh
+wasm	PATH=/workspace/bin:$PATH sh /workspace/colony4x-gatelogs/wasm.sh
 check_clean	cd ac && node tools/check_clean.mjs
 brain	/workspace/ada-bot-brain/tools/check.sh
 chromium	export NODE_PATH=/home/box/.local/lib/node_modules PW_WEBKIT=/workspace/bin/pw-webkit; sh /workspace/colony4x-gatelogs/browser.sh chromium
