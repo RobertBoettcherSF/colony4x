@@ -5071,6 +5071,31 @@ procedure AC_Check is
          Add ("over=" & Img (AC.Game.Turn (G1)) & " idle=" & Img (Idle_Turns) & " hash=" & Hex (AC.Game.Hash (G1)));
          Put_Line (Line (1 .. Last));
       end loop;
+      --  v0.28.5 (found by the browser pods check, seed 7919 level 5, two sides, size 2: two pods were 12 and 13 turns old at turns 118 and 119,
+      --  stepping to and fro one tile while a beast came near): no settler pod of the side lives to be 12 turns old whatever the research pace did
+      declare
+         Pod_Bad : Natural := 0;
+      begin
+         AC.Map.Generate (Map_L, Rules, 7919, 2, 1, 1, 1, 1, Res);
+         AC.Game.Start (G1, 7919, AC.Setup.Standard_Rules);
+         AC.Game.Land (G1, Map_L, Rules, 0, Ids, 2, R);
+         AC.Game.Set_Difficulty (G1, 5);
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+         while AC.Game.Turn (G1) < 130 and then not AC.Game.Over (G1) loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            if AC.Game.Idle_Pods (G1, 12) > 0 then
+               Pod_Bad := Pod_Bad + 1;
+            end if;
+         end loop;
+         pragma Assert (Pod_Bad = 0, "a settler pod was 12 turns old");
+      end;
    end Research_Lines;
 
 begin
