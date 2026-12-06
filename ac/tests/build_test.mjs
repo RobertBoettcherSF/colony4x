@@ -44,7 +44,7 @@ for (const name of names) {
     let s = await view();
     const rover = await page.evaluate(() => ((ada.ac_research(ada.ac_player_slot(), 0) >> 4) & 1) === 1);
     const kn = await page.evaluate(() => ada.ac_research(ada.ac_player_slot(), 0));
-    const want = [0, 1].concat(rover ? [2] : [], (kn >> 2) & 1 && !(s.v.facs & 1) ? [3] : [], (kn >> 3) & 1 && !(s.v.facs & 2) ? [4] : [], s.v.works >= 0 ? [5] : [], [-1]);
+    const want = [0, 1].concat(rover ? [2] : [], (kn >> 2) & 1 && !(s.v.facs & 1) ? [3] : [], (kn >> 3) & 1 && !(s.v.facs & 2) ? [4] : [], s.v.works >= 0 ? [5] : [], kn & 1 ? [10] : [], [-1]);   // v0.28.4: the worker is offered once Soil Lore is known
     need(s.v && s.v.id === id && s.buttons.map((b) => b.k).join() === want.join(), "build buttons: " + JSON.stringify([s.buttons, want]));
     need(s.buttons.find((b) => b.k === -1).on && !s.v.chosen, "Auto is not the starting choice: " + JSON.stringify(s.buttons));
     // refusals of the core: another side's base, an unknown base, a kind out of range
