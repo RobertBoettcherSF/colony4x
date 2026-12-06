@@ -4185,7 +4185,7 @@ procedure AC_Check is
          X := -1;
          Y := -1;
          for YY in 3 .. Map_L.Rows - 4 loop
-            for XX in 4 .. Map_L.Width - 5 loop
+            for XX in 4 .. Save_Objs.Map_L.Width - 5 loop
                if X < 0 and then Open_Ground (G, XX, YY) then
                   Free := True;
                   for I in 1 .. AC.Game.Units (G) loop
@@ -4490,7 +4490,7 @@ procedure AC_Check is
          X := -1;
          Y := -1;
          for YY in 3 .. Map_L.Rows - 4 loop
-            for XX in 4 .. Map_L.Width - 5 loop
+            for XX in 4 .. Save_Objs.Map_L.Width - 5 loop
                if X < 0 and then Open_Ground (G, XX, YY) then
                   Free := True;
                   for I in 1 .. AC.Game.Units (G) loop
@@ -5697,12 +5697,12 @@ procedure AC_Check is
 
    --  v0.29.1 machine brain: (1) the pick is the best fitness: for every base of every side in three Auto games the pick scores at least as
    --  much as every other kind, a tie goes to the lower kind, the pick is allowed; the same for the advance a side would study (open, best
-   --  score, lowest on a tie); (2) information as the side sees it: a creature three tiles from a base that nothing of the side sees is not
-   --  seen, the same creature two tiles away is, a creature four tiles from the base with a unit of the side beside it is, a dead one is not,
+   --  score, lowest on a tie); (2) information as the side sees it: a creature three steps from a base that nothing of the side sees is not
+   --  seen, the same creature two steps away is, a creature four steps from the base with a unit of the side beside it is, a dead one is not,
    --  and an unseen creature does not move the guard build while a seen one does; (3) one H line per game pins the picks.
    procedure Brain_Lines is
       Seeds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
-      R, Pod, BX, BY, Slot, Far : Integer;
+      R, Pod, BX, BY, Slot, Far, Dir : Integer;
       H, Cks, Picks : Natural;
       Line : String (1 .. 120);
       Last : Natural;
@@ -5760,34 +5760,39 @@ procedure AC_Check is
                exit;
             end if;
          end loop;
+         AC.Game.Set_Entry_Spawn_For_Test (G2, False);
          AC.Game.Act (G2, AC.Act_Found, Pod, 0, 0, R);
          pragma Assert (R = AC.OK);
+         for I in 1 .. AC.Game.Beasts (G2) loop
+            AC.Game.Kill_Beast_For_Test (G2, I);   --  an empty wild: the arena places its own
+         end loop;
          BX := AC.Game.Base_Value (G2, 1, AC.Game.B_X);
          BY := AC.Game.Base_Value (G2, 1, AC.Game.B_Y);
-         Far := (if BX >= 8 then BX - 8 else BX + 8);
+         Dir := (if BX >= 16 then -1 else 1);   --  the creatures stand on one side of the base, the side's units on the other
+         Far := (BX - Dir * 12 + Save_Objs.Map_L.Width) mod Save_Objs.Map_L.Width;
          for I in 1 .. AC.Game.Units (G2) loop
             if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
                AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), Far, BY, 3);
             end if;
          end loop;
          pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a beast is seen where there is none");
-         AC.Game.Place_Beast_For_Test (G2, BX + 3, BY, 1, Slot);
+         AC.Game.Place_Beast_For_Test (G2, BX + Dir * 6, BY, 1, Slot);
          pragma Assert (Slot > 0);
-         pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a beast three tiles from the base is seen by nothing of the side");
+         pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a beast three steps from the base is seen by nothing of the side");
          Sc_Before := AC.Game.Build_Score (G2, 1, AC.Kind_Scout);
          AC.Game.Kill_Beast_For_Test (G2, Slot);
-         AC.Game.Place_Beast_For_Test (G2, BX + 2, BY, 1, Slot);
-         pragma Assert (AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a beast two tiles from the base is not seen");
-         pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 1), "a beast two tiles away is within one");
+         AC.Game.Place_Beast_For_Test (G2, BX + Dir * 4, BY, 1, Slot);
+         pragma Assert (AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a beast two steps from the base is not seen");
+         pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 1), "a beast two steps away is within one");
          Sc_Seen := AC.Game.Build_Score (G2, 1, AC.Kind_Scout);
          pragma Assert (Sc_Seen > Sc_Before, "a seen beast does not raise the guard build");
          AC.Game.Kill_Beast_For_Test (G2, Slot);
          pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 4), "a dead beast is seen");
-         AC.Game.Place_Beast_For_Test (G2, BX + 4, BY, 1, Slot);
+         AC.Game.Place_Beast_For_Test (G2, BX + Dir * 8, BY, 1, Slot);
          pragma Assert (not AC.Game.Sees_Beast (G2, 0, BX, BY, 4));
          for I in 1 .. AC.Game.Units (G2) loop
             if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
-               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), BX + 5, BY, 3);
+               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), BX + Dir * 10, BY, 3);
                exit;
             end if;
          end loop;

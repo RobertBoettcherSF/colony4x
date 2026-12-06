@@ -558,14 +558,15 @@ Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial,
     "choose for me" and the player's Pick for me all call it, so no second chooser exists. Each option gets a fitness, an integer: a rule
     weight (the old priority order, kept as weights so a rule is a number that can be tuned) plus terms; the best fitness wins and a tie
     goes to the lower option. Information is gated: a creature counts only on a tile one of the side's own units or bases sees now
-    (`Sees_Beast`), terrain only when explored; a rival's strength is read only for units on tiles seen now. Unit moves keep their
-    walk and escort rules and use the same gate (`Sees_Beast`); the moves not yet behind it are listed under Left. Step 1 of the work (v0.29.1) moves the
-    chooser without changing a rule except the gate; the terms of the next step (workers, founding, mood, calming, defence, growth) come in v0.29.2.
+    (`Sees_Beast`) for the guard build, the Bulwark, the guard that stays at home and the escort. The AI buys a build only while it keeps
+    50 energy or one turn's upkeep bill (a reserve under the bill sells a facility at random). The choosers keep the old rules as weights,
+    so with the gate and the reserve off the picks are the old ones to the byte; the terms of the next step (workers, founding, mood,
+    calming, defence, growth) come in v0.29.2.
   - **Tuning after test:** the numbers are the testing baseline (private, in the wiki pass); the table before and after goes in each release report.
 - **Left:** trading, conflict by mood, waiting for the player on the easiest level, hunting creatures
   out, using the systems still to come. Raids and base takings still read a rival base's size and raid record from the state
-  (the player sees a base's size only when it is seen); pod and escort walks read creature positions through the gate only in the picks the
-  brain owns.
+  (the player sees a base's size only when it is seen); the pods' walk-off from creatures, a raid target's strength and the unit moves still read the state directly (they are
+  not yet behind the gate).
 - **Tuning after test:** v0.27.8 (pods out at turn 200 and 300 on three seeds: 9 to 20 before, 0 to 3
   after; pods a dozen turns old: 8 to 18 before, none after; creature cap by turn 51: 9 before, now
   at most 6).

@@ -1,9 +1,9 @@
-F seed=7919 t=100 bases=10/7/1 ex=1/0/0 fg=0/0/0 bw=0/0/1 dr=1/0/0
-F seed=7919 t=200 bases=16/14/7 ex=8/3/0 fg=5/1/0 bw=2/5/1 dr=8/1/0
-F seed=7919 t=300 bases=18/18/13 ex=12/6/2 fg=7/5/1 bw=3/6/2 dr=10/5/1
-F seed=1 t=100 bases=9/10/9 ex=0/1/0 fg=0/0/0 bw=1/1/0 dr=0/1/0
-F seed=1 t=200 bases=14/15/15 ex=4/5/1 fg=3/3/0 bw=6/2/0 dr=3/5/2
-F seed=1 t=300 bases=17/17/17 ex=7/10/5 fg=4/6/4 bw=8/3/1 dr=7/10/6
+F seed=7919 t=100 bases=10/7/3 ex=2/0/0 fg=0/0/0 bw=2/0/1 dr=1/0/0
+F seed=7919 t=200 bases=16/15/11 ex=5/2/0 fg=2/1/0 bw=5/0/1 dr=4/2/1
+F seed=7919 t=300 bases=17/17/15 ex=9/2/1 fg=6/1/1 bw=5/1/1 dr=7/3/1
+F seed=1 t=100 bases=9/10/9 ex=0/0/0 fg=0/0/0 bw=0/1/0 dr=0/0/0
+F seed=1 t=200 bases=17/15/16 ex=7/5/0 fg=4/3/3 bw=4/1/0 dr=5/4/2
+F seed=1 t=300 bases=19/17/17 ex=9/10/5 fg=4/6/4 bw=4/2/1 dr=8/10/4
 F seed=4242 t=100 bases=13/11/9 ex=0/0/0 fg=0/0/0 bw=0/0/0 dr=0/0/0
 F seed=4242 t=200 bases=17/14/15 ex=1/0/1 fg=2/1/1 bw=0/0/0 dr=2/2/2
 F seed=4242 t=300 bases=18/18/17 ex=1/0/2 fg=2/1/2 bw=0/0/0 dr=2/3/4

@@ -1,6 +1,6 @@
 T seed=7919 arena=57,3 costs=6/3/1/1/1 zone=-2 scout=ok base=ok beast=ok hash=a332e579
 T seed=1 arena=5,19 costs=6/3/1/1/1 zone=-2 scout=ok base=ok beast=ok hash=19306f2e
 T seed=4242 arena=71,7 costs=6/3/1/1/1 zone=-2 scout=ok base=ok beast=ok hash=7a2e4ec4
-Z seed=7919 turns=150 stops=0 oldest_pod_lt12=yes zoned=22 hash=7d8e6ac3
-Z seed=1 turns=150 stops=0 oldest_pod_lt12=yes zoned=38 hash=5dc73c30
+Z seed=7919 turns=150 stops=0 oldest_pod_lt12=yes zoned=8 hash=45de7db0
+Z seed=1 turns=150 stops=0 oldest_pod_lt12=yes zoned=76 hash=c6a9c636
 Z seed=4242 turns=150 stops=0 oldest_pod_lt12=yes zoned=70 hash=24b0349a

@@ -4,6 +4,17 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.29.1 - one machine brain (2026-12-06)
+
+- **One chooser** (Robert's request, step 3 of 5; design doc section 22): the next build of a base, the next advance of a side and a worker's tile job now come
+  from one Ada module (`ac-game-brain.adb`) that Auto, every machine side, a base's own pick and Pick for me all call. Each option has a fitness (a rule weight, the old
+  priority order kept as numbers); the best wins, a tie goes to the lower option. Without the new rules the picks are the old ones, to the byte.
+- **Information as the side sees it:** a creature counts for the guard build, the Bulwark, the guard that stays home and the escort only where a unit or base of the
+  side sees it now. Left: the pods' walk-off from creatures still reads positions directly.
+- **A reserve for the upkeep:** the AI buys a build only while it keeps 50 energy or one turn's upkeep bill, whichever is more; a reserve under the bill
+  sold a facility at random (in one long game a Dwelling Ring, leaving a base above its size limit). New: `ac_check brain`, `ac_check batch` (before and after
+  tables), the ABI call `ac_brain` (additive). Fixtures re-pinned: the games changed because of the gate and the reserve.
+
 ## ac v0.29.0 - research complete (2026-12-06)
 
 - **Research complete panel** (Robert's request, step 2 of 5): learning an advance now shows a panel in the map with its name, what it unlocks, "Choose next"

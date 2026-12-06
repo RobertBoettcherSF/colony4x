@@ -88,6 +88,20 @@ package body AC.Game is
       return False;
    end Beast_Within;
 
+   --  v0.29.1 information as the side sees it: a creature within R of (X, Y) that stands on a tile the side sees now (a unit or base of
+   --  its own within sight). The machine brain and the guard moves ask this, never Beast_Within.
+   function Sees_Beast (G : State; Slot : Faction_Index; X, Y : Integer; R : Natural) return Boolean is
+   begin
+      for I in 1 .. G.Beast_N loop
+         if G.Beast (I).Alive and then Dist (G, G.Beast (I).X, G.Beast (I).Y, X, Y) <= R
+           and then Visible (G, Slot, Tile (G, G.Beast (I).X, G.Beast (I).Y))
+         then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Sees_Beast;
+
    function Base_Within (G : State; X, Y : Integer; R : Natural) return Boolean is
    begin
       for I in 1 .. G.B_N loop
@@ -274,31 +288,6 @@ package body AC.Game is
       return -1;
    end Toward;
 
-   --  v0.28.5: a side with rioting bases goes for the advance of the Lantern Hall (and the ones it needs) before anything else
-   function First_Open (Bits : Natural; Ring_First : Boolean := False; Calm_First : Boolean := False) return Integer is
-   begin
-      if Calm_First and then Toward (Bits, Adv_Hall) >= 0 then
-         return Toward (Bits, Adv_Hall);
-      end if;
-      if Ring_First then
-         declare
-            type Ring_Chain is array (1 .. 3) of Integer;
-            Chain : constant Ring_Chain := [Prereq (Adv_Ring, 1), Prereq (Adv_Ring, 2), Adv_Ring];
-         begin
-            for A of Chain loop
-               if A >= 0 and then Is_Open (Bits, A) then
-                  return A;
-               end if;
-            end loop;
-         end;
-      end if;
-      for A of AI_Order loop
-         if Is_Open (Bits, A) then
-            return A;
-         end if;
-      end loop;
-      return -1;
-   end First_Open;
 
    function Grow_At (Size : Positive) return Natural is ((Size + 1) * Grow_Per);
 
@@ -688,9 +677,6 @@ package body AC.Game is
    end Side_Riots;
 
    Calm_Level : constant := 4;   --  v0.28.5: from this level on the AI goes for the Lantern Hall advance from the start
-   --  the next advance the AI (and Auto, and 'pick for me') takes for a side
-   function Study_Pick (G : State; Slot : Faction_Index) return Integer is
-     (First_Open (G.Side (Slot).Known, G.Side (Slot).Cut > 0, G.Level >= Calm_Level or else Side_Riots (G, Slot)));
 
    --  the governor's specialists: as many as stop a riot, unless the base would starve on its food then (a riot costs only its production)
    function Governor_Spec (G : State; Bi : Base_Index) return Natural is
@@ -1752,7 +1738,7 @@ package body AC.Game is
          return -1;
       end if;
       if Can_Fac (G, Bi, Fac_Bulwark) and then Fac_Ok (G, Slot, Fac_Bulwark)
-        and then (G.B (Bi).Hits > 0 or else G.B (Bi).Wild_At /= 0 or else Beast_Within (G, G.B (Bi).X, G.B (Bi).Y, Wild_Guard_Reach))
+        and then (G.B (Bi).Hits > 0 or else G.B (Bi).Wild_At /= 0 or else Sees_Beast (G, Slot, G.B (Bi).X, G.B (Bi).Y, Wild_Guard_Reach))
       then
          return Fac_Bulwark;
       end if;
@@ -1772,150 +1758,6 @@ package body AC.Game is
       return -1;
    end Wave_Pick;
 
-   function Pick_Build (G : State; Bi : Base_Index) return Build_Kind is
-      Slot : constant Faction_Index := G.B (Bi).Faction;
-      Scouts, Own, Pods : Natural := 0;
-      Gear : constant Boolean := Workers_Alive (G, Slot) > 0;   --  v0.28.4: workers do the field works
-   begin
-      for I in 1 .. G.U_N loop
-         if G.U (I).Alive and then G.U (I).Faction = Slot then
-            if Armed (G.U (I).Kind) then
-               Scouts := Scouts + 1;
-            elsif G.U (I).Kind = Kind_Pod then
-               Pods := Pods + 1;
-            end if;
-         end if;
-      end loop;
-      for I in 1 .. G.B_N loop
-         if G.B (I).Faction = Slot then
-            Own := Own + 1;
-         end if;
-      end loop;
-      --  v0.27.4: a base whose citizens would riot builds a Lantern Hall before anything else
-      if Can_Fac (G, Bi, Fac_Hall) and then Restless_Bare (G, Bi) > Inspired_Of (G, Bi)
-        and then (Fac_Ok (G, Slot, Fac_Hall) or else Hall_Reserve_Ok (G, Slot))
-      then
-         return Fac_Hall;
-      end if;
-      --  v0.27.7: a base with a wild beast close and no armed unit at home builds one first
-      if Armed_Home (G, Bi) = 0 and then Beast_Within (G, G.B (Bi).X, G.B (Bi).Y, Wild_Guard_Reach) and then Room_For_Unit (G, Bi) then
-         return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
-      end if;
-      --  v0.27.8: no scout left and land unseen nearby: this base builds one
-      if Scouts = 0 and then Scout_Base (G, Slot) = Bi then
-         return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
-      end if;
-      --  v0.27.6: a base that pollutes (the care chance or more) builds its Filter Marsh; blight around it calls for field works
-      if Can_Fac (G, Bi, Fac_Marsh) and then Pollution_Chance (G, Bi) >= Pollute_Care and then Fac_Ok (G, Slot, Fac_Marsh) then
-         return Fac_Marsh;
-      end if;
-      if G.B (Bi).Size >= 3 and then Workers_Alive (G, Slot) + Workers_Building (G, Slot, Bi) < Workers_Wanted (G, Slot)
-        and then Room_For_Unit (G, Bi) and then Work_Near (G, Bi)
-        and then (G.Side (Slot).Idled = 0 or else G.Turn >= G.Side (Slot).Idled + Worker_Hold)
-      then
-         return Kind_Worker;   --  v0.28.4
-      end if;
-      if Blighted_Around (G, Bi) > 0 and then Works_Tile (G, Bi) >= 0 and then not Gear then
-         return Kind_Works;
-      end if;
-      --  v0.27.2: where a faction trait lowers the limit the ring comes before the extra scouts
-      if G.Side (Slot).Cut > 0 and then G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
-         for K in Fac_Ring .. Fac_Terraces loop
-            if Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K) then
-               return K;
-            end if;
-         end loop;
-      end if;
-      --  v0.27.3: a base that would not feed its citizens (or never grow) improves its food tiles first
-      if Food_Rate (G, Bi) < Food_Margin and then Works_Pick (G, Bi) >= 0 then
-         return Kind_Works;
-      end if;
-      if (Scouts < 1 + Own / 3 or else G.B_N = Max_Bases) and then Room_For_Unit (G, Bi) then
-         return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
-      end if;
-      --  v0.26.9: a base at (or one short of) its size limit builds what lifts it first (a ring, then a high terraces)
-      if G.B (Bi).Size >= Pop_Limit (G, Bi) - 1 then
-         for K in Fac_Ring .. Fac_Terraces loop
-            if Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K) then
-               return K;
-            end if;
-         end loop;
-      end if;
-      if G.B (Bi).Size >= 3 then
-         for K in Fac_Greenhouse .. Fac_Study_Hall loop
-            if Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K) then
-               return K;
-            end if;
-         end loop;
-      end if;
-      declare
-         Wave : constant Integer := Wave_Pick (G, Bi);   --  v0.28.6
-      begin
-         if Wave >= 0 then
-            return Wave;
-         end if;
-      end;
-      --  v0.25.8: from size 4 a base improves the tiles it works before it
-      --  sends out more pods
-      if G.B (Bi).Size >= 4 and then Works_Pick (G, Bi) >= 0 and then not Gear then
-         return Kind_Works;
-      end if;
-      --  v0.26.7: pods look for a site with one empty tile around it; while enough of them
-      --  are out already, the base improves its tiles instead of sending more
-      if Pods >= 1 + Own / 3 and then Works_Pick (G, Bi) >= 0 then   --  (v0.28.4: this throttle on pods stays with a worker about)
-         return Kind_Works;
-      end if;
-      --  v0.27.4: well past the sprawl limit the AI sends no more settlers: it builds what its bases can use
-      if Sprawl_Excess (G, Slot) >= Sprawl_Brake then
-         for K in Fac_Greenhouse .. Fac_Hall loop
-            if Is_Fac (K) and then Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K) then
-               return K;
-            end if;
-         end loop;
-         if Works_Pick (G, Bi) >= 0 and then not Gear then
-            return Kind_Works;
-         end if;
-         if Scouts < 2 + Own / 2 and then Room_For_Unit (G, Bi) then
-            return (if Bit_Set (G.Side (Slot).Known, Adv_Rover) then Kind_Rover else Kind_Scout);
-         end if;
-      end if;
-      if not Room_For_Unit (G, Bi) and then Works_Pick (G, Bi) >= 0 then
-         return Kind_Works;   --  v0.27.5: no room to support another unit
-      end if;
-      --  v0.27.8: a pod of this side just gave up (no site in reach: it joined a base or stood down): no new pod for Pod_Hold
-      --  turns, the base improves its tiles instead
-      if G.Side (Slot).Gave_Up > 0 and then G.Turn < G.Side (Slot).Gave_Up + Pod_Hold and then Works_Tile (G, Bi) >= 0 then
-         return Kind_Works;
-      end if;
-      return Kind_Pod;
-   end Pick_Build;
-
-   --  v0.29.1 RED STUBS: the machine brain is not written yet
-   function Build_Score (G : State; Bi : Base_Index; K : Build_Kind) return Integer is
-      pragma Unreferenced (G, Bi, K);
-   begin
-      return Integer'First;
-   end Build_Score;
-   function Best_Build (G : State; Bi : Base_Index) return Build_Kind is
-      pragma Unreferenced (G, Bi);
-   begin
-      return Kind_Pod;
-   end Best_Build;
-   function Research_Score (G : State; Slot : Faction_Index; A : Advance) return Integer is
-      pragma Unreferenced (G, Slot, A);
-   begin
-      return Integer'First;
-   end Research_Score;
-   function Best_Research (G : State; Slot : Faction_Index) return Integer is
-      pragma Unreferenced (G, Slot);
-   begin
-      return -1;
-   end Best_Research;
-   function Sees_Beast (G : State; Slot : Faction_Index; X, Y : Integer; R : Natural) return Boolean is
-      pragma Unreferenced (G, Slot, X, Y, R);
-   begin
-      return True;
-   end Sees_Beast;
 
    procedure Do_Found (G : in out State; Uix : Unit_Index; Result : out Result_Code) is
       U : Unit_Rec renames G.U (Uix);
@@ -1965,7 +1807,7 @@ package body AC.Game is
       G.Blight (I) := False;   --  v0.27.6
       U.Alive := False;
       U.Moves := 0;
-      G.B (G.B_N).Build := Pick_Build (G, G.B_N);
+      G.B (G.B_N).Build := Best_Build (G, G.B_N);
       if G.Side (Slot).Energy <= Natural'Last - 2 then
          G.Side (Slot).Energy := G.Side (Slot).Energy + 2;
       end if;
@@ -2141,7 +1983,7 @@ package body AC.Game is
       G.B (Bi).Chosen := False;
       G.B (Bi).Raided := G.Turn;
       G.B (Bi).Hits := 0;
-      G.B (Bi).Build := Pick_Build (G, Bi);
+      G.B (Bi).Build := Best_Build (G, Bi);
       G.Side (SA).Taken := G.Side (SA).Taken + 1;
       G.Side (SA).Last_Raid := G.Turn;
       G.U (Att).Moves := 0;
@@ -3363,6 +3205,46 @@ package body AC.Game is
    end record;
 
    --  another worker of the side stands on the tile
+   --  v0.29.1 the machine brain (our own design, section 22 of the design doc): one chooser for Auto, every machine side, a base's own
+   --  pick and Pick for me. Options are scored (see ac-game-brain.adb); the best score wins and a tie goes to the lower option.
+   package Brain is
+      type Build_Table is array (Build_Kind) of Integer;
+      type Adv_Table is array (Advance) of Integer;
+      function Build_Table_Of (G : State; Bi : Base_Index) return Build_Table;
+      function Adv_Table_Of (G : State; Slot : Faction_Index) return Adv_Table;
+      function Job_Score (Cls, D : Natural) return Integer;
+      function Keep_Reserve (G : State; Slot : Faction_Index) return Natural;
+   end Brain;
+   package body Brain is separate;
+
+   function Build_Score (G : State; Bi : Base_Index; K : Build_Kind) return Integer is (Brain.Build_Table_Of (G, Bi) (K));
+
+   function Best_Build (G : State; Bi : Base_Index) return Build_Kind is
+      T : constant Brain.Build_Table := Brain.Build_Table_Of (G, Bi);
+      Best : Build_Kind := Kind_Pod;
+   begin
+      for K in Build_Kind loop
+         if T (K) > T (Best) then
+            Best := K;
+         end if;
+      end loop;
+      return Best;
+   end Best_Build;
+
+   function Research_Score (G : State; Slot : Faction_Index; A : Advance) return Integer is (Brain.Adv_Table_Of (G, Slot) (A));
+
+   function Best_Research (G : State; Slot : Faction_Index) return Integer is
+      T : constant Brain.Adv_Table := Brain.Adv_Table_Of (G, Slot);
+      Best : Integer := -1;
+   begin
+      for A in Advance loop
+         if T (A) > Integer'First and then (Best < 0 or else T (A) > T (Best)) then
+            Best := A;
+         end if;
+      end loop;
+      return Best;
+   end Best_Research;
+
    function Claimed (G : State; Uix : Unit_Index; T : Integer) return Boolean is
    begin
       for K in 1 .. G.U_N loop
@@ -3388,7 +3270,9 @@ package body AC.Game is
       if Claimed (G, Uix, T) then
          return;
       end if;
-      if Cls < Best.Cls or else (Cls = Best.Cls and then (D < Best.D or else (D = Best.D and then T < Best.Tile))) then
+      if Brain.Job_Score (Cls, D) > Brain.Job_Score (Best.Cls, Best.D)
+        or else (Brain.Job_Score (Cls, D) = Brain.Job_Score (Best.Cls, Best.D) and then T < Best.Tile)
+      then
          Best := (Tile => T, Job => Job, Cls => Cls, D => D);
       end if;
    end Consider;
@@ -3623,7 +3507,7 @@ package body AC.Game is
       Esc : Boolean;
    begin
       if G.Side (Slot).Current < 0 then
-         G.Side (Slot).Current := Study_Pick (G, Slot);
+         G.Side (Slot).Current := Best_Research (G, Slot);
       end if;
       Plan_Budget (G, Slot);   --  v0.28.3
       --  v0.27.5: a base whose supported units take all its production lets its oldest unit that is not a pod go, one a turn
@@ -3635,13 +3519,13 @@ package body AC.Game is
       --  v0.27.8: a side with no scout left and land unseen nearby puts one on a base's build now (a build the player chose stays)
       V := Scout_Base (G, Slot);
       if V /= 0 and then G.B (V).Build /= Kind_Scout and then G.B (V).Build /= Kind_Rover then
-         G.B (V).Build := Pick_Build (G, V);
+         G.B (V).Build := Best_Build (G, V);
       end if;
-      --  v0.26.5: the AI buys a build when it keeps a reserve of 50 energy
-      --  and the price is at most 40
+      --  v0.26.5: the AI buys a build when it keeps a reserve (v0.29.1: of 50 energy or one turn's upkeep bill, whichever is more:
+      --  a reserve under the bill sells a facility) and the price is at most 40
       for I in 1 .. G.B_N loop
          if G.B (I).Faction = Slot and then Buy_Price (G, I) in 1 .. 40
-           and then G.Side (Slot).Energy >= Buy_Price (G, I) + 50
+           and then G.Side (Slot).Energy >= Buy_Price (G, I) + Brain.Keep_Reserve (G, Slot)
          then
             Do_Buy (G, I);
          elsif G.B (I).Faction = Slot and then G.B (I).Build = Fac_Hall and then Buy_Price (G, I) > 0
@@ -3824,14 +3708,14 @@ package body AC.Game is
                   V := Tile (G, G.U (I).X, G.U (I).Y);
                   exit when V >= 0 and then G.Base_At (V) /= 0 and then G.B (G.Base_At (V)).Faction = Slot
                     and then Armed_Home (G, G.Base_At (V)) = 1
-                    and then Beast_Within (G, G.U (I).X, G.U (I).Y, Wild_Guard_Reach);
+                    and then Sees_Beast (G, Slot, G.U (I).X, G.U (I).Y, Wild_Guard_Reach);
                   --  v0.27.8: a settler pod of its side with a wild beast close and no armed unit with it: go to it and stay on its tile
                   Pick := 0;
                   Best := Escort_Reach + 1;
                   for P in 1 .. G.U_N loop
                      if G.U (P).Alive and then G.U (P).Faction = Slot and then G.U (P).Kind = Kind_Pod
                        and then Dist (G, G.U (I).X, G.U (I).Y, G.U (P).X, G.U (P).Y) < Best
-                       and then Beast_Within (G, G.U (P).X, G.U (P).Y, Escort_Beast)
+                       and then Sees_Beast (G, Slot, G.U (P).X, G.U (P).Y, Escort_Beast)
                        and then not Escorted (G, P)
                      then
                         Pick := P;
@@ -4053,7 +3937,7 @@ package body AC.Game is
             Push_Event (G, Ev_Built, G.B (I).Id, Kind);
             if not G.B (I).Chosen or else Works_Tile (G, I) < 0 then
                G.B (I).Chosen := False;
-               G.B (I).Build := Pick_Build (G, I);
+               G.B (I).Build := Best_Build (G, I);
             end if;
          elsif G.B (I).Prod = Cost and then Is_Fac (Kind) then
             --  v0.25.2: a facility is built into the base once; then the next build
@@ -4066,7 +3950,7 @@ package body AC.Game is
             end if;
             Push_Event (G, Ev_Built, G.B (I).Id, Kind);
             G.B (I).Chosen := False;
-            G.B (I).Build := Pick_Build (G, I);
+            G.B (I).Build := Best_Build (G, I);
          elsif G.B (I).Prod = Cost
            and then (Kind /= Kind_Pod
                      or else (G.B (I).Size >= 2 and then G.B_N < Max_Bases
@@ -4090,7 +3974,7 @@ package body AC.Game is
                end if;
                Push_Event (G, Ev_Built, G.B (I).Id, Kind);
                if not G.B (I).Chosen then
-                  G.B (I).Build := Pick_Build (G, I);
+                  G.B (I).Build := Best_Build (G, I);
                end if;
             end if;
          end if;
@@ -4113,14 +3997,14 @@ package body AC.Game is
                F.Progress := F.Progress + F.Labs;
             end if;
             if F.Current < 0 and then S /= G.Player then
-               F.Current := Study_Pick (G, S);
+               F.Current := Best_Research (G, S);
             end if;
             C := Adv_Cost (G, S);
             if F.Current >= 0 and then F.Progress >= C then
                F.Progress := F.Progress - C;
                F.Known := F.Known + 2 ** F.Current;
                Push_Event (G, Ev_Learned, S, F.Current);
-               F.Current := (if S /= G.Player then Study_Pick (G, S) else -1);
+               F.Current := (if S /= G.Player then Best_Research (G, S) else -1);
             end if;
          end;
       end loop;
@@ -4484,7 +4368,7 @@ package body AC.Game is
                for I in 1 .. G.B_N loop
                   if G.B (I).Faction = G.Player and then G.B (I).Chosen then
                      G.B (I).Chosen := False;
-                     G.B (I).Build := Pick_Build (G, I);
+                     G.B (I).Build := Best_Build (G, I);
                   end if;
                end loop;
                AI_Side (G, G.Player);
@@ -4513,7 +4397,7 @@ package body AC.Game is
                   Result := Err_Bad_Argument;
                elsif B = -1 then
                   G.B (Bi).Chosen := False;
-                  G.B (Bi).Build := Pick_Build (G, Bi);
+                  G.B (Bi).Build := Best_Build (G, Bi);
                   Result := OK;
                else
                   --  the stored production is kept (up to the new cost)
@@ -4588,10 +4472,10 @@ package body AC.Game is
             elsif B /= 0 or else C /= 0 or else A < -1 or else A >= Advance_Count then
                Result := Err_Bad_Argument;
             elsif A = -1 then
-               if Study_Pick (G, G.Player) < 0 then
+               if Best_Research (G, G.Player) < 0 then
                   Result := Err_Bad_Argument;
                else
-                  G.Side (G.Player).Current := Study_Pick (G, G.Player);
+                  G.Side (G.Player).Current := Best_Research (G, G.Player);
                   Result := OK;
                end if;
             elsif not Is_Open (G.Side (G.Player).Known, A) then
