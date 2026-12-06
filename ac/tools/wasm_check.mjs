@@ -416,6 +416,38 @@ if (mode === "oracle") {
     out.push(`L seed=${sd} level=5 turns=150 budget=${x.ac_stock(0, 5)}/${x.ac_stock(0, 6)}/${x.ac_stock(0, 7)} mood_turns=${moodTurns} max_mood=${maxMood} riots=${riots} bt=${bt} hash=${hex(x.ac_hash())}`);
     if (riots * 4 >= bt) throw new Error("a quarter of the base-turns or more were riots");
   }
+} else if (mode === "workers") {
+  // v0.28.4: the same W lines as `ac_check workers` (the T and B lines need test hooks and are native only): Auto plays every side for 150 turns
+  // on 3 seeds; workers are built and used, none waits idle, and some road is laid
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  let allRoads = 0, allBuilt = 0, allTasks = 0;
+  for (const sd of [7919, 1, 4242]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    let pod = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+    let idleMax = 0;
+    for (let t = 1; t <= 150; t++) {
+      if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (W)");
+      if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (W)");
+      for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 7) === 1 && x.ac_unit(i, 2) === 10) idleMax = Math.max(idleMax, x.ac_unit(i, 15));
+    }
+    let line = `W seed=${sd} turns=150 idle_max=${idleMax}`, built = 0, tasks = 0, roads = 0;
+    for (let s = 0; s < 3; s++) {
+      line += ` s${s}=${x.ac_stock(s, 10)}/${x.ac_stock(s, 9)}/${x.ac_stock(s, 11)}/${x.ac_stock(s, 12)}`;
+      built += x.ac_stock(s, 10); tasks += x.ac_stock(s, 11); roads += x.ac_stock(s, 12);
+    }
+    out.push(`${line} hash=${hex(x.ac_hash())}`);
+    if (idleMax > 4) throw new Error("a worker sat idle");
+    if (x.ac_stock(0, 10) < 1) throw new Error("the player's side built no worker");
+    if (tasks < 1) throw new Error("no worker did any work");
+    allBuilt += built; allTasks += tasks; allRoads += roads;
+  }
+  if (allRoads < 1) throw new Error("no road was laid in three games");
+  if (allBuilt < 3 || allTasks < 3) throw new Error("too few workers or tasks");
 } else if (mode === "economy" || mode === "unrest") {
   // v0.27.2: the same lines as `ac_check economy`: Auto plays the economy faction (kind 5) against kinds 0 and 1.
   // v0.27.4: at the default level (E lines); `unrest` plays levels 2 and 5 (U lines) and every line counts riots

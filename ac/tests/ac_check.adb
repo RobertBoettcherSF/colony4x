@@ -4424,6 +4424,464 @@ procedure AC_Check is
       end loop;
    end Budget_Lines;
 
+   --  v0.28.4 workers and roads (our own rules, written before the core: this block did not build). T lines: the worker's jobs on an open
+   --  arena (native only: they need test hooks); B lines: the base side (build gate, support, no police, Timber Belts and pollution);
+   --  W lines (mirrored by wasm_check workers): Auto plays all sides for 150 turns on 3 seeds, workers are built and used, none sits idle.
+   procedure Worker_Lines is
+      use Save_Objs;
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      type Int_Array is array (Positive range <>) of Integer;
+      Sds : constant Int_Array := [7919, 1, 4242];
+      Placed : Boolean;
+      R, CX, CY, W, W2, Pod, Rover, Scout, Foe, Res_Dummy : Integer;
+      Wakes_Mast, Wakes_Bare, Wakes_Road, Fog0 : Integer;
+      Known_Soil : constant Integer := 2 ** AC.Game.Adv_Works;
+      Known_Mine : constant Integer := 2 ** AC.Game.Adv_Works + 2 ** AC.Game.Adv_Mine;
+      function Newest (G : AC.Game.State) return Integer is
+         Top : Integer := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            Top := Integer'Max (Top, AC.Game.Unit_Value (G, I, AC.Game.U_Id));
+         end loop;
+         return Top;
+      end Newest;
+      function Field_Of (G : AC.Game.State; Id, F : Integer) return Integer is
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Id) = Id then
+               return AC.Game.Unit_Value (G, I, F);
+            end if;
+         end loop;
+         return -1;
+      end Field_Of;
+      function Open_Ground (G : AC.Game.State; X, Y : Integer) return Boolean is
+         Ok : Boolean := True;
+      begin
+         if AC.Game.Terrain_At (G, X, Y) < 0 or else AC.Game.Growth_At (G, X, Y) or else AC.Game.Stone_At (G, X, Y) then
+            return False;
+         end if;
+         for K in 0 .. 7 loop
+            if AC.Game.Terrain_At (G, X + DX (K), Y + DY (K)) < 0 or else AC.Game.Growth_At (G, X + DX (K), Y + DY (K))
+              or else AC.Game.Stone_At (G, X + DX (K), Y + DY (K))
+            then
+               Ok := False;
+            end if;
+         end loop;
+         return Ok;
+      end Open_Ground;
+      procedure Find_Arena (G : AC.Game.State; X, Y : out Integer) is
+         Free : Boolean;
+      begin
+         X := -1;
+         Y := -1;
+         for YY in 3 .. Map_L.Rows - 4 loop
+            for XX in 4 .. Map_L.Width - 5 loop
+               if X < 0 and then Open_Ground (G, XX, YY) then
+                  Free := True;
+                  for I in 1 .. AC.Game.Units (G) loop
+                     if AC.Game.Unit_Value (G, I, AC.Game.U_Alive) = 1
+                       and then abs (AC.Game.Unit_Value (G, I, AC.Game.U_X) - XX) <= 8
+                       and then abs (AC.Game.Unit_Value (G, I, AC.Game.U_Y) - YY) <= 8
+                     then
+                        Free := False;
+                     end if;
+                  end loop;
+                  if Free then
+                     X := XX;
+                     Y := YY;
+                  end if;
+               end if;
+            end loop;
+         end loop;
+         pragma Assert (X >= 0, "no open ground for the worker test");
+      end Find_Arena;
+      procedure Put (G : in out AC.Game.State; Slot, X, Y, Kind : Integer; Id : out Integer) is
+      begin
+         AC.Game.Place_For_Test (G, Slot, X, Y, Placed, Kind);
+         pragma Assert (Placed);
+         Id := Newest (G);
+      end Put;
+      procedure Clear_Terrain (G : in out AC.Game.State; X, Y : Integer) is
+      begin
+         AC.Game.Set_Terrain_For_Test (G, X, Y, 0);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Terrain_For_Test (G, X + DX (K), Y + DY (K), 0);
+         end loop;
+      end Clear_Terrain;
+      procedure Turn (G : in out AC.Game.State) is
+         Res : Integer;
+      begin
+         AC.Game.Act (G, AC.Act_End_Turn, 0, 0, 0, Res);
+         pragma Assert (Res = AC.OK);
+      end Turn;
+      procedure Turns (G : in out AC.Game.State; N : Integer) is
+      begin
+         for K in 1 .. N loop
+            Turn (G);
+         end loop;
+      end Turns;
+      function Has_Bit (G : AC.Game.State; X, Y, Bit : Integer) return Boolean is ((AC.Game.Terrain_At (G, X, Y) / Bit) mod 2 = 1);
+      function Worked_Events (G : AC.Game.State; Id, Job : Integer) return Integer is
+         N : Integer := 0;
+      begin
+         for E in 1 .. AC.Game.Events (G) loop
+            if AC.Game.Event_Value (G, E, 1) = AC.Ev_Worked and then AC.Game.Event_Value (G, E, 2) = Id
+              and then AC.Game.Event_Value (G, E, 3) = Job
+            then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Worked_Events;
+      procedure Kill_Beasts (G : in out AC.Game.State) is
+      begin
+         for I in 1 .. AC.Game.Beasts (G) loop
+            if AC.Game.Beast_Value (G, I, AC.Game.BF_Alive) = 1 then
+               AC.Game.Kill_Beast_For_Test (G, I);
+            end if;
+         end loop;
+      end Kill_Beasts;
+      --  steps a scout onto the growth tile (GX, GY) from (SX, SY) N times; how many woke a beast
+      function Wakes (G : in out AC.Game.State; Id, SX, SY, GX, GY, N : Integer) return Integer is
+         Count : Integer := 0;
+         Before : Integer;
+         Res : Integer;
+      begin
+         for K in 1 .. N loop
+            Kill_Beasts (G);
+            AC.Game.Set_Unit_For_Test (G, Id, SX, SY, 3);
+            Before := AC.Game.Beasts_Alive (G);
+            AC.Game.Act (G, AC.Act_Move, Id, GX, GY, Res);
+            if AC.Game.Beasts_Alive (G) > Before then
+               Count := Count + 1;
+            end if;
+         end loop;
+         Kill_Beasts (G);
+         return Count;
+      end Wakes;
+      function Tile_Of (X, Y : Integer) return Integer is (AC.Map.Index_Of (Map_L, X, Y));
+      --  the base side
+      BX, BY : Integer;
+      function Tl (K : Integer) return Integer is (AC.Map.Index_Of (Map_L, BX + DX (K), BY + DY (K)));
+      function V (F : Integer) return Integer is (AC.Game.Base_Value (G2, 1, F));
+      Known10 : constant Integer := 2 ** 11 - 1 - 2 ** 7;
+      Calm0, Pol4 : Integer;
+      Built_Turn : Integer;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      pragma Assert (AC.Kind_Worker = 10 and then AC.Err_Task = 19 and then AC.Act_Work = 11 and then AC.Ev_Worked = 36 and then AC.Ev_Stood = 37
+                     and then AC.Game.T_None = 0 and then AC.Game.T_Road = 1 and then AC.Game.T_Field = 2 and then AC.Game.T_Mine = 3
+                     and then AC.Game.T_Clear = 4 and then AC.Game.T_Timber = 5 and then AC.Game.T_Mast = 6
+                     and then AC.Game.Terr_Timber = 8 and then AC.Game.Terr_Mast = 16
+                     and then AC.Game.U_Task = 13 and then AC.Game.U_Left = 14 and then AC.Game.U_Rest = 15
+                     and then AC.Game.S_Workers = 9 and then AC.Game.S_Wk_Built = 10 and then AC.Game.S_Tasks = 11 and then AC.Game.S_Roads = 12);
+      pragma Assert (AC.Game.Work_Turns (AC.Game.T_Road) = 2 and then AC.Game.Work_Turns (AC.Game.T_Field) = 3
+                     and then AC.Game.Work_Turns (AC.Game.T_Mine) = 4 and then AC.Game.Work_Turns (AC.Game.T_Clear) = 3
+                     and then AC.Game.Work_Turns (AC.Game.T_Timber) = 4 and then AC.Game.Work_Turns (AC.Game.T_Mast) = 6
+                     and then AC.Game.Work_Turns (AC.Game.T_None) = 0 and then AC.Game.Work_Turns (7) = 0 and then AC.Game.Work_Turns (-1) = 0);
+      pragma Assert (AC.Game.Worker_Cost = 24 and then AC.Game.Mast_Reach = 3 and then AC.Game.Mast_Sight = 4 and then AC.Game.Worker_Rest_Turns = 3);
+      for Sd of Sds loop
+         Fresh_Game (G1, Sd, AC.Setup.Standard_Rules, Found_First => False);
+         AC.Game.Set_Entry_Spawn_For_Test (G1, False);
+         Find_Arena (G1, CX, CY);
+         Clear_Terrain (G1, CX, CY);
+         Put (G1, 0, CX, CY, AC.Kind_Worker, W);
+         pragma Assert (Field_Of (G1, W, AC.Game.U_Kind) = AC.Kind_Worker and then Field_Of (G1, W, AC.Game.U_Task) = 0
+                        and then Field_Of (G1, W, AC.Game.U_Max) = 1 and then Field_Of (G1, W, AC.Game.U_Steps_Max) = 3);
+         --  1: refusals. No unit, a bad task, a stray argument, a unit that is not a worker; a task needing a lore the side lacks
+         AC.Game.Set_Known_For_Test (G1, 0, 0);
+         AC.Game.Act (G1, AC.Act_Work, 99_999, AC.Game.T_Road, 0, R);
+         pragma Assert (R = AC.Err_No_Unit, "a missing unit");
+         AC.Game.Act (G1, AC.Act_Work, W, 7, 0, R);
+         pragma Assert (R = AC.Err_Bad_Argument, "task 7");
+         AC.Game.Act (G1, AC.Act_Work, W, -1, 0, R);
+         pragma Assert (R = AC.Err_Bad_Argument, "task -1");
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Road, 1, R);
+         pragma Assert (R = AC.Err_Bad_Argument, "a stray argument");
+         Put (G1, 0, CX, CY, AC.Kind_Pod, Pod);
+         AC.Game.Act (G1, AC.Act_Work, Pod, AC.Game.T_Road, 0, R);
+         pragma Assert (R = AC.Err_Task, "a settler pod does no tile work");
+         AC.Game.Kill_Unit_For_Test (G1, Pod);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Field, 0, R);
+         pragma Assert (R = AC.Err_Task and then not AC.Game.Work_Ok (G1, W, AC.Game.T_Field), "a tilled plot needs Soil Lore");
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Mine, 0, R);
+         pragma Assert (R = AC.Err_Task and then not AC.Game.Work_Ok (G1, W, AC.Game.T_Mine), "stone cut needs Deep Survey");
+         pragma Assert (AC.Game.Work_Ok (G1, W, AC.Game.T_Road) and then AC.Game.Work_Ok (G1, W, AC.Game.T_Timber)
+                        and then AC.Game.Work_Ok (G1, W, AC.Game.T_Mast) and then not AC.Game.Work_Ok (G1, W, AC.Game.T_Clear)
+                        and then not AC.Game.Work_Ok (G1, W, AC.Game.T_None) and then not AC.Game.Work_Ok (G1, W, 9),
+                        "what is open on bare flat land with no lore");
+         --  2: a dirt road takes 2 turns and the tile then carries the road bit; the event names the worker and the task
+         AC.Game.Clear_Events (G1);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Road, 0, R);
+         pragma Assert (R = AC.OK and then Field_Of (G1, W, AC.Game.U_Task) = AC.Game.T_Road and then Field_Of (G1, W, AC.Game.U_Left) = 2);
+         Turn (G1);
+         pragma Assert (Field_Of (G1, W, AC.Game.U_Left) = 1 and then not Has_Bit (G1, CX, CY, AC.Game.Terr_Road), "the road came after one turn");
+         Turn (G1);
+         pragma Assert (Field_Of (G1, W, AC.Game.U_Task) = 0 and then Has_Bit (G1, CX, CY, AC.Game.Terr_Road), "no road after 2 turns");
+         pragma Assert (Worked_Events (G1, W, AC.Game.T_Road) = 1, "one event for the road");
+         pragma Assert (AC.Game.Stock (G1, 0, AC.Game.S_Roads) = 1 and then AC.Game.Stock (G1, 0, AC.Game.S_Tasks) = 1);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Road, 0, R);
+         pragma Assert (R = AC.Err_Task, "a road on a road");
+         --  a road wires into the step hook: road to road costs one step, flat to road is the plain price
+         Put (G1, 0, CX, CY, AC.Kind_Rover, Rover);
+         AC.Game.Set_Terrain_For_Test (G1, CX + DX (2), CY + DY (2), AC.Game.Terr_Road);
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (2), CY + DY (2)) = 1, "road to road costs one step");
+         pragma Assert (AC.Game.Step_Cost (G1, Rover, CX + DX (1), CY + DY (1)) = 3);
+         AC.Game.Kill_Unit_For_Test (G1, Rover);
+         --  2 workers on a tile work twice as fast
+         Clear_Terrain (G1, CX, CY);
+         Put (G1, 0, CX, CY, AC.Kind_Worker, W2);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Road, 0, R);
+         AC.Game.Act (G1, AC.Act_Work, W2, AC.Game.T_Road, 0, R);
+         pragma Assert (R = AC.OK);
+         Turn (G1);
+         pragma Assert (Has_Bit (G1, CX, CY, AC.Game.Terr_Road) and then Field_Of (G1, W, AC.Game.U_Task) = 0 and then Field_Of (G1, W2, AC.Game.U_Task) = 0,
+                        "two workers did not finish a road in one turn");
+         pragma Assert (AC.Game.Stock (G1, 0, AC.Game.S_Roads) = 2 and then AC.Game.Stock (G1, 0, AC.Game.S_Tasks) = 2, "one road counts once");
+         AC.Game.Kill_Unit_For_Test (G1, W2);
+         --  3: a tilled plot (3 turns, +1 nutrients), then stone cut (4 turns, +1 minerals, after Deep Survey and a plot)
+         Clear_Terrain (G1, CX, CY);
+         AC.Game.Set_Known_For_Test (G1, 0, Known_Soil);
+         AC.Game.Set_Yield_For_Test (G1, Tile_Of (CX, CY), 2, 1, 1);
+         pragma Assert (AC.Game.Work_Ok (G1, W, AC.Game.T_Field) and then not AC.Game.Work_Ok (G1, W, AC.Game.T_Mine));
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Field, 0, R);
+         pragma Assert (R = AC.OK and then Field_Of (G1, W, AC.Game.U_Left) = 3);
+         Turns (G1, 2);
+         pragma Assert (not AC.Game.Farmed (G1, Tile_Of (CX, CY)));
+         Turn (G1);
+         pragma Assert (AC.Game.Farmed (G1, Tile_Of (CX, CY)) and then AC.Game.Yield_Value (G1, Tile_Of (CX, CY), 0) = 3
+                        and then AC.Game.Yield_Value (G1, Tile_Of (CX, CY), 1) = 1 and then Field_Of (G1, W, AC.Game.U_Task) = 0);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Field, 0, R);
+         pragma Assert (R = AC.Err_Task, "a plot on a plot");
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Mine, 0, R);
+         pragma Assert (R = AC.Err_Task, "stone cut before Deep Survey");
+         AC.Game.Set_Known_For_Test (G1, 0, Known_Mine);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Mine, 0, R);
+         pragma Assert (R = AC.OK and then Field_Of (G1, W, AC.Game.U_Left) = 4);
+         Turns (G1, 4);
+         pragma Assert (AC.Game.Mined (G1, Tile_Of (CX, CY)) and then AC.Game.Yield_Value (G1, Tile_Of (CX, CY), 1) = 2 and then Field_Of (G1, W, AC.Game.U_Task) = 0);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Mine, 0, R);
+         pragma Assert (R = AC.Err_Task, "stone cut twice");
+         AC.Game.Set_Improved_For_Test (G1, Tile_Of (CX, CY), False, False);
+         --  a mine needs a plot first
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Mine, 0, R);
+         pragma Assert (R = AC.Err_Task, "stone cut on a tile with no plot");
+         --  4: native growth. A worker always gets in (even with one step); only clearing is open on it; clearing takes 3 turns
+         AC.Game.Set_Known_For_Test (G1, 0, 0);
+         AC.Game.Set_Growth_For_Test (G1, CX + DX (1), CY + DY (1), True);
+         for N in 1 .. 20 loop
+            AC.Game.Set_Unit_For_Test (G1, W, CX, CY, 1);
+            AC.Game.Act (G1, AC.Act_Move, W, CX + DX (1), CY + DY (1), R);
+            pragma Assert (R = AC.OK and then Field_Of (G1, W, AC.Game.U_X) = CX + DX (1) and then Field_Of (G1, W, AC.Game.U_Steps) = 0,
+                           "a worker did not get into growth");
+         end loop;
+         AC.Game.Set_Known_For_Test (G1, 0, Known_Soil);
+         pragma Assert (not AC.Game.Work_Ok (G1, W, AC.Game.T_Road) and then not AC.Game.Work_Ok (G1, W, AC.Game.T_Field)
+                        and then not AC.Game.Work_Ok (G1, W, AC.Game.T_Timber) and then not AC.Game.Work_Ok (G1, W, AC.Game.T_Mast)
+                        and then AC.Game.Work_Ok (G1, W, AC.Game.T_Clear), "only clearing is open on growth");
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Road, 0, R);
+         pragma Assert (R = AC.Err_Task, "a road through growth");
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Clear, 0, R);
+         pragma Assert (R = AC.OK and then Field_Of (G1, W, AC.Game.U_Left) = 3);
+         Turns (G1, 2);
+         pragma Assert (AC.Game.Growth_At (G1, CX + DX (1), CY + DY (1)));
+         Turn (G1);
+         pragma Assert (not AC.Game.Growth_At (G1, CX + DX (1), CY + DY (1)) and then Field_Of (G1, W, AC.Game.U_Task) = 0, "growth not cleared in 3 turns");
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Clear, 0, R);
+         pragma Assert (R = AC.Err_Task, "clearing bare land");
+         AC.Game.Set_Unit_For_Test (G1, W, CX, CY, 3);
+         --  5: a Timber Belt (4 turns): the tile is forest (rough ground) and carries the belt bit; none on a plot
+         Clear_Terrain (G1, CX, CY);
+         AC.Game.Set_Improved_For_Test (G1, Tile_Of (CX, CY), True, False);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Timber, 0, R);
+         pragma Assert (R = AC.Err_Task, "a timber belt on a tilled plot");
+         AC.Game.Set_Improved_For_Test (G1, Tile_Of (CX, CY), False, False);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Timber, 0, R);
+         pragma Assert (R = AC.OK and then Field_Of (G1, W, AC.Game.U_Left) = 4);
+         Turns (G1, 4);
+         pragma Assert (Has_Bit (G1, CX, CY, AC.Game.Terr_Timber) and then Has_Bit (G1, CX, CY, AC.Game.Terr_Rough) and then Field_Of (G1, W, AC.Game.U_Task) = 0);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Timber, 0, R);
+         pragma Assert (R = AC.Err_Task, "a belt on a belt");
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Field, 0, R);
+         pragma Assert (R = AC.Err_Task, "a plot in a belt");
+         --  moving or an order of 0 stops the job
+         Clear_Terrain (G1, CX, CY);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Road, 0, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_None, 0, R);
+         pragma Assert (R = AC.OK and then Field_Of (G1, W, AC.Game.U_Task) = 0 and then Field_Of (G1, W, AC.Game.U_Left) = 0, "order 0 did not stop the job");
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Road, 0, R);
+         AC.Game.Set_Unit_For_Test (G1, W, CX, CY, 3);
+         AC.Game.Act (G1, AC.Act_Move, W, CX + DX (1), CY + DY (1), R);
+         pragma Assert (R = AC.OK and then Field_Of (G1, W, AC.Game.U_Task) = 0, "a step did not stop the job");
+         AC.Game.Set_Unit_For_Test (G1, W, CX, CY, 3);
+         --  6: a Beacon Mast (6 turns): it widens the side's sight once and keeps beasts from waking near it (and near a road)
+         Clear_Terrain (G1, CX, CY);
+         Fog0 := AC.Game.Fog_Count (G1, 0);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Mast, 0, R);
+         pragma Assert (R = AC.OK and then Field_Of (G1, W, AC.Game.U_Left) = 6);
+         Turns (G1, 5);
+         pragma Assert (not Has_Bit (G1, CX, CY, AC.Game.Terr_Mast));
+         Turn (G1);
+         pragma Assert (Has_Bit (G1, CX, CY, AC.Game.Terr_Mast) and then AC.Game.Fog_Count (G1, 0) > Fog0, "a mast sees further");
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Mast, 0, R);
+         pragma Assert (R = AC.Err_Task, "a mast on a mast");
+         AC.Game.Kill_Unit_For_Test (G1, W);
+         AC.Game.Set_Entry_Spawn_For_Test (G1, True);
+         AC.Game.Set_Life_For_Test (G1, 2);
+         AC.Game.Set_Growth_For_Test (G1, CX + DX (1), CY + DY (1), True);
+         Put (G1, 0, CX, CY, AC.Kind_Scout, Scout);
+         Wakes_Mast := Wakes (G1, Scout, CX, CY, CX + DX (1), CY + DY (1), 120);
+         AC.Game.Set_Terrain_For_Test (G1, CX, CY, 0);
+         Wakes_Bare := Wakes (G1, Scout, CX, CY, CX + DX (1), CY + DY (1), 120);
+         AC.Game.Set_Terrain_For_Test (G1, CX, CY, AC.Game.Terr_Road);
+         Wakes_Road := Wakes (G1, Scout, CX, CY, CX + DX (1), CY + DY (1), 120);
+         pragma Assert (Wakes_Bare > 20, "growth in this arena never woke a beast, the test cannot tell");
+         pragma Assert (Wakes_Mast = 0, "a beast woke within a mast's reach");
+         pragma Assert (Wakes_Road = 0, "a beast woke on growth next to a road");
+         AC.Game.Set_Terrain_For_Test (G1, CX, CY, 0);
+         AC.Game.Set_Entry_Spawn_For_Test (G1, False);
+         AC.Game.Set_Growth_For_Test (G1, CX + DX (1), CY + DY (1), False);
+         AC.Game.Kill_Unit_For_Test (G1, Scout);
+         --  7: a worker cleans blight like a pod (all its steps); no tile work on blight; a zone binds a worker like a pod
+         Put (G1, 0, CX, CY, AC.Kind_Worker, W);
+         AC.Game.Set_Blight_For_Test (G1, Tile_Of (CX, CY), True);
+         AC.Game.Act (G1, AC.Act_Work, W, AC.Game.T_Road, 0, R);
+         pragma Assert (R = AC.Err_Task, "a road on blight");
+         AC.Game.Set_Unit_For_Test (G1, W, CX, CY, 3);
+         AC.Game.Act (G1, AC.Act_Cleanse, W, 0, 0, R);
+         pragma Assert (R = AC.OK and then not AC.Game.Blight_At (G1, Tile_Of (CX, CY)) and then Field_Of (G1, W, AC.Game.U_Steps) = 0, "a worker cleans blight");
+         Put (G1, 1, CX + DX (0), CY + DY (0), AC.Kind_Pod, Foe);
+         AC.Game.Set_Unit_For_Test (G1, W, CX, CY, 3);
+         pragma Assert (AC.Game.In_Zone (G1, W) and then AC.Game.Step_Cost (G1, W, CX + DX (4), CY + DY (4)) = -2, "a worker is held by a zone");
+         AC.Game.Kill_Unit_For_Test (G1, Foe);
+         AC.Game.Kill_Unit_For_Test (G1, W);
+         Put_Line ("T seed=" & Img (Sd) & " arena=" & Img (CX) & "," & Img (CY) & " turns=2/3/4/3/4/6 road=ok pair=ok plot=ok stone=ok clear=ok belt=ok mast=ok"
+                   & " wakes=" & Img (Wakes_Mast) & "/" & Img (Wakes_Road) & " blight=ok zone=-2 hash=" & Hex (AC.Game.Hash (G1)));
+      end loop;
+      --  the base side, on the seed 7919 map as the pollution checks
+      AC.Map.Generate (Map_A, Rules, 7919, 2, 1, 1, 1, 1, Res_Dummy);
+      Base_Side :
+      declare
+         Ids : constant AC.Game.Faction_Id_Array := [others => 0];
+         BPod : Integer := 0;
+      begin
+         AC.Game.Start (G2, 7919, AC.Setup.Standard_Rules);
+         AC.Game.Land (G2, Map_A, Rules, 0, Ids, 2, R);
+         pragma Assert (R = AC.OK);
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1
+            then
+               BPod := AC.Game.Unit_Value (G2, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         AC.Game.Act (G2, AC.Act_Found, BPod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         BX := V (AC.Game.B_X);
+         BY := V (AC.Game.B_Y);
+         for I in 1 .. AC.Game.Units (G2) loop
+            if AC.Game.Unit_Value (G2, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G2, I, AC.Game.U_Alive) = 1 then
+               AC.Game.Set_Unit_For_Test (G2, AC.Game.Unit_Value (G2, I, AC.Game.U_Id), (if BX >= 6 then BX - 6 else BX + 6), BY, 3);
+            end if;
+         end loop;
+         --  a worker needs Soil Lore to be built; the base then finishes it (Worker_Cost) and supports it
+         AC.Game.Set_Known_For_Test (G2, 0, 0);
+         AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Kind_Worker, 0, R);
+         pragma Assert (R = AC.Err_Bad_Argument, "a worker before Soil Lore");
+         AC.Game.Set_Known_For_Test (G2, 0, Known_Soil);
+         AC.Game.Act (G2, AC.Act_Build, V (AC.Game.B_Id), AC.Kind_Worker, 0, R);
+         pragma Assert (R = AC.OK and then V (AC.Game.B_Build) = AC.Kind_Worker and then V (AC.Game.B_Cost) = AC.Game.Worker_Cost);
+         AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), 2, 2, 1);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Yield_For_Test (G2, Tl (K), 2, 2, 1);
+         end loop;
+         Built_Turn := 0;
+         for T in 1 .. 60 loop
+            exit when Built_Turn > 0;
+            Turn (G2);
+            if AC.Game.Stock (G2, 0, AC.Game.S_Wk_Built) > 0 then
+               Built_Turn := T;
+            end if;
+         end loop;
+         pragma Assert (Built_Turn > 0, "the base never built the worker");
+         pragma Assert (AC.Game.Stock (G2, 0, AC.Game.S_Workers) = 1 and then V (AC.Game.B_Supports) = 1, "the worker is supported by its base");
+         --  a worker is no police: it calms nobody; an armed scout does
+         Calm0 := V (AC.Game.B_Calm);
+         AC.Game.Place_For_Test (G2, 0, BX, BY, Placed, AC.Kind_Worker);
+         pragma Assert (Placed and then V (AC.Game.B_Calm) = Calm0, "a worker calmed a base");
+         AC.Game.Place_For_Test (G2, 0, BX, BY, Placed, AC.Kind_Scout);
+         pragma Assert (Placed and then V (AC.Game.B_Calm) > Calm0);
+         --  Timber Belts around a base lower its chance of pollution by one point of what it gives past its allowance, each
+         AC.Game.Set_Base_For_Test (G2, 1, 2, 0);
+         AC.Game.Set_Yield_For_Test (G2, AC.Map.Index_Of (Map_A, BX, BY), 2, 4, 1);
+         for K in 0 .. 7 loop
+            AC.Game.Set_Yield_For_Test (G2, Tl (K), 2, 4, 1);
+         end loop;
+         AC.Game.Set_Known_For_Test (G2, 0, Known10);
+         AC.Game.Set_Difficulty (G2, 5);
+         Pol4 := V (AC.Game.B_Pollution);
+         pragma Assert (Pol4 = 4, "the pollution chance of the pollution tests");
+         AC.Game.Set_Terrain_For_Test (G2, BX + DX (0), BY + DY (0), AC.Game.Terr_Timber + AC.Game.Terr_Rough);
+         pragma Assert (V (AC.Game.B_Pollution) = 3, "one belt");
+         AC.Game.Set_Terrain_For_Test (G2, BX + DX (1), BY + DY (1), AC.Game.Terr_Timber + AC.Game.Terr_Rough);
+         pragma Assert (V (AC.Game.B_Pollution) = 2, "two belts");
+         AC.Game.Set_Terrain_For_Test (G2, BX + DX (0), BY + DY (0), 0);
+         AC.Game.Set_Terrain_For_Test (G2, BX + DX (1), BY + DY (1), 0);
+         AC.Game.Set_Terrain_For_Test (G2, BX + 4, BY, AC.Game.Terr_Timber + AC.Game.Terr_Rough);   --  two steps away: not around the base
+         pragma Assert (V (AC.Game.B_Pollution) = 4, "a belt two steps away");
+         Put_Line ("B base=1 gate=ok built=ok supports=1 police=none belts=4/3/2/4 hash=" & Hex (AC.Game.Hash (G2)));
+      end Base_Side;
+      --  W: Auto plays every side for 150 turns on 3 seeds. Workers are built and put to use, none waits idle, and the roads are laid
+      declare
+         Idle_Max, Total_Built, Total_Tasks, Total_Roads, Mine_Built : Integer;
+         All_Built, All_Tasks, All_Roads : Integer := 0;
+         Line : String (1 .. 220);
+         Last : Natural;
+         procedure Add (Text : String) is
+         begin
+            Line (Last + 1 .. Last + Text'Length) := Text;
+            Last := Last + Text'Length;
+         end Add;
+      begin
+         for Sd of Sds loop
+            Fresh_Game (G1, Sd, AC.Setup.Standard_Rules);
+            Idle_Max := 0;
+            for T in 1 .. 150 loop
+               Step_Turn (G1);
+               pragma Assert (AC.Game.Idle_Workers (G1, AC.Game.Worker_Rest_Turns + 2) = 0, "a worker waited too long");
+               for I in 1 .. AC.Game.Units (G1) loop
+                  if AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Worker then
+                     Idle_Max := Integer'Max (Idle_Max, AC.Game.Unit_Value (G1, I, AC.Game.U_Rest));
+                  end if;
+               end loop;
+            end loop;
+            Last := 0;
+            Add ("W seed=" & Img (Sd) & " turns=150 idle_max=" & Img (Idle_Max));
+            Total_Built := 0; Total_Tasks := 0; Total_Roads := 0;
+            for S in 0 .. 2 loop
+               Add (" s" & Img (S) & "=" & Img (AC.Game.Stock (G1, S, AC.Game.S_Wk_Built)) & "/" & Img (AC.Game.Stock (G1, S, AC.Game.S_Workers)) & "/"
+                    & Img (AC.Game.Stock (G1, S, AC.Game.S_Tasks)) & "/" & Img (AC.Game.Stock (G1, S, AC.Game.S_Roads)));
+               Total_Built := Total_Built + AC.Game.Stock (G1, S, AC.Game.S_Wk_Built);
+               Total_Tasks := Total_Tasks + AC.Game.Stock (G1, S, AC.Game.S_Tasks);
+               Total_Roads := Total_Roads + AC.Game.Stock (G1, S, AC.Game.S_Roads);
+            end loop;
+            Mine_Built := AC.Game.Stock (G1, 0, AC.Game.S_Wk_Built);
+            Add (" hash=" & Hex (AC.Game.Hash (G1)));
+            Put_Line (Line (1 .. Last));
+            pragma Assert (Idle_Max <= AC.Game.Worker_Rest_Turns + 1, "a worker sat idle");
+            pragma Assert (Mine_Built >= 1, "the player's side (Auto) built no worker");
+            pragma Assert (Total_Tasks >= 1, "no worker did any work");
+            All_Built := All_Built + Total_Built;
+            All_Tasks := All_Tasks + Total_Tasks;
+            All_Roads := All_Roads + Total_Roads;
+         end loop;
+         pragma Assert (All_Roads >= 1, "no road was laid in three games");
+         pragma Assert (All_Built >= 3 and then All_Tasks >= 3);
+      end;
+   end Worker_Lines;
+
 begin
    if Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "intro"
@@ -4508,6 +4966,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "budget"
    then
       Budget_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "workers"
+   then
+      Worker_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "victory"
    then
