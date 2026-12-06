@@ -1656,7 +1656,7 @@ package body AC.Game is
       N : Natural := 0;
    begin
       for I in 1 .. G.B_N loop
-         if I /= Skip and then G.B (I).Faction = Slot and then G.B (I).Build in Fac_Exchange .. Fac_Drill then
+         if I /= Skip and then G.B (I).Faction = Slot and then G.B (I).Build >= Fac_Exchange then
             N := N + 1;
          end if;
       end loop;
