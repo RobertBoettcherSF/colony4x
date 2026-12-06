@@ -8056,7 +8056,7 @@ function renderBudget() {
   const d = document.getElementById("budgetDlg"); if (!d || !d.open || !ada || !ada.ac_landed || !ada.ac_landed()) return;
   const sh = budgetShares(), me = ada.ac_player_slot();
   let pool = 0; for (const b of listBases()) if (b.faction === me) pool += baseInfo(baseIndexById(b.id)).pool;
-  BUD_IDS.forEach(([v, up, dn], i) => { document.getElementById(v).textContent = sh[i] + " %"; document.getElementById(up).disabled = sh[i] + 10 > sh[3]; document.getElementById(dn).disabled = sh[i] < 10; });
+  BUD_IDS.forEach(([v], i) => { document.getElementById(v).textContent = sh[i] + " %"; });   // the plus and minus stay enabled: a refused step says why
   document.getElementById("budInfo").textContent = t("bud_info", { a: pool, b: ada.ac_stock(me, 1), c: ada.ac_stock(me, 2), d: ada.ac_stock(me, 3) });
 }
 function budgetNote(key, vars) { const n = document.getElementById("budNote"); n.textContent = key ? t(key, vars) : ""; n.dataset.key = key || ""; }
