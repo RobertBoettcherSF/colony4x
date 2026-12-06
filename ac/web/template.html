@@ -315,6 +315,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #introTitle .name { font-size: 5.4em; line-height: 1; color: #74bd66; font-weight: 700; letter-spacing: .02em; }
 #introMsg { position: relative; margin-top: 0.85rem; text-align: center; font: 15px system-ui, sans-serif; letter-spacing: .08em; color: #9fb8a8; transition: opacity .6s; pointer-events: none; z-index: 2; min-height: 1.3em; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+#studyPanel { margin: 6px 0 10px; } #studyBar { width: 100%; height: 14px; } #studyPanel .dim { opacity: .75; font-size: 90%; } #studyNow { font-weight: bold; }
 </style>
 </head>
 <body>
@@ -543,6 +544,14 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 
 <dialog id="resDlg">
   <h3 data-i18n="res_title"></h3>
+  <div id="studyPanel">
+    <div id="studyNow"></div>
+    <progress id="studyBar" value="0" max="1"></progress>
+    <div id="studyTurns"></div>
+    <div id="studyShare" class="dim"></div>
+    <div id="studyCost" class="dim"></div>
+    <button id="resPickMe" data-i18n="study_pick"></button>
+  </div>
   <p id="resNow"></p>
   <ul id="resList"></ul>
   <div class="row">
@@ -987,24 +996,28 @@ const L14 = {   // v0.24.9 research: our own list of advances and words
     res_title: "Research", res_btn: "Research: {a}", res_btn_choose: "Research: choose", res_btn_none: "Research: all known",
     res_now: "Studying {a}: {b} of {c} points (+{d} a turn). Known: {e} of {f}.", res_now_none: "Nothing chosen: {b} points are waiting (the next advance costs {c}). Known: {e} of {f}.",
     res_needs: "needs {a}", res_known: "known", res_auto: "Auto-pick the next advance", res_learned: "{a} learned {b}",
+    study_pick: "Pick for me", study_now: "Studying: {a}", study_none: "Nothing chosen", study_turns: "Turns left: {a}", study_turns_none: "Turns left: –", study_share: "Study share {a}%: {b} points a turn", study_cost: "The next advance costs {a} points ({b}% of the plain cost: level, map size, faction)",
     auto_ev_learned: "{a} learned {b}", auto_ev_built2: "{a} built a rover", unit_rover: "Rover", auto_sum_techs_n: "Techs: {a} ({b})" },
   de: { adv0: "Bodenkunde", adv1: "Funktechnik", adv2: "Gezeitenkunde", adv3: "Feldoptik", adv4: "Leichtbau", adv5: "Hydrokultur", adv6: "Netzlogik", adv7: "Gießerei", adv8: "Tiefenerkundung", adv9: "Gemeinschaftscharta",
     adv_gives4: "Basen bauen Rover (zwei Züge)", adv_gives5: "+1 Nahrung in jeder Basis", adv_gives7: "+1 Produktion in jeder Basis",
     res_title: "Forschung", res_btn: "Forschung: {a}", res_btn_choose: "Forschung: wählen", res_btn_none: "Forschung: alles bekannt",
     res_now: "Erforsche {a}: {b} von {c} Punkten (+{d} pro Runde). Bekannt: {e} von {f}.", res_now_none: "Nichts gewählt: {b} Punkte warten (die nächste kostet {c}). Bekannt: {e} von {f}.",
     res_needs: "braucht {a}", res_known: "bekannt", res_auto: "Nächste Forschung automatisch wählen", res_learned: "{a} erforscht {b}",
+    study_pick: "Für mich wählen", study_now: "Erforscht: {a}", study_none: "Nichts gewählt", study_turns: "Runden bis zum Ziel: {a}", study_turns_none: "Runden bis zum Ziel: –", study_share: "Forschungsanteil {a}%: {b} Punkte pro Runde", study_cost: "Die nächste Forschung kostet {a} Punkte ({b}% der Grundkosten: Stufe, Kartengröße, Fraktion)",
     auto_ev_learned: "{a} erforscht {b}", auto_ev_built2: "{a} baut einen Rover", unit_rover: "Rover", auto_sum_techs_n: "Technologien: {a} ({b})" },
   es: { adv0: "Saber del suelo", adv1: "Arte de señales", adv2: "Lectura de mareas", adv3: "Óptica de campo", adv4: "Armazones ligeros", adv5: "Hidrocultivo", adv6: "Lógica de red", adv7: "Fundición", adv8: "Prospección profunda", adv9: "Carta común",
     adv_gives4: "las bases construyen róveres (dos movimientos)", adv_gives5: "+1 de comida en cada base", adv_gives7: "+1 de producción en cada base",
     res_title: "Investigación", res_btn: "Investigación: {a}", res_btn_choose: "Investigación: elegir", res_btn_none: "Investigación: todo conocido",
     res_now: "Investigando {a}: {b} de {c} puntos (+{d} por turno). Conocidas: {e} de {f}.", res_now_none: "Nada elegido: esperan {b} puntos (la siguiente cuesta {c}). Conocidas: {e} de {f}.",
     res_needs: "requiere {a}", res_known: "conocida", res_auto: "Elegir la siguiente automáticamente", res_learned: "{a} descubre {b}",
+    study_pick: "Elegir por mí", study_now: "Investigando: {a}", study_none: "Nada elegido", study_turns: "Turnos restantes: {a}", study_turns_none: "Turnos restantes: –", study_share: "Parte de estudio {a}%: {b} puntos por turno", study_cost: "La siguiente cuesta {a} puntos ({b}% del coste base: nivel, tamaño del mapa, facción)",
     auto_ev_learned: "{a} descubre {b}", auto_ev_built2: "{a} construye un róver", unit_rover: "Róver", auto_sum_techs_n: "Tecnologías: {a} ({b})" },
   fr: { adv0: "Science des sols", adv1: "Art des signaux", adv2: "Lecture des marées", adv3: "Optique de terrain", adv4: "Châssis légers", adv5: "Hydroculture", adv6: "Logique de réseau", adv7: "Fonderie", adv8: "Prospection profonde", adv9: "Charte commune",
     adv_gives4: "les bases construisent des rovers (deux mouvements)", adv_gives5: "+1 nourriture dans chaque base", adv_gives7: "+1 production dans chaque base",
     res_title: "Recherche", res_btn: "Recherche : {a}", res_btn_choose: "Recherche : choisir", res_btn_none: "Recherche : tout est connu",
     res_now: "Recherche de {a} : {b} sur {c} points (+{d} par tour). Connues : {e} sur {f}.", res_now_none: "Rien de choisi : {b} points attendent (la suivante coûte {c}). Connues : {e} sur {f}.",
     res_needs: "exige {a}", res_known: "connue", res_auto: "Choisir la suivante automatiquement", res_learned: "{a} découvre {b}",
+    study_pick: "Choisir pour moi", study_now: "Recherche : {a}", study_none: "Rien de choisi", study_turns: "Tours restants : {a}", study_turns_none: "Tours restants : –", study_share: "Part d'étude {a}% : {b} points par tour", study_cost: "La suivante coûte {a} points ({b}% du coût de base : niveau, taille de la carte, faction)",
     auto_ev_learned: "{a} découvre {b}", auto_ev_built2: "{a} construit un rover", unit_rover: "Rover", auto_sum_techs_n: "Technologies : {a} ({b})" },
 };
 const L15 = {   // v0.25.0 yields and the base view (our own words)
@@ -6645,6 +6658,14 @@ async function beginPlay(st) {
       if (info && info.rules) ada.ac_planet_set(i, Math.max(-3, Math.min(3, info.rules.filter((x) => x.code === 17 && x.effect === 7).reduce((a, x) => a + (x.delta || 0), 0))));
     }
   }
+  // v0.28.5: the study rating is the sum of the faction's social rules that change it (code 17, effect 10); each point takes 5 per cent off its advance cost
+  if (!clean && zipNames && zipNames.facFiles) {
+    for (let i = 0; i < count; i++) {
+      const info = facFile(ids[i]);
+      if (info && info.rules) ada.ac_study_set(i, Math.max(-4, Math.min(4, info.rules.filter((x) => x.code === 17 && x.effect === 10).reduce((a, x) => a + (x.delta || 0), 0))));
+    }
+  }
+  hlog("game", "study " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_research(i, 7))));
   hlog("game", "planet " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_planet(i))));
   hlog("game", "support " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_support(i))));
   hlog("game", "unrest level " + ada.ac_difficulty() + " content " + ada.ac_content_citizens() + " sprawl limit " + ada.ac_sprawl_limit());
@@ -8239,12 +8260,13 @@ function advName(k) { return k >= 0 && k < 12 ? t("adv" + k) : "–"; }
 function advCount() { return ada && ada.ac_advance_count ? ada.ac_advance_count() : 0; }
 function knownAdvances(slot) { const out = []; if (!ada || !ada.ac_research || !ada.ac_landed()) return out; const bits = ada.ac_research(slot, 0); for (let k = 0; k < advCount(); k++) if ((bits >> k) & 1) out.push(k); return out; }
 function resPickOn() { try { return localStorage.getItem("ac.respick") === "on"; } catch (e) { return false; } }
+let resPicksMe = 0;   // v0.28.5: how often 'Pick for me' was pressed in this game
 function researchInfo() {
   if (!ada || !ada.ac_research || !ada.ac_landed()) return null;
   const me = ada.ac_player_slot(), sides = [];
-  for (let s = 0; s < ada.ac_faction_count(); s++) sides.push({ slot: s, known: knownAdvances(s), current: ada.ac_research(s, 1), points: ada.ac_research(s, 2), cost: ada.ac_research(s, 3), labs: ada.ac_stock(s, 3) });
+  for (let s = 0; s < ada.ac_faction_count(); s++) sides.push({ slot: s, known: knownAdvances(s), current: ada.ac_research(s, 1), points: ada.ac_research(s, 2), cost: ada.ac_research(s, 3), labs: ada.ac_stock(s, 3), turns: ada.ac_research(s, 5), scale: ada.ac_research(s, 6), rating: ada.ac_research(s, 7), study_pct: ada.ac_stock(s, 7) });
   const list = []; for (let k = 0; k < advCount(); k++) list.push({ k, name: advName(k), needs: [ada.ac_advance(k, 0), ada.ac_advance(k, 1)].filter((x) => x >= 0), open: ada.ac_advance(k, 2) === 1, gives: ADV_GIVES[k] ? t(ADV_GIVES[k]) : null });
-  return { player: sides[me], sides, list, auto_pick: resPickOn(), picks: resPicks };
+  return { player: sides[me], sides, list, auto_pick: resPickOn(), picks: resPicks, picks_me: resPicksMe };
 }
 function autoPickResearch() {
   if (!resPickOn() || !ada || !ada.ac_landed() || ada.ac_research(ada.ac_player_slot(), 1) >= 0) return;
@@ -8256,11 +8278,19 @@ function renderResearch() {
   const ri = ada && ada.ac_landed && ada.ac_landed() && ada.ac_research ? researchInfo() : null;
   btn.hidden = !ri; if (!ri) return;
   const p = ri.player, all = p.known.length >= ri.list.length;
-  btn.textContent = all ? t("res_btn_none") : p.current >= 0 ? t("res_btn", { a: advName(p.current) + " " + p.points + "/" + p.cost }) : t("res_btn_choose");
+  btn.textContent = all ? t("res_btn_none") : p.current >= 0 ? t("res_btn", { a: advName(p.current) + " " + p.points + "/" + p.cost + (p.turns > 0 ? " · " + p.turns : "") }) : t("res_btn_choose");
   btn.classList.toggle("choose", !all && p.current < 0);
   const dlg = document.getElementById("resDlg"); if (!dlg.open) return;
   document.getElementById("resNow").textContent = t(p.current >= 0 ? "res_now" : "res_now_none", { a: advName(p.current), b: p.points, c: p.cost, d: p.labs, e: p.known.length, f: ri.list.length });
   document.getElementById("resAuto").checked = ri.auto_pick;
+  // v0.28.5 the study panel: the study under way, its points as a bar, the turns left at the points a turn it gets now (from the core),
+  // the study share of the budget behind them and what the next advance costs
+  document.getElementById("studyNow").textContent = p.current >= 0 ? t("study_now", { a: advName(p.current) }) : t("study_none");
+  const bar = document.getElementById("studyBar"); bar.max = Math.max(1, p.cost); bar.value = p.current >= 0 ? Math.min(p.points, p.cost) : p.points;
+  document.getElementById("studyTurns").textContent = p.turns > 0 ? t("study_turns", { a: p.turns }) : t("study_turns_none");
+  document.getElementById("studyShare").textContent = t("study_share", { a: p.study_pct, b: p.labs });
+  document.getElementById("studyCost").textContent = all ? "" : t("study_cost", { a: p.cost, b: p.scale });
+  const pickMe = document.getElementById("resPickMe"); pickMe.disabled = all || p.current >= 0 || !ri.list.some((a) => a.open);
   const ul = document.getElementById("resList"); ul.textContent = "";
   for (const a of ri.list) {
     const li = document.createElement("li"), known = p.known.includes(a.k);
@@ -8271,6 +8301,7 @@ function renderResearch() {
   }
 }
 document.getElementById("researchBtn").onclick = () => { const d = document.getElementById("resDlg"); if (!d.open) d.showModal(); renderResearch(); };
+document.getElementById("resPickMe").onclick = () => { if (act(5, -1, 0, 0, "player") === 0) { resPicksMe++; hlog("ui", "research pick for me"); } renderResearch(); };
 document.getElementById("resClose").onclick = () => { document.getElementById("resDlg").close(); scheduleAutoEnd("research"); };
 document.getElementById("resAuto").onchange = (e) => { try { if (e.target.checked) localStorage.setItem("ac.respick", "on"); else localStorage.removeItem("ac.respick"); } catch (x) { /* no storage */ } hlog("ui", "research auto-pick " + (e.target.checked ? "on" : "off")); autoPickResearch(); renderResearch(); };
 

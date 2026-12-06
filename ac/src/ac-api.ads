@@ -362,8 +362,14 @@ package AC.API is
    --  2 points stored, 3 cost of the next advance, 4 advances known; -2 when out
    --  of range. Advance: 0 and 1 its prerequisites (-1 none), 2 open for the
    --  player (1/0); -2 when out of range.
+   --  v0.28.5 (ABI 12, additive): field 5 turns left for the study at the points a turn it gets now (-1: none chosen, no points, all known),
+   --  6 the cost scale in per cent (level, map size, faction; 100 = plain), 7 the slot's study rating (-4 .. 4); the cost (field 3) grows
+   --  with the advances known and carries that scale. ac_study_set (slot, value) sets the rating (-4 .. 4) from the faction's social rules
+   --  (the host reads them as for ac_planet_set); 0 or Err_Bad_Argument.
    function Research (Slot, Fld : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_research";
+   function Study_Set (Slot, Value : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_study_set";
    --  v0.25.3 conflict, per side (AC.Game.W_*): 0 fights won, 1 lost, 2 raids,
    --  3 sides met (bits), 4 + K truce turns left with side K (0 = may
    --  fight, -1 = not met); 12 planet events at its bases (v0.25.4);

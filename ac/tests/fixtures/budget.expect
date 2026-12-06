@@ -1,6 +1,6 @@
 K seed=7919 codes=18/18/0/0/18/0 base1=2/0/0/2 income=0 mood=0 labs=2
-L seed=7919 level=5 turns=150 budget=50/50/0 mood_turns=74 max_mood=50 riots=126 bt=880 hash=48914ec4
+L seed=7919 level=5 turns=150 budget=40/50/10 mood_turns=82 max_mood=50 riots=106 bt=853 hash=45959033
 K seed=1 codes=18/18/0/0/18/0 base1=2/0/0/2 income=0 mood=0 labs=2
-L seed=1 level=5 turns=150 budget=40/50/10 mood_turns=69 max_mood=50 riots=81 bt=814 hash=c16d0265
+L seed=1 level=5 turns=150 budget=40/50/10 mood_turns=64 max_mood=50 riots=117 bt=712 hash=8ff36e41
 K seed=4242 codes=18/18/0/0/18/0 base1=3/1/0/2 income=1 mood=0 labs=2
-L seed=4242 level=5 turns=150 budget=40/60/0 mood_turns=138 max_mood=60 riots=91 bt=990 hash=30ceee7b
+L seed=4242 level=5 turns=150 budget=40/60/0 mood_turns=138 max_mood=60 riots=32 bt=1058 hash=bdb5fb57

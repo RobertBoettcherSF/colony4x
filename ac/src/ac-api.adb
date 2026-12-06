@@ -709,6 +709,15 @@ package body AC.API is
       return OK;
    end Planet_Set;
 
+   function Study_Set (Slot, Value : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) or else Value not in -4 .. 4 then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Set_Study_Rating (The_Game, Slot, Value);
+      return OK;
+   end Study_Set;
+
    function Blight (Tile : Integer) return Integer is
      (if not AC.Game.Landed (The_Game) or else Tile not in 0 .. The_Map.Count - 1 then -1
       else Boolean'Pos (AC.Game.Blight_At (The_Game, Tile)));

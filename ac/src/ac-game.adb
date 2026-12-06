@@ -206,7 +206,28 @@ package body AC.Game is
 
    function Bit_Set (Bits : Natural; A : Advance) return Boolean is ((Bits / 2 ** A) mod 2 = 1);
 
-   function Adv_Cost (Bits : Natural) return Natural is (10 + 8 * Known_Count (Bits));
+
+   --  v0.28.5 research cost (our own rule). The plain cost of the next advance is Adv_Raw (advances known K) = 8 + 4 K + K^5 / 48: almost nothing
+   --  for the first few (the housing and calm advances come in time, even at the hardest level), steep at the end of the tree. The level
+   --  (80 + 10 per level, per cent), the map size (75 + 25 x tiles / 3200, per cent, at most 200) and the faction's study rating (100 - 5 per
+   --  point) scale it in turn, each step rounded down. The study points come from the study share of the budget (Labs, v0.28.3).
+   Adv_Base    : constant := 8;
+   Adv_Step    : constant := 4;
+   Adv_Quint   : constant := 48;   --  the fifth power's divisor
+   Level_Base  : constant := 80;
+   Level_Step  : constant := 10;
+   Size_Base   : constant := 75;
+   Size_Step   : constant := 25;
+   Size_Std    : constant := 3200;   --  tiles of a standard world
+   Size_Top    : constant := 200;
+   Study_Step  : constant := 5;
+   function Adv_Raw (K : Natural) return Natural is (Adv_Base + Adv_Step * K + K * K * K * K * K / Adv_Quint);
+   function Adv_Scale (G : State; Slot : Faction_Index) return Natural is
+     ((Level_Base + Level_Step * G.Level) * Natural'Min (Size_Top, Size_Base + Size_Step * G.Tiles / Size_Std) / 100
+      * (100 - Study_Step * G.Side (Slot).Study) / 100);
+   function Adv_Cost (G : State; Slot : Faction_Index) return Natural is
+     (Natural'Max (1, (Adv_Raw (Known_Count (G.Side (Slot).Known)) * (Level_Base + Level_Step * G.Level) / 100
+                       * Natural'Min (Size_Top, Size_Base + Size_Step * G.Tiles / Size_Std) / 100) * (100 - Study_Step * G.Side (Slot).Study) / 100));
 
    function Is_Open (Bits : Natural; A : Advance) return Boolean is
      (not Bit_Set (Bits, A)
@@ -219,8 +240,32 @@ package body AC.Game is
 
    --  v0.27.2: a side whose bases hold fewer citizens (Ring_First) goes for the advance of the Dwelling Ring
    --  (and the ones it needs) before anything else
-   function First_Open (Bits : Natural; Ring_First : Boolean := False) return Integer is
+   --  v0.28.5: the first open advance on the way to A (A itself when it is open), -1 when A is known
+   function Toward (Bits : Natural; A : Advance) return Integer is
+      R : Integer;
    begin
+      if Bit_Set (Bits, A) then
+         return -1;
+      elsif Is_Open (Bits, A) then
+         return A;
+      end if;
+      for K in 1 .. 2 loop
+         if Prereq (A, K) >= 0 then
+            R := Toward (Bits, Prereq (A, K));
+            if R >= 0 then
+               return R;
+            end if;
+         end if;
+      end loop;
+      return -1;
+   end Toward;
+
+   --  v0.28.5: a side with rioting bases goes for the advance of the Lantern Hall (and the ones it needs) before anything else
+   function First_Open (Bits : Natural; Ring_First : Boolean := False; Calm_First : Boolean := False) return Integer is
+   begin
+      if Calm_First and then Toward (Bits, Adv_Hall) >= 0 then
+         return Toward (Bits, Adv_Hall);
+      end if;
       if Ring_First then
          declare
             type Ring_Chain is array (1 .. 3) of Integer;
@@ -605,6 +650,22 @@ package body AC.Game is
 
    function Riots_Now (G : State; Bi : Base_Index) return Boolean is (Restless_Of (G, Bi) > Inspired_Of (G, Bi));
 
+   --  v0.28.5: a base of the side riots now
+   function Side_Riots (G : State; Slot : Faction_Index) return Boolean is
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot and then Riots_Now (G, I) then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Side_Riots;
+
+   Calm_Level : constant := 4;   --  v0.28.5: from this level on the AI goes for the Lantern Hall advance from the start
+   --  the next advance the AI (and Auto, and 'pick for me') takes for a side
+   function Study_Pick (G : State; Slot : Faction_Index) return Integer is
+     (First_Open (G.Side (Slot).Known, G.Side (Slot).Cut > 0, G.Level >= Calm_Level or else Side_Riots (G, Slot)));
+
    --  the governor's specialists: as many as stop a riot, unless the base would starve on its food then (a riot costs only its production)
    function Governor_Spec (G : State; Bi : Base_Index) return Natural is
       Want : constant Integer := Integer'Min (Restless_Bare (G, Bi) - Inspired_Of (G, Bi), G.B (Bi).Size);
@@ -651,6 +712,11 @@ package body AC.Game is
            / Pollute_Scale);
    function Clean_Cap (G : State; Slot : Faction_Index) return Natural is
      (Clean_Base + G.Side (Slot).Blooms + G.Side (Slot).Clean_Extra);
+   function Study_Rating (G : State; Slot : Faction_Index) return Integer is (G.Side (Slot).Study);
+   procedure Set_Study_Rating (G : in out State; Slot : Faction_Index; Value : Integer) is
+   begin
+      G.Side (Slot).Study := Integer'Max (-4, Integer'Min (4, Value));
+   end Set_Study_Rating;
    function Planet_Rating (G : State; Slot : Faction_Index) return Integer is (G.Side (Slot).Planet);
    procedure Set_Planet_Rating (G : in out State; Slot : Faction_Index; Value : Integer) is
    begin
@@ -1372,6 +1438,7 @@ package body AC.Game is
             Cap_Pct => Integer'Max (Cap_Floor, Integer'Min (Cap_Start + 20, Cap_Start + Budget_Step * Integer'Max (-2, Integer'Min (2, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Economy))))),
             Support => Integer'Max (-4, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Support))), Sold => 0,
             Disbanded => 0, Wk_Built => 0, Jobs => 0, Roads => 0, Idled => 0,
+            Study => Integer'Max (-4, Integer'Min (4, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Research))),
             Planet => Integer'Max (-3, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Planet))), Blooms => 0, Clean_Extra => 0,
             Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0,
             Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0, Joined => 0, Stood => 0, Escorts => 0, Gave_Up => 0);
@@ -2881,10 +2948,10 @@ package body AC.Game is
 
    --  v0.27.8 exploring: a scout or rover with nothing unseen about it heads for the nearest ground that has some within
    --  Explore_Reach steps (breadth first over plain ground, round beasts), so two sides on one land still meet however the walk fell.
-   --  The first step's direction, or -1.
+   --  The first step's direction, or -1. Through lets the search cross growth (v0.28.5, tried when it found nothing round it).
    Explore_Reach : constant := 12;
    Explore_Min   : constant := 3;   --  unseen tiles about a spot before it is worth the trip
-   function Explore_Dir (G : State; Uix : Unit_Index) return Integer is
+   function Explore_Dir (G : State; Uix : Unit_Index; Through : Boolean := False) return Integer is
       Slot : constant Faction_Index := G.U (Uix).Faction;
       X0 : constant Integer := G.U (Uix).X;
       Y0 : constant Integer := G.U (Uix).Y;
@@ -2922,7 +2989,7 @@ package body AC.Game is
                NOX := OX + DX (K);
                NOY := OY + DY (K);
                if abs NOY <= R and then abs NOX <= 2 * R and then Seen (Cell (NOX, NOY)) = 0
-                 and then Can_Enter (G, Slot, NX + DX (K), NY + DY (K)) and then not Growth_At (G, NX + DX (K), NY + DY (K))
+                 and then Can_Enter (G, Slot, NX + DX (K), NY + DY (K)) and then (Through or else not Growth_At (G, NX + DX (K), NY + DY (K)))
                  and then (D > 0 or else not Zone_Blocks (G, Uix, NX + DX (K), NY + DY (K)))
                  and then not G.Stone (Tile (G, NX + DX (K), NY + DY (K)))
                  and then not Beast_Within (G, NX + DX (K), NY + DY (K), Pod_Keep_Off)
@@ -2989,6 +3056,8 @@ package body AC.Game is
    --  its cap), takes a step of mood back when nobody needs it, and otherwise nudges coin up when its reserve is low and study up when it is high.
    AI_Mood_Max        : constant := 60;   --  the most mood the AI buys
    Reserve_Low_Turns  : constant := 3;     --  a reserve below this many turns of upkeep (at least 1) raises coin
+   Glut_Floor         : constant := 20;    --  v0.28.5: ... but coin keeps at least this share (the buying goes on)
+   Reserve_Glut       : constant := 200;   --  v0.28.5: this much more and coin gives to study even while mood is up
    Reserve_High_Floor : constant := 100;   --  a reserve past this plus 6 turns of upkeep raises study
    function Calm_Needed (G : State; Slot : Faction_Index) return Natural is
       N : Natural := 0;
@@ -3045,6 +3114,13 @@ package body AC.Game is
          if C0 >= Budget_Step and then 100 - C0 - M0 + Budget_Step <= Cap then
             Set_Shares (G, Slot, C0 - Budget_Step, M0);
          end if;
+      end if;
+      --  v0.28.5: a reserve far past what the upkeep asks (and no room for study left by a mood that has to stay up) moves coin to study too:
+      --  a side that riots all game with 3000 energy in the bank had no study points at all
+      if (Need0 > 0 or else M0 > 0) and then G.Side (Slot).Energy >= Reserve_High_Floor + 6 * Bill + Reserve_Glut
+        and then G.Side (Slot).Coin_Pct >= Glut_Floor + Budget_Step and then 100 - G.Side (Slot).Coin_Pct - G.Side (Slot).Mood_Pct + Budget_Step <= Cap
+      then
+         Set_Shares (G, Slot, G.Side (Slot).Coin_Pct - Budget_Step, G.Side (Slot).Mood_Pct);
       end if;
       --  a reserve that the income cannot save from selling a facility (income and reserve below the upkeep) comes before mood and study:
       --  coin takes a step from study, then from mood, until the bill is covered or coin is at its cap
@@ -3337,7 +3413,7 @@ package body AC.Game is
       Esc : Boolean;
    begin
       if G.Side (Slot).Current < 0 then
-         G.Side (Slot).Current := First_Open (G.Side (Slot).Known, G.Side (Slot).Cut > 0);
+         G.Side (Slot).Current := Study_Pick (G, Slot);
       end if;
       Plan_Budget (G, Slot);   --  v0.28.3
       --  v0.27.5: a base whose supported units take all its production lets its oldest unit that is not a pod go, one a turn
@@ -3618,6 +3694,9 @@ package body AC.Game is
                   end loop;
                   if not Seen_Near and then Best_Dir >= 0 then   --  v0.27.8: nothing unseen about it, so go where there is some
                      T := Explore_Dir (G, I);
+                     if T < 0 then
+                        T := Explore_Dir (G, I, Through => True);   --  v0.28.5: a wall of growth (a land bridge gone to it) is crossed when nothing else is left
+                     end if;
                      if T >= 0 then
                         Best_Dir := T;
                      end if;
@@ -3817,14 +3896,14 @@ package body AC.Game is
                F.Progress := F.Progress + F.Labs;
             end if;
             if F.Current < 0 and then S /= G.Player then
-               F.Current := First_Open (F.Known, F.Cut > 0);
+               F.Current := Study_Pick (G, S);
             end if;
-            C := Adv_Cost (F.Known);
+            C := Adv_Cost (G, S);
             if F.Current >= 0 and then F.Progress >= C then
                F.Progress := F.Progress - C;
                F.Known := F.Known + 2 ** F.Current;
                Push_Event (G, Ev_Learned, S, F.Current);
-               F.Current := (if S /= G.Player then First_Open (F.Known, F.Cut > 0) else -1);
+               F.Current := (if S /= G.Player then Study_Pick (G, S) else -1);
             end if;
          end;
       end loop;
@@ -4291,10 +4370,10 @@ package body AC.Game is
             elsif B /= 0 or else C /= 0 or else A < -1 or else A >= Advance_Count then
                Result := Err_Bad_Argument;
             elsif A = -1 then
-               if First_Open (G.Side (G.Player).Known, G.Side (G.Player).Cut > 0) < 0 then
+               if Study_Pick (G, G.Player) < 0 then
                   Result := Err_Bad_Argument;
                else
-                  G.Side (G.Player).Current := First_Open (G.Side (G.Player).Known, G.Side (G.Player).Cut > 0);
+                  G.Side (G.Player).Current := Study_Pick (G, G.Player);
                   Result := OK;
                end if;
             elsif not Is_Open (G.Side (G.Player).Known, A) then
@@ -4409,8 +4488,15 @@ package body AC.Game is
          when R_Known    => return S.Known;
          when R_Current  => return S.Current;
          when R_Progress => return S.Progress;
-         when R_Cost     => return Adv_Cost (S.Known);
+         when R_Cost     => return Adv_Cost (G, Slot);
          when R_Count    => return Known_Count (S.Known);
+         when R_Turns    =>
+            if S.Current < 0 or else S.Labs = 0 or else Known_Count (S.Known) >= Advance_Count then
+               return -1;
+            end if;
+            return Integer'Max (1, (Integer'Max (0, Adv_Cost (G, Slot) - S.Progress) + S.Labs - 1) / S.Labs);
+         when R_Scale    => return Adv_Scale (G, Slot);
+         when R_Study_Rating => return S.Study;
       end case;
    end Research;
 
@@ -4872,6 +4958,10 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Calm_Trait);
          end if;
          AC.Hash.Add_Int (H, G.Side (S).Riots);
+         if G.Side (S).Study /= 0 then   --  v0.28.5
+            AC.Hash.Add_Char (H, 'y');
+            AC.Hash.Add_Int (H, G.Side (S).Study);
+         end if;
          if G.Side (S).Planet /= 0 or else G.Side (S).Polluted /= 0 or else G.Side (S).Blooms /= 0 or else G.Side (S).Clean_Extra /= 0
            or else G.Side (S).Cleansed /= 0 or else G.Side (S).Spread /= 0 or else G.Side (S).Last_Backlash /= 0   --  v0.27.6
          then

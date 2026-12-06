@@ -144,7 +144,8 @@ package AC.Game is
 
    --  Research (v0.24.9, our own list and numbers): ten advances, each needing
    --  up to two others first. Every base adds its size to its side's labs each
-   --  turn; an advance costs 10 + 8 x (advances known). AI sides (and the
+   --  turn; an advance costs 10 + 8 x (advances known) (v0.28.5: see Adv_Cost in the body: it grows by the square, and level, map size and
+   --  the faction's study rating scale it). AI sides (and the
    --  player's side under Auto or with -1) pick the first open advance in list
    --  order. Effects: 4 lets bases build rovers, 5 adds one food and 7 one
    --  production per base per turn.
@@ -172,7 +173,12 @@ package AC.Game is
    R_Progress : constant := 2;
    R_Cost     : constant := 3;
    R_Count    : constant := 4;
-   subtype Research_Field is Integer range R_Known .. R_Count;
+   --  v0.28.5: turns left until the study is learned at the study points a turn it gets now (-1: nothing chosen, no points, or all known),
+   --  the cost scale in per cent (level, map size and the faction's study rating; 100 = the plain cost), and the study rating itself
+   R_Turns    : constant := 5;
+   R_Scale    : constant := 6;
+   R_Study_Rating : constant := 7;
+   subtype Research_Field is Integer range R_Known .. R_Study_Rating;
    --  v0.25.3 conflict, per side: 0 fights won, 1 fights lost, 2 raids made,
    --  3 sides met (bits), 4 + K the turns left of the truce with side K
    --  (0 = they may fight, -1 = not met).
@@ -392,6 +398,10 @@ package AC.Game is
    function Pollution_Pct (Over, Known, Level, Planet : Integer) return Natural;
    function Clean_Cap (G : State; Slot : Faction_Index) return Natural
    with Pre => Slot < Factions (G);
+   function Study_Rating (G : State; Slot : Faction_Index) return Integer
+   with Pre => Slot < Factions (G);
+   procedure Set_Study_Rating (G : in out State; Slot : Faction_Index; Value : Integer)
+   with Pre => Slot < Factions (G);
    function Planet_Rating (G : State; Slot : Faction_Index) return Integer
    with Pre => Slot < Factions (G);
    procedure Set_Planet_Rating (G : in out State; Slot : Faction_Index; Value : Integer)
@@ -600,6 +610,7 @@ private
       Coin_Pct : Natural range 0 .. 100 := 50;     --  v0.28.3: the budget: per cent of its base energy for the reserve
       Mood_Pct : Natural range 0 .. 100 := 0;      --  v0.28.3: ... for mood (study is the rest)
       Cap_Pct  : Natural range 40 .. 100 := 60;    --  v0.28.3: no share may be above this
+      Study  : Integer range -4 .. 4 := 0;         --  v0.28.5: study rating (a faction trait): each point takes 5 per cent off its advance cost
       Planet : Integer range -3 .. 3 := 0;         --  v0.27.6: planet rating (a faction trait): the harmony factor of the pollution chance
       Blooms : Natural := 0;                       --  v0.27.6: backlashes it has had (each raises its clean allowance)
       Clean_Extra : Natural := 0;                  --  v0.27.6: Filter Marshes it built after its first backlash (each raises the allowance)

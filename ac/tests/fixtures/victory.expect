@@ -1,3 +1,3 @@
-T seed=7919 term=20 turn=40 reason=2 winner=0 scores=42/12/9 bases=4/1/1 hash=3d7243c6
-T seed=1 term=20 turn=40 reason=2 winner=0 scores=39/11/11 bases=2/2/2 hash=a3188c66
-T seed=4242 term=20 turn=40 reason=2 winner=1 scores=19/44/9 bases=4/4/2 hash=a5a12ea
+T seed=7919 term=20 turn=40 reason=2 winner=0 scores=45/13/13 bases=4/1/1 hash=d119bd0a
+T seed=1 term=20 turn=40 reason=2 winner=0 scores=40/13/13 bases=2/2/2 hash=e1d487ba
+T seed=4242 term=20 turn=40 reason=2 winner=1 scores=18/46/13 bases=3/4/2 hash=1e69af60

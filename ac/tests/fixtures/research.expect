@@ -1,0 +1,12 @@
+C seed=7919 level=0 cost=4/5/5
+C seed=7919 level=1 cost=5/6/6
+C seed=7919 level=2 cost=6/7/7
+K level=2 side=1 costs=7/11/15/24/90/700/3304
+C seed=7919 level=3 cost=6/7/7
+C seed=7919 level=4 cost=7/8/8
+C seed=7919 level=5 cost=8/9/9
+M tiles=968/2888/7200 cost=6/7/10
+R seed=7919 labs20=5 turns_slow=9 turns_fast=6 learned_after=5 next=6
+P seed=7919 t100=8/7/7 t200=11/10/10 t300=12/12/11 over=300 idle=0 hash=700578fa
+P seed=1 t100=8/7/8 t200=10/8/10 t300=12/9/12 over=300 idle=0 hash=2eadf32
+P seed=4242 t100=8/8/7 t200=11/11/10 t300=12/12/12 over=300 idle=0 hash=dff6eab2

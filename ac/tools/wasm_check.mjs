@@ -472,8 +472,8 @@ if (mode === "oracle") {
     for (let t = 1; t <= 300; t++) {
       if (x.ac_over() !== 0) throw new Error("the game ended early");
       if (x.ac_act(4, 0, 0, 0) !== 0) throw new Error("auto side refused (P)");
+      for (let s = 0; s < 3; s++) if (t > 1 && x.ac_research(s, 4) < 12 && x.ac_research(s, 1) < 0) idle++;   // Auto has picked for the player, the other sides pick at the end of the first turn and the turn they learn
       if (x.ac_act(1, 0, 0, 0) !== 0) throw new Error("end turn refused (P)");
-      for (let s = 0; s < 3; s++) if (x.ac_research(s, 4) < 12 && x.ac_research(s, 1) < 0) idle++;
       if (t % 100 === 0) line += `t${t}=${[0, 1, 2].map((s) => x.ac_research(s, 4)).join("/")} `;
     }
     if (x.ac_over() !== 1 || x.ac_turn() !== 300) throw new Error("the game did not reach its end");
