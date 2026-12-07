@@ -10,3 +10,4 @@ brain	/workspace/ada-bot-brain/tools/check.sh
 chromium	export NODE_PATH=/home/box/.local/lib/node_modules PW_WEBKIT=/workspace/bin/pw-webkit; sh /workspace/colony4x-gatelogs/browser.sh chromium
 firefox	export NODE_PATH=/home/box/.local/lib/node_modules PW_WEBKIT=/workspace/bin/pw-webkit; sh /workspace/colony4x-gatelogs/browser.sh firefox
 webkit	export NODE_PATH=/home/box/.local/lib/node_modules PW_WEBKIT=/workspace/bin/pw-webkit; sh /workspace/colony4x-gatelogs/browser.sh webkit
+docs	sh tools/check_docs.sh

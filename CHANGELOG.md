@@ -4,6 +4,13 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## repo docs and gates - D-034 fleet rules (2026-12-07, no game change)
+
+- **Two-way** (docs and tooling; revert the commit to undo): new `docs/GLOSSARY.md` (term, meaning, identifier in code, data and UI;
+  one word per idea), new `docs/ui-target/README.md` (target vs our screenshot, numbered differences, done only when Robert says it
+  matches; the target images stay off the repo, box-only), `tools/check_docs.sh` from the brain and the `docs` gate line in
+  `tools/gates.list`. The game, its version and its saves are unchanged (still v0.29.2).
+
 ## ac v0.29.2 - workers, founding and mood in the machine's score (2026-12-06)
 
 - **Step 4 of 5 (Robert's request; design doc section 22):** the machine brain's score gained the terms that were missing in his F9 report (78 bases, 1,400 riot turns, one worker for four bases):
