@@ -211,7 +211,19 @@ small { color: #9fb8a8; }
 #console.ac-art #facEmblem, #console.ac-art #globeIcon { display: block; width: 48px; height: 30px; margin-left: 4px; }
 #console.ac-art #globeIcon { margin-left: 5px; }
 #facEmblem, #globeIcon, #tileXY { display: none; }
-#menuPop { position: absolute; left: 94px; bottom: 130px; z-index: 20; background: #101810; border: 2px solid #6f9a58; min-width: 14rem; padding: .4rem; display: flex; flex-direction: column; gap: 4px; }
+#menuPop { position: fixed; left: 94px; bottom: 130px; z-index: 20; background: #101810; border: 2px solid #6f9a58; min-width: 14rem; padding: .4rem; display: flex; flex-direction: column; gap: 4px; }
+/* v0.29.3 menus: the strip keeps the old width; a dropdown opens to its right, bottom-aligned with its heading; greyed entries say "Not in yet" */
+#menuStrip { display: flex; flex-direction: column; gap: 1px; }
+#menuStrip .mhead { text-align: left; background: transparent; border: 1px solid transparent; color: #d8e8d0; font: 700 12px/1.25 system-ui, sans-serif; letter-spacing: .08em; text-transform: uppercase; padding: 2px 6px; border-radius: 0; min-width: 0; }
+#menuStrip .mhead:hover, #menuStrip .mhead.on { background: #23402a; border-color: #6f9a58; color: #fff; }
+#menuDrop { position: absolute; left: calc(100% + 2px); top: 0; background: #101810; border: 2px solid #6f9a58; padding: 3px; display: flex; flex-direction: column; min-width: 17rem; max-height: calc(100vh - 8px); overflow-y: auto; box-shadow: 0 4px 14px rgba(0,0,0,.6); }
+#menuDrop[hidden] { display: none !important; }
+#menuDrop .mentry { display: flex; justify-content: space-between; gap: 1.4rem; text-align: left; background: transparent; border: 0; border-radius: 0; color: #d8e8d0; font: 12px/1.3 system-ui, sans-serif; padding: 2px 6px; min-width: 0; white-space: nowrap; }
+#menuDrop .mentry:hover:not(:disabled) { background: #2f5a3a; color: #fff; }
+#menuDrop .mentry .mk { color: #9fb89a; font-variant-numeric: tabular-nums; }
+#menuDrop .mentry:disabled { color: #5f6f5c; cursor: default; }
+#menuDrop .mentry:disabled .mk { color: #4c5a4a; }
+#menuDlg .col { display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow-y: auto; }
 #menuPop[hidden] { display: none !important; }
 body.shot #side, body.shot #play.playview #game, body.shot #play.playview #mapCard > .row, body.shot #play.playview #mapCard > p, body.shot #play.playview #mapHint { display: none !important; }
 body.shot #wrap { margin-left: 0; }
@@ -339,7 +351,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.29.2 b20261206-2103 1a5a857</span>
+  <span id="stamp">v0.29.3 b20261207-2022 a71c740</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -489,8 +501,8 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     </div>
   </div>
   <div id="menuPop" hidden>
-    <button class="mi" id="menuPopBack" data-i18n="back"></button>
-    <button class="mi" id="menuPopRules" data-i18n="rules_btn"></button>
+    <div id="menuStrip" role="menubar" aria-orientation="vertical"></div>
+    <div id="menuDrop" role="menu" hidden></div>
   </div>
   <section id="rulesPanel" class="card" hidden>
     <div class="row"><strong data-i18n="rules_title"></strong> <small id="rulesSource"></small> <button id="rulesClose" data-i18n="close"></button></div>
@@ -522,6 +534,11 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
   <div class="row"><button id="loadClose"></button></div>
 </dialog>
 <div id="saveMsg" role="status" aria-live="polite"></div>
+<dialog id="menuDlg" aria-labelledby="menuDlgTitle">
+  <h3 id="menuDlgTitle"></h3>
+  <div id="menuDlgBody" class="col"></div>
+  <div class="row"><button id="menuDlgClose" data-i18n="close"></button></div>
+</dialog>
 <dialog id="reportDlg">
   <h3 data-i18n="report_title"></h3>
   <p data-i18n="expected_help"></p>
@@ -586,7 +603,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "1a5a85773f9a7e5cc40a16981a944380b316d3dc";
+const COMMIT = "a71c7407f0034f263ddc9cd538659fcda42e76b9";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -1324,7 +1341,10 @@ const L49 = {   // v0.28.7 help for a weak start: a poor start site lands with e
     auto_ev_helped1: "{a} a commencé avec 1 capsule de colons en plus (site de départ faible)", auto_ev_helped2: "{a} a commencé avec 2 capsules de colons en plus (site de départ faible)",
     helped1: "{a} a reçu 1 capsule de colons en plus pour un site de départ faible", helped2: "{a} a reçu 2 capsules de colons en plus pour un site de départ faible" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k], L49[k]);
+const L50 = {   // v0.29.3 menus: an entry we do not have yet (our own words)
+  en: { menu_soon: "Not in yet" }, de: { menu_soon: "Noch nicht drin" }, es: { menu_soon: "Aún no está" }, fr: { menu_soon: "Pas encore là" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k], L49[k], L50[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -3904,7 +3924,9 @@ function renderFlow() {
         continue;
       }
       const b = document.createElement("button"); b.className = "mi" + (i === def ? " cur" : ""); b.dataset.item = String(i); b.textContent = itemLabel(scr, i);
-      b.disabled = !ada.ac_flow_open(caps, i) || (scr === SCR.TITLE && (i === 0 || i === 1) && (importing || entering));
+      const titleOwn = scr === SCR.TITLE && (i === 3 || i === 5);   // v0.29.3: Resume Game opens the load window, Credits our credits (the page does them, not the flow)
+      b.disabled = !(ada.ac_flow_open(caps, i) || titleOwn) || (scr === SCR.TITLE && (i === 0 || i === 1 || i === 3) && (importing || entering));
+      if (b.disabled && scr === SCR.TITLE && (i === 2 || i === 4)) b.title = t("menu_soon");
       b.onclick = () => choose(i, "click");
       box.appendChild(b);
     }
@@ -3978,7 +4000,9 @@ document.getElementById("planet").addEventListener("load", fitTitle);
 async function choose(i, who) {
   if (!ada || entering) return;
   const scr = ada.ac_flow_screen(), caps = flowCaps();
-  if (scr === SCR.TITLE && (i === 0 || i === 1) && importing) return;
+  if (scr === SCR.TITLE && (i === 0 || i === 1 || i === 3) && importing) return;
+  if (scr === SCR.TITLE && i === 3) { hlog("flow", who + " screen 0 item 3 (resume: load window)"); document.getElementById("loadBtn").click(); return; }   // v0.29.3
+  if (scr === SCR.TITLE && i === 5) { hlog("flow", who + " screen 0 item 5 (credits)"); menuCredits(); return; }   // v0.29.3
   if (!ada.ac_flow_open(caps, i) && scr !== SCR.LANDING) return;
   if (scr === SCR.FACTIONS && i === FAC.NAME) { hlog("flow", who + " screen " + scr + " item " + i + " (change name)"); openNames(); return; }
   if (scr === SCR.FACTIONS && i === FAC.OK) { const seed = (crypto.getRandomValues(new Uint32Array(1))[0] & 0x3fffffff); ada.ac_flow_seed(seed); }
@@ -8186,11 +8210,374 @@ document.getElementById("unitEmblem").addEventListener("click", () => {
   const slot = u ? u.faction : ada.ac_player_slot();
   speakTeamQuote(slot, (speakTeamQuote.n = ((speakTeamQuote.n || 0) + 1)) % 3);
 });
-document.getElementById("menuGameBtn").onclick = () => {
-  const p = document.getElementById("menuPop"); p.hidden = !p.hidden; hlog("ui", "game menu " + (p.hidden ? "closed" : "open"));
+// ---------- v0.29.3 in-game menus: nine headings, every entry the target has; unbuilt ones greyed ("Not in yet") ----------
+// One row per entry: [id, shortcut shown, action or null, EN, DE, ES, FR]. An action is a key of MENU_DO; null = not in yet.
+// Shortcuts are shown as in the target; only the ones in MENU_KEYS are bound (no clash with our keys or the browser's).
+const MENU_HEADS = [["game", "Game", "Spiel", "Partida", "Partie"], ["hq", "HQ", "Zentrale", "Cuartel", "QG"], ["net", "Network", "Netzwerk", "Red", "Réseau"],
+  ["map", "Map", "Karte", "Mapa", "Carte"], ["act", "Action", "Aktion", "Acción", "Action"], ["terra", "Terraform", "Gelände", "Terreno", "Terrain"],
+  ["scen", "Scenario", "Szenario", "Escenario", "Scénario"], ["edit", "Edit Map", "Karteneditor", "Editar mapa", "Éditer la carte"], ["help", "Help", "Hilfe", "Ayuda", "Aide"]];
+const MENU_ROWS = {
+  game: [
+    ["menus", "F11", null, "Detailed / Simple Menus", "Ausführliche / einfache Menüs", "Menús detallados / simples", "Menus détaillés / simples"],
+    ["prefs", "Ctrl+P", null, "Preferences...", "Einstellungen...", "Preferencias...", "Préférences..."],
+    ["warn", "Ctrl+W", "prefsWarn", "Warning Preferences...", "Hinweis-Einstellungen...", "Preferencias de avisos...", "Préférences d'alertes..."],
+    ["adv", "Ctrl+O", null, "Advanced Preferences...", "Erweiterte Einstellungen...", "Preferencias avanzadas...", "Préférences avancées..."],
+    ["autoprefs", "Ctrl+A", "prefsAuto", "Automation Preferences...", "Automatik-Einstellungen...", "Preferencias de automatización...", "Préférences d'automatisation..."],
+    ["av", "Ctrl+I", "prefsAV", "Sound and Picture...", "Ton und Bild...", "Sonido e imagen...", "Son et image..."],
+    ["mapprefs", "Ctrl+M", "prefsMap", "Map Display...", "Kartenanzeige...", "Vista del mapa...", "Affichage de la carte..."],
+    ["save", "Ctrl+S", "save", "Save Game...", "Spiel speichern...", "Guardar partida...", "Sauvegarder..."],
+    ["load", "Ctrl+L", "load", "Load Game...", "Spiel laden...", "Cargar partida...", "Charger..."],
+    ["resign", "Shift+Q", null, "Resign", "Aufgeben", "Rendirse", "Abandonner"],
+    ["newgame", "Ctrl+Shift+Q", "newGame", "Start New Game", "Neues Spiel beginnen", "Empezar partida nueva", "Nouvelle partie"],
+    ["quit", "Ctrl+Q", "quit", "Quit", "Beenden", "Salir", "Quitter"],
+    ["rules", "", "rules", "Rules", "Regeln", "Reglas", "Règles"]],
+  hq: [
+    ["society", "E", null, "Society...", "Gesellschaft...", "Sociedad...", "Société..."],
+    ["priorities", "Shift+R", null, "Research Priorities...", "Forschungsschwerpunkte...", "Prioridades de investigación...", "Priorités de recherche..."],
+    ["goal", "Shift+R", "research", "Research Goal...", "Forschungsziel...", "Objetivo de investigación...", "Objectif de recherche..."],
+    ["workshop", "U", null, "Design Workshop...", "Konstruktionswerkstatt...", "Taller de diseño...", "Atelier de conception..."],
+    ["library", "F1", null, "Library...", "Bibliothek...", "Biblioteca...", "Bibliothèque..."],
+    ["labs", "F2", "research", "Labs Status...", "Laborstatus...", "Estado de laboratorios...", "État des laboratoires..."],
+    ["energy", "F3", "budget", "Energy Budget...", "Energiehaushalt...", "Presupuesto de energía...", "Budget d'énergie..."],
+    ["bases", "F4", null, "Base Overview...", "Basenübersicht...", "Resumen de bases...", "Vue des bases..."],
+    ["projects", "F5", null, "Great Projects...", "Großprojekte...", "Grandes proyectos...", "Grands projets..."],
+    ["orbit", "F6", null, "Orbit Status...", "Orbitstatus...", "Estado orbital...", "État orbital..."],
+    ["military", "F7", null, "Military Overview...", "Militärübersicht...", "Resumen militar...", "Vue militaire..."],
+    ["score", "F8", "comms", "Score...", "Punkte...", "Puntuación...", "Score..."],
+    ["milestones", "", null, "Milestones...", "Meilensteine...", "Hitos...", "Jalons..."],
+    ["fame", "F10", null, "Hall of Fame...", "Ruhmeshalle...", "Salón de la fama...", "Panthéon..."],
+    ["comms", "F12", "comms", "Comms...", "Funk...", "Comunicaciones...", "Communications..."],
+    ["buyout", ",", null, "Energy Buyout!", "Energie-Aufkauf!", "¡Compra de la energía!", "Rachat de l'énergie !"],
+    ["goals", "=", null, "Scenario Goals", "Szenarioziele", "Objetivos del escenario", "Objectifs du scénario"]],
+  net: [
+    ["chat", "Ctrl+C", null, "Chat", "Chat", "Chat", "Discussion"],
+    ["voice", "hold \\", null, "Voice", "Sprechfunk", "Voz", "Voix"],
+    ["pause", "Backspace", null, "Pause", "Pause", "Pausa", "Pause"],
+    ["custom", "+", null, "Customize Your Side", "Eigene Seite anpassen", "Personalizar tu bando", "Personnaliser votre camp"],
+    ["time", "Shift+T", null, "Time Controls", "Zeitvorgaben", "Control de tiempo", "Contrôle du temps"],
+    ["basemsg", "*", null, "Go to Base Messages", "Zu Basismeldungen", "Ir a mensajes de bases", "Aller aux messages des bases"],
+    ["bonus", "Ctrl+Space", null, "Use Time Bonus", "Zeitbonus nutzen", "Usar tiempo extra", "Utiliser le bonus de temps"],
+    ["endturn", "Ctrl+Enter", "endTurn", "End Turn", "Zug beenden", "Terminar turno", "Fin du tour"],
+    ["resume", "Ctrl+Enter", null, "Resume Turn", "Zug fortsetzen", "Reanudar turno", "Reprendre le tour"]],
+  map: [
+    ["view", "V", null, "Move Units / View Map", "Einheiten ziehen / Karte ansehen", "Mover unidades / Ver mapa", "Déplacer / Voir la carte"],
+    ["zin", "Z", "zoomIn", "Zoom In", "Hineinzoomen", "Acercar", "Zoom avant"],
+    ["zout", "X", "zoomOut", "Zoom Out", "Herauszoomen", "Alejar", "Zoom arrière"],
+    ["zstdin", "Shift+Z", "zoomStd", "Standard Zoom In", "Normalzoom (hinein)", "Zoom normal (acercar)", "Zoom normal (avant)"],
+    ["zstdout", "Shift+X", "zoomStd", "Standard Zoom Out", "Normalzoom (heraus)", "Zoom normal (alejar)", "Zoom normal (arrière)"],
+    ["zfullin", "Ctrl+Z", "zoomMax", "Full Zoom In", "Ganz hinein", "Acercar del todo", "Zoom avant maximal"],
+    ["zfullout", "Ctrl+X", "zoomMin", "Full Zoom Out", "Ganz heraus", "Alejar del todo", "Zoom arrière maximal"],
+    ["flat", "Ctrl+Shift+X", null, "Flat Terrain", "Flaches Gelände", "Terreno plano", "Terrain plat"],
+    ["grid", "Ctrl+G", null, "Map Grid", "Kartengitter", "Cuadrícula del mapa", "Grille de la carte"],
+    ["basegrid", "Ctrl+Shift+G", null, "Base Grid", "Basisgitter", "Cuadrícula de bases", "Grille des bases"],
+    ["routes", "Ctrl+Shift+B", null, "Supply Routes", "Versorgungswege", "Rutas de suministro", "Routes de ravitaillement"],
+    ["patrols", "Shift+P", null, "Patrol Orders", "Patrouillenbefehle", "Órdenes de patrulla", "Ordres de patrouille"],
+    ["survey", "T", null, "Terrain Survey", "Geländeansicht", "Estudio del terreno", "Relevé du terrain"],
+    ["names", "Ctrl+N", "names", "Names and Production", "Namen und Produktion", "Nombres y producción", "Noms et production"],
+    ["yields", "Y", "yields", "Yields", "Erträge", "Rendimientos", "Rendements"],
+    ["namelm", "Shift+N", null, "Name Landmark", "Wahrzeichen benennen", "Nombrar hito", "Nommer un repère"],
+    ["eraselm", "Ctrl+Shift+N", null, "Erase Landmark", "Wahrzeichen löschen", "Borrar hito", "Effacer un repère"],
+    ["findbase", "Ctrl+B", "findBase", "Find Base...", "Basis suchen...", "Buscar base...", "Trouver une base..."],
+    ["prevpos", "Backspace", null, "Previous Position", "Vorige Position", "Posición anterior", "Position précédente"],
+    ["nextpos", "Shift+Backspace", null, "Next Position", "Nächste Position", "Posición siguiente", "Position suivante"],
+    ["center", "", "center", "Center Screen", "Ansicht zentrieren", "Centrar pantalla", "Centrer l'écran"]],
+  act: [
+    ["found", "B", "found", "Found Base", "Basis gründen", "Fundar base", "Fonder une base"],
+    ["join", "B", null, "Join Base", "Basis beitreten", "Unirse a la base", "Rejoindre la base"],
+    ["raze", "B", null, "Raze Base", "Basis schleifen", "Arrasar base", "Raser la base"],
+    ["longfire", "F", null, "Long Range Fire", "Fernbeschuss", "Fuego de largo alcance", "Tir à longue portée"],
+    ["airdrop", "I", null, "Airdrop", "Luftlandung", "Lanzamiento aéreo", "Largage"],
+    ["detonate", "I", null, "Detonate", "Zünden", "Detonar", "Faire exploser"],
+    ["gate", "Shift+I", null, "Gate Jump", "Torsprung", "Salto de portal", "Saut de portail"],
+    ["convoy", "O", null, "Convoy", "Konvoi", "Convoy", "Convoi"],
+    ["wreck", "D", null, "Wreck Improvements", "Ausbauten zerstören", "Destruir mejoras", "Détruire les aménagements"],
+    ["disband", "Shift+D", null, "Disband Unit", "Einheit auflösen", "Disolver unidad", "Dissoudre l'unité"],
+    ["automate", "Shift+A", null, "Automate Unit", "Einheit automatisieren", "Automatizar unidad", "Automatiser l'unité"],
+    ["explore", "/", null, "Explore", "Erkunden", "Explorar", "Explorer"],
+    ["patrol", "P", null, "Patrol", "Patrouillieren", "Patrullar", "Patrouiller"],
+    ["strike", "B", null, "Strike Run", "Angriffsflug", "Vuelo de ataque", "Raid aérien"],
+    ["airguard", "Ctrl+Shift+A", null, "Air Guard", "Luftwache", "Guardia aérea", "Garde aérienne"],
+    ["goto", "G", null, "Go to Base...", "Zur Basis...", "Ir a base...", "Aller à une base..."],
+    ["groupgo", "J", null, "Group Go To...", "Gruppe schicken...", "Enviar grupo...", "Envoyer le groupe..."],
+    ["assemble", "Shift+J", null, "Assemble Group", "Gruppe bilden", "Formar grupo", "Former un groupe"],
+    ["gohome", "Shift+G", null, "Go Home", "Heimkehren", "Volver a casa", "Rentrer"],
+    ["sethome", "Ctrl+H", null, "Set Home Base", "Heimatbasis setzen", "Fijar base de origen", "Définir la base d'attache"],
+    ["movenow", "A", null, "Move Now", "Jetzt ziehen", "Mover ahora", "Bouger maintenant"],
+    ["movelater", "W", null, "Move Later", "Später ziehen", "Mover luego", "Bouger plus tard"],
+    ["unload", "Shift+U", null, "Unload", "Entladen", "Descargar", "Débarquer"],
+    ["upgrade", "Ctrl+U", null, "Upgrade Unit", "Einheit aufrüsten", "Mejorar unidad", "Améliorer l'unité"],
+    ["handover", "Ctrl+Shift+U", null, "Hand Over Unit", "Einheit abgeben", "Ceder unidad", "Céder l'unité"],
+    ["defender", "Ctrl+D", null, "Set Defender", "Verteidiger bestimmen", "Elegir defensor", "Désigner le défenseur"],
+    ["sentry", "L", null, "Sentry", "Wache", "Centinela", "Sentinelle"],
+    ["alert", "Shift+L", null, "On Alert", "In Bereitschaft", "En alerta", "En alerte"],
+    ["hold10", "Shift+H", null, "Hold 10 Turns", "10 Züge halten", "Esperar 10 turnos", "Attendre 10 tours"],
+    ["hold", "H", "hold", "Hold", "Halten", "Esperar", "Attendre"],
+    ["skip", "Space", null, "Skip", "Überspringen", "Saltar", "Passer"],
+    ["clean", "C", "clean", "Clean Blight", "Fäule beseitigen", "Limpiar plaga", "Nettoyer la souillure"]],
+  terra: [
+    ["plot", "F", "wkField", "Plot", "Feld", "Parcela", "Parcelle"],
+    ["enrich", "F", null, "Enrich Soil", "Boden anreichern", "Enriquecer suelo", "Enrichir le sol"],
+    ["stone", "M", "wkMine", "Stone Cut", "Steinbruch", "Cantera", "Carrière"],
+    ["sun", "S", null, "Sun Collector", "Sonnenfänger", "Colector solar", "Capteur solaire"],
+    ["timber", "Shift+F", "wkTimber", "Timber Belt", "Waldgürtel", "Cinturón forestal", "Ceinture boisée"],
+    ["road", "R", "wkRoad", "Road", "Straße", "Carretera", "Route"],
+    ["track", "R", null, "Fast Track", "Schnellbahn", "Vía rápida", "Voie rapide"],
+    ["bunker", "K", null, "Bunker", "Bunker", "Búnker", "Bunker"],
+    ["airstrip", ".", null, "Airstrip", "Landebahn", "Pista de aterrizaje", "Piste d'atterrissage"],
+    ["mast", "O", "wkMast", "Beacon Mast", "Signalmast", "Mástil de baliza", "Mât de balise"],
+    ["cleargrowth", "F", "wkClear", "Clear Growth", "Wuchs roden", "Despejar maleza", "Défricher"],
+    ["plantgrowth", "Ctrl+F", null, "Plant Growth", "Wuchs pflanzen", "Plantar maleza", "Planter la végétation"],
+    ["condenser", "N", null, "Condenser", "Kondensator", "Condensador", "Condenseur"],
+    ["mirror", "Shift+E", null, "Mirror Array", "Spiegelfeld", "Campo de espejos", "Champ de miroirs"],
+    ["bore", "Shift+B", null, "Heat Bore", "Wärmebohrung", "Pozo térmico", "Forage thermique"],
+    ["water", "Q", null, "Drill for Water", "Nach Wasser bohren", "Perforar en busca de agua", "Forer pour l'eau"],
+    ["raise", "]", null, "Raise Land", "Land anheben", "Elevar terreno", "Élever le terrain"],
+    ["lower", "[", null, "Lower Land", "Land absenken", "Bajar terreno", "Abaisser le terrain"],
+    ["level", "_", null, "Level Land", "Land einebnen", "Nivelar terreno", "Niveler le terrain"],
+    ["combosun", "Ctrl+Shift+S", null, "Plot + Sun + Road", "Feld + Sonne + Straße", "Parcela + sol + carretera", "Parcelle + soleil + route"],
+    ["combostone", "Ctrl+Shift+M", null, "Plot + Stone + Road", "Feld + Stein + Straße", "Parcela + cantera + carretera", "Parcelle + carrière + route"],
+    ["roadto", "Ctrl+R", null, "Road To...", "Straße bis...", "Carretera hasta...", "Route jusqu'à..."],
+    ["trackto", "Ctrl+T", null, "Fast Track To...", "Schnellbahn bis...", "Vía rápida hasta...", "Voie rapide jusqu'à..."],
+    ["autoroads", "Ctrl+Shift+R", null, "Auto Roads", "Straßen automatisch", "Carreteras automáticas", "Routes automatiques"],
+    ["autotrack", "Ctrl+Shift+T", null, "Auto Fast Track", "Schnellbahn automatisch", "Vía rápida automática", "Voie rapide automatique"],
+    ["automasts", "Ctrl+Shift+O", null, "Auto Masts", "Masten automatisch", "Mástiles automáticos", "Mâts automatiques"],
+    ["autoclear", "Ctrl+Shift+F", null, "Auto Clear Growth", "Wuchs automatisch roden", "Despejar maleza automático", "Défrichage automatique"],
+    ["improvehome", "Ctrl+Shift+A", null, "Improve Home Base", "Heimatbasis ausbauen", "Mejorar la base de origen", "Aménager la base d'attache"],
+    ["autoworker", "Shift+A", null, "Automate Worker", "Arbeiter automatisieren", "Automatizar trabajador", "Automatiser l'ouvrier"],
+    ["stop", "", "wkStop", "Stop Work", "Arbeit beenden", "Parar trabajo", "Arrêter le travail"]],
+  scen: [
+    ["editor", "Ctrl+K", null, "Scenario Editor", "Szenario-Editor", "Editor de escenarios", "Éditeur de scénario"],
+    ["seeall", "Y", null, "See Everything", "Alles sehen", "Verlo todo", "Tout voir"],
+    ["mkunit", "Shift+F1", null, "Create Unit...", "Einheit erschaffen...", "Crear unidad...", "Créer une unité..."],
+    ["edunit", "Ctrl+Shift+F1", null, "Edit Unit...", "Einheit bearbeiten...", "Editar unidad...", "Modifier l'unité..."],
+    ["grant", "Shift+F2", null, "Grant Advance", "Fortschritt schenken", "Conceder avance", "Accorder une avancée"],
+    ["edadv", "Ctrl+F2", null, "Edit Advance...", "Fortschritt bearbeiten...", "Editar avance...", "Modifier l'avancée..."],
+    ["sides", "Shift+F3", null, "Switch Sides / View...", "Seite wechseln / Ansicht...", "Cambiar de bando / vista...", "Changer de camp / vue..."],
+    ["level", "Ctrl+Shift+F3", null, "Set Difficulty...", "Schwierigkeit setzen...", "Fijar dificultad...", "Régler la difficulté..."],
+    ["reserve", "Shift+F4", null, "Set Energy Reserve...", "Energiereserve setzen...", "Fijar reserva de energía...", "Régler la réserve d'énergie..."],
+    ["year", "Shift+F5", null, "Set Year...", "Jahr setzen...", "Fijar año...", "Régler l'année..."],
+    ["remside", "Shift+F6", null, "Remove Side...", "Seite entfernen...", "Quitar bando...", "Retirer un camp..."],
+    ["reside", "Ctrl+Shift+F6", null, "Reload Side", "Seite neu laden", "Recargar bando", "Recharger le camp"],
+    ["remunits", "Ctrl+F6", null, "Remove Units", "Einheiten entfernen", "Quitar unidades", "Retirer des unités"],
+    ["replay", "Shift+F7", null, "View Replay...", "Wiederholung ansehen...", "Ver repetición...", "Voir la rediffusion..."],
+    ["films", "Shift+F8", null, "View Films...", "Filme ansehen...", "Ver películas...", "Voir les films..."],
+    ["resetadv", "Ctrl+F8", null, "Reset Advances", "Fortschritte zurücksetzen", "Reiniciar avances", "Réinitialiser les avancées"],
+    ["resetall", "Ctrl+Shift+F8", null, "Reset All Sides", "Alle Seiten zurücksetzen", "Reiniciar todos los bandos", "Réinitialiser tous les camps"],
+    ["diplo", "Shift+F9", null, "Edit Diplomacy", "Diplomatie bearbeiten", "Editar diplomacia", "Modifier la diplomatie"],
+    ["persona", "Ctrl+F9", null, "Edit Personality", "Charakter bearbeiten", "Editar personalidad", "Modifier la personnalité"],
+    ["strategy", "Ctrl+Shift+F9", null, "Edit Strategy", "Strategie bearbeiten", "Editar estrategia", "Modifier la stratégie"],
+    ["custrules", "Shift+F10", null, "Edit Custom Rules", "Eigene Regeln bearbeiten", "Editar reglas propias", "Modifier les règles perso"],
+    ["scrules", "Shift+F11", null, "Edit Scenario Rules", "Szenarioregeln bearbeiten", "Editar reglas del escenario", "Modifier les règles du scénario"],
+    ["params", "Shift+F12", null, "Edit Scenario Settings", "Szenario-Werte bearbeiten", "Editar ajustes del escenario", "Modifier les réglages du scénario"],
+    ["victory", "Ctrl+Shift+F12", null, "Edit Scenario Victory", "Szenario-Sieg bearbeiten", "Editar victoria del escenario", "Modifier la victoire du scénario"],
+    ["undo", "Alt+Backspace", null, "Undo", "Rückgängig", "Deshacer", "Annuler"],
+    ["redo", "", null, "Redo", "Wiederholen", "Rehacer", "Rétablir"],
+    ["loadsc", "Ctrl+Shift+F7", null, "Load Scenario", "Szenario laden", "Cargar escenario", "Charger un scénario"],
+    ["savesc", "Ctrl+F7", null, "Save Scenario", "Szenario speichern", "Guardar escenario", "Sauvegarder le scénario"]],
+  edit: [
+    ["savemap", "Ctrl+F5", null, "Save Map", "Karte speichern", "Guardar mapa", "Sauvegarder la carte"],
+    ["loadmap", "Ctrl+Shift+F5", null, "Load Map", "Karte laden", "Cargar mapa", "Charger une carte"],
+    ["heights", "1", null, "Place Heights", "Höhen setzen", "Colocar alturas", "Placer des hauteurs"],
+    ["rocks", "2", null, "Place Rocks", "Felsen setzen", "Colocar rocas", "Placer des rochers"],
+    ["rivers", "3", null, "Place River Sources", "Flussquellen setzen", "Colocar fuentes de ríos", "Placer des sources"],
+    ["specials", "4", null, "Place Special Resources", "Sonderressourcen setzen", "Colocar recursos especiales", "Placer des ressources spéciales"],
+    ["pods", "5", null, "Place Supply Pods", "Versorgungskapseln setzen", "Colocar cápsulas de suministro", "Placer des capsules"],
+    ["works", "6", null, "Place Improvements", "Ausbauten setzen", "Colocar mejoras", "Placer des aménagements"],
+    ["cover", "", null, "Cover / Uncover Tiles", "Felder auf- / zudecken", "Cubrir / descubrir casillas", "Couvrir / découvrir des cases"],
+    ["placelm", "", null, "Place Natural Landmark", "Natur-Wahrzeichen setzen", "Colocar hito natural", "Placer un repère naturel"],
+    ["remlm", "", null, "Remove Natural Landmark", "Natur-Wahrzeichen entfernen", "Quitar hito natural", "Retirer un repère naturel"],
+    ["minorlm", "", null, "Place Minor Landmark Tiles", "Kleine Wahrzeichen setzen", "Colocar hitos menores", "Placer des petits repères"],
+    ["placeat", "Ctrl+Left", null, "Place at Cursor", "Am Zeiger setzen", "Colocar en el cursor", "Placer au curseur"],
+    ["removeat", "Ctrl+Right", null, "Remove at Cursor", "Am Zeiger entfernen", "Quitar en el cursor", "Retirer au curseur"],
+    ["paint", "Scroll Lock", null, "Paint Mode", "Malmodus", "Modo pintura", "Mode peinture"],
+    ["brush", "7", null, "Brush Size", "Pinselgröße", "Tamaño del pincel", "Taille du pinceau"],
+    ["round", "", null, "Round / Flat Map", "Runde / flache Karte", "Mapa redondo / plano", "Carte ronde / plate"],
+    ["climate", "8", null, "Climate and World Settings", "Klima und Welt", "Clima y mundo", "Climat et monde"],
+    ["slowgen", "9", null, "Random Map (slow)", "Zufallskarte (langsam)", "Mapa al azar (lento)", "Carte au hasard (lente)"],
+    ["fastgen", "0", null, "Random Map (fast)", "Zufallskarte (schnell)", "Mapa al azar (rápido)", "Carte au hasard (rapide)"],
+    ["growth", "", null, "Add / Remove Native Growth", "Wildwuchs setzen / entfernen", "Poner / quitar maleza", "Ajouter / retirer la végétation"],
+    ["randrocks", "", null, "Randomize Rocks", "Felsen zufällig", "Rocas al azar", "Rochers au hasard"],
+    ["randres", "", null, "Randomize Resources", "Ressourcen zufällig", "Recursos al azar", "Ressources au hasard"],
+    ["togres", "", null, "Random Resources On / Off", "Zufallsressourcen an / aus", "Recursos al azar sí / no", "Ressources au hasard oui / non"],
+    ["clear", "", null, "Clear Map (all ocean) and Size", "Karte leeren (nur Meer) und Größe", "Vaciar mapa (todo océano) y tamaño", "Vider la carte (tout océan) et taille"],
+    ["poles", "", null, "Add Polar Caps", "Polkappen setzen", "Añadir casquetes polares", "Ajouter des calottes"],
+    ["clearbases", "", null, "Clear Bases and Units", "Basen und Einheiten leeren", "Quitar bases y unidades", "Retirer bases et unités"],
+    ["clearworks", "", null, "Clear Improvements", "Ausbauten leeren", "Quitar mejoras", "Retirer les aménagements"],
+    ["editoronly", "Ctrl+Shift+F10", null, "Editor Only Mode", "Nur-Editor-Modus", "Modo solo editor", "Mode éditeur seul"]],
+  help: [
+    ["index", "", null, "Index", "Index", "Índice", "Index"],
+    ["basics", "", null, "Basic Ideas", "Grundbegriffe", "Ideas básicas", "Notions de base"],
+    ["more", "", null, "Advanced Ideas", "Fortgeschrittenes", "Ideas avanzadas", "Notions avancées"],
+    ["advances", "", null, "Advances", "Fortschritte", "Avances", "Avancées"],
+    ["facilities", "", null, "Facilities", "Einrichtungen", "Instalaciones", "Installations"],
+    ["hprojects", "", null, "Great Projects", "Großprojekte", "Grandes proyectos", "Grands projets"],
+    ["hsociety", "", null, "Society", "Gesellschaft", "Sociedad", "Société"],
+    ["hsides", "", null, "Sides", "Seiten", "Bandos", "Camps"],
+    ["units", "", null, "Unit Types", "Einheitentypen", "Tipos de unidad", "Types d'unités"],
+    ["frames", "", null, "Frames", "Fahrgestelle", "Chasis", "Châssis"],
+    ["arms", "", null, "Arms", "Bewaffnung", "Armas", "Armes"],
+    ["armor", "", null, "Armor", "Panzerung", "Blindaje", "Blindage"],
+    ["power", "", null, "Power Plants", "Antriebe", "Plantas de energía", "Propulsions"],
+    ["abilities", "", null, "Abilities", "Fähigkeiten", "Habilidades", "Capacités"],
+    ["tourui", "", null, "Tour: the Screen", "Rundgang: der Bildschirm", "Recorrido: la pantalla", "Visite : l'écran"],
+    ["tourland", "", null, "Tour: Working the Land", "Rundgang: das Land bearbeiten", "Recorrido: trabajar la tierra", "Visite : travailler la terre"],
+    ["tourbase", "", null, "Tour: Running a Base", "Rundgang: eine Basis führen", "Recorrido: dirigir una base", "Visite : gérer une base"],
+    ["toursoc", "", null, "Tour: Society", "Rundgang: Gesellschaft", "Recorrido: la sociedad", "Visite : la société"],
+    ["tourshop", "", null, "Tour: Design Workshop", "Rundgang: Konstruktionswerkstatt", "Recorrido: taller de diseño", "Visite : atelier de conception"],
+    ["unrest", "", null, "Unrest Details", "Unruhen im Detail", "Detalles del malestar", "Détails des troubles"],
+    ["report", "F9", "report", "Save Report", "Bericht speichern", "Guardar informe", "Enregistrer le rapport"],
+    ["scan", "", "scan", "Scan", "Prüfen", "Revisar", "Vérifier"],
+    ["about", "Ctrl+Shift+F4", "credits", "About Colony4X", "Über Colony4X", "Acerca de Colony4X", "À propos de Colony4X"],
+    ["version", "Ctrl+F4", "version", "Show Version", "Version zeigen", "Mostrar versión", "Afficher la version"]]
 };
-document.getElementById("menuPopBack").onclick = () => { document.getElementById("menuPop").hidden = true; document.getElementById("backBtn").click(); };
-document.getElementById("menuPopRules").onclick = () => { document.getElementById("menuPop").hidden = true; document.getElementById("rulesBtn").click(); };
+const MENU_LANGS = ["en", "de", "es", "fr"];
+const MENU_WORDS = {
+  soon: ["Not in yet", "Noch nicht drin", "Aún no está", "Pas encore là"],
+  close: ["Close", "Schließen", "Cerrar", "Fermer"], cancel: ["Cancel", "Abbrechen", "Cancelar", "Annuler"],
+  quit_q: ["Quit to the start screen? Your last turn is kept in the autosave.", "Zum Startbildschirm? Dein letzter Zug bleibt im Autospeicher.",
+    "¿Salir a la pantalla de inicio? Tu último turno queda en el guardado automático.", "Quitter vers l'écran de départ ? Votre dernier tour reste dans la sauvegarde auto."],
+  quit_ok: ["Quit", "Beenden", "Salir", "Quitter"],
+  no_bases: ["You have no bases yet.", "Du hast noch keine Basen.", "Aún no tienes bases.", "Vous n'avez pas encore de base."],
+  version: ["Version", "Version", "Versión", "Version"],
+  credits_t: ["About Colony4X", "Über Colony4X", "Acerca de Colony4X", "À propos de Colony4X"],
+  credits: ["Colony4X: a colony game of our own. Made by Carbon & Code (Robert Boettcher), with help from Grok Bot. Music: Robert Boettcher's own tracks. Code under the MIT license.",
+    "Colony4X: ein eigenes Kolonie-Spiel. Gemacht von Carbon & Code (Robert Boettcher), mit Hilfe von Grok Bot. Musik: Robert Boettchers eigene Stücke. Code unter der MIT-Lizenz.",
+    "Colony4X: un juego de colonias propio. Hecho por Carbon & Code (Robert Boettcher), con ayuda de Grok Bot. Música: temas propios de Robert Boettcher. Código con licencia MIT.",
+    "Colony4X : un jeu de colonie bien à nous. Fait par Carbon & Code (Robert Boettcher), avec l'aide de Grok Bot. Musique : les morceaux de Robert Boettcher. Code sous licence MIT."]
+};
+const mw = (k) => MENU_WORDS[k][Math.max(0, MENU_LANGS.indexOf(lang))];
+const mLabel = (row) => row[3 + Math.max(0, MENU_LANGS.indexOf(lang))];
+const mHead = (h) => h[1 + Math.max(0, MENU_LANGS.indexOf(lang))];
+const mL = (path) => mLabel(menuEntry(path));
+const menuClicks = [];
+let menuOpen = "";
+function menuLog(id, built) { menuClicks.push({ t: Math.round(performance.now()), id, built, turn: ada && ada.ac_turn ? ada.ac_turn() : 0 }); if (menuClicks.length > 50) menuClicks.shift(); hlog("ui", "menu " + id + (built ? "" : " (not in yet)")); }
+// a small dialog for preference toggles, the quit question, Find Base, the version and the credits
+function menuDialog(title, build) {
+  const d = document.getElementById("menuDlg"); document.getElementById("menuDlgTitle").textContent = title;
+  const body = document.getElementById("menuDlgBody"); body.innerHTML = ""; build(body);
+  if (!d.open) d.showModal();
+}
+function menuToggles(title, ids) {
+  menuDialog(title, (body) => {
+    const draw = () => { body.innerHTML = ""; for (const id of ids) { const src = document.getElementById(id); const b = document.createElement("button"); b.type = "button"; b.className = "mi"; b.dataset.src = id;
+      b.textContent = src.textContent; b.onclick = () => { src.click(); setTimeout(draw, 0); }; body.appendChild(b); } };
+    draw();
+  });
+}
+const clickId = (id) => () => document.getElementById(id).click();
+const MENU_DO = {
+  prefsWarn: () => menuToggles(mL("game.warn"), ["notesBtn"]),
+  prefsAuto: () => menuToggles(mL("game.autoprefs"), ["autoEndBtn", "autoBtn", "speedBtn"]),
+  prefsAV: () => menuToggles(mL("game.av"), ["soundBtn", "introBtn"]),
+  prefsMap: () => menuToggles(mL("game.mapprefs"), ["yieldsBtn", "labelsBtn"]),
+  save: clickId("saveBtn"), load: clickId("loadBtn"), newGame: clickId("backBtn"), rules: clickId("rulesBtn"),
+  quit: () => menuDialog(mL("game.quit"), (body) => {
+    const p = document.createElement("p"); p.textContent = mw("quit_q"); body.appendChild(p);
+    const ok = document.createElement("button"); ok.type = "button"; ok.className = "mi"; ok.id = "menuQuitOk"; ok.textContent = mw("quit_ok");
+    ok.onclick = () => { document.getElementById("menuDlg").close(); document.getElementById("backBtn").click(); }; body.appendChild(ok);
+  }),
+  research: clickId("researchBtn"), budget: clickId("budgetBtn"), comms: clickId("commsBtn"), endTurn: clickId("endTurnBtn"),
+  zoomIn: () => zoomAt(1), zoomOut: () => zoomAt(-1), zoomStd: () => zoomAt(PLAY_ZOOM_IX - zoomIx), zoomMax: () => zoomAt(ZOOMS.length - 1 - zoomIx), zoomMin: () => zoomAt(-zoomIx),
+  names: clickId("labelsBtn"), yields: clickId("yieldsBtn"),
+  findBase: () => menuDialog(mL("map.findbase"), (body) => {
+    const mine = ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()) : [];
+    if (!mine.length) { const p = document.createElement("p"); p.textContent = mw("no_bases"); body.appendChild(p); return; }
+    for (const b of mine) { const bt = document.createElement("button"); bt.type = "button"; bt.className = "mi"; bt.textContent = b.label || ("#" + b.id);
+      bt.onclick = () => { document.getElementById("menuDlg").close(); const i = ada_index(b.x, b.y); if (i >= 0) mapSel = i; menuCenter(b.x, b.y); showTile(); refreshConsole(); drawMap(); }; body.appendChild(bt); }
+  }),
+  center: () => { const u = unitById(selUnit); if (u) menuCenter(u.x, u.y); else if (mapData && mapSel >= 0) menuCenter(mapData.x[mapSel], mapData.y[mapSel]); },
+  found: () => { foundBase(); refresh(); }, hold: () => { if (selUnit && ada && ada.ac_landed && ada.ac_landed()) toggleHold(selUnit); }, clean: () => cleanBlight(),
+  wkField: clickId("wkField"), wkMine: clickId("wkMine"), wkTimber: clickId("wkTimber"), wkRoad: clickId("wkRoad"), wkMast: clickId("wkMast"), wkClear: clickId("wkClear"), wkStop: clickId("wkStop"),
+  report: () => openReport(), scan: clickId("scanBtn"),
+  credits: () => menuCredits(),
+  version: () => menuDialog(mL("help.version"), (body) => { const p = document.createElement("p"); p.id = "menuVersion"; p.textContent = mw("version") + ": " + STAMP; body.appendChild(p); })
+};
+function menuCredits() { menuDialog(mw("credits_t"), (body) => { const p = document.createElement("p"); p.id = "menuCredits"; p.textContent = mw("credits"); body.appendChild(p); }); }
+function menuCenter(x, y) {
+  if (!mapData) return;
+  const [vw, vh] = viewSize(), vis = Math.max(120, vh - viewInsetBottom());
+  camX = (x * tileW()) / 2 - vw / 2; camY = (y * tileH()) / 2 - vis / 2; clampCam(); drawMap();
+}
+// bound shortcuts (the menu shows the target's keys; these are the ones that act). Ctrl+P only stops the browser's print box.
+const MENU_KEYS = { "Ctrl+S": "game.save", "Ctrl+L": "game.load", "Ctrl+N": "map.names", "Ctrl+A": "game.autoprefs", "Ctrl+I": "game.av", "Ctrl+M": "game.mapprefs",
+  "Ctrl+Enter": "net.endturn", "Shift+R": "hq.goal", "F2": "hq.labs", "F3": "hq.energy", "F8": "hq.score", "Z": "map.zin", "X": "map.zout", "Shift+Z": "map.zstdin", "Shift+X": "map.zstdout",
+  "Ctrl+Z": "map.zfullin", "Ctrl+X": "map.zfullout", "Ctrl+B": "map.findbase", "Ctrl+Shift+F4": "help.about", "Ctrl+P": "" };
+function menuEntry(path) { const [m, id] = path.split("."); return (MENU_ROWS[m] || []).find((r) => r[0] === id); }
+function menuRun(m, row) {
+  const built = !!row[2];
+  menuLog(m + "." + row[0], built);
+  if (!built) return false;
+  menuClose(); MENU_DO[row[2]](); return true;
+}
+function menuClose() { const p = document.getElementById("menuPop"); p.hidden = true; menuOpen = ""; document.getElementById("menuDrop").hidden = true; }
+function renderMenuStrip() {
+  const strip = document.getElementById("menuStrip"); strip.innerHTML = "";
+  for (const h of MENU_HEADS) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "mhead" + (menuOpen === h[0] ? " on" : ""); b.id = "mh-" + h[0]; b.dataset.menu = h[0];
+    b.setAttribute("role", "menuitem"); b.setAttribute("aria-haspopup", "menu"); b.setAttribute("aria-expanded", String(menuOpen === h[0]));
+    b.textContent = mHead(h);
+    b.onclick = (e) => { e.stopPropagation(); menuOpen = h[0]; hlog("ui", "menu heading " + h[0]); renderMenuStrip(); renderMenuDrop(); };
+    b.onmouseenter = () => { if (menuOpen && menuOpen !== h[0]) { menuOpen = h[0]; renderMenuStrip(); renderMenuDrop(); } };
+    strip.appendChild(b);
+  }
+}
+function renderMenuDrop() {
+  const drop = document.getElementById("menuDrop"); drop.innerHTML = "";
+  if (!menuOpen) { drop.hidden = true; return; }
+  drop.dataset.menu = menuOpen;
+  for (const row of MENU_ROWS[menuOpen]) {
+    const b = document.createElement("button"); b.type = "button"; b.className = "mentry"; b.id = "mn-" + menuOpen + "-" + row[0];
+    if (menuOpen === "game" && row[0] === "newgame") b.id = "menuPopBack";   // the ids of v0.29.2's two entries stay
+    if (menuOpen === "game" && row[0] === "rules") b.id = "menuPopRules";
+    b.dataset.entry = menuOpen + "." + row[0]; b.setAttribute("role", "menuitem");
+    const l = document.createElement("span"); l.className = "ml"; l.textContent = mLabel(row);
+    const k = document.createElement("span"); k.className = "mk"; k.textContent = row[1];
+    b.append(l, k);
+    if (!row[2]) { b.disabled = true; b.setAttribute("aria-disabled", "true"); b.title = mw("soon"); b.classList.add("soon"); }
+    const m = menuOpen; b.onclick = (e) => { e.stopPropagation(); menuRun(m, row); };
+    drop.appendChild(b);
+  }
+  // a greyed entry gets no click event; its wrapper logs the try so F9 shows what was wanted
+  drop.hidden = false;
+  const hb = document.getElementById("mh-" + menuOpen), pop = document.getElementById("menuPop");
+  if (hb) {   // bottom-aligned with its heading, but never above the window's top or below its bottom
+    const pr = pop.getBoundingClientRect(), hr = hb.getBoundingClientRect(), dh = drop.getBoundingClientRect().height, vh = window.innerHeight;
+    const top = Math.max(4, Math.min(hr.bottom - dh, vh - 4 - dh)); drop.style.top = Math.round(top - pr.top) + "px";
+  }
+}
+document.getElementById("menuDrop").addEventListener("pointerdown", (e) => {
+  const b = e.target.closest && e.target.closest("button.mentry.soon"); if (!b) return;
+  const [m, id] = b.dataset.entry.split("."); const row = MENU_ROWS[m].find((r) => r[0] === id); if (row) menuRun(m, row);
+});
+document.getElementById("menuGameBtn").onclick = (e) => {
+  if (e) e.stopPropagation();
+  const p = document.getElementById("menuPop"); p.hidden = !p.hidden; if (p.hidden) menuClose(); else { menuOpen = ""; renderMenuStrip(); renderMenuDrop();
+    const r = document.getElementById("menuGameBtn").getBoundingClientRect();   // the strip sits on the Menu button, wherever the console is
+    if (r.width > 0) { p.style.left = Math.round(r.left) + "px"; p.style.bottom = Math.max(4, Math.round(window.innerHeight - r.top + 4)) + "px"; } }
+  hlog("ui", "game menu " + (p.hidden ? "closed" : "open"));
+};
+document.addEventListener("click", (e) => { const p = document.getElementById("menuPop"); if (!p.hidden && !p.contains(e.target)) menuClose(); });
+document.getElementById("menuDlgClose").onclick = () => document.getElementById("menuDlg").close();
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && !document.getElementById("menuPop").hidden) { menuClose(); e.preventDefault(); return; }
+  if (e.repeat || e.altKey || e.metaKey) return;
+  const tg = e.target; if (tg && (tg.tagName === "INPUT" || tg.tagName === "TEXTAREA" || tg.tagName === "SELECT" || tg.isContentEditable)) return;
+  if (document.getElementById("play").hidden || document.querySelector("dialog[open]")) return;
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
+  const k = e.key.length === 1 ? e.key.toUpperCase() : e.key;
+  const combo = (e.ctrlKey ? "Ctrl+" : "") + (e.shiftKey ? "Shift+" : "") + k;
+  if (!(combo in MENU_KEYS)) return;
+  e.preventDefault();
+  const path = MENU_KEYS[combo]; if (!path) return;
+  const [m] = path.split("."), row = menuEntry(path); if (row) menuRun(m, row);
+});
+function menuReport() {
+  const all = []; for (const h of MENU_HEADS) for (const r of MENU_ROWS[h[0]]) all.push({ menu: h[0], id: r[0], key: r[1], built: !!r[2] });
+  return { headings: MENU_HEADS.map((h) => h[0]), entries: all.length, built: all.filter((x) => x.built).length, not_in_yet: all.filter((x) => !x.built).length,
+    bound_keys: Object.keys(MENU_KEYS), clicks: menuClicks.slice(-50) };
+}
+window.acMenus = () => ({ heads: MENU_HEADS.map((h) => h[0]), rows: Object.fromEntries(MENU_HEADS.map((h) => [h[0], MENU_ROWS[h[0]].map((r) => ({ id: r[0], key: r[1], built: !!r[2] }))])), keys: MENU_KEYS });
 // v0.25.3 Comms: the sides you have met, each truce's turns left (our own rule: 10 turns from the meeting), your tallies
 function conflictInfo() {
   if (!ada || !ada.ac_landed || !ada.ac_landed() || !ada.ac_war) return null;
@@ -8562,6 +8949,7 @@ function buildReport(exp, reason) {
       col_feedback: { format: "col-feedback", version: "ac-" + STAMP.split(" ")[0], seed, turn, reason, exportedAt: new Date().toISOString(),
         summary: { mode: repMode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode: repMode, autoplay: params.get("autoplay") === "1" },
         errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
+      menus: menuReport(),   // v0.29.3
       input_moves: moveReport(),
       start_rules: startRules,
       auto_end_turn: autoEndReport(),
