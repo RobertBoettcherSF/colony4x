@@ -4,6 +4,22 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.29.3 - the in-game menus (2026-12-07)
+
+- **Two-way** (page only; revert the commits to undo; the Ada core, its hashes, the fixtures and saves are unchanged):
+  - **Menus** (Robert, 2026-12-07: "The points that are available are whats important. Even if they are just implemented greyed out
+    for now."): the console's Menu button opens a strip of nine headings (Game, HQ, Network, Map, Action, Terraform, Scenario, Edit Map,
+    Help); each opens a dropdown with every entry of the target and its shortcut, our own words in four languages. The 39 entries we
+    have work (save, load, preferences for automation, sound and picture, map display and notes, new game, quit with a question, rules,
+    research goal, labs, energy budget, score and comms, end turn, all zoom steps, names, yields, find a base, center, found base, hold,
+    clean blight, the six worker jobs and stop, save report, scan, about, version); the other 164 are greyed with the tooltip "Not in yet".
+  - **Keys:** Ctrl+S, Ctrl+L, Ctrl+N, Ctrl+A, Ctrl+I, Ctrl+M, Ctrl+Enter, Shift+R, F2, F3, F8, Z, X, Shift+Z/X, Ctrl+Z/X, Ctrl+B and
+    Ctrl+Shift+F4 now act (the browser's own use of them is stopped in a game; Ctrl+P is only stopped). C, Y, H, B and F9 keep their meaning.
+  - **Start screen:** Resume Game opens the load window and Credits shows ours; Scenarios and Multiplayer say "Not in yet".
+  - **F9:** `custom.menus` (entries, built, not in yet, bound keys, the last 50 menu clicks).
+  - Tests first: new `tests/menus_test.mjs` (465 checks per browser); `browser_test.mjs` expects Resume Game and Credits open.
+  - Docs: design doc section 27, three glossary terms, the menu strip as the first UI target.
+
 ## repo docs and gates - D-034 fleet rules (2026-12-07, no game change)
 
 - **Two-way** (docs and tooling; revert the commit to undo): new `docs/GLOSSARY.md` (term, meaning, identifier in code, data and UI;

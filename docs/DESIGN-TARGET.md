@@ -634,6 +634,24 @@ Count (checked against v0.28.4 on 2026-12-06): 26 systems, **3 done, 20 partial,
 - **Left:** everything in this system.
 - **Tuning after test:** nothing yet: not built.
 
+## 27. Menus
+
+- **Testing baseline:**
+  - A **Menu** button on the console opens a vertical strip of nine headings: Game, HQ, Network, Map, Action, Terraform,
+    Scenario, Edit Map, Help. Each heading opens a dropdown with every command of that area and its keyboard shortcut.
+  - Game holds the preferences, save, load, resign, new game and quit; HQ the overview windows (society, research, workshop,
+    library, energy, bases, projects, military, score, comms); Network the multiplayer commands; Map the view (zoom steps, grids,
+    names, landmarks, find a base, center); Action the unit orders; Terraform the worker jobs and their automation; Scenario and
+    Edit Map the editors; Help the topic library, the tours, about and version.
+  - A simple/detailed toggle trims the Map, Action and Terraform dropdowns.
+- **Now (v0.29.3):** all nine headings and every entry (197, plus 6 of ours: Rules, Yields, Clean Blight, Stop Work, Save Report,
+  Scan). The 39 entries backed by a feature are enabled; the other 164 are greyed with "Not in yet" (Robert, 2026-12-07: "Even if they
+  are just implemented greyed out for now"). Shortcuts are shown as in the baseline; only those that clash with neither our keys
+  (B, C, H, Y, F9) nor the browser's (Ctrl+W, Ctrl+Q, Ctrl+Shift+Q, Ctrl+F4, F12) are bound. The start screen opens Resume Game
+  (the load window) and Credits; Scenarios and Multiplayer say "Not in yet". F9 has `custom.menus` with the last 50 menu clicks.
+- **Left:** the 164 greyed entries arrive with their systems; the simple/detailed toggle; hiding entries a unit cannot do now.
+- **Tuning after test:** the dropdown look (Robert's side-by-side with the target, `docs/ui-target/README.md`).
+
 ## Implementation path
 
 Step numbers are fixed IDs. Milestones set the order. Every step is one small build that changes

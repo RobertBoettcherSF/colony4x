@@ -25,5 +25,15 @@ the file, and `tools/check_docs.sh` fails when a file here is not named.
 
 ## Target screens
 
-None yet. Each entry: screen name, box-only file name in `/workspace/colony4x-ref-private/ui-target/`,
+Each entry: screen name, box-only file name in `/workspace/colony4x-ref-private/ui-target/`,
 what it shows (our words), date received, status (open / matches, with Robert's words and date).
+
+1. **Menu strip (in-game menus)**, box-only `menu-strip.png` (1024 x 576).
+   - **What it shows:** the map screen with the console at the bottom. Above the console's left MENU button sits a narrow dark
+     panel with nine headings in white capitals, one per line, left-aligned, no gaps (game, HQ, network, map, action, terraform,
+     scenario, map editor, help); the panel is as wide as the console's left box. A dropdown's look is not shown.
+   - **What counts (Robert, 2026-12-07):** "Menu width we have is ok. The points that are available are whats important. Even if
+     they are just implemented greyed out for now." So the entries matter, not the pixel look; the full entry list is in
+     `docs/DESIGN-TARGET.md` section 27 and `ac/tests/menus_test.mjs`.
+   - **Received:** 2026-12-04 (in the first batch of reference shots); listed as a target 2026-12-07 (v0.29.3).
+   - **Status:** open (our side-by-side posted with v0.29.3; done only when Robert says it matches).

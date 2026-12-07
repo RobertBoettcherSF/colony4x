@@ -75,6 +75,9 @@ All names are Colony4X's own. Columns: term, meaning, identifier in code (Ada `a
 | Continue / Autosave | load the last save / the save the page writes each turn | `ac_save`, `ac_load` |
 | player data zip | the player's own data files, loaded in the browser, never committed | `docs/AC-DESIGN.md` section 4 |
 | UI target | a reference screen the UI should match; see `docs/ui-target/README.md` | `docs/ui-target/` |
+| menu strip | the nine headings the console's Menu button opens | `#menuStrip`, `MENU_HEADS` |
+| dropdown | one heading's list of entries, with their shortcuts | `#menuDrop`, `MENU_ROWS` |
+| Not in yet | a menu entry shown but greyed: the feature is not built | `menu_soon`, `MENU_WORDS.soon`; F9 `custom.menus.not_in_yet` |
 
 ## Code modules (`ac/src`)
 
