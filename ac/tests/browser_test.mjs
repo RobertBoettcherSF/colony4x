@@ -146,10 +146,10 @@ for (const name of names) {
       await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
       const shown = await page.textContent("#stamp");
       if (shown !== stamp) throw new Error("stamp " + shown + " != version.txt " + stamp);
-      // Title screen: the seven items in order; only Start, Quick Start and Exit open.
+      // Title screen: the seven items in order; Start, Quick Start, Resume Game, Credits and Exit open (v0.29.3).
       const titles = await page.$$eval("#menuItems button", (bs) => bs.map((b) => b.textContent));
       if (titles.join("|") !== "New Game|Quick Launch|Scenarios|Resume Game|Multiplayer|Credits|Leave") throw new Error("title items " + titles.join("|"));
-      if (await openItems(page) !== "1100001") throw new Error("title open items " + await openItems(page));
+      if (await openItems(page) !== "1101011") throw new Error("title open items (v0.29.3: Resume Game and Credits open) " + await openItems(page));
       if (!(await page.isVisible("#planet")) || !(await page.isVisible("#zipBox"))) throw new Error("title picture or zip box missing");
       const tb = await page.locator("#titleBlock").boundingBox(), vw = page.viewportSize().width;
       if (tb.x < 84 || tb.x + tb.width > vw) throw new Error("title block outside the screen " + JSON.stringify(tb));
