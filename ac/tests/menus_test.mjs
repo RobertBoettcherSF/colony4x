@@ -19,9 +19,9 @@ const base = `http://127.0.0.1:${server.address().port}/`;
 const exe = { webkit: process.env.PW_WEBKIT, firefox: process.env.PW_FIREFOX, chromium: process.env.PW_CHROMIUM };
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", "firefox", "chromium"];
 const pageNoise = /raw\.githubusercontent|jsdelivr|Failed to load resource|ERR_|NS_ERROR|network|access control|Not allowed to request resource|loadMusic|assets\/music|Cannot load blob:/i;
-// The target's entries per heading (our ids), in order; "*" marks the ones we have (enabled). Ours-only entries: game.rules, map.yields, act.clean, terra.stop, help.report, help.scan.
+// The target's entries per heading (our ids), in order; "*" marks the ones we have (enabled). Ours-only entries: game.rules, game.replayrep (v0.29.4), map.yields, act.clean, terra.stop, help.report, help.scan.
 const WANT = {
-  game: "menus prefs *warn adv *autoprefs *av *mapprefs *save *load resign *newgame *quit *rules",
+  game: "menus prefs *warn adv *autoprefs *av *mapprefs *save *load resign *newgame *quit *rules *replayrep",
   hq: "society priorities *goal workshop library *labs *energy bases projects orbit military *score milestones fame *comms buyout goals",
   net: "chat voice pause custom time basemsg bonus *endturn resume",
   map: "view *zin *zout *zstdin *zstdout *zfullin *zfullout flat grid basegrid routes patrols survey *names *yields namelm eraselm *findbase prevpos nextpos *center",

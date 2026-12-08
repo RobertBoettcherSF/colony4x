@@ -4881,6 +4881,62 @@ procedure AC_Check is
          pragma Assert (V (AC.Game.B_Pollution) = 4, "a belt two steps away");
          Put_Line ("B base=1 gate=ok built=ok supports=1 police=none belts=4/3/2/4 hash=" & Hex (AC.Game.Hash (G2)));
       end Base_Side;
+      --  S (v0.29.4, written before the core): survival and reach. Side 0 has its first base, one worker and nothing to do (no lore, no
+      --  native life, one base, so no plot, mast or road): under Auto the worker waits and stays for 20 turns (it used to stand down after
+      --  Worker_Rest_Turns). Then a blight mark two steps from the base, on a tile the base does not work: the worker walks there and cleans
+      --  it within 12 turns (the search used to look only at the tiles the base works).
+      declare
+         SW, BXs, BYs, Gx, Gy, Gt, Took : Integer;
+         Tries : constant array (0 .. 7) of Integer := [4, 0, -4, 0, 0, 4, 0, -4];
+      begin
+         for Sd of Sds loop
+            Fresh_Game (G1, Sd, AC.Setup.Standard_Rules);
+            AC.Game.Set_Entry_Spawn_For_Test (G1, False);
+            AC.Game.Set_Life_For_Test (G1, 0);
+            Kill_Beasts (G1);
+            BXs := -1; BYs := -1;
+            for B in 1 .. AC.Game.Bases (G1) loop
+               if BXs < 0 and then AC.Game.Base_Value (G1, B, AC.Game.B_Faction) = 0 then
+                  BXs := AC.Game.Base_Value (G1, B, AC.Game.B_X);
+                  BYs := AC.Game.Base_Value (G1, B, AC.Game.B_Y);
+               end if;
+            end loop;
+            pragma Assert (BXs >= 0, "side 0 has no base");
+            Put (G1, 0, BXs, BYs, AC.Kind_Worker, SW);
+            for T in 1 .. 20 loop
+               AC.Game.Set_Known_For_Test (G1, 0, 0);
+               Kill_Beasts (G1);
+               Step_Turn (G1);
+               pragma Assert (Field_Of (G1, SW, AC.Game.U_Alive) = 1, "a worker with nothing to do stood down while its side keeps it");
+            end loop;
+            Gt := -1; Gx := 0; Gy := 0;
+            for K in 0 .. 3 loop
+               if Gt < 0 then
+                  Gx := BXs + Tries (2 * K);
+                  Gy := BYs + Tries (2 * K + 1);
+                  if AC.Game.Terrain_At (G1, Gx, Gy) >= 0 and then not AC.Game.Stone_At (G1, Gx, Gy) then
+                     Gt := Tile_Of (Gx, Gy);
+                  end if;
+               end if;
+            end loop;
+            pragma Assert (Gt >= 0, "no land two steps from the base");
+            AC.Game.Set_Growth_For_Test (G1, Gx, Gy, False);
+            AC.Game.Set_Blight_For_Test (G1, Gt, True);
+            Took := 0;
+            for T in 1 .. 12 loop
+               if Took = 0 then
+                  AC.Game.Set_Known_For_Test (G1, 0, 0);
+                  Kill_Beasts (G1);
+                  Step_Turn (G1);
+                  if not AC.Game.Blight_At (G1, Gt) then
+                     Took := T;
+                  end if;
+               end if;
+            end loop;
+            pragma Assert (Took > 0, "blight two steps from the base was not cleaned by the waiting worker");
+            Put_Line ("S seed=" & Img (Sd) & " kept=20 reach=2 cleaned_in=" & Img (Took) & " hash=" & Hex (AC.Game.Hash (G1)));
+         end loop;
+      end;
       --  W: Auto plays every side for 150 turns on 3 seeds. Workers are built and put to use, none waits idle, and the roads are laid
       declare
          Idle_Max, Total_Built, Total_Tasks, Total_Roads, Mine_Built : Integer;
@@ -4898,7 +4954,23 @@ procedure AC_Check is
             Idle_Max := 0;
             for T in 1 .. 150 loop
                Step_Turn (G1);
-               pragma Assert (AC.Game.Idle_Workers (G1, AC.Game.Worker_Rest_Turns + 2) = 0, "a worker waited too long");
+               --  v0.29.4: a worker may wait without a job only while its side keeps it (Workers_Keep); a side with more stands them down
+               for S in 0 .. 2 loop
+                  declare
+                     Idle_S : Natural := 0;
+                  begin
+                     for I in 1 .. AC.Game.Units (G1) loop
+                        if AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Worker
+                          and then AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = S
+                          and then AC.Game.Unit_Value (G1, I, AC.Game.U_Rest) >= AC.Game.Worker_Rest_Turns + 2
+                        then
+                           Idle_S := Idle_S + 1;
+                        end if;
+                     end loop;
+                     pragma Assert (Idle_S = 0 or else AC.Game.Stock (G1, S, AC.Game.S_Workers) <= AC.Game.Workers_Keep (G1, S),
+                                    "a worker the side does not keep waited too long");
+                  end;
+               end loop;
                for I in 1 .. AC.Game.Units (G1) loop
                   if AC.Game.Unit_Value (G1, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Worker then
                      Idle_Max := Integer'Max (Idle_Max, AC.Game.Unit_Value (G1, I, AC.Game.U_Rest));
@@ -4918,7 +4990,6 @@ procedure AC_Check is
             Mine_Built := AC.Game.Stock (G1, 0, AC.Game.S_Wk_Built);
             Add (" hash=" & Hex (AC.Game.Hash (G1)));
             Put_Line (Line (1 .. Last));
-            pragma Assert (Idle_Max <= AC.Game.Worker_Rest_Turns + 1, "a worker sat idle");
             pragma Assert (Mine_Built >= 1, "the player's side (Auto) built no worker");
             pragma Assert (Total_Tasks >= 1, "no worker did any work");
             All_Built := All_Built + Total_Built;
@@ -5663,6 +5734,8 @@ procedure AC_Check is
       Line : String (1 .. 300);
       Last : Natural;
       Slot0_Wins, Riot_Sum, Work_Sum, Base_Sum, Score_Sum, Built_Sum, Disb_Sum, Beast_Sum, Sold_Sum : Natural := 0;
+      Task_Sum, Tech_Sum, Tech_Min, Tech_Max : Natural := 0;   --  v0.29.4: jobs done and advances known at the end
+      T240_Tech, T240_Work, T240_Base, T240_Tasks : Natural := 0;   --  v0.29.4: the same at turn 240 (the term of the F9 reports)
       Seeds : constant array (1 .. 24) of Integer := [7919, 4242, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
       R, Sd, Pod : Integer;
       procedure Add (Text : String) is
@@ -5683,7 +5756,7 @@ procedure AC_Check is
    begin
       AC.Rules.Builtin.Load (Rules);
       for N in 1 .. Games loop
-         Sd := Seeds (N);
+         Sd := (if N <= Seeds'Last then Seeds (N) else 1000 + N);   --  v0.29.4: more games than listed seeds
          Land_For_Help (G1, Sd, Sides, 0);
          AC.Game.Set_Difficulty (G1, Level);
          Pod := 0;
@@ -5700,6 +5773,14 @@ procedure AC_Check is
             pragma Assert (R = AC.OK);
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
+            if AC.Game.Turn (G1) = 240 then
+               for S in 0 .. Sides - 1 loop
+                  T240_Tech := T240_Tech + AC.Game.Research (G1, S, AC.Game.R_Count);
+                  T240_Work := T240_Work + AC.Game.Stock (G1, S, AC.Game.S_Workers);
+                  T240_Tasks := T240_Tasks + AC.Game.Stock (G1, S, AC.Game.S_Tasks);
+                  T240_Base := T240_Base + Bases_Of (G1, S);
+               end loop;
+            end if;
          end loop;
          if AC.Game.Winner (G1) = 0 then
             Slot0_Wins := Slot0_Wins + 1;
@@ -5720,6 +5801,20 @@ procedure AC_Check is
             Beast_Sum := Beast_Sum + AC.Game.War (G1, S, AC.Game.W_Beast_Lost);
             Sold_Sum := Sold_Sum + AC.Game.War (G1, S, AC.Game.W_Sold);
          end loop;
+         Add (" jobs=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (AC.Game.Stock (G1, S, AC.Game.S_Tasks)) & (if S < Sides - 1 then "/" else ""));
+            Task_Sum := Task_Sum + AC.Game.Stock (G1, S, AC.Game.S_Tasks);
+         end loop;
+         Add (" techs=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (AC.Game.Research (G1, S, AC.Game.R_Count)) & (if S < Sides - 1 then "/" else ""));
+            Tech_Sum := Tech_Sum + AC.Game.Research (G1, S, AC.Game.R_Count);
+            if (N = 1 and then S = 0) or else AC.Game.Research (G1, S, AC.Game.R_Count) < Tech_Min then
+               Tech_Min := AC.Game.Research (G1, S, AC.Game.R_Count);
+            end if;
+            Tech_Max := Natural'Max (Tech_Max, AC.Game.Research (G1, S, AC.Game.R_Count));
+         end loop;
          Add (" bases=");
          for S in 0 .. Sides - 1 loop
             Add (Img (Bases_Of (G1, S)) & (if S < Sides - 1 then "/" else ""));
@@ -5735,6 +5830,11 @@ procedure AC_Check is
       Put_Line ("X total games=" & Img (Games) & " sides=" & Img (Sides) & " level=" & Img (Level) & " riot_turns=" & Img (Riot_Sum) & " workers_end=" & Img (Work_Sum)
                 & " bases_end=" & Img (Base_Sum) & " score_sum=" & Img (Score_Sum) & " slot0_wins=" & Img (Slot0_Wins)
                 & " workers_built=" & Img (Built_Sum) & " disbanded=" & Img (Disb_Sum) & " lost_to_beasts=" & Img (Beast_Sum) & " facilities_sold=" & Img (Sold_Sum));
+      Put_Line ("X sums turn_end=" & Img (AC.Game.Turn (G1)) & " workers_per_100_bases=" & Img (Work_Sum * 100 / Natural'Max (1, Base_Sum))
+                & " jobs_done=" & Img (Task_Sum) & " techs_sum=" & Img (Tech_Sum) & " techs_avg_x10=" & Img (Tech_Sum * 10 / Natural'Max (1, Games * Sides))
+                & " techs_min=" & Img (Tech_Min) & " techs_max=" & Img (Tech_Max) & " riot_turns_per_game=" & Img (Riot_Sum / Natural'Max (1, Games)));
+      Put_Line ("X turn240 workers_per_100_bases=" & Img (T240_Work * 100 / Natural'Max (1, T240_Base)) & " workers=" & Img (T240_Work)
+                & " bases=" & Img (T240_Base) & " jobs_done=" & Img (T240_Tasks) & " techs_avg_x10=" & Img (T240_Tech * 10 / Natural'Max (1, Games * Sides)));
    end Batch_Lines;
 
    --  v0.29.1 machine brain: (1) the pick is the best fitness: for every base of every side in three Auto games the pick scores at least as
@@ -5885,7 +5985,8 @@ procedure AC_Check is
       Stops : constant array (1 .. 3) of Integer := [100, 200, 300];
       Riot_Cap : constant := 6000;
       Want_Floor : constant := 25;
-      Alive_Floor : constant := 6;
+      Alive_Floor : constant := 25;   --  v0.29.4: one worker for four bases at turns 100, 200 and 300 (was 6 at turns 100 and 200)
+      Alive_Sum, Alive_Base : Natural := 0;
       Want_Sum : Natural;
       R, Pod : Integer;
       Line : String (1 .. 200);
@@ -5931,6 +6032,8 @@ procedure AC_Check is
             end loop;
             Totals (G1, Wk, Bs, Rt, Wanted);
             Add (" t" & Img (Stop) & "=riots:" & Img (Rt) & ",workers:" & Img (Wk) & ",wanted:" & Img (Wanted) & ",bases:" & Img (Bs));
+            Alive_Sum := Alive_Sum + Wk;
+            Alive_Base := Alive_Base + Bs;
             if Stop < 300 then
                Work_Sum := Work_Sum + Wk;
                Want_Sum := Want_Sum + Wanted;
@@ -5944,8 +6047,187 @@ procedure AC_Check is
       Put_Line ("C totals riots=" & Img (Riots_All) & " workers=" & Img (Work_Sum) & " wanted=" & Img (Want_Sum) & " bases=" & Img (Base_Sum));
       pragma Assert (Riots_All <= Riot_Cap, "riot turns did not fall under the cap");
       pragma Assert (Want_Sum * 100 >= Base_Sum * Want_Floor, "the sides want too few workers per base");
-      pragma Assert (Work_Sum * 100 >= Base_Sum * Alive_Floor, "too few workers alive per base");
+      Put_Line ("C alive workers=" & Img (Alive_Sum) & " bases=" & Img (Alive_Base) & " per_100=" & Img (Alive_Sum * 100 / Natural'Max (1, Alive_Base)));
+      pragma Assert (Alive_Sum * 100 >= Alive_Base * Alive_Floor, "too few workers alive per base");
    end Calm_Lines;
+
+   --  v0.29.4 offworld capture (CAP-04, OFW-03; written before the core). A base taken between an offworld side and a human side, either
+   --  way, drops to size 1 and ceil((size - 1) / 2) settler pods of the side that lost it stand next to it (Ev_Fled names the base and the
+   --  pods). Between two human sides (or two offworld ones) the base keeps its size and nobody flees. No side is offworld unless the host
+   --  says so (the rule is dormant until offworld sides come). The capture goes through Capture_For_Test, the same change of hands as Take.
+   procedure Offworld_Lines is
+      Sizes : constant array (1 .. 5) of Positive := [1, 2, 3, 5, 6];
+      Off_Seeds : constant array (1 .. 2) of Integer := [7919, 1];
+      Line : String (1 .. 200);
+      Last : Natural;
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+      function Pods_Of (G : AC.Game.State; S : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G, I, AC.Game.U_Faction) = S
+              and then AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Pod
+            then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Pods_Of;
+      function Fled_Events (G : AC.Game.State) return Natural is
+         N : Natural := 0;
+      begin
+         for E in 1 .. AC.Game.Events (G) loop
+            if AC.Game.Event_Value (G, E, 1) = AC.Ev_Fled then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Fled_Events;
+      --  the pods of side S stand within one step of (X, Y): count them
+      function Pods_Near (G : AC.Game.State; S, X, Y : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G, I, AC.Game.U_Faction) = S
+              and then AC.Game.Unit_Value (G, I, AC.Game.U_Kind) = AC.Kind_Pod
+              and then AC.Game.Steps_Between (G, X, Y, AC.Game.Unit_Value (G, I, AC.Game.U_X), AC.Game.Unit_Value (G, I, AC.Game.U_Y)) <= 1
+            then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Pods_Near;
+      procedure Case_Of (Sd : Integer; Size : Positive; Off_Loser, Off_Taker : Boolean; Taker : Integer) is
+         Bi : Integer := 0;
+         Before, Near0, Fled0, Want : Natural;
+         BX, BY : Integer;
+      begin
+         Fresh_Game (G1, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Set_Entry_Spawn_For_Test (G1, False);
+         for S in 0 .. AC.Game.Factions (G1) - 1 loop
+            pragma Assert (not AC.Game.Offworld (G1, S), "a side is offworld before the host says so");
+         end loop;
+         AC.Game.Set_Offworld (G1, 0, Off_Loser);
+         AC.Game.Set_Offworld (G1, Taker, Off_Taker);
+         pragma Assert (AC.Game.Offworld (G1, 0) = Off_Loser and then AC.Game.Offworld (G1, Taker) = Off_Taker);
+         for B in 1 .. AC.Game.Bases (G1) loop
+            if Bi = 0 and then AC.Game.Base_Value (G1, B, AC.Game.B_Faction) = 0 then
+               Bi := B;
+            end if;
+         end loop;
+         pragma Assert (Bi > 0, "side 0 has no base");
+         AC.Game.Set_Base_For_Test (G1, Bi, Size, 0);
+         BX := AC.Game.Base_Value (G1, Bi, AC.Game.B_X);
+         BY := AC.Game.Base_Value (G1, Bi, AC.Game.B_Y);
+         Before := Pods_Of (G1, 0);
+         Near0 := Pods_Near (G1, 0, BX, BY);
+         Fled0 := Fled_Events (G1);
+         AC.Game.Capture_For_Test (G1, Bi, Taker);
+         pragma Assert (AC.Game.Base_Value (G1, Bi, AC.Game.B_Faction) = Taker, "the base did not change hands");
+         if Off_Loser /= Off_Taker then
+            Want := Size / 2;   --  ceil ((Size - 1) / 2)
+            pragma Assert (AC.Game.Base_Value (G1, Bi, AC.Game.B_Size) = 1, "an offworld capture did not drop the base to size 1");
+            pragma Assert (Pods_Of (G1, 0) = Before + Want, "the refugee pods are not ceil((size - 1) / 2)");
+            pragma Assert (Pods_Near (G1, 0, BX, BY) = Near0 + Want, "a refugee pod stands more than one step from the base");
+            pragma Assert (Fled_Events (G1) = Fled0 + (if Want > 0 then 1 else 0), "no event for the refugees");
+         else
+            Want := 0;
+            pragma Assert (AC.Game.Base_Value (G1, Bi, AC.Game.B_Size) = Size, "a capture between like sides changed the size");
+            pragma Assert (Pods_Of (G1, 0) = Before and then Fled_Events (G1) = Fled0, "refugees fled a capture between like sides");
+         end if;
+         Add (" " & Img (Size) & (if Off_Loser then "o" else "h") & (if Off_Taker then "o" else "h") & "=" & Img (AC.Game.Base_Value (G1, Bi, AC.Game.B_Size))
+              & "+" & Img (Want));
+      end Case_Of;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      pragma Assert (AC.Ev_Fled = 40);
+      for Sd of Off_Seeds loop
+         Last := 0;
+         Add ("O seed=" & Img (Sd));
+         for Size of Sizes loop
+            Case_Of (Sd, Size, False, True, 1);    --  an offworld side takes a human base
+            Case_Of (Sd, Size, True, False, 2);    --  a human side takes an offworld base
+            Case_Of (Sd, Size, False, False, 2);   --  human from human: as before
+         end loop;
+         Case_Of (Sd, 5, True, True, 1);           --  offworld from offworld: as before
+         Add (" hash=" & Hex (AC.Game.Hash (G1)));
+         Put_Line (Line (1 .. Last));
+      end loop;
+   end Offworld_Lines;
+
+   --  v0.29.4 three seeds (SAV-03; written before the core). The map comes from its own seed (AC.Map.Generate), the start places from the
+   --  start seed (Set_Start_Seed before Land; it is the game seed unless the host sets it) and everything after the landing from the game
+   --  (behaviour) seed. Same three seeds: the same landing and the same game. Another behaviour seed: the same map and landing, another
+   --  game. Another start seed: the same map, another landing. The start seed is part of the state hash, so a save carries it.
+   procedure Seed_Lines is
+      use Save_Objs;
+      Ids : constant AC.Game.Faction_Id_Array := [0 => 0, 1 => 1, 2 => 2, others => 0];
+      type Spots is array (1 .. 12) of Integer;
+      procedure Play (Map_Seed, Start_Seed, Seed : Integer; Set_Start : Boolean; Landing : out Spots; Map_Hash : out AC.U32; End_Hash : out AC.U32) is
+         Res, R, Pod : Integer;
+      begin
+         AC.Map.Generate (Map_L, Rules, Map_Seed, 2, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         Map_Hash := AC.Map.Hash (Map_L);
+         AC.Game.Start (G1, Seed, AC.Setup.Standard_Rules);
+         pragma Assert (AC.Game.Start_Seed_Of (G1) = Seed, "the start seed is not the game seed by default");
+         if Set_Start then
+            AC.Game.Set_Start_Seed (G1, Start_Seed);
+            pragma Assert (AC.Game.Start_Seed_Of (G1) = Start_Seed and then AC.Game.Seed_Of (G1) = Seed);
+         end if;
+         AC.Game.Land (G1, Map_L, Rules, 0, Ids, 3, R);
+         pragma Assert (R = AC.OK);
+         Landing := [others => -1];
+         for I in 1 .. Integer'Min (6, AC.Game.Units (G1)) loop
+            Landing (2 * I - 1) := AC.Game.Unit_Value (G1, I, AC.Game.U_X);
+            Landing (2 * I) := AC.Game.Unit_Value (G1, I, AC.Game.U_Y);
+         end loop;
+         Pod := 0;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+               Pod := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         for T in 1 .. 40 loop
+            Step_Turn (G1);
+         end loop;
+         End_Hash := AC.Game.Hash (G1);
+      end Play;
+      LA, LB, LC, LD : Spots;
+      MA, MB, MC, MD : AC.U32;
+      HA, HB, HC, HD, H0, H1 : AC.U32;
+      L0, L1 : Spots;
+      Start_Moved : Natural := 0;
+      Trips : constant array (1 .. 3) of Integer := [7919, 11, 4242];
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for Trip of Trips loop
+         Play (Trip, Trip + 1, Trip + 2, True, LA, MA, HA);
+         Play (Trip, Trip + 1, Trip + 2, True, LB, MB, HB);
+         pragma Assert (LA = LB and then MA = MB and then HA = HB, "the same three seeds gave another game");
+         Play (Trip, Trip + 1, Trip + 3, True, LC, MC, HC);
+         pragma Assert (MC = MA and then LC = LA, "another behaviour seed moved the map or the landing");
+         pragma Assert (HC /= HA, "another behaviour seed gave the same game");
+         Play (Trip, Trip + 5, Trip + 2, True, LD, MD, HD);
+         pragma Assert (MD = MA, "another start seed changed the map");
+         if LD /= LA then
+            Start_Moved := Start_Moved + 1;
+         end if;
+         --  the game seed alone (no start seed set) lands as a start seed equal to it
+         Play (Trip, Trip + 2, Trip + 2, False, L0, MA, H0);
+         Play (Trip, Trip + 2, Trip + 2, True, L1, MA, H1);
+         pragma Assert (L0 = L1 and then H0 = H1, "a start seed equal to the game seed is not the default");
+         Put_Line ("Q seeds=" & Img (Trip) & "/" & Img (Trip + 1) & "/" & Img (Trip + 2) & " map=" & Hex (MA) & " land=" & Img (LA (1)) & "," & Img (LA (2))
+                   & " same=ok behaviour=" & Hex (HC) & " start=" & Img (LD (1)) & "," & Img (LD (2)) & " hash=" & Hex (HA));
+      end loop;
+      pragma Assert (Start_Moved >= 2, "another start seed did not move the landing");
+   end Seed_Lines;
 
    procedure Order_Lines is
       Sds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
@@ -6133,6 +6415,14 @@ begin
      and then Ada.Command_Line.Argument (1) = "batch"
    then
       Batch_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "offworld"
+   then
+      Offworld_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "seeds"
+   then
+      Seed_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "order"
    then

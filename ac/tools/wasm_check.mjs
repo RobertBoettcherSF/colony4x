@@ -441,13 +441,44 @@ if (mode === "oracle") {
       built += x.ac_stock(s, 10); tasks += x.ac_stock(s, 11); roads += x.ac_stock(s, 12);
     }
     out.push(`${line} hash=${hex(x.ac_hash())}`);
-    if (idleMax > 4) throw new Error("a worker sat idle");
+    // v0.29.4: a worker the side keeps may wait (the native W lines check it against Workers_Keep)
     if (x.ac_stock(0, 10) < 1) throw new Error("the player's side built no worker");
     if (tasks < 1) throw new Error("no worker did any work");
     allBuilt += built; allTasks += tasks; allRoads += roads;
   }
   if (allRoads < 1) throw new Error("no road was laid in three games");
   if (allBuilt < 3 || allTasks < 3) throw new Error("too few workers or tasks");
+} else if (mode === "seeds") {
+  // v0.29.4: the same Q lines as `ac_check seeds`: the map, start and behaviour seeds each move only their own part
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  const play = (ms, ss, gs, setStart) => {
+    if (x.ac_map_new(ms, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    const mh = x.ac_map_hash() >>> 0;
+    if (x.ac_start(gs, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    if (x.ac_start_seed() !== gs) throw new Error("the start seed is not the game seed by default");
+    if (setStart && x.ac_set_start_seed(ss) !== 0) throw new Error("set start seed");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    const land = [];
+    for (let i = 1; i <= Math.min(6, x.ac_unit_count()); i++) land.push(x.ac_unit(i, 3), x.ac_unit(i, 4));
+    let pod = 0;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 0) pod = x.ac_unit(i, 0);
+    if (x.ac_act(3, pod, 0, 0) !== 0) throw new Error("found");
+    for (let t = 1; t <= 40; t++) { if (x.ac_act(4, 0, 0, 0) !== 0 || x.ac_act(1, 0, 0, 0) !== 0) throw new Error("turn refused (Q)"); }
+    return { land, mh, h: x.ac_hash() >>> 0 };
+  };
+  let moved = 0;
+  for (const t of [7919, 11, 4242]) {
+    const a = play(t, t + 1, t + 2, true), b = play(t, t + 1, t + 2, true), c = play(t, t + 1, t + 3, true), d = play(t, t + 5, t + 2, true);
+    if (a.h !== b.h || a.land.join() !== b.land.join()) throw new Error("the same three seeds gave another game");
+    if (c.mh !== a.mh || c.land.join() !== a.land.join() || c.h === a.h) throw new Error("behaviour seed");
+    if (d.mh !== a.mh) throw new Error("start seed changed the map");
+    if (d.land.join() !== a.land.join()) moved++;
+    const e = play(t, t + 2, t + 2, false), f = play(t, t + 2, t + 2, true);
+    if (e.h !== f.h || e.land.join() !== f.land.join()) throw new Error("a start seed equal to the game seed is not the default");
+    out.push(`Q seeds=${t}/${t + 1}/${t + 2} map=${hex(a.mh)} land=${a.land[0]},${a.land[1]} same=ok behaviour=${hex(c.h)} start=${d.land[0]},${d.land[1]} hash=${hex(a.h)}`);
+  }
+  if (moved < 2) throw new Error("another start seed did not move the landing");
 } else if (mode === "research") {
   // v0.28.5: the same C and P lines as `ac_check research` (the K, M and R lines need test hooks and are native only): the cost of the first
   // advance by level and side, then Auto plays every side for 300 turns on 3 seeds (advances per side at turns 100, 200 and 300)

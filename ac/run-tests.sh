@@ -119,6 +119,20 @@ if ! cmp -s obj/native-calm.txt tests/fixtures/calm.expect; then
   exit 1
 fi
 echo "calm ok: $(grep -c '^C seed' obj/native-calm.txt) long 7-side games at level 5 (riot turns under the cap, workers per base over the floor)"
+./obj/native/ac_check offworld > obj/native-offworld.txt
+if ! cmp -s obj/native-offworld.txt tests/fixtures/offworld.expect; then
+  echo "offworld capture lines differ from tests/fixtures/offworld.expect:" >&2
+  diff tests/fixtures/offworld.expect obj/native-offworld.txt | head -6 >&2
+  exit 1
+fi
+echo "offworld ok: $(grep -c '^O ' obj/native-offworld.txt) seeds x 16 captures (offworld and human either way: size 1 and ceil((size-1)/2) refugee pods next to the base; like sides: no change)"
+./obj/native/ac_check seeds > obj/native-seeds.txt
+if ! cmp -s obj/native-seeds.txt tests/fixtures/seeds.expect; then
+  echo "seed lines differ from tests/fixtures/seeds.expect:" >&2
+  diff tests/fixtures/seeds.expect obj/native-seeds.txt | head -6 >&2
+  exit 1
+fi
+echo "seeds ok: $(grep -c '^Q ' obj/native-seeds.txt) seed triples (map, start and behaviour seeds each move only their own part; the same three replay the same game)"
 ./obj/native/ac_check order > obj/native-order.txt
 if ! cmp -s obj/native-order.txt tests/fixtures/order.expect; then
   echo "turn order lines differ from tests/fixtures/order.expect:" >&2
