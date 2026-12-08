@@ -126,6 +126,13 @@ if ! cmp -s obj/native-offworld.txt tests/fixtures/offworld.expect; then
   exit 1
 fi
 echo "offworld ok: $(grep -c '^O ' obj/native-offworld.txt) seeds x 16 captures (offworld and human either way: size 1 and ceil((size-1)/2) refugee pods next to the base; like sides: no change)"
+./obj/native/ac_check landmarks > obj/native-landmarks.txt
+if ! cmp -s obj/native-landmarks.txt tests/fixtures/landmarks.expect; then
+  echo "landmark lines differ from tests/fixtures/landmarks.expect:" >&2
+  diff tests/fixtures/landmarks.expect obj/native-landmarks.txt | head -6 >&2
+  exit 1
+fi
+echo "landmarks ok: $(grep -c '^L ' obj/native-landmarks.txt) maps (5 sizes x 12 seeds): each label on its landmark, crater ringed above a flat floor, jungle rainy lowland, uranium and dunes arid flat low ground, labels 4 tiles apart"
 ./obj/native/ac_check seeds > obj/native-seeds.txt
 if ! cmp -s obj/native-seeds.txt tests/fixtures/seeds.expect; then
   echo "seed lines differ from tests/fixtures/seeds.expect:" >&2

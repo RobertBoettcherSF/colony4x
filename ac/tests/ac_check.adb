@@ -6075,6 +6075,99 @@ procedure AC_Check is
    --  way, drops to size 1 and ceil((size - 1) / 2) settler pods of the side that lost it stand next to it (Ev_Fled names the base and the
    --  pods). Between two human sides (or two offworld ones) the base keeps its size and nobody flees. No side is offworld unless the host
    --  says so (the rule is dormant until offworld sides come). The capture goes through Capture_For_Test, the same change of hands as Take.
+   --  v0.29.5: every generated landmark lies where its kind belongs. Per map: the label sits on its landmark's first tile
+   --  (landmark bit and feature set); the crater is a flat floor on low or middle ground ringed by eight rocky tiles at
+   --  least 500 m higher; the jungle is rainy lowland (0 to 1100 m, not rocky, no fungus, at least 6 tiles); uranium and dunes
+   --  lie on arid flat ground below 1500 m; no two labels are closer than 4 tiles (either axis, the planet wraps in x).
+   procedure Landmark_Lines is
+      Seeds : constant array (1 .. 12) of Integer :=
+        [7919, 1, 4242, 2, 3, 17, 99, 1001, 31337, 555, 123456, 1856915578];
+      Res, Bad, Ring, Floor_E, Rim_Min, Jn, Ore_Bad, Dx, Dy, Floor_I : Integer;
+      Total : Integer := 0;
+      function Lm (I : Integer; K : Natural) return Boolean is
+        ((Map_A.Tiles (I).Landmarks and AC.U32 (2 ** K)) /= 0);
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for Size in 0 .. 4 loop
+         for Sd of Seeds loop
+            AC.Map.Generate (Map_A, Rules, Sd, Size, 1, 1, 1, 1, Res);
+            pragma Assert (Res = AC.Map.Map_OK);
+            Bad := 0;
+            Ring := 0; Rim_Min := 99999; Floor_E := -1; Floor_I := -1; Jn := 0; Ore_Bad := 0;
+            for K in 1 .. Map_A.Label_Count loop
+               declare
+                  L : constant AC.Map.Label := Map_A.Labels (K);
+                  I : constant Integer := AC.Map.Index_Of (Map_A, L.X, L.Y);
+               begin
+                  if I < 0 or else L.Kind > 15 or else not Lm (I, L.Kind)
+                    or else (Map_A.Tiles (I).Features and AC.Map.F_Landmark) = 0
+                  then
+                     Bad := Bad + 1;
+                     Put_Line ("X seed=" & Img (Sd) & " size=" & Img (Size) & " label of kind " & Img (L.Kind) & " is not on a tile of its landmark");
+                  end if;
+                  if L.Kind = AC.Map.Mk_Basin and then I >= 0 then
+                     Floor_I := I;
+                     Floor_E := Map_A.Tiles (I).Elev;
+                  end if;
+                  for J in 1 .. K - 1 loop
+                     Dx := abs (L.X - Map_A.Labels (J).X);
+                     Dx := Integer'Min (Dx, Map_A.Width - Dx);
+                     Dy := abs (L.Y - Map_A.Labels (J).Y);
+                     if Integer'Max (Dx, Dy) < 4 then
+                        Bad := Bad + 1;
+                        Put_Line ("X seed=" & Img (Sd) & " size=" & Img (Size) & " labels of kinds " & Img (L.Kind) & " and "
+                                  & Img (Map_A.Labels (J).Kind) & " only " & Img (Integer'Max (Dx, Dy)) & " tiles apart");
+                     end if;
+                  end loop;
+               end;
+            end loop;
+            for I in 0 .. Map_A.Count - 1 loop
+               if Lm (I, AC.Map.Mk_Basin) and then I /= Floor_I then
+                  Ring := Ring + 1;
+                  Rim_Min := Integer'Min (Rim_Min, Map_A.Tiles (I).Elev);
+                  if Map_A.Tiles (I).Rock /= 2 then Bad := Bad + 1; end if;
+               end if;
+               if Lm (I, AC.Map.Mk_Thicket) then
+                  Jn := Jn + 1;
+                  if Map_A.Tiles (I).Elev not in 0 .. 1100 or else Map_A.Tiles (I).Rain /= 2 or else Map_A.Tiles (I).Rock = 2
+                    or else (Map_A.Tiles (I).Features and AC.Map.F_Fungus) /= 0
+                  then
+                     Bad := Bad + 1;
+                     Put_Line ("X seed=" & Img (Sd) & " size=" & Img (Size) & " jungle tile elev " & Img (Map_A.Tiles (I).Elev)
+                               & " rain " & Img (Map_A.Tiles (I).Rain) & " rock " & Img (Map_A.Tiles (I).Rock));
+                  end if;
+               end if;
+               if Lm (I, AC.Map.Mk_Rich_Ore) or else Lm (I, AC.Map.Mk_Sand) then
+                  if Map_A.Tiles (I).Elev not in 0 .. 1500 or else Map_A.Tiles (I).Rain /= 0 or else Map_A.Tiles (I).Rock /= 0 then
+                     Ore_Bad := Ore_Bad + 1;
+                  end if;
+               end if;
+            end loop;
+            if Floor_I >= 0 then
+               if Ring /= 8 or else Floor_E not in 0 .. 1800 or else Map_A.Tiles (Floor_I).Rock /= 0 or else Rim_Min < Floor_E + 500 then
+                  Bad := Bad + 1;
+                  Put_Line ("X seed=" & Img (Sd) & " size=" & Img (Size) & " crater floor " & Img (Floor_E) & " m, rim tiles " & Img (Ring)
+                            & ", lowest rim " & Img (Rim_Min) & " m");
+               end if;
+            end if;
+            if Jn > 0 and then Jn < 6 then
+               Bad := Bad + 1;
+               Put_Line ("X seed=" & Img (Sd) & " size=" & Img (Size) & " jungle of " & Img (Jn) & " tiles");
+            end if;
+            if Ore_Bad > 0 then
+               Bad := Bad + 1;
+               Put_Line ("X seed=" & Img (Sd) & " size=" & Img (Size) & " uranium or dunes on " & Img (Ore_Bad) & " tiles that are not low arid flat ground");
+            end if;
+            Put_Line ("L seed=" & Img (Sd) & " size=" & Img (Size) & " labels=" & Img (Map_A.Label_Count) & " crater_floor=" & Img (Floor_E)
+                      & " rim_min=" & Img (Rim_Min) & " jungle_tiles=" & Img (Jn) & " bad=" & Img (Bad) & " hash=" & Hex (AC.Map.Hash (Map_A)));
+            Total := Total + Bad;
+         end loop;
+      end loop;
+      if Total > 0 then
+         raise Program_Error with "landmarks off their kind: " & Img (Total);
+      end if;
+   end Landmark_Lines;
+
    procedure Offworld_Lines is
       Sizes : constant array (1 .. 5) of Positive := [1, 2, 3, 5, 6];
       Off_Seeds : constant array (1 .. 2) of Integer := [7919, 1];
@@ -6489,6 +6582,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "batch"
    then
       Batch_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "landmarks"
+   then
+      Landmark_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "offworld"
    then
