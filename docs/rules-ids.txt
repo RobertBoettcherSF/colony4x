@@ -1,0 +1,525 @@
+# Colony4X rule ids (public). One line per rule: id<TAB>our own short label. Each id needs a row in docs/DESIGN-TARGET.md
+# (checked by tools/check_rules.sh, a gate). Labels are ours; the detailed source list is kept off the repo.
+# TRN: Turn flow and calendar (section 1)
+TRN-01	Turn order inside a base
+TRN-02	One year per turn
+TRN-03	Last year of the term by level
+TRN-04	Warning before the last year
+TRN-05	Retire at any time
+TRN-06	Time controls
+TRN-07	Move order of the sides
+# STA: Start and founding (section 2)
+STA-01	Landing party
+STA-02	Faction start bonuses
+STA-03	Founding a base
+STA-04	Gap between bases
+STA-05	No base on an Elder stone
+STA-06	Settler pod at size 1
+STA-07	Help for weak starts
+STA-08	New base starts at size
+STA-09	Base names from lists
+STA-10	Headquarters in the first base
+# GRW: Growth and size limits (section 3)
+GRW-01	Food eaten per citizen
+GRW-02	Food store to grow
+GRW-03	Starving
+GRW-04	Growth rating effect
+GRW-05	Boom growth
+GRW-06	Size limit without housing
+GRW-07	Second size limit
+GRW-08	Faction size offset
+GRW-09	Limit raised by a project
+GRW-10	Note at the limit
+GRW-11	Growth from a nursery
+GRW-12	Sea base growth
+# YLD: Tiles and yields (section 4)
+YLD-01	Rain gives food
+YLD-02	Roughness gives minerals
+YLD-03	Height gives energy
+YLD-04	Sea tiles
+YLD-05	Base tile
+YLD-06	Bonus tiles
+YLD-07	Early cap per tile
+YLD-08	Working radius
+YLD-09	Citizens work tiles
+YLD-10	Forest tile
+YLD-11	Elder stone tile
+YLD-12	Heat vent tile
+YLD-13	Special land regions
+YLD-14	Recycling base bonus
+# NGR: Native growth (section 5)
+NGR-01	Slow entry into growth
+NGR-02	Friendly tile and workers enter freely
+NGR-03	Wild life moves through growth freely
+NGR-04	Defence in growth
+NGR-05	No falling back into growth
+NGR-06	Growth yields by advances
+NGR-07	Works count for nothing on growth
+NGR-08	Clearing growth
+NGR-09	Planting growth
+NGR-10	Roads in growth
+NGR-11	Growth spreads
+NGR-12	Growth hides units
+NGR-13	Sea growth
+NGR-14	Beasts wake in growth
+# WLD: Wild life (section 6)
+WLD-01	Wild side
+WLD-02	Land beasts
+WLD-03	Spitter
+WLD-04	Growth spire
+WLD-05	Sea beasts
+WLD-06	Flyers
+WLD-07	Brood levels
+WLD-08	Reward for a kill
+WLD-09	Mind-force contests
+WLD-10	Early grace
+WLD-11	More beasts against polluters
+WLD-12	Native life setting
+WLD-13	Peak season
+WLD-14	Taming beasts
+WLD-15	Breeding beasts
+WLD-16	Beasts in a base
+WLD-17	Nests from finds
+WLD-18	Creature cap
+# UNR: Unrest (section 7)
+UNR-01	Content citizens by level
+UNR-02	Sprawl limit
+UNR-03	Riot
+UNR-04	Long riots get worse
+UNR-05	Calming facilities
+UNR-06	Order units
+UNR-07	Units abroad upset citizens
+UNR-08	Mood spending
+UNR-09	Specialists
+UNR-10	Inspired citizens
+UNR-11	Flourishing
+UNR-12	Restless after capture
+UNR-13	Spirit rating moves content count
+UNR-14	Extra unrest from certain facilities
+UNR-15	Riot marker
+# UPK: Upkeep and unit support (section 8)
+UPK-01	Facility upkeep
+UPK-02	Sale when upkeep fails
+UPK-03	Free facilities cost nothing
+UPK-04	Unit home base
+UPK-05	Free units per base
+UPK-06	Disband when support fails
+UPK-07	Support of settler pods and workers
+UPK-08	Units that need no support
+UPK-09	New base gets free minerals
+# ECL: Pollution and planet backlash (section 9)
+ECL-01	Pollution chance per base
+ECL-02	Clean allowance
+ECL-03	Backlash
+ECL-04	Heavy works pollute more
+ECL-05	Clean facilities
+ECL-06	Blight on tiles
+ECL-07	Peak season doubles pollution
+ECL-08	Global warming
+ECL-09	Pollution makes beasts attack
+ECL-10	Pollution report
+# MOV: Terrain movement and zones of control (section 10)
+MOV-01	Moves in thirds
+MOV-02	Rough ground is slow
+MOV-03	Roads and rivers are fast
+MOV-04	Fast rails
+MOV-05	A short move always enters
+MOV-06	Zones of control
+MOV-07	Units that ignore zones
+MOV-08	Hover body ignores terrain
+MOV-09	Go-to orders and waypoints
+MOV-10	Patrol orders
+MOV-11	Sentry, hold, explore
+MOV-12	Moving onto a transport
+MOV-13	Heights give sight
+# TFM: Terrain improvement (section 11)
+TFM-01	Workers
+TFM-02	Plot (more food)
+TFM-03	Compost bed
+TFM-04	Stone cut (more minerals)
+TFM-05	Collector (more energy)
+TFM-06	Timber Belt
+TFM-07	Dirt Road
+TFM-08	Rail Spur
+TFM-09	Bunker
+TFM-10	Landing Pad
+TFM-11	Watchtower
+TFM-12	Rain catcher
+TFM-13	Mirror bank
+TFM-14	Heat vent
+TFM-15	Spring
+TFM-16	Reshape the ground up or down
+TFM-17	Level the ground
+TFM-18	Burn Back Growth
+TFM-19	Beacon Mast
+TFM-20	Works replace each other
+TFM-21	Sea works
+TFM-22	Faster work
+TFM-23	Auto workers
+TFM-24	Worker survival
+# RES: Research (section 12)
+RES-01	Research from study energy
+RES-02	Cost of the next advance
+RES-03	Research rating
+RES-04	Advance tree
+RES-05	Steering by direction
+RES-06	Research goal
+RES-07	Research complete notice
+RES-08	Advances from finds and trade
+RES-09	Advances known by many get cheaper
+RES-10	Endless advances
+RES-11	Research lab facilities
+RES-12	Research stored when switching
+RES-13	No research at the very start on easy levels
+# FAC: Facilities (section 13)
+FAC-00	One of each per base, with upkeep
+FAC-01	Headquarters
+FAC-02	Nursery
+FAC-03	Recycling vats
+FAC-04	Defence Wall
+FAC-05	Shield Dome
+FAC-06	First calming facility
+FAC-07	Vault
+FAC-08	Data hub
+FAC-09	Life lab
+FAC-10	Prototype shop
+FAC-11	Second calming facility
+FAC-12	Garden of ease
+FAC-13	Forestry hall
+FAC-14	Woodland weave
+FAC-15	First power lab
+FAC-16	Second power lab
+FAC-17	Clinic
+FAC-18	Second clinic
+FAC-19	Robot works
+FAC-20	Second robot works
+FAC-21	Third robot works
+FAC-22	Heavy works
+FAC-23	Strict order facility
+FAC-24	First housing facility
+FAC-25	Second housing facility
+FAC-26	Sea dome
+FAC-27	Command Post
+FAC-28	Shipyard
+FAC-29	Air yard
+FAC-30	Training center
+FAC-31	Wild preserve
+FAC-32	Grove shrine
+FAC-33	Jump gate
+FAC-34	Covert center
+FAC-35	Beast pen
+FAC-36	Sea farm hall
+FAC-37	Sea mine hall
+FAC-38	Tide hall
+FAC-39	Missile screen
+FAC-40	Orbital survey
+FAC-41	Orbital farm
+FAC-42	Orbital mine
+FAC-43	Orbital power
+FAC-44	Orbital guard
+FAC-45	Turn production into energy
+FAC-46	Greenhouse (ours)
+FAC-47	Drill Yard (ours)
+# PRJ: Great projects (section 14)
+PRJ-00	One per world, a race
+PRJ-0A	Project lost with its base
+PRJ-0B	Easy levels: machine waits
+PRJ-0C	Buying a project costs double
+PRJ-0D	Project film and notice
+PRJ-01	Inspired citizen in every base
+PRJ-02	Command post in every base
+PRJ-03	Faster terrain work
+PRJ-04	More energy in one base
+PRJ-05	Contact with every side
+PRJ-06	Defence wall in every base
+PRJ-07	Data hubs calm
+PRJ-08	New bases start bigger
+PRJ-09	Growth counts as road
+PRJ-10	Stronger mind-force defence
+PRJ-11	Sea power
+PRJ-12	Shared knowledge
+PRJ-13	Research doubled in one base
+PRJ-14	Higher size limit, more order
+PRJ-15	Calm or rich
+PRJ-16	Immune to covert teams
+PRJ-17	Growth yields and stronger beasts
+PRJ-18	Training center in every base
+PRJ-19	Research doubled in one base, later
+PRJ-20	Stronger mind-force attack
+PRJ-21	Two free advances
+PRJ-22	Research from trade
+PRJ-23	Repair and cheap refits
+PRJ-24	Better support
+PRJ-25	Growth every turn
+PRJ-26	Half upkeep, more order
+PRJ-27	Inspired citizen in every base, later
+PRJ-28	Orbital lift
+PRJ-29	Third robot works everywhere
+PRJ-30	More minerals everywhere
+PRJ-31	No riots
+PRJ-32	Start of the final project
+PRJ-33	Final project
+PRJ-34	Resources in growth
+PRJ-35	Stronger covert teams
+PRJ-36	Better air units
+PRJ-37	Vault in every base
+# UDS: Units and unit design (section 15)
+UDS-01	Design from parts
+UDS-02	Bodies
+UDS-03	Strike modules
+UDS-04	Guard modules
+UDS-05	Power plants
+UDS-06	Work modules
+UDS-07	Mind-force module
+UDS-08	Unit cost
+UDS-09	First of a design costs more
+UDS-10	Refit old units
+UDS-11	Ready designs
+UDS-12	Ability: work speed
+UDS-13	Ability: wide sight
+UDS-14	Ability: hidden
+UDS-15	Ability: attack from a ship
+UDS-16	Ability: air drop
+UDS-17	Ability: air hunter
+UDS-18	Ability: under water
+UDS-19	Ability: flight deck
+UDS-20	Ability: air guard
+UDS-21	Ability: speed guard
+UDS-22	Ability: lift
+UDS-23	Ability: mind-force strike
+UDS-24	Ability: covert guard
+UDS-25	Ability: fast clearing
+UDS-26	Ability: trained
+UDS-27	Ability: long gun
+UDS-28	Ability: clean plant
+UDS-29	Ability: wall breaker
+UDS-30	Ability: mind-force guard
+UDS-31	Ability: heavy hold
+UDS-32	Ability: poison attack
+UDS-33	Ability: field workshop
+UDS-34	Ability: gentle order
+UDS-35	Ability: slow
+UDS-36	Ability: sleep gas
+UDS-37	Ability: ability breaker
+UDS-38	Ability: boarders
+UDS-39	Ability: long range
+UDS-40	Ability: covert boost
+UDS-41	Mass-destruction payloads
+UDS-42	Land-shaping payloads
+UDS-43	Plain missile
+UDS-44	Disband and rehome
+UDS-45	Special fixed units
+UDS-46	Heavy war machines of the offworld sides
+# CMB: Combat and morale (section 16)
+CMB-01	Strike against guard
+CMB-02	Rounds and hit points
+CMB-03	Wear
+CMB-04	Repair
+CMB-05	Terrain defence
+CMB-06	Body modifiers
+CMB-07	Falling back
+CMB-08	Morale levels
+CMB-09	Morale rating
+CMB-10	Bombarding
+CMB-11	Sensor and fort bonuses
+CMB-12	Non-combat units defend weakly
+CMB-13	Stack loss
+CMB-14	Best defender defends
+CMB-15	Odds shown before attacking
+CMB-16	Fanatic and faction bonuses
+CMB-17	Easy-level combat help
+CMB-18	Attacks cost moves
+CMB-19	Air and sea modifiers
+CMB-20	Mind-force combat modifiers
+# DIP: Contact, diplomacy and territory (section 17)
+DIP-01	Contact
+DIP-02	Four states
+DIP-03	Truce
+DIP-04	Treaty
+DIP-05	Pact
+DIP-06	Moods
+DIP-07	Trust record
+DIP-08	Talks
+DIP-09	Breaking a deal
+DIP-10	Territory
+DIP-11	Units in a partner's land
+DIP-12	Strength view
+DIP-13	Surrender
+DIP-14	Commerce between partners
+DIP-15	Atrocities
+DIP-16	Sides gang up on a leader
+# SOC: Social settings (section 18)
+SOC-01	Four rows of settings
+SOC-02	Ratings
+SOC-03	Rule row
+SOC-04	Trade row
+SOC-05	Ethos row
+SOC-06	Horizon row
+SOC-07	Effect tables
+SOC-08	Faction leanings
+SOC-09	Cost to change
+SOC-10	Ratings capped
+SOC-11	Machine mood by settings
+SOC-12	Order-rating limits
+# CNC: Council (section 18)
+CNC-01	Council
+CNC-02	Votes by population
+CNC-03	Chair
+CNC-04	Proposals
+CNC-05	Mandate win
+CNC-06	Sanctions
+CNC-07	Vote deals
+# ECO: Economy (section 19)
+ECO-01	Energy split
+ECO-02	Waste by distance
+ECO-03	Capital moves
+ECO-04	Economy rating
+ECO-05	Reserve
+ECO-06	Buying builds
+ECO-07	Commerce
+ECO-08	Switching builds loses work
+ECO-09	Industry rating
+ECO-10	Production from minerals
+ECO-11	Build cost scale
+ECO-12	Energy from citizens and tiles
+ECO-13	Buy-out of rival bases
+ECO-14	Energy grid of a world
+# POD: Exploration finds (section 20)
+POD-01	Supply pods on the map
+POD-02	What a pod holds
+POD-03	Early pods are kinder
+POD-04	Elder stone visit
+POD-05	Relics
+POD-06	Special land regions
+POD-07	The wreck site
+# EVT: Planet events (section 21)
+EVT-01	When events start
+EVT-02	Leaders and trailers
+EVT-03	Facility-gated pairs
+EVT-04	Yield swings
+EVT-05	Resources found or lost
+EVT-06	Storms
+EVT-07	Volcano and quakes
+EVT-08	Blackout
+EVT-09	Beast rising
+EVT-10	Peak season event
+# AIB: Computer sides (AI), governor and Auto (section 22)
+AIB-01	One brain for every machine choice
+AIB-02	Governor modes
+AIB-03	Fair information
+AIB-04	Expansion
+AIB-05	Guarding and threat
+AIB-06	Worker use
+AIB-07	Calming
+AIB-08	Conflict by mood
+AIB-09	Trading
+AIB-10	Faction personality
+AIB-11	Machine build cost by level
+AIB-12	Haulers, covert teams, sea and air
+AIB-13	Auto plays the player's side
+AIB-14	Automated units
+# DIF: Difficulty levels (section 23)
+DIF-01	Six levels
+DIF-02	Content citizens by level
+DIF-03	Machine build cost
+DIF-04	Event timing
+DIF-05	Research delay
+DIF-06	Easy-level protections
+DIF-07	Command post upkeep by level
+DIF-08	More pollution on hard levels
+DIF-09	Research cost by level
+DIF-10	Sprawl limit by level
+DIF-11	Term by level
+DIF-12	Score by level
+# WIN: Victory, score and end of term (section 24)
+WIN-01	Unification
+WIN-02	Shared win with partners
+WIN-03	Mandate win
+WIN-04	Buy-out win
+WIN-05	Final project win
+WIN-06	Offworld win
+WIN-07	Win by score at term end
+WIN-08	Score
+WIN-09	Defeat
+WIN-10	Scenario goals
+WIN-11	Hall of fame
+# SAV: Save, load, seeds and multiplayer (section 25)
+SAV-01	Save and load
+SAV-02	Autosave
+SAV-03	Three seeds
+SAV-04	Replay a report
+SAV-05	Multiplayer
+SAV-06	Map and scenario editor
+SAV-07	Custom rules
+# SEA: Sea units and sea bases (section 26)
+SEA-01	Sea bodies
+SEA-02	Sea bases
+SEA-03	Sea works
+SEA-04	Transports
+SEA-05	Ships bombard
+SEA-06	Ships in port are weak
+SEA-07	Sea level and floods
+SEA-08	Deep and shallow sea
+# AIR: Air units and orbit (section 26)
+AIR-01	Air bodies
+AIR-02	Range and refuelling
+AIR-03	Rotors strike repeatedly
+AIR-04	Air drops
+AIR-05	Missiles
+AIR-06	Orbital facilities
+AIR-07	Air cannot take bases
+# COV: Covert teams (section 26)
+COV-01	Covert team unit
+COV-02	Copy an advance
+COV-03	Learn about a side
+COV-04	Take energy
+COV-05	Win a base over
+COV-06	Win a unit over
+COV-07	Disrupt a build or facility
+COV-08	Stir unrest
+COV-09	Actions against people
+COV-10	Covert defence
+COV-11	Team morale and failure
+# MNU: Menus (section 27)
+MNU-01	Nine menu headings
+MNU-02	Simple and detailed menus
+MNU-03	Entries a unit cannot use are hidden
+# MAP: Planet and map (section 28)
+MAP-01	World sizes
+MAP-02	Land, ocean and tides
+MAP-03	Native life setting
+MAP-04	Rain belts and heights
+MAP-05	Rivers
+MAP-06	Elder stones on the map
+MAP-07	Bonus marks on the map
+MAP-08	Landmark regions
+MAP-09	Wrap and poles
+MAP-10	Premade map
+MAP-11	Fog of war
+# CAP: Base capture and loss (section 29)
+CAP-01	Last defender lost
+CAP-02	Taking a base
+CAP-03	Who can take a base
+CAP-04	Offworld capture relocates
+CAP-05	A base at size 0 is gone
+CAP-06	Destroying a base on purpose
+CAP-07	Units rehomed on capture
+CAP-08	Win a base over
+CAP-09	Riot revolt
+CAP-10	Captured base's citizens upset
+# HAU: Hauler and convoys (section 30)
+HAU-01	Hauler unit
+HAU-02	Haul one tile's yield
+HAU-03	Haul cap
+HAU-04	Melt into a build
+HAU-05	Haulers block a tile
+HAU-06	Convoy with a sea module
+HAU-07	Machine use of haulers
+# OFW: Offworld sides (section 31)
+OFW-01	Two offworld sides
+OFW-02	Offworld rules for unrest and growth
+OFW-03	Capture between offworld and human sides
+OFW-04	Offworld heavy machines
+OFW-05	Beacon win
+OFW-06	Energy grid
+OFW-07	Offworld landing later
