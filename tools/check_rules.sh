@@ -5,14 +5,26 @@
 #   | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 # Status: done, partial, missing or excluded. Priority: must or later; "-" exactly when the status is excluded.
 # The totals row of the coverage table (<!-- coverage -->) must match the counted rows.
+# docs/ROADMAP.md: every must rule that is not done is named exactly once inside <!-- build-order --> (the build order),
+# and every id named there is a rule id.
 # Exit status: 0 when all pass, 1 otherwise, 2 outside a git repo.
 set -u
 cd "$(git rev-parse --show-toplevel 2>/dev/null)" || { echo "not in a git repo" >&2; exit 2; }
 ids=docs/rules-ids.txt
 doc=docs/DESIGN-TARGET.md
+map=docs/ROADMAP.md
 [ -f "$ids" ] || { echo "FAIL: missing $ids"; exit 1; }
 [ -f "$doc" ] || { echo "FAIL: missing $doc"; exit 1; }
-awk -F'\t' -v doc="$doc" '
+[ -f "$map" ] || { echo "FAIL: missing $map"; exit 1; }
+awk -F'\t' -v doc="$doc" -v map="$map" '
+  FILENAME == map {
+    if ($0 ~ /^<!-- build-order -->$/) { inb = 1; hb = 1; next }
+    if ($0 ~ /^<!-- \/build-order -->$/) { inb = 0; next }
+    if (!inb) next
+    t = $0
+    while (match(t, /[A-Z][A-Z][A-Z]-[0-9A-Z][0-9A-Z]/)) { x = substr(t, RSTART, RLENGTH); named[x]++; t = substr(t, RSTART + RLENGTH) }
+    next
+  }
   FNR == NR {
     if ($0 ~ /^#/ || $0 ~ /^[[:space:]]*$/) next
     if ($1 !~ /^[A-Z][A-Z][A-Z]-[0-9A-Z][0-9A-Z]$/ || NF != 2 || $2 == "") { print "FAIL: " FILENAME ":" FNR ": bad line"; bad = 1; next }
@@ -39,11 +51,14 @@ awk -F'\t' -v doc="$doc" '
     if ((st == "excluded") != (pr == "-")) { print "FAIL: " doc ":" FNR ": " id " priority \"-\" goes with status excluded only"; bad = 1 }
     a = substr(id, 1, 3); if (!(a in tot)) { areas[++na] = a }
     tot[a]++; cnt[a, st]++; all[st]++; rows++
-    if (pr == "must" && st != "done") { open_must[a]++; om++ }
+    if (pr == "must" && st != "done") { open_must[a]++; om++; mo[id] = 1 }
     next
   }
   END {
     for (i = 1; i <= n; i++) if (!(order[i] in seen)) { print "FAIL: " order[i] " has no row in " doc; bad = 1 }
+    if (!hb) { print "FAIL: no <!-- build-order --> block in " map; bad = 1 }
+    for (x in mo) if (named[x] != 1) { print "FAIL: must rule " x " is named " named[x] + 0 " times in the build order of " map ", want 1"; bad = 1 }
+    for (x in named) if (!(x in want)) { print "FAIL: " map " names " x ", not a rule id"; bad = 1 }
     if (!have_cov) { print "FAIL: no totals row in the coverage table of " doc; bad = 1 }
     else if (cov_ids != rows || cov_done != all["done"] + 0 || cov_part != all["partial"] + 0 || cov_miss != all["missing"] + 0 || cov_excl != all["excluded"] + 0) {
       printf "FAIL: coverage totals say %s/%s/%s/%s/%s, rows give %d/%d/%d/%d/%d (ids/done/partial/missing/excluded)\n", cov_ids, cov_done, cov_part, cov_miss, cov_excl, rows, all["done"], all["partial"], all["missing"], all["excluded"]; bad = 1
@@ -53,4 +68,4 @@ awk -F'\t' -v doc="$doc" '
     if (bad) exit 1
     print "rules ok"
   }
-' "$ids" "$doc"
+' "$ids" "$doc" "$map"
