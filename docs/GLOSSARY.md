@@ -51,7 +51,7 @@ All names are Colony4X's own. Columns: term, meaning, identifier in code (Ada `a
 | native growth | wild growth on tiles; units can bog down in it | `Err_Bogged`, `Ev_Bogged`, `Ev_Cleared` |
 | beast | a wild creature that wakes from native growth | `Ev_Wild`, `Ev_Beast_*`, `Err_Beast` |
 | glow seeds | the energy paid for driving a beast off | `Ev_Beast_Lost` |
-| standing stone | a tile a base cannot stand on | `Err_Stone` |
+| Elder stone | a tile with fixed yields that a base cannot stand on; a visit is planned to give morale and repair (POD-04) | `Err_Stone`, UI "Elder stone" |
 | ruins | a tile with a one-time find | `Ev_Ruins`, `Ruin_*` |
 | zone of control | no step from a tile next to a rival unit to another such tile | `Err_Zone`, `ac_in_zone` |
 | truce | the first 10 turns after two sides meet, without fights | `Ev_Met` |
@@ -59,6 +59,46 @@ All names are Colony4X's own. Columns: term, meaning, identifier in code (Ada `a
 | planet event | a random event at a base | `Ev_Planet`, `Pl_*` |
 | fog of war | each side knows only what its units and bases see now or saw before | ABI 12 fog exports |
 | weak-start help | extra settler pods for a side with a poor landing | `Ev_Helped` |
+
+## Rules pass terms (2026-12-08)
+
+Terms the rule tables of `docs/DESIGN-TARGET.md` use. "Planned" means not built yet; the identifier comes with the build.
+
+| Term | Meaning | Identifier |
+| --- | --- | --- |
+| rule id | a fixed id of one rule, three letters of its area and two characters (e.g. `GRW-05`) | `docs/rules-ids.txt`, gate `rules` (`tools/check_rules.sh`) |
+| rules build order | the order the open must rules are built in, R1 to R24 | `docs/ROADMAP.md` section 0, `<!-- build-order -->` |
+| must / later / excluded | rule priority: needed to play like the original / breadth for later / left out by our values | DESIGN-TARGET Priority and Status columns |
+| content citizen | a citizen who is neither restless nor inspired | `Content_Citizens` |
+| inspired citizen | a citizen who offsets a restless one; Flourishing needs many | `Inspired_Of` |
+| Flourishing | a base with no restless and many inspired citizens gets more economy and growth (planned, UNR-11) | planned |
+| sprawl limit | how many bases a side runs before each further base adds restless citizens | `Sprawl_Limit` |
+| mood spending | the mood share of energy calming and inspiring citizens | `Mood_Calm_Of` |
+| order unit | an armed unit at home that keeps order (planned, UNR-06) | `Police_At` |
+| social settings | a side's choices in four rows: Rule, Trade, Ethos, Horizon (planned, SOC) | planned |
+| rating | one of the values the settings move: economy, efficiency, support, order, growth, Harmony, industry, research, morale, covert, spirit | `Set_Study_Rating`, `Set_Support_Rating`, `Set_Planet_Rating` |
+| Harmony | the rating for living with the planet: pollution, beasts, taming | `Planet_Rating` |
+| spirit rating | the rating that adds or removes content citizens (planned, UNR-13) | planned |
+| brood level | a beast's level, 0 to 6; each makes it stronger | beast field level |
+| spitter, growth spire, sea beast, flyer | the wild life kinds besides the land beast: ranged, fixed spawner, at sea, in the air (WLD) | planned except sea beasts |
+| peak season | a recurring long season of stronger wild life and doubled pollution (planned, WLD-13) | planned |
+| great project | a build that exists once in the world, with a side-wide effect (planned, PRJ) | planned |
+| final project | the great project that wins the game (planned, PRJ-33) | planned |
+| Unification | the win by holding every base | `Victory_Check` |
+| mandate win / buy-out win | the council win / the win by buying every rival base (planned, WIN-03, WIN-04) | planned |
+| council | the vote of all sides in contact (planned, CNC) | planned |
+| treaty / pact | the diplomatic states after truce: no attacks and trade / shared bases, sight and zones (planned, DIP) | planned |
+| trust record | how well a side keeps its word; colours all talks (planned, DIP-07) | planned |
+| territory | the land nearer a side's bases than anyone else's, up to a distance (planned, DIP-10) | planned |
+| Hauler | the slow unarmed unit that ships a tile's yield home or melts into a build (planned, HAU) | planned |
+| convoy | the Hauler's order to ship one yield each turn | planned |
+| covert team | the unarmed unit that acts on rival bases and units (planned, COV) | planned |
+| offworld side | one of the two factions from off the planet (planned, OFW) | planned |
+| refugee pods | settler pods that leave a base taken between an offworld and a human side (planned, CAP-04) | planned |
+| capital | the base with the headquarters; waste grows with distance from it (planned, FAC-01, ECO-02) | planned |
+| Nursery | the facility that raises its base's growth rating (planned, FAC-02) | planned |
+| map seed / start seed / brain seed | the three seeds of a game: the map, the start places, the machine's choices (planned, SAV-03) | planned; today one seed, `Seed_Of` |
+| Replay this report | the button that starts a game from an F9 report's seeds and setup (planned, SAV-04) | planned |
 
 ## Player tools and page
 

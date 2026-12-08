@@ -83,9 +83,9 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | MNU | 27 | Menus | 3 | 1 | 0 | 2 | 0 | 0 |
 | MAP | 28 | Planet and map | 11 | 5 | 5 | 1 | 0 | 4 |
 | CAP | 29 | Base capture and loss | 10 | 2 | 3 | 4 | 1 | 4 |
-| HAU | 30 | Hauler and convoys | 7 | 0 | 0 | 7 | 0 | 6 |
+| HAU | 30 | Hauler and convoys | 9 | 0 | 0 | 9 | 0 | 7 |
 | OFW | 31 | Offworld sides | 7 | 0 | 0 | 7 | 0 | 1 |
-| **all** | | | **489** | **93** | **83** | **305** | **8** | **163** |
+| **all** | | | **491** | **93** | **83** | **307** | **8** | **164** |
 
 <!-- /coverage -->
 
@@ -713,11 +713,11 @@ run or Robert decides.
 | FAC-01 | Headquarters | The capital: no waste by distance there and less elsewhere; one per side; moves if lost. | missing | - | facility | must |
 | FAC-02 | Nursery | Better growth rating in its base, and efficiency. | missing | - | facility | must |
 | FAC-03 | Recycling vats | Raise the base tile's yields early on. | missing | our Greenhouse (+2 food) is the nearest | facility | must |
-| FAC-04 | Defence Wall | Doubles land defenders in its base; a lost defender costs no size. | done | Bulwark (v0.28.6) | - | must |
+| FAC-04 | Wall facility (our Bulwark) | Doubles land defenders in its base; a lost defender costs no size. | done | Bulwark (v0.28.6) | - | must |
 | FAC-05 | Shield Dome | Doubles all defenders against every kind of attack. | missing | - | facility | later |
-| FAC-06 | First calming facility | Calms restless citizens. | done | Lantern Hall (v0.27.4) | - | must |
-| FAC-07 | Vault | More coin energy in its base. | partial | Trade Exchange (v0.28.6) | our own value | must |
-| FAC-08 | Data hub | More research in its base; works with a later project. | partial | Study Hall (+2 study) | the percentage | must |
+| FAC-06 | First calming facility (our Lantern Hall) | Calms restless citizens. | done | Lantern Hall (v0.27.4) | - | must |
+| FAC-07 | Vault (nearest: our Trade Exchange) | More coin energy in its base. | partial | Trade Exchange (v0.28.6) | our own value | must |
+| FAC-08 | Data hub (nearest: our Study Hall) | More research in its base; works with a later project. | partial | Study Hall (+2 study) | the percentage | must |
 | FAC-09 | Life lab | Research and mind-force strength. | missing | - | facility | later |
 | FAC-10 | Prototype shop | New designs in its base cost no prototype extra. | missing | - | facility | later |
 | FAC-11 | Second calming facility | Calms more and strengthens mood spending. | missing | - | facility | must |
@@ -728,19 +728,19 @@ run or Robert decides.
 | FAC-16 | Second power lab | Coin and research up more. | missing | - | facility | later |
 | FAC-17 | Clinic | Research and mood up. | missing | - | facility | later |
 | FAC-18 | Second clinic | Research and mood up more. | missing | - | facility | later |
-| FAC-19 | Robot works | Production up. | partial | Forge (v0.28.6) | our value | must |
+| FAC-19 | Robot works (nearest: our Forge) | Production up. | partial | Forge (v0.28.6) | our value | must |
 | FAC-20 | Second robot works | Production up more. | missing | - | facility | later |
 | FAC-21 | Third robot works | Production up again. | missing | - | facility | later |
 | FAC-22 | Heavy works | Production up, but a citizen turns restless and pollution rises. | missing | - | facility | later |
 | FAC-23 | Strict order facility | No restless citizens at the cost of half research. | excluded | - | (values: no coercive control facility; an own calmer can replace it) | - |
-| FAC-24 | First housing facility | Raises the size limit. | done | Dwelling Ring (v0.26.9) | - | must |
-| FAC-25 | Second housing facility | Removes the size limit. | done | High Terraces (v0.26.9) | - | must |
+| FAC-24 | First housing facility (our Dwelling Ring) | Raises the size limit. | done | Dwelling Ring (v0.26.9) | - | must |
+| FAC-25 | Second housing facility (our High Terraces) | Removes the size limit. | done | High Terraces (v0.26.9) | - | must |
 | FAC-26 | Sea dome | Protects a sea base from flooding and adds yields. | missing | - | facility | later |
-| FAC-27 | Command Post | Land units built there gain morale; land repair. | partial | Drill Yard (veterans, v0.28.6) | morale levels, repair | must |
+| FAC-27 | Command post (nearest: our Drill Yard) | Land units built there gain morale; land repair. | partial | Drill Yard (veterans, v0.28.6) | morale levels, repair | must |
 | FAC-28 | Shipyard | Sea units gain morale; sea repair; defence vs ships. | missing | - | facility | later |
 | FAC-29 | Air yard | Air units gain morale; air repair; defence vs air. | missing | - | facility | later |
 | FAC-30 | Training center | All units gain morale. | missing | - | facility | later |
-| FAC-31 | Wild preserve | Cuts pollution and raises the clean allowance. | partial | Filter Marsh (v0.27.6) | our second preserve | must |
+| FAC-31 | Wild preserve (nearest: our Filter Marsh) | Cuts pollution and raises the clean allowance. | partial | Filter Marsh (v0.27.6) | our second preserve | must |
 | FAC-32 | Grove shrine | Stronger preserve, also helps against beasts. | missing | - | facility | later |
 | FAC-33 | Jump gate | Units move between bases that both have one. | missing | - | facility | later |
 | FAC-34 | Covert center | Stronger covert teams built there; more covert defence. | missing | - | facility (COV) | later |
@@ -1504,17 +1504,19 @@ run or Robert decides.
 
 <!-- rules:HAU -->
 
-**Rules (HAU):** 7 ids: 0 done, 0 partial, 7 missing, 0 excluded.
+**Rules (HAU):** 9 ids: 0 done, 0 partial, 9 missing, 0 excluded.
 
 | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 |---|---|---|---|---|---|---|
 | HAU-01 | Hauler unit | A slow unarmed unit with a hauling module, available after an early industry advance. | missing | - | the Hauler (own build) | must |
-| HAU-02 | Haul one tile's yield | A hauler on a tile sends one kind of that tile's yield (food, minerals or energy) to its home base every turn, as if a citizen worked it. | missing | - | convoy order | must |
+| HAU-02 | Haul one tile's yield | A hauler on a tile not worked by a base sends one kind of that tile yield (food, minerals or energy) to its home base every turn; the home base facilities count on it, and the early cap per tile does not apply. | missing | - | convoy order | must |
 | HAU-03 | Haul cap | A base cannot ship away more than it has to spare; excess convoy stops. | missing | - | cap | must |
-| HAU-04 | Melt into a build | A hauler entering a base can be melted down to add its full cost to the build, including a great project. | missing | - | melt order | must |
+| HAU-04 | Melt into a build | A hauler disbanded in a friendly base adds its full cost to the current build, a great project included. | missing | - | melt order | must |
 | HAU-05 | Haulers block a tile | A hauler's tile is not worked by bases; a rival can kill or take it. | missing | - | the tile rule | must |
 | HAU-06 | Convoy with a sea module | A sea hauler can convoy sea tiles. | missing | - | sea hauler | later |
 | HAU-07 | Machine use of haulers | The machine builds haulers to feed growth spots and to rush great projects. | missing | - | brain terms | must |
+| HAU-08 | Base-to-base shipping | A hauler parked in another friendly base ships its home base's spare yield of one kind to that base each turn. | missing | - | the base-to-base order | later |
+| HAU-09 | Haulers need no support | A unit with a hauling module costs its base no support; the module fits every body but the missile. | missing | - | with HAU-01 | must |
 
 <!-- /rules:HAU -->
 
@@ -1561,6 +1563,12 @@ Step 14 is the help for weak starts (system 2, Start and founding; done v0.28.7)
 "14. Great projects", which is built by steps 32, 38 and 39.
 
 No hour estimates have been made for these steps yet. Each step is sized when it is picked up.
+
+**Rules pass (2026-12-08):** the order in which the open **must** rules are built is the rules build order, R1 to R24, in
+[`ROADMAP.md`](ROADMAP.md) section 0; the `rules` gate checks that each of them is named there once. New step ids for the new
+systems: **45** base capture and loss (system 29; its offworld rule, CAP-04, comes in R1), **46** the Hauler (system 30, R3),
+**47** offworld sides (system 31, M3). The steps below stay as the milestone view; where a step and an R build cover the same
+rules, the R build is the plan.
 
 ### M1: feels like the original, single player, Auto plays to a win
 
@@ -1633,3 +1641,22 @@ Each item has a default that holds until Robert decides:
 - **Calendar:** one year per turn (Robert, 2026-12-06; done v0.28.8).
 - **Growth and sight:** does growth hide units? (Default: no.)
 - **Small bases:** can wild life empty a size-1 base? (Default: no.)
+
+Rules the sources do not settle (rules pass, 2026-12-08). Each has a default that holds until a black-box run of the original
+or Robert decides:
+- **Landing party (STA-01):** how many settler pods, scouts and workers each side lands with. (Default: what we have, a pod and a
+  scout, plus the weak-start help; a black-box run at two levels.)
+- **Offworld capture (CAP-04):** whether half of the rest flee and half are lost, and how an odd number rounds. (Default: size 1
+  and ceil((size - 1) / 2) settler pods for the side that lost the base.) Until offworld sides exist the rule has no effect in play.
+- **Starving at size 1 (GRW-03):** whether a starving size-1 base is lost. (Default: no, it stays at size 1.)
+- **Short move into rough ground (MOV-05):** whether a unit with less than a full move always enters or gets a chance. (Default:
+  ours, it always enters a tile that is not growth.)
+- **Food support of settler pods and workers (UPK-07):** whether they cost food as well as production. (Default: production only.)
+- **Bred beasts' support (WLD-15):** whether they need no support only on growth. (Default: only on growth.)
+- **Blight tiles (ECL-06):** whether pollution leaves a lasting tile mark or only blooms growth. (Default: ours, a blight mark
+  that workers and bases clear.)
+- **Cheaper advances known to others (RES-09):** the sources disagree; the cost steps we have do not include it. (Default: no.)
+- **Points carried over (RES-12):** whether study points carry to a new target. (Default: yes.)
+- **Score by level (DIF-12):** whether the level scales the score. (Default: no.)
+- **Offworld arrival (OFW-07):** whether offworld sides land at the start or later. (Default: at the start, when chosen.)
+- **Units of a taken base (CAP-07):** whether they are lost or rehomed. (Default: ours, rehomed.)

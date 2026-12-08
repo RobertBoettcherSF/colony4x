@@ -43,7 +43,7 @@ and its name prompt, and whether the automatic end of turn is an option.
 ## 0. Rules build order (2026-12-08)
 
 Robert, 2026-12-08: "We should aim to have them in 100% then build step by step." Every rule of the original now has an id and
-a row in [`DESIGN-TARGET.md`](DESIGN-TARGET.md) (489 ids; the `rules` gate keeps the list and the doc in step). This is the order
+a row in [`DESIGN-TARGET.md`](DESIGN-TARGET.md) (491 ids on 2026-12-08; the `rules` gate keeps the list and the doc in step). This is the order
 we build the **must** rules in: mechanics before graphics, each build small, with a red test first, all gates green, and a
 48-game batch before and after when a build moves the balance. **Later** rules (sea, air, covert teams, council, multiplayer,
 editors) come after this list, in M3. Every must rule that is not done is named once below; the `rules` gate checks that.
@@ -54,7 +54,7 @@ editors) come after this list, in M3. Every must rule that is not done is named 
 |---|---|---|
 | R1 (v0.29.4) | Workers stay and find work; capture between offworld and human sides; three seeds and Replay this report | TFM-24, AIB-06, CAP-04, OFW-03, SAV-03, SAV-04 |
 | R2 (own build) | Research cost: easing over time, catch-up for a side behind, a gentler curve | RES-02 |
-| R3 (own build) | The Hauler: convoy a tile's yield, melt into a build, caps, brain terms | HAU-01, HAU-02, HAU-03, HAU-04, HAU-05, HAU-07 |
+| R3 (own build) | The Hauler: convoy a tile's yield, melt into a build, caps, no support, brain terms | HAU-01, HAU-02, HAU-03, HAU-04, HAU-05, HAU-07, HAU-09 |
 | R4 | Turn order inside a base, the warning before the last year, riot marker | TRN-01, TRN-04, UNR-15 |
 | R5 | Combat core: strike against guard with modifier groups, rounds and hit points, wear, repair, the best defender, stack loss, unarmed units, odds window | CMB-01, CMB-02, CMB-03, CMB-04, CMB-12, CMB-13, CMB-14, CMB-15 |
 | R6 | Combat terrain and bodies, morale levels, Elder stone visits | CMB-05, CMB-06, CMB-08, POD-04 |

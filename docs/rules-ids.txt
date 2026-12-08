@@ -176,11 +176,11 @@ FAC-00	One of each per base, with upkeep
 FAC-01	Headquarters
 FAC-02	Nursery
 FAC-03	Recycling vats
-FAC-04	Defence Wall
+FAC-04	Wall facility (our Bulwark)
 FAC-05	Shield Dome
-FAC-06	First calming facility
-FAC-07	Vault
-FAC-08	Data hub
+FAC-06	First calming facility (our Lantern Hall)
+FAC-07	Vault (nearest: our Trade Exchange)
+FAC-08	Data hub (nearest: our Study Hall)
 FAC-09	Life lab
 FAC-10	Prototype shop
 FAC-11	Second calming facility
@@ -191,19 +191,19 @@ FAC-15	First power lab
 FAC-16	Second power lab
 FAC-17	Clinic
 FAC-18	Second clinic
-FAC-19	Robot works
+FAC-19	Robot works (nearest: our Forge)
 FAC-20	Second robot works
 FAC-21	Third robot works
 FAC-22	Heavy works
 FAC-23	Strict order facility
-FAC-24	First housing facility
-FAC-25	Second housing facility
+FAC-24	First housing facility (our Dwelling Ring)
+FAC-25	Second housing facility (our High Terraces)
 FAC-26	Sea dome
-FAC-27	Command Post
+FAC-27	Command post (nearest: our Drill Yard)
 FAC-28	Shipyard
 FAC-29	Air yard
 FAC-30	Training center
-FAC-31	Wild preserve
+FAC-31	Wild preserve (nearest: our Filter Marsh)
 FAC-32	Grove shrine
 FAC-33	Jump gate
 FAC-34	Covert center
@@ -515,6 +515,8 @@ HAU-04	Melt into a build
 HAU-05	Haulers block a tile
 HAU-06	Convoy with a sea module
 HAU-07	Machine use of haulers
+HAU-08	Base-to-base shipping
+HAU-09	Haulers need no support
 # OFW: Offworld sides (section 31)
 OFW-01	Two offworld sides
 OFW-02	Offworld rules for unrest and growth

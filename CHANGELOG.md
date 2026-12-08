@@ -4,6 +4,22 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## repo docs and gates - rules pass (2026-12-08, no game change)
+
+- **Two-way** (docs and tooling; revert the commits to undo; the game, its version v0.29.3, its hashes and saves are unchanged).
+  Robert, 2026-12-08: "We should aim to have them in 100% then build step by step."
+  - `docs/DESIGN-TARGET.md`: every rule of the original, base game and expansion, now has an id and a row in the table of its
+    system (As in the original, in our words / Status / Implemented, with module or function / Missing / Priority): 491 ids,
+    93 done, 83 partial, 307 missing, 8 excluded by our values; 164 must rules still open. A coverage table, four new systems
+    (28 planet and map, 29 base capture and loss, 30 the Hauler, 31 offworld sides) and the rules the sources do not settle,
+    each with its default, under Open for Robert. Exact numbers of the original stay off the repo.
+  - New `docs/rules-ids.txt` (id and our own label) and the `rules` gate (`tools/check_rules.sh`, a line in `tools/gates.list`):
+    every id has one row in its area block, status and priority words are valid, the coverage totals match, and every open must
+    rule is named once in the build order.
+  - `docs/ROADMAP.md` section 0: the rules build order R1 to R24, mechanics first. R1 is v0.29.4 (workers stay and find work,
+    capture between offworld and human sides, three seeds and Replay this report), R2 the research cost, R3 the Hauler.
+  - `docs/GLOSSARY.md`: the terms the rule tables use; "Elder stone" replaces "standing stone" to match the page.
+
 ## ac v0.29.3 - the in-game menus (2026-12-07)
 
 - **Two-way** (page only; revert the commits to undo; the Ada core, its hashes, the fixtures and saves are unchanged):
