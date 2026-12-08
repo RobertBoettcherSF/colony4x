@@ -906,4 +906,28 @@ package body AC.API is
       return AC.Game.Fog_Count (The_Game, Slot);
    end Fog_Count;
 
+   function Set_Start_Seed (Seed : Integer) return Integer is
+   begin
+      if AC.Game.Landed (The_Game) then
+         return -1;
+      end if;
+      AC.Game.Set_Start_Seed (The_Game, Seed);
+      return 0;
+   end Set_Start_Seed;
+
+   function Start_Seed return Integer is (AC.Game.Start_Seed_Of (The_Game));
+
+   function Set_Offworld (Slot, On : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) or else On not in 0 .. 1 then
+         return -1;
+      end if;
+      AC.Game.Set_Offworld (The_Game, Slot, On = 1);
+      return 0;
+   end Set_Offworld;
+
+   function Offworld (Slot : Integer) return Integer is
+     (if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) then -1
+      elsif AC.Game.Offworld (The_Game, Slot) then 1 else 0);
+
 end AC.API;

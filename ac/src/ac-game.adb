@@ -1075,6 +1075,7 @@ package body AC.Game is
                     Rules : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules) is
    begin
       G.Seed := Seed;
+      G.Start_Seed := Seed;   --  v0.29.4: the landing's seed is the game seed unless the host sets another
       G.Rules := Rules;
       AC.Random.Reset (G.Rng, Seed);
       G.Turn := 1;
@@ -1339,6 +1340,8 @@ package body AC.Game is
       Pending : Boolean := False;
       type Nat_Array is array (Faction_Index) of Natural;
       Rates, Levels : Nat_Array := [others => 0];
+      Start_Rng : AC.Random.Generator;
+      Spare : Natural;
    begin
       if G.Ready or else Count = 0 or else Player >= Count
         or else M.Count = 0 or else not AC.Map.Valid (M)
@@ -1400,7 +1403,11 @@ package body AC.Game is
       end if;
       --  First landing: a uniform pick among those tiles. Later landings
       --  go to the one farthest from those already chosen.
-      AC.Random.Below (G.Rng, Big_N, Pick);
+      --  v0.29.4: the landing draws from the start seed; the game's generator still takes its one draw here (thrown away), so with the
+      --  start seed left at the game seed a game plays as it did before the start seed was split off
+      AC.Random.Reset (Start_Rng, G.Start_Seed);
+      AC.Random.Below (Start_Rng, Big_N, Pick);
+      AC.Random.Below (G.Rng, Big_N, Spare);
       Seen := 0;
       for I in 0 .. Tiles - 1 loop
          if Start_Ok (I) then
@@ -1530,7 +1537,7 @@ package body AC.Game is
             Planet => Integer'Max (-3, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Planet))), Blooms => 0, Clean_Extra => 0,
             Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0,
             Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0, Joined => 0, Stood => 0, Escorts => 0, Gave_Up => 0,
-            Start_Rate => Rates (S), Help => Levels (S));
+            Start_Rate => Rates (S), Help => Levels (S), Offworld => False);
          Fit_Budget (G.Side (S));   --  v0.28.3: a lowered cap may need the start split moved
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          for K in 1 .. (if Levels (S) = 2 then Help_Pods_2 elsif Levels (S) = 1 then Help_Pods_1 else 0) loop   --  v0.28.7
@@ -1672,7 +1679,32 @@ package body AC.Game is
 
    --  v0.29.2 land to improve: field or mine works are open round the base, or blight lies round it (roads do not count: a worker built
    --  for a road stood down as soon as it was laid, and the side built the next one)
-   function Land_To_Improve (G : State; Bi : Base_Index) return Boolean is (Works_Tile (G, Bi) >= 0 or else Blighted_Around (G, Bi) > 0);
+   function Tile_Job_Ok (G : State; Slot : Faction_Index; T, Job : Integer) return Boolean;   --  (below, with the workers)
+   --  v0.29.4: blight within two steps of the base, or a plot, stone cut or clearing open on a tile next to it
+   function Land_To_Improve (G : State; Bi : Base_Index) return Boolean is
+      Slot : constant Faction_Index := G.B (Bi).Faction;
+      Q : Integer;
+   begin
+      if Works_Tile (G, Bi) >= 0 or else Blighted_Around (G, Bi) > 0 then
+         return True;
+      end if;
+      for DY0 in -2 .. 2 loop
+         for DX0 in -4 .. 4 loop
+            Q := Tile (G, G.B (Bi).X + DX0, G.B (Bi).Y + DY0);
+            if Q >= 0 and then G.Is_Land (Q) and then Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bi).X + DX0, G.B (Bi).Y + DY0) in 1 .. 2 then
+               if G.Blight (Q) then
+                  return True;
+               elsif Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bi).X + DX0, G.B (Bi).Y + DY0) = 1
+                 and then (Tile_Job_Ok (G, Slot, Q, T_Field) or else Tile_Job_Ok (G, Slot, Q, T_Mine)
+                           or else (G.Fungus (Q) and then Tile_Job_Ok (G, Slot, Q, T_Clear)))
+               then
+                  return True;
+               end if;
+            end if;
+         end loop;
+      end loop;
+      return False;
+   end Land_To_Improve;
 
    --  v0.29.2 the worker share (was one in four bases, at most three): one worker for two bases, and no more than the bases with land to improve
    function Workers_Wanted (G : State; Slot : Faction_Index) return Natural is
@@ -1688,6 +1720,15 @@ package body AC.Game is
       end loop;
       return Natural'Min (Own_Bases (G, Slot) / 2, Land);
    end Workers_Wanted;
+
+   --  v0.29.4: the workers a side keeps even with no job: the ones it wants, and one for each four bases it holds or part of four (so a
+   --  side with a base never stands its last worker down). It builds up to the ones it wants and one for each full four bases
+   --  (TESTING BASELINE)
+   Worker_Keep_Per : constant := 4;
+   function Workers_Keep (G : State; Slot : Faction_Index) return Natural is
+     (Natural'Max (Workers_Wanted (G, Slot), (Own_Bases (G, Slot) + Worker_Keep_Per - 1) / Worker_Keep_Per));
+   function Workers_Target (G : State; Slot : Faction_Index) return Natural is
+     (Natural'Max (Workers_Wanted (G, Slot), Own_Bases (G, Slot) / Worker_Keep_Per));
 
    function Workers_Building (G : State; Slot : Faction_Index; Skip : Base_Index) return Natural is
       N : Natural := 0;
@@ -1969,8 +2010,56 @@ package body AC.Game is
       end loop;
    end Rehome;
 
-   procedure Take (G : in out State; Att : Unit_Index; Bi : Base_Index) is
-      SA : constant Faction_Index := G.U (Att).Faction;
+   --  v0.29.4 offworld capture (CAP-04, our reading of the sources; TESTING BASELINE): between an offworld side and a human side the base
+   --  drops to size 1 and ceil((size - 1) / 2) settler pods of the side that lost it stand on the free land next to it, first neighbour
+   --  first (a tile with a base, a standing stone or another side's unit is not free; no room, fewer pods). Each pod is supported by the
+   --  nearest base left to its side (none: free).
+   procedure Relocate (G : in out State; Bi : Base_Index; Old, SA : Faction_Index) is
+      Want : constant Natural := (if G.Side (Old).Offworld /= G.Side (SA).Offworld then G.B (Bi).Size / 2 else 0);
+      Placed : Boolean;
+      Got, Home, Best : Natural := 0;
+      T, X, Y : Integer;
+      Free : Boolean;
+   begin
+      if G.Side (Old).Offworld = G.Side (SA).Offworld then
+         return;
+      end if;
+      G.B (Bi).Size := 1;
+      G.B (Bi).Spec := 0;
+      Best := Natural'Last;
+      for J in 1 .. G.B_N loop
+         if J /= Bi and then G.B (J).Faction = Old and then Dist (G, G.B (J).X, G.B (J).Y, G.B (Bi).X, G.B (Bi).Y) < Best then
+            Best := Dist (G, G.B (J).X, G.B (J).Y, G.B (Bi).X, G.B (Bi).Y);
+            Home := G.B (J).Id;
+         end if;
+      end loop;
+      for D in 0 .. 7 loop
+         exit when Got >= Want;
+         X := G.B (Bi).X + DX (D);
+         Y := G.B (Bi).Y + DY (D);
+         T := Tile (G, X, Y);
+         Free := T >= 0 and then G.Is_Land (T) and then G.Base_At (T) = 0 and then not G.Stone (T);
+         if Free then
+            for K in 1 .. G.U_N loop
+               if G.U (K).Alive and then G.U (K).Faction /= Old and then Tile (G, G.U (K).X, G.U (K).Y) = T then
+                  Free := False;
+               end if;
+            end loop;
+         end if;
+         if Free then
+            Place_Unit (G, Old, Kind_Pod, Wrap_X (G, X), Y, Placed, Home);
+            if Placed then
+               Got := Got + 1;
+            end if;
+         end if;
+      end loop;
+      if Got > 0 then
+         Push_Event (G, Ev_Fled, G.B (Bi).Id, Got);
+      end if;
+   end Relocate;
+
+   --  a base passes to side SA as by capture (Take and Capture_For_Test)
+   procedure Change_Hands (G : in out State; Bi : Base_Index; SA : Faction_Index) is
       Old : constant Faction_Index := G.B (Bi).Faction;
    begin
       G.Side (SA).Found := G.Side (SA).Found + 1;
@@ -1982,12 +2071,18 @@ package body AC.Game is
       G.B (Bi).Chosen := False;
       G.B (Bi).Raided := G.Turn;
       G.B (Bi).Hits := 0;
+      Relocate (G, Bi, Old, SA);
       G.B (Bi).Build := Best_Build (G, Bi);
       G.Side (SA).Taken := G.Side (SA).Taken + 1;
       G.Side (SA).Last_Raid := G.Turn;
-      G.U (Att).Moves := 0;
       Push_Event (G, Ev_Taken, Old, G.B (Bi).Id);
       Refresh_Fog (G);
+   end Change_Hands;
+
+   procedure Take (G : in out State; Att : Unit_Index; Bi : Base_Index) is
+   begin
+      G.U (Att).Moves := 0;
+      Change_Hands (G, Bi, G.U (Att).Faction);
    end Take;
 
    --  v0.27.7 wild life: one table of values (the rules are written up at Beasts in the spec)
@@ -3197,7 +3292,12 @@ package body AC.Game is
    --  works, class 2 a Timber Belt at a base that pollutes, class 3 a Beacon Mast where growth lies near a base, class 4 a road along a
    --  greedy line from each base to the next one (the later base of the pair). It walks there (round beasts), starts the job and
    --  keeps to it. With none for Worker_Rest_Turns turns it stands down (Ev_Stood). TESTING BASELINE, retune before release.
-   Worker_Reach : constant := 12;
+   --  v0.29.4 (TFM-24, AIB-06): the reach is counted in steps of a walk round water, stones, beasts and foreign bases (a search over the
+   --  tiles within Worker_Reach), so a worker never stalls behind an obstacle; the jobs are wider: blight within two steps of a base, growth
+   --  and plots on every tile next to it (class 4 after the worked tile), a road to every base of the side within Road_Link; a goal another
+   --  worker of the side walks to is taken. A worker with no job stands down only while its side has more than Workers_Keep; otherwise it
+   --  waits at the nearest base of its side.
+   Worker_Reach : constant := 16;
    Mast_Growth  : constant := 2;    --  growth tiles round a base (within 3) that call for a Beacon Mast
 
    type Goal_Rec is record
@@ -3215,7 +3315,7 @@ package body AC.Game is
       type Adv_Table is array (Advance) of Integer;
       function Build_Table_Of (G : State; Bi : Base_Index) return Build_Table;
       function Adv_Table_Of (G : State; Slot : Faction_Index) return Adv_Table;
-      function Job_Score (Cls, D : Natural) return Integer;
+      function Job_Score (Cls, D : Natural; Job : Integer) return Integer;
       function Keep_Reserve (G : State; Slot : Faction_Index) return Natural;
    end Brain;
    package body Brain is separate;
@@ -3248,11 +3348,11 @@ package body AC.Game is
       return Best;
    end Best_Research;
 
-   function Claimed (G : State; Uix : Unit_Index; T : Integer) return Boolean is
+   function Claimed (G : State; Uix : Unit_Index; T : Integer; Goals : Boolean := False) return Boolean is
    begin
       for K in 1 .. G.U_N loop
          if K /= Uix and then G.U (K).Alive and then G.U (K).Kind = Kind_Worker and then G.U (K).Faction = G.U (Uix).Faction
-           and then Tile (G, G.U (K).X, G.U (K).Y) = T
+           and then (Tile (G, G.U (K).X, G.U (K).Y) = T or else (Goals and then G.U (K).Left > 0 and then (G.U (K).Left - 1) / 8 = T))
          then
             return True;
          end if;
@@ -3260,21 +3360,142 @@ package body AC.Game is
       return False;
    end Claimed;
 
-   procedure Consider (G : State; Uix : Unit_Index; T, Job, Cls : Integer; Best : in out Goal_Rec) is
+   --  v0.29.4 the walk: a breadth-first search from the worker over the tiles within Worker_Reach (a window round it; the map wraps east
+   --  to west) that it may enter on its own land mass: no standing stone, no beast within Pod_Keep_Off, no foreign base, and no armed unit
+   --  of a side at war with it within Worker_Foe_Keep (its own bases excepted: there it shelters)
+   Worker_Foe_Keep : constant := 2;   --  (TESTING BASELINE)
+   Foe_Max : constant := 32;          --  the armed foes near a worker it keeps track of
+   type Foe_Array is array (1 .. Foe_Max) of Integer;
+   Walk_R : constant := Worker_Reach;
+   Walk_W : constant := 4 * Walk_R + 1;
+   Walk_H : constant := 2 * Walk_R + 1;
+   subtype Walk_Index is Natural range 0 .. Walk_W * Walk_H - 1;
+   Unwalked : constant Natural := Natural'Last;
+   type Walk_Steps_Array is array (Walk_Index) of Natural;
+   type Walk_Prev_Array is array (Walk_Index) of Integer;
+   type Walk_Rec is record
+      OX, OY : Integer := 0;
+      Steps  : Walk_Steps_Array := [others => Unwalked];
+      Prev   : Walk_Prev_Array := [others => -1];
+      Foe_N  : Natural := 0;
+      Foe_X, Foe_Y : Foe_Array := [others => 0];
+   end record;
+
+   function Foe_Near (G : State; W : Walk_Rec; X, Y : Integer; R : Natural) return Boolean is
+   begin
+      for F in 1 .. W.Foe_N loop
+         if Dist (G, X, Y, W.Foe_X (F), W.Foe_Y (F)) <= R then
+            return True;
+         end if;
+      end loop;
+      return False;
+   end Foe_Near;
+
+   function Own_Base_At (G : State; Slot : Faction_Index; T : Integer) return Boolean is
+     (T >= 0 and then G.Base_At (T) /= 0 and then G.B (G.Base_At (T)).Faction = Slot);
+
+   --  the window index of (X, Y), -1 outside the window
+   function Walk_Ix (G : State; W : Walk_Rec; X, Y : Integer) return Integer is
+      Wd : constant Integer := Integer'Max (1, G.Width);
+      DX0 : Integer := ((X - W.OX) mod Wd + Wd) mod Wd;
+      DY0 : constant Integer := Y - W.OY;
+   begin
+      if DX0 > Wd / 2 then
+         DX0 := DX0 - Wd;
+      end if;
+      if abs DX0 > 2 * Walk_R or else abs DY0 > Walk_R then
+         return -1;
+      end if;
+      return (DY0 + Walk_R) * Walk_W + (DX0 + 2 * Walk_R);
+   end Walk_Ix;
+
+   procedure Walk_From (G : State; Uix : Unit_Index; W : out Walk_Rec) is
+      type Queue_Array is array (Walk_Index) of Walk_Index;
+      Q : Queue_Array := [others => 0];
+      Head, Tail : Natural := 0;
+      Me : constant Integer := Tile (G, G.U (Uix).X, G.U (Uix).Y);
+      Ix, Cx, Cy, Nx, Ny, Nt, Ni : Integer;
+   begin
+      W := (OX => G.U (Uix).X, OY => G.U (Uix).Y, others => <>);
+      if Me < 0 then
+         return;
+      end if;
+      for K in 1 .. G.U_N loop
+         if G.U (K).Alive and then Armed (G.U (K).Kind) and then At_War (G, G.U (Uix).Faction, G.U (K).Faction)
+           and then Dist (G, W.OX, W.OY, G.U (K).X, G.U (K).Y) <= Worker_Reach + Worker_Foe_Keep and then W.Foe_N < Foe_Max
+         then
+            W.Foe_N := W.Foe_N + 1;
+            W.Foe_X (W.Foe_N) := G.U (K).X;
+            W.Foe_Y (W.Foe_N) := G.U (K).Y;
+         end if;
+      end loop;
+      Ix := Walk_Ix (G, W, W.OX, W.OY);
+      W.Steps (Ix) := 0;
+      Q (Tail) := Ix;
+      Tail := Tail + 1;
+      while Head < Tail loop
+         Ix := Q (Head);
+         Head := Head + 1;
+         exit when W.Steps (Ix) >= Worker_Reach;
+         Cx := W.OX + Ix mod Walk_W - 2 * Walk_R;
+         Cy := W.OY + Ix / Walk_W - Walk_R;
+         for D in 0 .. 7 loop
+            Nx := Cx + DX (D);
+            Ny := Cy + DY (D);
+            Nt := Tile (G, Nx, Ny);
+            Ni := Walk_Ix (G, W, Nx, Ny);
+            if Nt >= 0 and then Ni >= 0 and then W.Steps (Ni) = Unwalked and then G.Is_Land (Nt) and then G.Mass (Nt) = G.Mass (Me)
+              and then not G.Stone (Nt) and then Can_Enter (G, G.U (Uix).Faction, Nx, Ny) and then not Beast_Within (G, Nx, Ny, Pod_Keep_Off)
+              and then (Own_Base_At (G, G.U (Uix).Faction, Nt) or else not Foe_Near (G, W, Nx, Ny, Worker_Foe_Keep))
+              and then Tail <= Walk_Index'Last
+            then
+               W.Steps (Ni) := W.Steps (Ix) + 1;
+               W.Prev (Ni) := Ix;
+               Q (Tail) := Ni;
+               Tail := Tail + 1;
+            end if;
+         end loop;
+      end loop;
+   end Walk_From;
+
+   --  the steps of the walk to tile T (Unwalked: out of reach)
+   function Walk_To (G : State; W : Walk_Rec; T : Integer) return Natural is
+      Ix : constant Integer := (if T < 0 then -1 else Walk_Ix (G, W, Tile_X (G, T), Tile_Y (G, T)));
+   begin
+      return (if Ix < 0 then Unwalked else W.Steps (Ix));
+   end Walk_To;
+
+   --  the first step of the walk to tile T (the worker's own tile when T is out of reach or under it)
+   procedure Walk_Next (G : State; W : Walk_Rec; T : Integer; NX, NY : out Integer) is
+      Ix : Integer := (if T < 0 then -1 else Walk_Ix (G, W, Tile_X (G, T), Tile_Y (G, T)));
+   begin
+      NX := W.OX;
+      NY := W.OY;
+      if Ix < 0 or else W.Steps (Ix) = Unwalked or else W.Steps (Ix) = 0 then
+         return;
+      end if;
+      while W.Steps (Ix) > 1 loop
+         Ix := W.Prev (Ix);
+      end loop;
+      NX := Wrap_X (G, W.OX + Ix mod Walk_W - 2 * Walk_R);
+      NY := W.OY + Ix / Walk_W - Walk_R;
+   end Walk_Next;
+
+   procedure Consider (G : State; Uix : Unit_Index; W : Walk_Rec; T, Job, Cls : Integer; Best : in out Goal_Rec) is
       D : Natural;
    begin
       if T < 0 or else not G.Is_Land (T) then
          return;
       end if;
-      D := Dist (G, G.U (Uix).X, G.U (Uix).Y, Tile_X (G, T), Tile_Y (G, T));
-      if D > Worker_Reach or else G.Mass (T) /= G.Mass (Tile (G, G.U (Uix).X, G.U (Uix).Y)) then
+      D := Walk_To (G, W, T);
+      if D > Worker_Reach then
          return;
       end if;
-      if Claimed (G, Uix, T) then
+      if Claimed (G, Uix, T, Goals => True) then
          return;
       end if;
-      if Brain.Job_Score (Cls, D) > Brain.Job_Score (Best.Cls, Best.D)
-        or else (Brain.Job_Score (Cls, D) = Brain.Job_Score (Best.Cls, Best.D) and then T < Best.Tile)
+      if Brain.Job_Score (Cls, D, Job) > Brain.Job_Score (Best.Cls, Best.D, Best.Job)
+        or else (Brain.Job_Score (Cls, D, Job) = Brain.Job_Score (Best.Cls, Best.D, Best.Job) and then T < Best.Tile)
       then
          Best := (Tile => T, Job => Job, Cls => Cls, D => D);
       end if;
@@ -3317,9 +3538,9 @@ package body AC.Game is
       return N;
    end Growth_Round;
 
-   procedure Pick_Job (G : State; Uix : Unit_Index; Best : out Goal_Rec) is
+   procedure Pick_Job (G : State; Uix : Unit_Index; W : Walk_Rec; Best : out Goal_Rec) is
       Slot : constant Faction_Index := G.U (Uix).Faction;
-      T, Q, V, Low, LowT, Near, NearD, CX, CY, Nx, Ny, BestD, BestV, Hops : Integer;
+      T, Q, V, Low, LowT, CX, CY, Nx, Ny, BestD, BestV, Hops : Integer;
    begin
       Best := (others => <>);
       for Bi in 1 .. G.B_N loop
@@ -3328,15 +3549,37 @@ package body AC.Game is
             T := Works_Tile (G, Bi);
             if T >= 0 then
                if G.Blight (T) and then not G.Fungus (T) then
-                  Consider (G, Uix, T, 0, 0, Best);
+                  Consider (G, Uix, W, T, 0, 0, Best);
                elsif G.Fungus (T) then
-                  Consider (G, Uix, T, T_Clear, 0, Best);
+                  Consider (G, Uix, W, T, T_Clear, 0, Best);
                elsif G.Farmed (T) then
-                  Consider (G, Uix, T, T_Mine, 1, Best);
+                  Consider (G, Uix, W, T, T_Mine, 1, Best);
                else
-                  Consider (G, Uix, T, T_Field, 1, Best);
+                  Consider (G, Uix, W, T, T_Field, 1, Best);
                end if;
             end if;
+            --  v0.29.4 class 0: blight within two steps of the base (any land tile), growth next to it; class 4: plots and stone cuts on every
+            --  tile next to it
+            for DY0 in -2 .. 2 loop
+               for DX0 in -4 .. 4 loop
+                  if Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bi).X + DX0, G.B (Bi).Y + DY0) in 1 .. 2 then
+                     Q := Tile (G, G.B (Bi).X + DX0, G.B (Bi).Y + DY0);
+                     if Q >= 0 and then G.Is_Land (Q) and then G.Blight (Q) and then not G.Fungus (Q) then
+                        Consider (G, Uix, W, Q, 0, 0, Best);
+                     end if;
+                  end if;
+               end loop;
+            end loop;
+            for D in 0 .. 7 loop
+               Q := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
+               if Q >= 0 and then G.Is_Land (Q) and then G.Fungus (Q) and then Tile_Job_Ok (G, Slot, Q, T_Clear) then
+                  Consider (G, Uix, W, Q, T_Clear, 0, Best);
+               elsif Tile_Job_Ok (G, Slot, Q, T_Field) then
+                  Consider (G, Uix, W, Q, T_Field, 4, Best);
+               elsif Tile_Job_Ok (G, Slot, Q, T_Mine) then
+                  Consider (G, Uix, W, Q, T_Mine, 4, Best);
+               end if;
+            end loop;
             --  class 2: a Timber Belt on the base's poorest free neighbour tile
             if Pollution_Chance (G, Bi) >= Pollute_Care then
                LowT := -1;
@@ -3351,7 +3594,7 @@ package body AC.Game is
                      end if;
                   end if;
                end loop;
-               Consider (G, Uix, LowT, T_Timber, 2, Best);
+               Consider (G, Uix, W, LowT, T_Timber, 2, Best);
             end if;
             --  class 3: a Beacon Mast next to a base with growth about it and no mast near
             if G.Life > 0 and then Growth_Round (G, G.B (Bi).X, G.B (Bi).Y, 3) >= Mast_Growth
@@ -3360,54 +3603,48 @@ package body AC.Game is
                for D in 0 .. 7 loop
                   Q := Tile (G, G.B (Bi).X + DX (D), G.B (Bi).Y + DY (D));
                   if Tile_Job_Ok (G, Slot, Q, T_Mast) then
-                     Consider (G, Uix, Q, T_Mast, 3, Best);
+                     Consider (G, Uix, W, Q, T_Mast, 3, Best);
                      exit;
                   end if;
                end loop;
             end if;
-            --  class 4: the road from this base to the nearest later base of the side
-            Near := 0;
-            NearD := Road_Link + 1;
+            --  class 1 roads (v0.29.4: to every later base of the side on the same land mass within Road_Link, not only the nearest one)
             for Bj in Bi + 1 .. G.B_N loop
                if G.B (Bj).Faction = Slot
                  and then G.Mass (Tile (G, G.B (Bj).X, G.B (Bj).Y)) = G.Mass (Tile (G, G.B (Bi).X, G.B (Bi).Y))
-                 and then Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bj).X, G.B (Bj).Y) < NearD
+                 and then Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bj).X, G.B (Bj).Y) <= Road_Link
                then
-                  Near := Bj;
-                  NearD := Dist (G, G.B (Bi).X, G.B (Bi).Y, G.B (Bj).X, G.B (Bj).Y);
-               end if;
-            end loop;
-            if Near /= 0 then
-               CX := G.B (Bi).X;
-               CY := G.B (Bi).Y;
-               Hops := 0;
-               while Hops <= Road_Link loop
-                  Hops := Hops + 1;
-                  BestD := Dist (G, CX, CY, G.B (Near).X, G.B (Near).Y);
-                  exit when BestD <= 1;
-                  Nx := -1;
-                  Ny := -1;
-                  BestV := BestD;
-                  for D in 0 .. 7 loop
-                     Q := Tile (G, CX + DX (D), CY + DY (D));
-                     if Q >= 0 and then G.Is_Land (Q) and then not G.Fungus (Q) and then not G.Stone (Q) and then G.Base_At (Q) = 0
-                       and then Dist (G, CX + DX (D), CY + DY (D), G.B (Near).X, G.B (Near).Y) < BestV
-                     then
-                        BestV := Dist (G, CX + DX (D), CY + DY (D), G.B (Near).X, G.B (Near).Y);
-                        Nx := CX + DX (D);
-                        Ny := CY + DY (D);
+                  CX := G.B (Bi).X;
+                  CY := G.B (Bi).Y;
+                  Hops := 0;
+                  while Hops <= Road_Link loop
+                     Hops := Hops + 1;
+                     BestD := Dist (G, CX, CY, G.B (Bj).X, G.B (Bj).Y);
+                     exit when BestD <= 1;
+                     Nx := -1;
+                     Ny := -1;
+                     BestV := BestD;
+                     for D in 0 .. 7 loop
+                        Q := Tile (G, CX + DX (D), CY + DY (D));
+                        if Q >= 0 and then G.Is_Land (Q) and then not G.Fungus (Q) and then not G.Stone (Q) and then G.Base_At (Q) = 0
+                          and then Dist (G, CX + DX (D), CY + DY (D), G.B (Bj).X, G.B (Bj).Y) < BestV
+                        then
+                           BestV := Dist (G, CX + DX (D), CY + DY (D), G.B (Bj).X, G.B (Bj).Y);
+                           Nx := CX + DX (D);
+                           Ny := CY + DY (D);
+                        end if;
+                     end loop;
+                     exit when Nx < 0;
+                     CX := Nx;
+                     CY := Ny;
+                     Q := Tile (G, CX, CY);
+                     if Tile_Job_Ok (G, Slot, Q, T_Road) then
+                        Consider (G, Uix, W, Q, T_Road, 1, Best);
+                        exit;
                      end if;
                   end loop;
-                  exit when Nx < 0;
-                  CX := Nx;
-                  CY := Ny;
-                  Q := Tile (G, CX, CY);
-                  if Tile_Job_Ok (G, Slot, Q, T_Road) then
-                     Consider (G, Uix, Q, T_Road, 1, Best);
-                     exit;
-                  end if;
-               end loop;
-            end if;
+               end if;
+            end loop;
          end if;
       end loop;
    end Pick_Job;
@@ -3415,70 +3652,105 @@ package body AC.Game is
    procedure Worker_Turn (G : in out State; Uix : Unit_Index; Acts : in out Natural) is
       Best : Goal_Rec;
       R : Result_Code;
-      Cur, Here, BestV, V, Dir : Integer;
-      NX, NY : Integer;
+      NX, NY, Goal, Home_T : Integer;
       Moved : Boolean := False;
+      W : Walk_Rec;
+      Slot : constant Faction_Index := G.U (Uix).Faction;
       procedure Stand is
       begin
          G.U (Uix).Alive := False;
-         G.Side (G.U (Uix).Faction).Idled := G.Turn;
+         G.Side (Slot).Idled := G.Turn;
          Push_Event (G, Ev_Stood, G.U (Uix).Home, Kind_Worker);
          Acts := Acts + 1;
       end Stand;
+      --  v0.29.4: a worker with no job stands down only while its side has more than it keeps
+      function Surplus return Boolean is (Workers_Alive (G, Slot) > Workers_Keep (G, Slot));
    begin
+      Walk_From (G, Uix, W);
+      --  v0.29.4: an armed foe close by: the worker drops its job and heads for shelter at the nearest base (it is unarmed)
+      if not Own_Base_At (G, Slot, Tile (G, G.U (Uix).X, G.U (Uix).Y)) and then Foe_Near (G, W, G.U (Uix).X, G.U (Uix).Y, Worker_Foe_Keep) then
+         G.U (Uix).Job := 0;
+         G.U (Uix).Left := 0;
+         G.U (Uix).Rest := 0;
+         Best := (others => <>);
+         Goal := -1;
+         for J in 1 .. G.B_N loop
+            if G.B (J).Faction = Slot then
+               Home_T := Tile (G, G.B (J).X, G.B (J).Y);
+               if Walk_To (G, W, Home_T) /= Unwalked and then (Goal < 0 or else Walk_To (G, W, Home_T) < Walk_To (G, W, Goal)) then
+                  Goal := Home_T;
+               end if;
+            end if;
+         end loop;
+         for Step in 1 .. G.U (Uix).Max / Steps_Per_Move loop
+            exit when G.U (Uix).Moves = 0 or else Goal < 0 or else Tile (G, G.U (Uix).X, G.U (Uix).Y) = Goal;
+            if Step > 1 then
+               Walk_From (G, Uix, W);
+            end if;
+            Walk_Next (G, W, Goal, NX, NY);
+            exit when NX = G.U (Uix).X and then NY = G.U (Uix).Y;
+            exit when not Can_Step (G, Uix, NX, NY);
+            Do_Move (G, Uix, NX, NY, R, Quiet => True);
+            exit when R /= OK;
+            Acts := Acts + 1;
+         end loop;
+         return;
+      end if;
       if G.U (Uix).Job /= 0 then
          return;   --  at work: Work_Turn carries it on
       end if;
-      --  a goal chosen on an earlier turn (kept in Left as 1 + 8 * tile + job) is kept while it is still open and free
+      --  a goal chosen on an earlier turn (kept in Left as 1 + 8 * tile + job) is kept while it is still open, free and in reach
       if G.U (Uix).Left > 0 then
          Best.Tile := (G.U (Uix).Left - 1) / 8;
          Best.Job := (G.U (Uix).Left - 1) mod 8;
-         if Claimed (G, Uix, Best.Tile)
+         if Claimed (G, Uix, Best.Tile) or else Walk_To (G, W, Best.Tile) > Worker_Reach
            or else (if Best.Job = 0 then not (G.Blight (Best.Tile) and then not G.Fungus (Best.Tile))
-                    else not Tile_Job_Ok (G, G.U (Uix).Faction, Best.Tile, Best.Job))
+                    else not Tile_Job_Ok (G, Slot, Best.Tile, Best.Job))
          then
             Best := (others => <>);
             G.U (Uix).Left := 0;
          end if;
       end if;
       if Best.Tile < 0 then
-         Pick_Job (G, Uix, Best);
+         Pick_Job (G, Uix, W, Best);
          G.U (Uix).Left := (if Best.Tile >= 0 then 1 + 8 * Best.Tile + Best.Job else 0);
       end if;
       if Best.Tile < 0 then
-         if G.U (Uix).Rest >= Worker_Rest_Turns then
+         if G.U (Uix).Rest >= Worker_Rest_Turns and then Surplus then
             Stand;
+            return;
          end if;
-         return;
-      end if;
-      for Step in 1 .. G.U (Uix).Max / Steps_Per_Move loop
-         Cur := Tile (G, G.U (Uix).X, G.U (Uix).Y);
-         exit when G.U (Uix).Moves = 0 or else Cur = Best.Tile;
-         Here := Dist (G, G.U (Uix).X, G.U (Uix).Y, Tile_X (G, Best.Tile), Tile_Y (G, Best.Tile));
-         Dir := -1;
-         BestV := 1000;
-         for D in 0 .. 7 loop
-            NX := G.U (Uix).X + DX (D);
-            NY := G.U (Uix).Y + DY (D);
-            if Can_Step (G, Uix, NX, NY) and then not G.Stone (Tile (G, NX, NY)) and then not Beast_Within (G, NX, NY, Pod_Keep_Off)
-              and then Dist (G, NX, NY, Tile_X (G, Best.Tile), Tile_Y (G, Best.Tile)) < Here
-            then
-               V := 10 * Dist (G, NX, NY, Tile_X (G, Best.Tile), Tile_Y (G, Best.Tile))
-                    + (if G.Fungus (Tile (G, NX, NY)) and then Tile (G, NX, NY) /= Best.Tile then 5 else 0);
-               if V < BestV then
-                  BestV := V;
-                  Dir := D;
+         --  nothing to do: wait at the nearest base of the side (by the walk)
+         Home_T := -1;
+         for J in 1 .. G.B_N loop
+            if G.B (J).Faction = Slot then
+               Goal := Tile (G, G.B (J).X, G.B (J).Y);
+               if Walk_To (G, W, Goal) /= Unwalked and then (Home_T < 0 or else Walk_To (G, W, Goal) < Walk_To (G, W, Home_T)) then
+                  Home_T := Goal;
                end if;
             end if;
          end loop;
-         exit when Dir < 0;
-         Do_Move (G, Uix, G.U (Uix).X + DX (Dir), G.U (Uix).Y + DY (Dir), R, Quiet => True);
+         Goal := Home_T;
+      else
+         Goal := Best.Tile;
+      end if;
+      for Step in 1 .. G.U (Uix).Max / Steps_Per_Move loop
+         exit when G.U (Uix).Moves = 0 or else Goal < 0 or else Tile (G, G.U (Uix).X, G.U (Uix).Y) = Goal;
+         if Step > 1 then
+            Walk_From (G, Uix, W);
+         end if;
+         Walk_Next (G, W, Goal, NX, NY);
+         exit when NX = G.U (Uix).X and then NY = G.U (Uix).Y;
+         exit when not Can_Step (G, Uix, NX, NY);
+         Do_Move (G, Uix, NX, NY, R, Quiet => True);
          exit when R /= OK;
          Acts := Acts + 1;
          Moved := True;
-         G.U (Uix).Rest := 0;   --  a worker on its way is not idle
+         if Best.Tile >= 0 then
+            G.U (Uix).Rest := 0;   --  a worker on its way to a job is not idle
+         end if;
       end loop;
-      if G.U (Uix).Alive and then Tile (G, G.U (Uix).X, G.U (Uix).Y) = Best.Tile then
+      if Best.Tile >= 0 and then G.U (Uix).Alive and then Tile (G, G.U (Uix).X, G.U (Uix).Y) = Best.Tile then
          if Best.Job = 0 then
             if G.U (Uix).Moves > 0 then
                Do_Cleanse (G, Uix, R);
@@ -3493,9 +3765,14 @@ package body AC.Game is
             end if;
          end if;
       end if;
-      --  no job started and no step made for Worker_Rest_Turns turns (blocked, or a job it cannot start): it stands down
+      --  no job started and no step made for Worker_Rest_Turns turns (blocked, or a job it cannot start): it stands down if its side has more
+      --  than it keeps, and drops the goal so the next turn looks again
       if G.U (Uix).Alive and then G.U (Uix).Job = 0 and then not Moved and then G.U (Uix).Rest >= Worker_Rest_Turns then
-         Stand;
+         if Surplus then
+            Stand;
+         else
+            G.U (Uix).Left := 0;
+         end if;
       end if;
    end Worker_Turn;
 
@@ -4545,6 +4822,17 @@ package body AC.Game is
 
    function Turn (G : State) return Turn_Number is (G.Turn);
    function Seed_Of (G : State) return Integer is (G.Seed);
+   function Start_Seed_Of (G : State) return Integer is (G.Start_Seed);
+   procedure Set_Start_Seed (G : in out State; Seed : Integer) is
+   begin
+      G.Start_Seed := Seed;
+   end Set_Start_Seed;
+   function Offworld (G : State; Slot : Faction_Index) return Boolean is (Slot < G.Side_N and then G.Side (Slot).Offworld);
+   procedure Set_Offworld (G : in out State; Slot : Faction_Index; On : Boolean) is
+   begin
+      G.Side (Slot).Offworld := On;
+   end Set_Offworld;
+   function Steps_Between (G : State; X1, Y1, X2, Y2 : Integer) return Natural is (Dist (G, X1, Y1, X2, Y2));
    function Rules_Of (G : State) return AC.Setup.Rule_Bits is (G.Rules);
    function Rng_State (G : State) return U32 is (G.Rng.State);
    function Actions (G : State) return Log_Count is (G.Log_Used);
@@ -4731,6 +5019,11 @@ package body AC.Game is
       G.B (Bi).Faction := Slot;
       Rehome (G, Bi, Old);
    end Set_Owner_For_Test;
+
+   procedure Capture_For_Test (G : in out State; Bi : Base_Index; Slot : Faction_Index) is
+   begin
+      Change_Hands (G, Bi, Slot);
+   end Capture_For_Test;
 
    procedure Set_Budget_Cap (G : in out State; Slot : Faction_Index; Cap : Integer) is
    begin
@@ -5073,6 +5366,10 @@ package body AC.Game is
       AC.Hash.Add_Int (H, G.Log_Used);
       AC.Hash.Add_Char (H, ',');
       AC.Hash.Add_Int (H, G.Rules);
+      if G.Start_Seed /= G.Seed then   --  v0.29.4
+         AC.Hash.Add_Char (H, 's');
+         AC.Hash.Add_Int (H, G.Start_Seed);
+      end if;
       AC.Hash.Add_Char (H, ',');
       AC.Hash.Add_Int (H, G.Side_N);
       AC.Hash.Add_Char (H, ',');
@@ -5188,6 +5485,9 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.Side (S).Raids);
          AC.Hash.Add_Int (H, G.Side (S).Planets);
          AC.Hash.Add_Int (H, G.Side (S).Taken);
+         if G.Side (S).Offworld then   --  v0.29.4
+            AC.Hash.Add_Char (H, 'o');
+         end if;
          AC.Hash.Add_Int (H, G.Side (S).Bought);
          AC.Hash.Add_Int (H, G.Side (S).Ruins);
          AC.Hash.Add_Int (H, G.Side (S).Last_Raid);

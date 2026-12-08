@@ -495,6 +495,19 @@ package AC.API is
    function Load_Game (Len : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_load";
 
+   --  v0.29.4 seeds and offworld sides (ABI 12, additive). ac_set_start_seed (seed) sets the seed that picks the landing sites (before the
+   --  sides land: 0, else -1; the default is the game seed); ac_start_seed reads it. ac_set_offworld (slot, 1/0) marks a side as from
+   --  off the world (a base taken between an offworld side and a native one drops to size 1 and its people flee in pods; 0, else -1);
+   --  ac_offworld (slot) reads it (1/0, -1 for no such side).
+   function Set_Start_Seed (Seed : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_set_start_seed";
+   function Start_Seed return Integer
+   with Export, Convention => C, External_Name => "ac_start_seed";
+   function Set_Offworld (Slot, On : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_set_offworld";
+   function Offworld (Slot : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_offworld";
+
    --  The intro splash (item 9): the Lorenz attractor and the timeline,
    --  see AC.Intro. Reset starts over; Target is the step count the music's
    --  clock calls for at T_Ms; Done the steps taken so far; Step takes one

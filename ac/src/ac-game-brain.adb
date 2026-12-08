@@ -114,8 +114,8 @@ package body Brain is
       if Can_Fac (G, Bi, Fac_Marsh) and then Pollution_Chance (G, Bi) >= Pollute_Care and then Fac_Ok (G, Slot, Fac_Marsh) then
          Propose (Fac_Marsh, 4);
       end if;
-      --  5  v0.28.4: a worker
-      if G.B (Bi).Size >= 3 and then Workers_Alive (G, Slot) + Workers_Building (G, Slot, Bi) < Workers_Wanted (G, Slot)
+      --  5  v0.28.4: a worker (v0.29.4: up to the ones it wants, and one for each full four bases)
+      if G.B (Bi).Size >= 3 and then Workers_Alive (G, Slot) + Workers_Building (G, Slot, Bi) < Workers_Target (G, Slot)
         and then Room_For_Unit (G, Bi) and then Land_To_Improve (G, Bi)
         and then (G.Side (Slot).Idled = 0 or else G.Turn >= G.Side (Slot).Idled + Worker_Hold)
       then
@@ -216,9 +216,12 @@ package body Brain is
       return T;
    end Adv_Table_Of;
 
-   --  a tile job: the class of the job (lower is more wanted) and the distance; a nearer job of the same class wins
+   --  a tile job: the class of the job (lower is more wanted) and the distance; a nearer job of the same class wins (v0.29.4: cleaning
+   --  blight, job 0, leads the other jobs of its class by Blight_Lead steps: blight hurts the tile's yield and the planet's mood)
    Job_Top : constant := 10_000;
-   function Job_Score (Cls, D : Natural) return Integer is (Job_Top - 100 * Cls - D);
+   Blight_Lead : constant := 50;
+   function Job_Score (Cls, D : Natural; Job : Integer) return Integer is
+     (Job_Top - 100 * Cls - D + (if Job = 0 then Blight_Lead else 0));
 
    --  the reserve a side keeps when it buys a build: 50 energy, or the upkeep bill of one turn when that is more (a reserve under the bill
    --  sells a facility at random, and one sold Dwelling Ring leaves a base above its size limit)

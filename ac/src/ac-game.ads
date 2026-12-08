@@ -349,6 +349,19 @@ package AC.Game is
 
    function Turn (G : State) return Turn_Number;
    function Seed_Of (G : State) return Integer;
+   --  v0.29.4 three seeds (SAV-03): the map has its own seed (AC.Map), the landing the start seed, everything after it the game seed.
+   --  Start sets the start seed to the game seed; the host may set another one before Land.
+   function Start_Seed_Of (G : State) return Integer;
+   procedure Set_Start_Seed (G : in out State; Seed : Integer)
+   with Pre => not Landed (G), Post => Start_Seed_Of (G) = Seed and then not Landed (G);
+   --  v0.29.4 offworld sides (OFW-03): no side is one unless the host says so, after Land. A base that changes hands between an offworld
+   --  side and a human side (either way) drops to size 1, and ceil((size - 1) / 2) settler pods of the side that lost it stand on free land
+   --  next to it (as many as there is room for; Ev_Fled). Between like sides nothing changes (CAP-04).
+   function Offworld (G : State; Slot : Faction_Index) return Boolean;
+   procedure Set_Offworld (G : in out State; Slot : Faction_Index; On : Boolean)
+   with Pre => Slot < Factions (G), Post => Offworld (G, Slot) = On;
+   --  steps between two tiles (the map wraps east to west)
+   function Steps_Between (G : State; X1, Y1, X2, Y2 : Integer) return Natural;
    function Rules_Of (G : State) return AC.Setup.Rule_Bits;
    function Rng_State (G : State) return U32;
    function Actions (G : State) return Log_Count;
@@ -492,6 +505,10 @@ package AC.Game is
    --  a base changes hands as by capture (its old side's units it supported go to the nearest base of their side)
    procedure Set_Owner_For_Test (G : in out State; Bi : Base_Index; Slot : Faction_Index)
    with Pre => Slot < Factions (G);
+   --  v0.29.4, tests only: the base is taken by the side as by a capture in play (Take without the unit that walks in): new name, fresh
+   --  build, the offworld rule
+   procedure Capture_For_Test (G : in out State; Bi : Base_Index; Slot : Faction_Index)
+   with Pre => Slot < Factions (G) and then Bi <= Bases (G);
    --  v0.27.1: native growth on a tile (by position, by tile index); tests only: put a unit back with some steps,
    --  and a one-off fight (scouts of sides 0 and 1; both are gone afterwards)
    function Growth_At (G : State; X, Y : Integer) return Boolean;
@@ -522,6 +539,12 @@ package AC.Game is
    function Best_Research (G : State; Slot : Faction_Index) return Integer   --  -1: nothing left to study
    with Pre => Slot < Factions (G);
    function Workers_Wanted (G : State; Slot : Faction_Index) return Natural   --  v0.29.2: workers the side wants now (0 before Soil Lore)
+   with Pre => Slot < Factions (G);
+   --  v0.29.4: the workers a side keeps even when they have no job (the ones it wants, and one for each four bases or part of four); more stand down
+   function Workers_Keep (G : State; Slot : Faction_Index) return Natural
+   with Pre => Slot < Factions (G);
+   --  v0.29.4: the workers the AI builds up to (the ones it wants, and one for each full four bases)
+   function Workers_Target (G : State; Slot : Faction_Index) return Natural
    with Pre => Slot < Factions (G);
    function Sees_Beast (G : State; Slot : Faction_Index; X, Y : Integer; R : Natural) return Boolean
    with Pre => Slot < Factions (G);   --  a creature within R of (X, Y) on a tile the side sees now
@@ -666,6 +689,7 @@ private
       Wk_Built : Natural := 0;                     --  v0.28.4: workers built
       Jobs    : Natural := 0;                      --  v0.28.4: tile jobs its workers finished
       Roads   : Natural := 0;                      --  v0.28.4: road tiles its workers laid
+      Offworld : Boolean := False;                 --  v0.29.4: an offworld side (the host says so; CAP-04 between it and a human side)
       Idled    : Natural := 0;            --  v0.28.4: the turn a worker of the side last stood down (no new worker for Worker_Hold turns)
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
@@ -691,6 +715,7 @@ private
 
    type State is limited record
       Seed      : Integer := 0;
+      Start_Seed : Integer := 0;   --  v0.29.4: the seed of the landing (SAV-03); the game seed unless the host sets it
       Rules     : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules;
       Rng       : AC.Random.Generator;
       Turn      : Turn_Number := 1;
