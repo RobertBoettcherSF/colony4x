@@ -1,5 +1,5 @@
-C seed=7919 t100=riots:41,workers:14,wanted:26,bases:54 t200=riots:844,workers:31,wanted:35,bases:74 t300=riots:2105,workers:25,wanted:30,bases:74
-C seed=4242 t100=riots:126,workers:17,wanted:27,bases:58 t200=riots:739,workers:20,wanted:28,bases:71 t300=riots:1956,workers:17,wanted:23,bases:74
-C seed=1 t100=riots:90,workers:7,wanted:24,bases:54 t200=riots:924,workers:29,wanted:32,bases:75 t300=riots:2269,workers:23,wanted:22,bases:76
-C totals riots=6330 workers=118 wanted=172 bases=386
-C alive workers=183 bases=610 per_100=30
+C seed=7919 t100=riots:164,workers:9,wanted:25,bases:53 t200=riots:1067,workers:32,wanted:35,bases:77 t300=riots:2144,workers:28,wanted:27,bases:84
+C seed=4242 t100=riots:99,workers:11,wanted:27,bases:58 t200=riots:1000,workers:29,wanted:30,bases:69 t300=riots:2157,workers:18,wanted:18,bases:70
+C seed=1 t100=riots:117,workers:15,wanted:24,bases:52 t200=riots:910,workers:33,wanted:36,bases:77 t300=riots:1877,workers:24,wanted:30,bases:81
+C totals riots=6178 workers=129 wanted=177 bases=386
+C alive workers=199 bases=621 per_100=32

@@ -232,6 +232,12 @@ package body AC.Map is
          end if;
       end Add_Label;
 
+      --  v0.29.5: a landmark lies where its kind belongs. The crater needs low or middle ground, the jungle lowland, uranium and
+      --  dunes low ground; a seat for the first tile is the best-scoring one of the tries (see Score), and no two landmarks start
+      --  closer than Label_Gap tiles (either axis; the planet wraps in x).
+      Label_Gap : constant := 4;
+      Basin_Floor : Integer := 0;   --  the elevation of the crater's floor, set when it is marked
+
       function Fits (I : Tile_Index; K : Landmark_Kind) return Boolean is
          T  : constant Tile := M.Tiles (I);
          Yy : constant Natural := Y_Of (M, I);
@@ -242,9 +248,52 @@ package body AC.Map is
          return (case K is
                     when Mk_Weed_Sea | Mk_Spring => T.Elev in -1999 .. -1,
                     when Mk_Hot_Rock => T.Elev in -999 .. -1,
+                    when Mk_Basin => T.Elev in 0 .. 1800 and then (T.Features and F_Monolith) = 0,
+                    when Mk_Thicket => T.Elev in 0 .. 1100 and then (T.Features and F_Monolith) = 0,
+                    when Mk_Rich_Ore | Mk_Sand => T.Elev in 0 .. 1500 and then (T.Features and F_Monolith) = 0,
                     when others => T.Elev >= 0
                                    and then (T.Features and F_Monolith) = 0);
       end Fits;
+
+      function Apart (I : Tile_Index) return Boolean is
+         Dx, Dy : Integer;
+      begin
+         for L in 1 .. M.Label_Count loop
+            Dx := abs (X_Of (M, I) - M.Labels (L).X);
+            Dx := Integer'Min (Dx, M.Width - Dx);
+            Dy := abs (Y_Of (M, I) - M.Labels (L).Y);
+            if Integer'Max (Dx, Dy) < Label_Gap then
+               return False;
+            end if;
+         end loop;
+         return True;
+      end Apart;
+
+      function Scored (K : Landmark_Kind) return Boolean is
+        (K in Mk_Basin | Mk_Thicket | Mk_Rich_Ore | Mk_Sand);
+
+      --  How well the tile and its eight neighbours suit the kind (higher is better): the crater and uranium want even ground,
+      --  the jungle wet low ground, dunes dry even ground.
+      function Score (I : Tile_Index; K : Landmark_Kind) return Integer is
+         Lo : Integer := M.Tiles (I).Elev;
+         Hi : Integer := Lo;
+         Wet : Integer := M.Tiles (I).Rain;
+         J : Integer;
+      begin
+         for E in Dir loop
+            J := Next_To (M, I, E);
+            if J >= 0 then
+               Lo := Integer'Min (Lo, M.Tiles (J).Elev);
+               Hi := Integer'Max (Hi, M.Tiles (J).Elev);
+               Wet := Wet + M.Tiles (J).Rain;
+            end if;
+         end loop;
+         return (case K is
+                    when Mk_Basin | Mk_Rich_Ore => -(Hi - Lo),
+                    when Mk_Thicket => 100 * Wet - M.Tiles (I).Elev / 10,
+                    when Mk_Sand => -100 * Wet - (Hi - Lo) / 10,
+                    when others => 0);
+      end Score;
 
       procedure Mark (I : Tile_Index; K : Landmark_Kind; First : Boolean) is
          T : Tile renames M.Tiles (I);
@@ -253,10 +302,12 @@ package body AC.Map is
          T.Features := T.Features or F_Landmark;
          case K is
             when Mk_Basin =>
-               --  A rocky rim round a flat floor.
+               --  A rocky rim at least 700 m above a flat floor (v0.29.5: above the floor, not above the slope it stood on).
                T.Rock := (if First then 0 else 2);
-               if not First then
-                  T.Elev := Clamp (T.Elev + 600, 0, 3500);
+               if First then
+                  Basin_Floor := T.Elev;
+               else
+                  T.Elev := Clamp (Integer'Max (T.Elev, Basin_Floor + 700), 0, 3500);
                end if;
                T.Features := T.Features and not F_Fungus;
             when Mk_Vent =>
@@ -270,6 +321,9 @@ package body AC.Map is
                end if;
             when Mk_Thicket =>
                T.Rain := 2;
+               if T.Rock = 2 then
+                  T.Rock := 1;
+               end if;
                T.Features := T.Features and not F_Fungus;
             when Mk_Rich_Ore | Mk_Sand =>
                T.Rain := 0;
@@ -307,20 +361,35 @@ package body AC.Map is
          Done  : Natural := 1;
          D     : Natural;
       begin
-         for Try in 1 .. 600 loop
-            pragma Unreferenced (Try);
-            Pick_Tile (Start);
-            if Fits (Start, K) then
-               Found := True;
-               for E in Dir loop   --  room round it
-                  J := Next_To (M, Start, E);
-                  if J < 0 or else not Fits (J, K) then
-                     Found := False;
+         declare
+            Cand  : Tile_Index := 0;
+            Best  : Integer := Integer'First;
+            Room  : Boolean;
+            Value : Integer;
+         begin
+            for Try in 1 .. 600 loop
+               pragma Unreferenced (Try);
+               Pick_Tile (Cand);
+               if Fits (Cand, K) and then Apart (Cand) then
+                  Room := True;
+                  for E in Dir loop   --  room round it
+                     J := Next_To (M, Cand, E);
+                     if J < 0 or else not Fits (J, K) then
+                        Room := False;
+                     end if;
+                  end loop;
+                  if Room then
+                     Value := (if Scored (K) then Score (Cand, K) else 0);
+                     if not Found or else Value > Best then
+                        Found := True;
+                        Best := Value;
+                        Start := Cand;
+                     end if;
                   end if;
-               end loop;
-            end if;
-            exit when Found;
-         end loop;
+               end if;
+               exit when Found and then not Scored (K);   --  the others take the first seat that fits
+            end loop;
+         end;
          if not Found then
             return;
          end if;

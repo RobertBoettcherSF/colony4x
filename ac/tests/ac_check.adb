@@ -3283,7 +3283,10 @@ procedure AC_Check is
          --  a land growth tile (E) far from the base, a plain neighbour (N) of it and a line of four plain tiles from N (F) away from E
          for I in 0 .. Map_A.Count - 1 loop
             exit when EX >= 0;
+            --  (v0.29.5: not at the polar rows, where a line of plain tiles from the beast leaves the map's edge on the other side; the
+            --  scenario is about open ground, and the landmark shapes moved which growth tile comes first)
             if Is_Land_Tile (I) and then AC.Game.Growth_Tile (G2, I)
+              and then AC.Map.Y_Of (Map_A, I) in 6 .. Map_A.Rows - 7
               and then abs (AC.Map.X_Of (Map_A, I) - BX) + abs (AC.Map.Y_Of (Map_A, I) - BY) >= 14
             then
                for K in 0 .. 7 loop
