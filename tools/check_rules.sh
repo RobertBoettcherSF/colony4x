@@ -4,6 +4,7 @@
 # table row must have an id from the list. A row is
 #   | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 # Status: done, partial, missing or excluded. Priority: must or later; "-" exactly when the status is excluded.
+# The status and priority in docs/rules-ids.txt must equal those of the id's row (the list is the machine-readable copy).
 # The totals row of the coverage table (<!-- coverage -->) must match the counted rows.
 # docs/ROADMAP.md: every must rule that is not done is named exactly once inside <!-- build-order --> (the build order),
 # and every id named there is a rule id.
@@ -27,9 +28,9 @@ awk -F'\t' -v doc="$doc" -v map="$map" '
   }
   FNR == NR {
     if ($0 ~ /^#/ || $0 ~ /^[[:space:]]*$/) next
-    if ($1 !~ /^[A-Z][A-Z][A-Z]-[0-9A-Z][0-9A-Z]$/ || NF != 2 || $2 == "") { print "FAIL: " FILENAME ":" FNR ": bad line"; bad = 1; next }
+    if ($1 !~ /^[A-Z][A-Z][A-Z]-[0-9A-Z][0-9A-Z]$/ || NF != 4 || $2 == "") { print "FAIL: " FILENAME ":" FNR ": bad line"; bad = 1; next }
     if ($1 in want) { print "FAIL: duplicate id " $1 " in " FILENAME; bad = 1 }
-    want[$1] = 1; order[++n] = $1; next
+    want[$1] = 1; lst[$1] = $3; lpr[$1] = $4; order[++n] = $1; next
   }
   /^<!-- rules:[A-Z][A-Z][A-Z] -->$/ { blk = substr($0, 12, 3); next }
   /^<!-- \/rules:[A-Z][A-Z][A-Z] -->$/ { blk = ""; next }
@@ -45,6 +46,7 @@ awk -F'\t' -v doc="$doc" -v map="$map" '
     if (!(id in want)) { print "FAIL: " doc ":" FNR ": row " id " is not in docs/rules-ids.txt"; bad = 1 }
     if (id in seen) { print "FAIL: " doc ":" FNR ": second row for " id; bad = 1 }
     seen[id] = 1
+    if ((id in want) && (lst[id] != st || lpr[id] != pr)) { print "FAIL: " doc ":" FNR ": " id " is " st "/" pr " here but " lst[id] "/" lpr[id] " in docs/rules-ids.txt"; bad = 1 }
     if (blk != substr(id, 1, 3)) { print "FAIL: " doc ":" FNR ": row " id " is outside its <!-- rules:" substr(id, 1, 3) " --> block"; bad = 1 }
     if (st !~ /^(done|partial|missing|excluded)$/) { print "FAIL: " doc ":" FNR ": " id " status \"" st "\""; bad = 1 }
     if (pr !~ /^(must|later|-)$/) { print "FAIL: " doc ":" FNR ": " id " priority \"" pr "\""; bad = 1 }
