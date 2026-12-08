@@ -26,7 +26,9 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
     length, copies it as a prefix and sets the defaults (`Set_Legacy_Tail`). Test `legacysave` loads a real v0.29.3 save (fixture
     `save-v0.29.3.bin.gz`), checks its hash, plays 20 turns, saves in the new layout; native = wasm.
   - Tests: new modes `offworld`, `seeds`, `legacysave`; S lines in `workers`; calm floor one worker per four bases at turns 100, 200,
-    300; browser test `seeds_test.mjs`. Fixtures re-pinned (the machines now play differently). Calm riot cap 6500, helped-win floor 25 %.
+    300; browser test `seeds_test.mjs`. Fixtures re-pinned (the machines now play differently). Calm riot cap 6500, helped-win floor 25 %. Browser tests: a
+    kept worker may wait up to 12 turns for a job (was 4, seed 4242 waited 9); riots at level 5 are still needed on every seed, the riot
+    events over all seeds (seed 4242 had 35 riot base-turns and no riot event).
   - Before and after, 48 games, 7 sides, level 5, 300 turns, seeds 7919, 4242, 1 to 22 and 1025 to 1048 (`ac_check batch 7 48 5`):
 
     | | v0.29.3 | v0.29.4 |

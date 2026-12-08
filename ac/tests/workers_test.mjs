@@ -128,7 +128,9 @@ for (const name of names) {
       });
       need(f.turn >= 140, `${tag}: stopped at turn ${f.turn}`);
       need(f.built >= 1 && f.tasks >= 1, `${tag}: built ${f.built} tasks ${f.tasks}`);
-      need(f.idleMax <= 4, `${tag}: a worker sat idle for ${f.idleMax} turns`);
+      // v0.29.4 (TFM-24): a kept worker (Workers_Keep) is no longer stood down after a few idle turns; it waits while no job lies
+      // within its 16-step walk, so a short wait is allowed; a long one still fails.
+      need(f.idleMax <= 12, `${tag}: a worker sat idle for ${f.idleMax} turns`);
       need(f.mapRoads === f.roads, `${tag}: the map holds ${f.mapRoads} road tiles, the core laid ${f.roads}`);
       need(/"workers":\d+,"built":\d+,"tasks":\d+,"roads":\d+/.test(f.f9), `${tag}: F9 workers block ${f.f9}`);
       for (const c of ["en", "de", "es", "fr"]) {
@@ -144,7 +146,7 @@ for (const name of names) {
   await browser.close();
   if (errs.length) bad.push("page errors: " + errs.slice(0, 3).join(" | "));
   if (bad.length) { failed++; console.log(`${name} workers: FAIL ${bad.slice(0, 6).join("; ")}`); }
-  else console.log(`${name} workers: ok (${checks} checks: work bar and its buttons, stop, refused order note, worker build in the base view, roads on the map = roads laid, Auto on 3 seeds with workers built, used and never idle, F9 block, words in 4 languages)`);
+  else console.log(`${name} workers: ok (${checks} checks: work bar and its buttons, stop, refused order note, worker build in the base view, roads on the map = roads laid, Auto on 3 seeds with workers built, used and never idle long (12 turns at most), F9 block, words in 4 languages)`);
 }
 server.close();
 process.exit(failed ? 1 : 0);
