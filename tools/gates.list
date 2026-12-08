@@ -11,3 +11,4 @@ chromium	export NODE_PATH=/home/box/.local/lib/node_modules PW_WEBKIT=/workspace
 firefox	export NODE_PATH=/home/box/.local/lib/node_modules PW_WEBKIT=/workspace/bin/pw-webkit; sh /workspace/colony4x-gatelogs/browser.sh firefox
 webkit	export NODE_PATH=/home/box/.local/lib/node_modules PW_WEBKIT=/workspace/bin/pw-webkit; sh /workspace/colony4x-gatelogs/browser.sh webkit
 docs	sh tools/check_docs.sh
+rules	sh tools/check_rules.sh
