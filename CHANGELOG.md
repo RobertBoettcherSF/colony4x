@@ -10,11 +10,11 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
   written by v0.29.4 needs v0.29.4 or later, as with every earlier format step; seeds in the page and the F9 report are additive:
   `map` and `ai` stay, `seeds` is new; ABI 12, only added exports). Robert, 2026-12-08: "Once you are done lets continue with next
   item" (R1 of the rules build order). Saves older than v0.29.3 were not tested.
-  - **Workers stay and find work** (TFM-24, AIB-06; Robert: "Formers & supply crawlers dont seem to be used"): a worker plans a
+  - **Workers stay and find work** (TFM-24, AIB-06; Robert: the workers and the haulers "dont seem to be used"): a worker plans a
     walk of up to 16 steps round beasts and armed foes (`Walk_From`), takes blight two steps out before other jobs (`Blight_Lead`),
     gets a new goal when its walk is blocked, flees an armed foe to the nearest base, and is stood down only when the side has more than
     one worker per four bases (`Workers_Keep`). Machine sides build towards one per four full bases (`Workers_Target`).
-  - **Offworld capture** (CAP-04, OFW-03; Robert: "When Aliens take a base, size should go to 1, with colony pods spawned"): when an
+  - **Offworld capture** (CAP-04, OFW-03; Robert: when an offworld side takes a base "size should go to 1, with [settler] pods spawned"): when an
     offworld side and a human side exchange a base, it drops to size 1 and ceil((size-1)/2) settler pods ("refugee pods") appear next
     to it (`Relocate`, event `Ev_Fled`). Sides stay human until the host marks one (`ac_set_offworld`), so nothing changes in play yet;
     the rule is tested in `ac_check offworld`.
