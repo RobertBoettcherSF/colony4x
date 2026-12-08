@@ -1076,6 +1076,7 @@ package body AC.Game is
    begin
       G.Seed := Seed;
       G.Start_Seed := Seed;   --  v0.29.4: the landing's seed is the game seed unless the host sets another
+      G.Offworld_Mask := 0;
       G.Rules := Rules;
       AC.Random.Reset (G.Rng, Seed);
       G.Turn := 1;
@@ -1508,6 +1509,7 @@ package body AC.Game is
          Starts (S).Y := SY;
       end loop;
       G.Side_N := Count;
+      G.Offworld_Mask := 0;   --  v0.29.4: no side is offworld until the host says so
       G.Player := Player;
       Rate_Sites : declare
          Best_R : Natural := 0;
@@ -1537,7 +1539,7 @@ package body AC.Game is
             Planet => Integer'Max (-3, Integer'Min (3, AC.Faction_File.Builtin.Social (Ids (S), AC.Faction_File.E_Planet))), Blooms => 0, Clean_Extra => 0,
             Polluted => 0, Cleansed => 0, Spread => 0, Last_Backlash => 0,
             Driven => 0, Beast_Lost => 0, Hurt => 0, Glow => 0, Joined => 0, Stood => 0, Escorts => 0, Gave_Up => 0,
-            Start_Rate => Rates (S), Help => Levels (S), Offworld => False);
+            Start_Rate => Rates (S), Help => Levels (S));
          Fit_Budget (G.Side (S));   --  v0.28.3: a lowered cap may need the start split moved
          Place_Unit (G, S, Kind_Pod, Starts (S).X, Starts (S).Y);
          for K in 1 .. (if Levels (S) = 2 then Help_Pods_2 elsif Levels (S) = 1 then Help_Pods_1 else 0) loop   --  v0.28.7
@@ -2015,13 +2017,13 @@ package body AC.Game is
    --  first (a tile with a base, a standing stone or another side's unit is not free; no room, fewer pods). Each pod is supported by the
    --  nearest base left to its side (none: free).
    procedure Relocate (G : in out State; Bi : Base_Index; Old, SA : Faction_Index) is
-      Want : constant Natural := (if G.Side (Old).Offworld /= G.Side (SA).Offworld then G.B (Bi).Size / 2 else 0);
+      Want : constant Natural := (if Offworld (G, Old) /= Offworld (G, SA) then G.B (Bi).Size / 2 else 0);
       Placed : Boolean;
       Got, Home, Best : Natural := 0;
       T, X, Y : Integer;
       Free : Boolean;
    begin
-      if G.Side (Old).Offworld = G.Side (SA).Offworld then
+      if Offworld (G, Old) = Offworld (G, SA) then
          return;
       end if;
       G.B (Bi).Size := 1;
@@ -4827,11 +4829,16 @@ package body AC.Game is
    begin
       G.Start_Seed := Seed;
    end Set_Start_Seed;
-   function Offworld (G : State; Slot : Faction_Index) return Boolean is (Slot < G.Side_N and then G.Side (Slot).Offworld);
+   function Offworld (G : State; Slot : Faction_Index) return Boolean is (Slot < G.Side_N and then (G.Offworld_Mask / 2 ** Slot) mod 2 = 1);
    procedure Set_Offworld (G : in out State; Slot : Faction_Index; On : Boolean) is
    begin
-      G.Side (Slot).Offworld := On;
+      G.Offworld_Mask := G.Offworld_Mask - (if Offworld (G, Slot) then 2 ** Slot else 0) + (if On then 2 ** Slot else 0);
    end Set_Offworld;
+   procedure Set_Legacy_Tail (G : in out State) is
+   begin
+      G.Start_Seed := G.Seed;
+      G.Offworld_Mask := 0;
+   end Set_Legacy_Tail;
    function Steps_Between (G : State; X1, Y1, X2, Y2 : Integer) return Natural is (Dist (G, X1, Y1, X2, Y2));
    function Rules_Of (G : State) return AC.Setup.Rule_Bits is (G.Rules);
    function Rng_State (G : State) return U32 is (G.Rng.State);
@@ -5485,7 +5492,7 @@ package body AC.Game is
          AC.Hash.Add_Int (H, G.Side (S).Raids);
          AC.Hash.Add_Int (H, G.Side (S).Planets);
          AC.Hash.Add_Int (H, G.Side (S).Taken);
-         if G.Side (S).Offworld then   --  v0.29.4
+         if Offworld (G, S) then   --  v0.29.4
             AC.Hash.Add_Char (H, 'o');
          end if;
          AC.Hash.Add_Int (H, G.Side (S).Bought);

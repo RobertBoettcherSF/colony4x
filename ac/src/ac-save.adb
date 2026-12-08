@@ -25,11 +25,14 @@ package body AC.Save is
    function Needed return Natural is
      (Header_Size + Len_Game + Len_Map + Len_Rules + Len_Faction + Len_Flow + Len_Lineup + 4);
 
+   --  v0.29.4: the game section of a v0.29.3 save (two fields shorter: the state only grew at its end)
+   function Len_Game_Legacy return Natural is (Len_Game - AC.Game.Legacy_Tail_Bytes);
+
    --  a number for the layout of this build: the section sizes and the capacities the state is made of
-   function Layout_Id return AC.U32 is
+   function Layout_Id (Legacy : Boolean := False) return AC.U32 is
       H : AC.U32 := AC.Hash.Offset_Basis;
       Parts : constant array (1 .. 13) of Integer :=
-        [Len_Game, Len_Map, Len_Rules, Len_Faction, Len_Flow, Len_Lineup, Format_Version, AC.ABI_Version, AC.Game.Max_Units,
+        [(if Legacy then Len_Game_Legacy else Len_Game), Len_Map, Len_Rules, Len_Faction, Len_Flow, Len_Lineup, Format_Version, AC.ABI_Version, AC.Game.Max_Units,
          AC.Game.Max_Bases, AC.Game.Log_Capacity, AC.Game.Event_Capacity, AC.Map.Max_Tiles];
    begin
       for V of Parts loop
@@ -113,8 +116,14 @@ package body AC.Save is
       Put32 (Buf, Len - 4, Sum (Buf, Len - 4));
    end Reseal;
 
+   function Is_Legacy (Buf : Byte_Array; Len : Natural) return Boolean is
+     (Len >= Header_Size + 4 and then Get32 (Buf, 8) = Format_Version and then Get32 (Buf, 12) = Layout_Id (Legacy => True)
+      and then Get32 (Buf, 28) = AC.U32 (Len_Game_Legacy));
+
    function Check (Buf : Byte_Array; Len : Natural) return Integer is
       Pos : Natural := Header_Size;
+      Old : constant Boolean := Is_Legacy (Buf, Len);   --  v0.29.4: a save of v0.29.3 loads, its new fields taking their defaults
+      Game_Len : constant Natural := (if Old then Len_Game_Legacy else Len_Game);
    begin
       if Len < Header_Size + 4 then
          return Save_Short;
@@ -127,20 +136,23 @@ package body AC.Save is
       if Get32 (Buf, 8) /= Format_Version then
          return Save_Version;
       end if;
-      if Get32 (Buf, 12) /= Layout_Id or else Get32 (Buf, 28) /= AC.U32 (Len_Game) or else Get32 (Buf, 32) /= AC.U32 (Len_Map)
+      if (not Old and then Get32 (Buf, 12) /= Layout_Id) or else Get32 (Buf, 28) /= AC.U32 (Game_Len) or else Get32 (Buf, 32) /= AC.U32 (Len_Map)
         or else Get32 (Buf, 36) /= AC.U32 (Len_Rules) or else Get32 (Buf, 40) /= AC.U32 (Len_Faction)
         or else Get32 (Buf, 44) /= AC.U32 (Len_Flow) or else Get32 (Buf, 48) /= AC.U32 (Len_Lineup)
       then
          return Save_Layout;
       end if;
-      if Len < Needed then
+      if Len < Needed - (Len_Game - Game_Len) then
          return Save_Short;
       end if;
-      if Len /= Needed or else Get32 (Buf, Len - 4) /= Sum (Buf, Len - 4) then
+      if Len /= Needed - (Len_Game - Game_Len) or else Get32 (Buf, Len - 4) /= Sum (Buf, Len - 4) then
          return Save_Checksum;
       end if;
       --  the bytes are the ones that were written: now judge the game they hold, in the probe
-      Get_Raw (Probe'Address, Len_Game, Buf, Pos);
+      Get_Raw (Probe'Address, Game_Len, Buf, Pos);
+      if Old then
+         AC.Game.Set_Legacy_Tail (Probe);
+      end if;
       declare
          Turn_V : constant AC.Turn_Number := AC.Game.Turn (Probe);
          Units_V : constant AC.Game.Unit_Count := AC.Game.Units (Probe);
@@ -171,12 +183,18 @@ package body AC.Save is
       Result : out Integer)
    is
       Pos : Natural := Header_Size;
+      Old : constant Boolean := Is_Legacy (Buf, Len);
    begin
       Result := Check (Buf, Len);
       if Result /= Save_OK then
          return;
       end if;
-      Get_Raw (G'Address, Len_Game, Buf, Pos);
+      if Old then
+         Get_Raw (G'Address, Len_Game_Legacy, Buf, Pos);
+         AC.Game.Set_Legacy_Tail (G);
+      else
+         Get_Raw (G'Address, Len_Game, Buf, Pos);
+      end if;
       Get_Raw (M'Address, Len_Map, Buf, Pos);
       Get_Raw (R'Address, Len_Rules, Buf, Pos);
       Get_Raw (F'Address, Len_Faction, Buf, Pos);

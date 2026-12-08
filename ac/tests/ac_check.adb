@@ -6183,6 +6183,60 @@ procedure AC_Check is
    --  start seed (Set_Start_Seed before Land; it is the game seed unless the host sets it) and everything after the landing from the game
    --  (behaviour) seed. Same three seeds: the same landing and the same game. Another behaviour seed: the same map and landing, another
    --  game. Another start seed: the same map, another landing. The start seed is part of the state hash, so a save carries it.
+   --  v0.29.4 a save of v0.29.3 still loads (SAV-03 grew the state at its end): the blob in tests/fixtures/save-v0.29.3.bin.gz (turn 150 of
+   --  seed 7919, level 2, three sides, written by the v0.29.3 build; run-tests.sh unpacks it) is checked and read; the state hash is the
+   --  one the old build wrote, the start seed is the game seed, no side is offworld, and the game plays on 20 turns and saves again in the
+   --  new layout. Prints one L line; wasm_check legacysave prints the same.
+   procedure Legacy_Save_Lines (Path : String) is
+      use Save_Objs;
+      use type AC.U8;
+      F : Ada.Streams.Stream_IO.File_Type;
+      Got : Ada.Streams.Stream_Element_Array (1 .. 1_700_000);
+      Last : Ada.Streams.Stream_Element_Offset;
+      Len, R, Code : Integer;
+      H_Old, H_After : AC.U32;
+      Seed_Old, Start_Old : Integer;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      Ada.Streams.Stream_IO.Open (F, Ada.Streams.Stream_IO.In_File, Path);
+      Ada.Streams.Stream_IO.Read (F, Got, Last);
+      Ada.Streams.Stream_IO.Close (F);
+      Len := Integer (Last);
+      pragma Assert (Len = AC.Save.Needed - AC.Game.Legacy_Tail_Bytes, "the fixture is not a v0.29.3 blob: " & Img (Len) & " bytes, a new one takes " & Img (AC.Save.Needed));
+      for K in 1 .. Len loop
+         Blob (K - 1) := AC.U8 (Got (Ada.Streams.Stream_Element_Offset (K)));
+      end loop;
+      pragma Assert (AC.Save.Check (Blob, Len) = AC.Save.Save_OK, "a v0.29.3 save is refused: code" & Integer'Image (AC.Save.Check (Blob, Len)));
+      AC.Save.Read (Blob, Len, G_B, Map_L, Rules_L, Fac_L, Flow_L, Lineup_L, Code);
+      pragma Assert (Code = AC.Save.Save_OK);
+      H_Old := AC.Game.Hash (G_B);
+      Seed_Old := AC.Game.Seed_Of (G_B);
+      Start_Old := AC.Game.Start_Seed_Of (G_B);
+      pragma Assert (AC.Game.Turn (G_B) = 150 and then H_Old = 16#f9d3ab43#, "the loaded state is not the saved one: turn" & Integer'Image (AC.Game.Turn (G_B)) & " hash " & Hex (H_Old));
+      pragma Assert (Start_Old = Seed_Old, "the start seed of an old save is its game seed");
+      for S in 0 .. AC.Game.Factions (G_B) - 1 loop
+         pragma Assert (not AC.Game.Offworld (G_B, S), "an old save has no offworld side");
+      end loop;
+      --  the old file with a changed byte is still refused, and a cut one too
+      Blob (AC.Save.Header_Size + 1000) := Blob (AC.Save.Header_Size + 1000) xor 16#40#;
+      pragma Assert (AC.Save.Check (Blob, Len) = AC.Save.Save_Checksum, "a changed byte in an old save");
+      Blob (AC.Save.Header_Size + 1000) := Blob (AC.Save.Header_Size + 1000) xor 16#40#;
+      pragma Assert (AC.Save.Check (Blob, Len - 10) = AC.Save.Save_Short, "a cut old save");
+      for T in 1 .. 20 loop
+         AC.Game.Act (G_B, AC.Act_Auto_Side, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Act (G_B, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end loop;
+      H_After := AC.Game.Hash (G_B);
+      --  saved again, the game is in the new layout and reads back to the same hash
+      AC.Save.Write (G_B, Map_L, Rules_L, Fac_L, Flow_L, Lineup_L, Blob, Len);
+      pragma Assert (Len = AC.Save.Needed and then AC.Save.Check (Blob, Len) = AC.Save.Save_OK);
+      AC.Save.Read (Blob, Len, G1, Map_L, Rules_L, Fac_L, Flow_L, Lineup_L, Code);
+      pragma Assert (Code = AC.Save.Save_OK and then AC.Game.Hash (G1) = H_After);
+      Put_Line ("L old=v0.29.3 turn=150 hash=" & Hex (H_Old) & " seed=" & Img (Seed_Old) & " start=" & Img (Start_Old) & " after20=" & Hex (H_After) & " turn=" & Img (AC.Game.Turn (G_B)));
+   end Legacy_Save_Lines;
+
    procedure Seed_Lines is
       use Save_Objs;
       Ids : constant AC.Game.Faction_Id_Array := [0 => 0, 1 => 1, 2 => 2, others => 0];
@@ -6443,6 +6497,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "seeds"
    then
       Seed_Lines;
+   elsif Ada.Command_Line.Argument_Count = 2
+     and then Ada.Command_Line.Argument (1) = "legacysave"
+   then
+      Legacy_Save_Lines (Ada.Command_Line.Argument (2));
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "order"
    then

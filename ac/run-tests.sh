@@ -133,6 +133,15 @@ if ! cmp -s obj/native-seeds.txt tests/fixtures/seeds.expect; then
   exit 1
 fi
 echo "seeds ok: $(grep -c '^Q ' obj/native-seeds.txt) seed triples (map, start and behaviour seeds each move only their own part; the same three replay the same game)"
+# v0.29.4: a save of v0.29.3 still loads (the state grew at its end); the blob is a fixture written by that build
+gunzip -c tests/fixtures/save-v0.29.3.bin.gz > obj/save-v0.29.3.bin
+./obj/native/ac_check legacysave obj/save-v0.29.3.bin > obj/native-legacysave.txt
+if ! cmp -s obj/native-legacysave.txt tests/fixtures/legacysave.expect; then
+  echo "old save lines differ from tests/fixtures/legacysave.expect:" >&2
+  diff tests/fixtures/legacysave.expect obj/native-legacysave.txt | head -6 >&2
+  exit 1
+fi
+echo "old save ok: $(cat obj/native-legacysave.txt)"
 ./obj/native/ac_check order > obj/native-order.txt
 if ! cmp -s obj/native-order.txt tests/fixtures/order.expect; then
   echo "turn order lines differ from tests/fixtures/order.expect:" >&2

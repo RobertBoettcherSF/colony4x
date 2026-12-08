@@ -60,6 +60,8 @@ node tools/wasm_check.mjs obj/wasm/ac.wasm workers > obj/wasm-workers.txt
 cmp -s obj/native-workers-w.txt obj/wasm-workers.txt || { echo "native and wasm worker play differ" >&2; diff obj/native-workers-w.txt obj/wasm-workers.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm seeds > obj/wasm-seeds.txt
 cmp -s obj/native-seeds.txt obj/wasm-seeds.txt || { echo "native and wasm seed lines differ" >&2; diff obj/native-seeds.txt obj/wasm-seeds.txt | head -5 >&2; exit 1; }
+node tools/wasm_check.mjs obj/wasm/ac.wasm legacysave obj/save-v0.29.3.bin > obj/wasm-legacysave.txt
+cmp -s obj/native-legacysave.txt obj/wasm-legacysave.txt || { echo "native and wasm differ on the v0.29.3 save" >&2; diff obj/native-legacysave.txt obj/wasm-legacysave.txt | head -5 >&2; exit 1; }
 grep '^[CP] ' obj/native-research.txt > obj/native-research-cp.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm research > obj/wasm-research.txt
 cmp -s obj/native-research-cp.txt obj/wasm-research.txt || { echo "native and wasm research play differ" >&2; diff obj/native-research-cp.txt obj/wasm-research.txt | head -5 >&2; exit 1; }

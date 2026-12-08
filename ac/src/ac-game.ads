@@ -360,6 +360,11 @@ package AC.Game is
    function Offworld (G : State; Slot : Faction_Index) return Boolean;
    procedure Set_Offworld (G : in out State; Slot : Faction_Index; On : Boolean)
    with Pre => Slot < Factions (G), Post => Offworld (G, Slot) = On;
+
+   --  v0.29.4: the bytes the two last fields take; a save written by v0.29.3 holds a state this much shorter
+   Legacy_Tail_Bytes : constant := 8;
+   --  the two last fields of a state read from such a save: the start seed is the game seed, no side is offworld
+   procedure Set_Legacy_Tail (G : in out State);
    --  steps between two tiles (the map wraps east to west)
    function Steps_Between (G : State; X1, Y1, X2, Y2 : Integer) return Natural;
    function Rules_Of (G : State) return AC.Setup.Rule_Bits;
@@ -689,7 +694,6 @@ private
       Wk_Built : Natural := 0;                     --  v0.28.4: workers built
       Jobs    : Natural := 0;                      --  v0.28.4: tile jobs its workers finished
       Roads   : Natural := 0;                      --  v0.28.4: road tiles its workers laid
-      Offworld : Boolean := False;                 --  v0.29.4: an offworld side (the host says so; CAP-04 between it and a human side)
       Idled    : Natural := 0;            --  v0.28.4: the turn a worker of the side last stood down (no new worker for Worker_Hold turns)
    end record;
    type Faction_Array is array (Faction_Index) of Faction_Rec;
@@ -715,7 +719,6 @@ private
 
    type State is limited record
       Seed      : Integer := 0;
-      Start_Seed : Integer := 0;   --  v0.29.4: the seed of the landing (SAV-03); the game seed unless the host sets it
       Rules     : AC.Setup.Rule_Bits := AC.Setup.Standard_Rules;
       Rng       : AC.Random.Generator;
       Turn      : Turn_Number := 1;
@@ -765,6 +768,10 @@ private
       Terr      : Terr_Array := [others => 0];       --  v0.28.2: Terr_Rough, Terr_River, Terr_Road bits of each tile
       Zone_Stops : Natural := 0;                      --  v0.28.2: AI steps a zone of control refused
       Masts     : Natural := 0;                      --  v0.28.4: Beacon Masts standing (0 lets the wake check skip its scan)
+      --  v0.29.4: new fields go at the END, so that the bytes of a v0.29.3 state are the first Legacy_Bytes of this one (AC.Save reads
+      --  such a save and sets the two fields below with Set_Legacy_Tail)
+      Start_Seed : Integer := 0;           --  the seed of the landing (SAV-03); the game seed unless the host sets it
+      Offworld_Mask : Natural := 0;        --  bit S set: side S is an offworld side (the host says so; CAP-04 between it and a human side)
    end record;
 
 end AC.Game;
