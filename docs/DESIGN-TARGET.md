@@ -61,7 +61,7 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | UPK | 8 | Upkeep and unit support | 9 | 5 | 1 | 3 | 0 | 1 |
 | ECL | 9 | Pollution and planet backlash | 10 | 4 | 4 | 2 | 0 | 3 |
 | MOV | 10 | Terrain movement and zones of control | 13 | 4 | 4 | 5 | 0 | 3 |
-| TFM | 11 | Terrain improvement | 24 | 6 | 4 | 14 | 0 | 6 |
+| TFM | 11 | Terrain improvement | 24 | 7 | 3 | 14 | 0 | 5 |
 | RES | 12 | Research | 13 | 5 | 5 | 3 | 0 | 4 |
 | FAC | 13 | Facilities | 48 | 7 | 5 | 35 | 1 | 11 |
 | PRJ | 14 | Great projects | 42 | 0 | 0 | 42 | 0 | 9 |
@@ -73,19 +73,19 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | ECO | 19 | Economy | 14 | 4 | 2 | 8 | 0 | 7 |
 | POD | 20 | Exploration finds | 7 | 0 | 3 | 4 | 0 | 3 |
 | EVT | 21 | Planet events | 10 | 0 | 3 | 7 | 0 | 4 |
-| AIB | 22 | Computer sides (AI), governor and Auto | 14 | 5 | 3 | 6 | 0 | 8 |
+| AIB | 22 | Computer sides (AI), governor and Auto | 14 | 6 | 2 | 6 | 0 | 7 |
 | DIF | 23 | Difficulty levels | 12 | 5 | 2 | 5 | 0 | 4 |
 | WIN | 24 | Victory, score and end of term | 11 | 3 | 1 | 7 | 0 | 1 |
-| SAV | 25 | Save, load, seeds and multiplayer | 7 | 2 | 2 | 3 | 0 | 2 |
+| SAV | 25 | Save, load, seeds and multiplayer | 7 | 4 | 1 | 2 | 0 | 0 |
 | SEA | 26 | Sea units and sea bases | 8 | 0 | 0 | 8 | 0 | 0 |
 | AIR | 26 | Air units and orbit | 7 | 0 | 0 | 7 | 0 | 0 |
 | COV | 26 | Covert teams | 11 | 0 | 0 | 10 | 1 | 0 |
 | MNU | 27 | Menus | 3 | 1 | 0 | 2 | 0 | 0 |
 | MAP | 28 | Planet and map | 11 | 5 | 5 | 1 | 0 | 4 |
-| CAP | 29 | Base capture and loss | 10 | 2 | 3 | 4 | 1 | 4 |
+| CAP | 29 | Base capture and loss | 10 | 3 | 3 | 3 | 1 | 3 |
 | HAU | 30 | Hauler and convoys | 9 | 0 | 0 | 9 | 0 | 7 |
-| OFW | 31 | Offworld sides | 7 | 0 | 0 | 7 | 0 | 1 |
-| **all** | | | **491** | **93** | **83** | **307** | **8** | **164** |
+| OFW | 31 | Offworld sides | 7 | 1 | 0 | 6 | 0 | 0 |
+| **all** | | | **491** | **99** | **80** | **304** | **8** | **158** |
 
 <!-- /coverage -->
 
@@ -620,7 +620,7 @@ run or Robert decides.
 | TFM-21 | Sea works | Sea workers build sea farms, platforms and tide harnesses. | missing | - | sea works (SEA-03) | later |
 | TFM-22 | Faster work | A great project and a worker ability speed work. | missing | - | both | later |
 | TFM-23 | Auto workers | A worker can be told to improve its base's tiles by itself. | done | `Pick_Job` (v0.28.4) | the menu order for the player | must |
-| TFM-24 | Worker survival | Workers stay while their side still wants more and look for jobs further out and around blight. | partial | stand down after idle turns `Do_Stand` (v0.28.4) | survival, wider reach, new goal when blocked (v0.29.4) | must |
+| TFM-24 | Worker survival | Workers stay while their side still wants more and look for jobs further out and around blight. | done | `Worker_Turn`: a walk of 16 steps round beasts and armed foes, blight two steps out first, a new goal when blocked, flight from armed foes; `Workers_Keep`: no stand-down while the side has no more than it keeps (v0.29.4) | - | must |
 
 <!-- /rules:TFM -->
 
@@ -638,12 +638,18 @@ run or Robert decides.
 - **Now:** partial. Bases buy field works and mine works with production (v0.25.8, v0.26.0); works clear
   growth first (v0.27.1); bases and pods clean blight (v0.27.6). Worker units (v0.28.4, built after Soil Lore) lay roads
   and do plot, stone cut, clearing, Timber Belt and Beacon Mast jobs over turns; the AI and Auto build and use them (one
-  per four bases, at most 3); the bases' own field works stay as a fallback.
+  per four bases, at most 3); the bases' own field works stay as a fallback. v0.29.4 (TFM-24, AIB-06): a worker plans on a walk of up to
+  16 steps on its land mass (round beasts and armed foes at war), cleans blight two steps from a base before other jobs of its class,
+  also tills and cuts on every tile next to a base and lays roads to every base of its side within reach; it no longer stands down
+  after three idle turns while its side has no more than it keeps (the ones it wants, one for each four bases or part of four), it
+  waits at the nearest base, and it drops its job and runs for a base when an armed foe comes within two steps.
 - **Left:** Rail Spur, Mirror Array, Watchtower, Landing Pad, Seed Growth, Compost Bed, belts that spread, reshaping the land,
   the mast's wider sight beyond its one reveal.
 - **Tuning after test:** (v0.25.8, v0.26.0) works are bought with base production until workers exist. (v0.28.4) one worker per
   two bases lifted riots at level 5 (28.6 % on seed 1) and broke pinned contact and pod checks; one per four from size 3 holds
-  them. Lever: `Workers_Wanted` and the size test in `Pick_Build`.
+  them. Lever: `Workers_Wanted` and the size test in `Pick_Build`. (v0.29.4) in a debug count on three calm games armed foes had
+  killed 543 workers against 11 stood down and 19 lost to beasts, so the flight rule and the keep floor mattered more than the stand-down
+  time; the table before and after is in the changelog. Levers: `Worker_Reach` 16, `Worker_Foe_Keep` 2, `Worker_Keep_Per` 4, `Blight_Lead` 50.
 
 ## 12. Research
 
@@ -1195,7 +1201,7 @@ run or Robert decides.
 | AIB-03 | Fair information | A machine side decides from what it knows; on the hardest levels it may know more. | partial | `Sees_Beast` gate (v0.29.1) | raids and moves behind the gate | must |
 | AIB-04 | Expansion | Machine sides found bases early and keep founding while they can hold them. | done | pods, sprawl brake (v0.27.4, v0.29.2) | - | must |
 | AIB-05 | Guarding and threat | Machine sides guard bases and answer threats. | done | `Threat`, `Armed_Home` (v0.29.2) | - | must |
-| AIB-06 | Worker use | Machine sides keep enough workers and give them jobs. | partial | `Workers_Wanted`, `Pick_Job` (v0.28.4, v0.29.2) | survival and reach (v0.29.4) | must |
+| AIB-06 | Worker use | Machine sides keep enough workers and give them jobs. | done | `Workers_Wanted`, `Workers_Target` (one per full four bases), `Workers_Keep`, `Pick_Job` on the walk (v0.28.4, v0.29.2, v0.29.4) | - | must |
 | AIB-07 | Calming | Machine sides calm riots with mood, specialists and facilities. | done | `Plan_Budget`, `Governor_Spec` (v0.28.3) | order units | must |
 | AIB-08 | Conflict by mood | Machine sides start or end conflict by mood and strength. | missing | conflict after the truce (v0.25.3) | mood-driven wars | must |
 | AIB-09 | Trading | Machine sides trade advances, energy and maps. | missing | - | trading | later |
@@ -1330,8 +1336,8 @@ run or Robert decides.
 |---|---|---|---|---|---|---|
 | SAV-01 | Save and load | The whole game saves and loads at any time. | done | `AC.Save` (v0.28.0) | - | must |
 | SAV-02 | Autosave | The game saves itself every turn. | done | page autosave (v0.28.0) | - | must |
-| SAV-03 | Three seeds | Map, start places and machine behaviour each come from their own seed, random by default and shown on setup. | partial | one seed for everything (`Seed_Of`) | three seeds, dice button, F9 and saves carry them (v0.29.4) | must |
-| SAV-04 | Replay a report | A report can be replayed from its seeds and setup. | missing | the action log replays in checks | a "Replay this report" button (v0.29.4) | must |
+| SAV-03 | Three seeds | Map, start places and machine behaviour each come from their own seed, random by default and shown on setup. | done | map seed (`AC.Map`), start seed (`Start_Seed_Of`, landing only), behaviour seed (`Seed_Of`); three fields and a dice button on the landing screen, links `?mapseed=`, `?startseed=`, `?seed=`; F9 `seeds` and the SUMMARY line; saves hold the state, and a v0.29.3 save still loads (v0.29.4) | - | must |
+| SAV-04 | Replay a report | A report can be replayed from its seeds and setup. | done | Game menu "Replay a Report..." (ours) and `replayReport`: the report's setup and seeds, its action log, the state hash compared (v0.29.4) | - | must |
 | SAV-05 | Multiplayer | Several people play one game: same screen, by mail or over a network. | missing | format draft (`docs/MP-FORMAT.md`) | multiplayer | later |
 | SAV-06 | Map and scenario editor | A map and scenario editor. | missing | menu entries greyed (v0.29.3) | editors | later |
 | SAV-07 | Custom rules | Game rules can be changed by editing the rule file. | partial | rule tables and zip-mode reading (`AC.Rules`) | a rules editor | later |
@@ -1343,7 +1349,10 @@ run or Robert decides.
 - **Now:** done in v0.28.0, by a state dump rather than a replay: the blob holds the whole game (state, map, rules, faction file, start
   flow, lineup) behind a versioned, checksummed header, and a load gives the same state hash and the same play (3 seeds x 2 levels at turns
   1, 51, 150 and 300; native = wasm). The browser keeps an autosave after every turn and a manual slot in localStorage, and downloads or
-  uploads a file. The replay still exists as the old check.
+  uploads a file. The replay still exists as the old check. v0.29.4 (SAV-03, SAV-04): three seeds, map, start (the landing sites) and
+  behaviour (everything after), random by default and shown with a dice button on the landing screen; F9 carries them; Game menu
+  "Replay a Report..." (ours) starts a report's setup with its seeds, plays its action log and compares the state hash. The state grew
+  only at its end, so a v0.29.3 save still loads (its two new fields take their defaults; fixture and native = wasm check).
 - **Left:** nothing for this system.
 - **Tuning after test:** (v0.28.0) the Load button waits for the engine only where needed; the save
   tests set a longer term after v0.28.1 so they can play past the usual end.
@@ -1482,7 +1491,7 @@ run or Robert decides.
 | CAP-01 | Last defender lost | When a base's last defender falls, the base loses one size (none with a defence wall) and lies open. | done | `Raid`, Bulwark exception (v0.26.1, v0.28.6) | - | must |
 | CAP-02 | Taking a base | An armed land unit that enters an open base takes it; the base loses one size and some facilities; projects stay. | partial | `Take` for small bases (v0.26.1) | any size, facility loss, repair | must |
 | CAP-03 | Who can take a base | Land units take land bases; sea units or boarders take sea bases; refuelling air units cannot. | partial | land units only | sea and air rules | later |
-| CAP-04 | Offworld capture relocates | When an offworld side takes a human base or the reverse, the base drops to size 1 and refugees leave as settler pods for half of the rest. | missing | - | size 1 and refugee pods, ceil((size-1)/2) (v0.29.4) | must |
+| CAP-04 | Offworld capture relocates | When an offworld side takes a human base or the reverse, the base drops to size 1 and refugees leave as settler pods for half of the rest. | done | `Relocate` in `Change_Hands`: size 1, ceil((size-1)/2) settler pods next to the base, `Ev_Fled` (v0.29.4); no effect in play until offworld sides exist (OFW-01) | - | must |
 | CAP-05 | A base at size 0 is gone | A base brought to size 0 is removed with its projects. | partial | bases below 1 are not reduced | removal | must |
 | CAP-06 | Destroying a base on purpose | Razing a taken base. | excluded | - | (values: no base destruction) | - |
 | CAP-07 | Units rehomed on capture | Units homed in a taken base are lost or rehomed. | done | `Rehome` (v0.26.1) | - | must |
@@ -1495,9 +1504,10 @@ run or Robert decides.
 - **As in the original:** a base whose last defender falls loses a size and lies open; an armed unit that enters takes it, with
   some facilities lost; a base at size 0 is gone. Between an offworld side and a human side a taken base drops to size 1 and the
   rest of its people leave as refugees in settler pods.
-- **Implemented:** `Raid`, `Take` and `Rehome` (v0.26.1): small bases change hands; the Bulwark keeps the size (v0.28.6).
-- **Missing:** taking bases of any size, the facility loss, capture unrest, the offworld relocation rule (our value: size 1 and
-  ceil((size - 1) / 2) settler pods for the loser, v0.29.4).
+- **Implemented:** `Raid`, `Take` and `Rehome` (v0.26.1): small bases change hands; the Bulwark keeps the size (v0.28.6). The offworld
+  relocation rule (v0.29.4, `Relocate`): size 1 and ceil((size - 1) / 2) settler pods for the loser on the free land next to the base,
+  each supported by the loser's nearest base; dormant until offworld sides exist.
+- **Missing:** taking bases of any size, the facility loss, capture unrest.
 - **Tuning after test:** (v0.25.6) raids only by rovers on size 3+ bases, with a cool-down.
 
 ## 30. Hauler and convoys
@@ -1537,7 +1547,7 @@ run or Robert decides.
 |---|---|---|---|---|---|---|
 | OFW-01 | Two offworld sides | Two offworld factions with their own goals for the planet can join a game. | missing | - | offworld sides | later |
 | OFW-02 | Offworld rules for unrest and growth | Offworld sides have their own citizen and growth rules and no council seat. | missing | - | their rules | later |
-| OFW-03 | Capture between offworld and human sides | A base taken between an offworld and a human side drops to size 1 and sends out refugee pods. | missing | - | see CAP-04 | must |
+| OFW-03 | Capture between offworld and human sides | A base taken between an offworld and a human side drops to size 1 and sends out refugee pods. | done | see CAP-04 (v0.29.4); `ac_set_offworld` marks a side | - | must |
 | OFW-04 | Offworld heavy machines | They field fixed heavy machines. | missing | - | see UDS-46 | later |
 | OFW-05 | Beacon win | They win by building a beacon from generators in large bases. | missing | - | see WIN-06 | later |
 | OFW-06 | Energy grid | Their bases share an energy grid on special tiles. | missing | - | see ECO-14 | later |
@@ -1547,8 +1557,9 @@ run or Robert decides.
 
 - **As in the original:** the expansion adds two offworld factions with their own citizen rules, fixed heavy machines, an energy
   grid and a win of their own by a beacon of generators in large bases.
-- **Implemented:** nothing yet.
-- **Missing:** everything in this system; the capture rule between them and human sides (CAP-04) comes first, with v0.29.4.
+- **Implemented:** the capture rule between them and human sides (CAP-04, OFW-03, v0.29.4) in the core, with a side flag the host
+  sets (`ac_set_offworld`); no side carries it yet, so it has no effect in play.
+- **Missing:** the offworld sides themselves and the rest of this system.
 - **Tuning after test:** nothing yet: not built.
 
 ## Implementation path
@@ -1566,7 +1577,7 @@ No hour estimates have been made for these steps yet. Each step is sized when it
 
 **Rules pass (2026-12-08):** the order in which the open **must** rules are built is the rules build order, R1 to R24, in
 [`ROADMAP.md`](ROADMAP.md) section 0; the `rules` gate checks that each of them is named there once. New step ids for the new
-systems: **45** base capture and loss (system 29; its offworld rule, CAP-04, comes in R1), **46** the Hauler (system 30, R3),
+systems: **45** base capture and loss (system 29; its offworld rule, CAP-04, came with R1, v0.29.4), **46** the Hauler (system 30, R3),
 **47** offworld sides (system 31, M3). The steps below stay as the milestone view; where a step and an R build cover the same
 rules, the R build is the plan.
 

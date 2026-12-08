@@ -157,7 +157,7 @@ TFM-20	Works replace each other	partial	must
 TFM-21	Sea works	missing	later
 TFM-22	Faster work	missing	later
 TFM-23	Auto workers	done	must
-TFM-24	Worker survival	partial	must
+TFM-24	Worker survival	done	must
 # RES: Research (section 12)
 RES-01	Research from study energy	done	must
 RES-02	Cost of the next advance	partial	must
@@ -410,7 +410,7 @@ AIB-02	Governor modes	missing	must
 AIB-03	Fair information	partial	must
 AIB-04	Expansion	done	must
 AIB-05	Guarding and threat	done	must
-AIB-06	Worker use	partial	must
+AIB-06	Worker use	done	must
 AIB-07	Calming	done	must
 AIB-08	Conflict by mood	missing	must
 AIB-09	Trading	missing	later
@@ -447,8 +447,8 @@ WIN-11	Hall of fame	missing	later
 # SAV: Save, load, seeds and multiplayer (section 25)
 SAV-01	Save and load	done	must
 SAV-02	Autosave	done	must
-SAV-03	Three seeds	partial	must
-SAV-04	Replay a report	missing	must
+SAV-03	Three seeds	done	must
+SAV-04	Replay a report	done	must
 SAV-05	Multiplayer	missing	later
 SAV-06	Map and scenario editor	missing	later
 SAV-07	Custom rules	partial	later
@@ -501,7 +501,7 @@ MAP-11	Fog of war	done	must
 CAP-01	Last defender lost	done	must
 CAP-02	Taking a base	partial	must
 CAP-03	Who can take a base	partial	later
-CAP-04	Offworld capture relocates	missing	must
+CAP-04	Offworld capture relocates	done	must
 CAP-05	A base at size 0 is gone	partial	must
 CAP-06	Destroying a base on purpose	excluded	-
 CAP-07	Units rehomed on capture	done	must
@@ -521,7 +521,7 @@ HAU-09	Haulers need no support	missing	must
 # OFW: Offworld sides (section 31)
 OFW-01	Two offworld sides	missing	later
 OFW-02	Offworld rules for unrest and growth	missing	later
-OFW-03	Capture between offworld and human sides	missing	must
+OFW-03	Capture between offworld and human sides	done	must
 OFW-04	Offworld heavy machines	missing	later
 OFW-05	Beacon win	missing	later
 OFW-06	Energy grid	missing	later

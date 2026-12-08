@@ -27,6 +27,9 @@ All names are Colony4X's own. Columns: term, meaning, identifier in code (Ada `a
 | worker | an unarmed unit that does tile jobs | `Kind_Worker`, `Act_Work` |
 | tile job | a worker's task on its tile: road, plot, stone cut, clearing, Timber Belt, Beacon Mast | `T_Road`, `T_Field`, `T_Mine`, `T_Clear`, `T_Timber`, `T_Mast` |
 | stand down | a worker with no job left is disbanded | `Ev_Stood` |
+| worker walk | the breadth-first path (up to 16 steps, round beasts and armed foes) a worker plans to a job | `Walk_From`, `Worker_Reach`, `Worker_Foe_Keep` |
+| worker keep | the workers a side keeps without standing down: one per four bases, rounded up | `Workers_Keep`, `Worker_Keep_Per` |
+| worker target | the workers a machine side builds towards: one per full four bases | `Workers_Target` |
 | field works | a base project that improves one tile it works | `Kind_Works` |
 | facility | a building a base builds once and keeps | `Fac_*`, `Build_Kind` |
 | Greenhouse | +2 food in its base | `Fac_Greenhouse` |
@@ -94,11 +97,14 @@ Terms the rule tables of `docs/DESIGN-TARGET.md` use. "Planned" means not built 
 | convoy | the Hauler's order to ship one yield each turn | planned |
 | covert team | the unarmed unit that acts on rival bases and units (planned, COV) | planned |
 | offworld side | one of the two factions from off the planet (planned, OFW) | planned |
-| refugee pods | settler pods that leave a base taken between an offworld and a human side (planned, CAP-04) | planned |
+| refugee pods | settler pods that leave a base taken between an offworld and a human side: size 1 stays, ceil((size-1)/2) pods appear next to the base (CAP-04; dormant until offworld sides exist) | `Relocate` in `Change_Hands`, `Ev_Fled`, `ac_set_offworld`, `ac_offworld` |
 | capital | the base with the headquarters; waste grows with distance from it (planned, FAC-01, ECO-02) | planned |
 | Nursery | the facility that raises its base's growth rating (planned, FAC-02) | planned |
-| map seed / start seed / brain seed | the three seeds of a game: the map, the start places, the machine's choices (planned, SAV-03) | planned; today one seed, `Seed_Of` |
-| Replay this report | the button that starts a game from an F9 report's seeds and setup (planned, SAV-04) | planned |
+| map seed | the seed of the map's land (shapes, rivers, creature nests) | `AC.Map` seed, setup field "map seed", F9 `seeds` |
+| start seed | the seed of the start places only; empty = same as the behaviour seed | `Start_Seed_Of`, `Set_Start_Seed`, `ac_set_start_seed`, `ac_start_seed`, F9 `seeds` |
+| behaviour seed | the seed of the game's dice and the machines' choices (what `Seed_Of` returns) | `G.Seed`, `Seed_Of`, F9 `seeds` |
+| Replay this report | the Game menu entry that loads an F9 report file and starts a game from its three seeds and setup | `replayReport` (page), menu id `game.replayrep` |
+| legacy save | a save written by v0.29.3 (the state without the start seed and offworld mask); it still loads, the new fields take their defaults | `Legacy_Tail_Bytes`, `Set_Legacy_Tail`, `Is_Legacy` in `AC.Save` |
 
 ## Player tools and page
 

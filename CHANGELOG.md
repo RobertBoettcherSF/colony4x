@@ -4,6 +4,43 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.29.4 - workers stay, offworld capture, three seeds (2026-12-08)
+
+- **Two-way** (revert the commits to undo; saves from v0.29.3 still load in v0.29.4 and take defaults for the two new fields; a save
+  written by v0.29.4 needs v0.29.4 or later, as with every earlier format step; seeds in the page and the F9 report are additive:
+  `map` and `ai` stay, `seeds` is new; ABI 12, only added exports). Robert, 2026-12-08: "Once you are done lets continue with next
+  item" (R1 of the rules build order). Saves older than v0.29.3 were not tested.
+  - **Workers stay and find work** (TFM-24, AIB-06; Robert: "Formers & supply crawlers dont seem to be used"): a worker plans a
+    walk of up to 16 steps round beasts and armed foes (`Walk_From`), takes blight two steps out before other jobs (`Blight_Lead`),
+    gets a new goal when its walk is blocked, flees an armed foe to the nearest base, and is stood down only when the side has more than
+    one worker per four bases (`Workers_Keep`). Machine sides build towards one per four full bases (`Workers_Target`).
+  - **Offworld capture** (CAP-04, OFW-03; Robert: "When Aliens take a base, size should go to 1, with colony pods spawned"): when an
+    offworld side and a human side exchange a base, it drops to size 1 and ceil((size-1)/2) settler pods ("refugee pods") appear next
+    to it (`Relocate`, event `Ev_Fled`). Sides stay human until the host marks one (`ac_set_offworld`), so nothing changes in play yet;
+    the rule is tested in `ac_check offworld`.
+  - **Three seeds** (SAV-03, SAV-04; Robert: "Would it make sense to have seeds? For behavior, starting location, map generation"): map
+    seed, start seed and behaviour seed. The landing screen shows the three fields (typed or random, a dice button for new ones), the
+    link takes `?seed=`, `?mapseed=`, `?startseed=`, and F9 reports a `seeds` field. Start seed = behaviour seed plays as before.
+    Game menu "Replay a Report..." loads an F9 report and starts the same game from its seeds.
+  - **Saves**: the state grew two fields at its end (`Start_Seed`, `Offworld_Mask`); the reader detects a v0.29.3 blob by its layout id and
+    length, copies it as a prefix and sets the defaults (`Set_Legacy_Tail`). Test `legacysave` loads a real v0.29.3 save (fixture
+    `save-v0.29.3.bin.gz`), checks its hash, plays 20 turns, saves in the new layout; native = wasm.
+  - Tests: new modes `offworld`, `seeds`, `legacysave`; S lines in `workers`; calm floor one worker per four bases at turns 100, 200,
+    300; browser test `seeds_test.mjs`. Fixtures re-pinned (the machines now play differently). Calm riot cap 6500, helped-win floor 25 %.
+  - Before and after, 48 games, 7 sides, level 5, 300 turns, seeds 7919, 4242, 1 to 22 and 1025 to 1048 (`ac_check batch 7 48 5`):
+
+    | | v0.29.3 | v0.29.4 |
+    | --- | --- | --- |
+    | workers alive at turn 240 per 100 bases | 7 (261) | 33 (1162) |
+    | tile jobs done by turn 240 | 11,992 | 29,134 |
+    | tile jobs done by turn 300 | 13,722 | 34,143 |
+    | riot turns per game | 2,289 | 2,227 |
+    | techs per side, average turn 240 / 300 | 8.8 / 9.5 | 8.7 / 9.4 |
+    | workers lost to beasts / stood down | 1,874 / 20 | 1,835 / 45 |
+
+  - Still open: offworld sides are not wired to the faction file (OFW-01), takeable bases stay at size 2 or less (R7), research speed
+    is R2, the Hauler is R3.
+
 ## repo docs and gates - rules pass (2026-12-08, no game change)
 
 - **Two-way** (docs and tooling; revert the commits to undo; the game, its version v0.29.3, its hashes and saves are unchanged).

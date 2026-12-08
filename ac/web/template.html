@@ -316,6 +316,10 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #landing .box { width: min(30rem, 88%); background: #0d1813; border: 1px solid #4f8a5f; padding: 1rem 1.2rem; box-shadow: 0 0 40px rgba(0,0,0,.8); }
 #landing h2 { margin: 0 0 .5rem; letter-spacing: .14em; color: #8fe0a0; font-family: Georgia, "DejaVu Serif", serif; }
 #landing p { margin: .45rem 0; }
+#pfSeeds { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: end; margin: .5rem 0; font-size: .85rem; }
+#pfSeeds label { display: flex; flex-direction: column; gap: .15rem; }
+#pfSeeds input { width: 7.5rem; font: inherit; background: #08110d; color: #cfe; border: 1px solid #3c6a49; padding: .15rem .3rem; }
+#pfSeedsHead { width: 100%; color: #8fe0a0; }
 @media (max-aspect-ratio: 1/1) {
   #planet { height: 104vh; opacity: .5; }
   #zipBox { bottom: auto; top: 1rem; }
@@ -423,6 +427,14 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <h2 id="pfHead" data-i18n="pf_head"></h2>
       <div id="pfText"></div>
       <label id="pfHandRow" class="row"><input type="checkbox" id="pfHand"> <span id="pfHandText" data-i18n="pf_hand"></span></label>
+      <div id="pfSeeds" role="group" aria-labelledby="pfSeedsHead">
+        <span id="pfSeedsHead" data-i18n="pf_seeds"></span>
+        <label><span data-i18n="pf_seed_map"></span><input id="seedMap" type="text" inputmode="numeric" autocomplete="off"></label>
+        <label><span data-i18n="pf_seed_start"></span><input id="seedStart" type="text" inputmode="numeric" autocomplete="off"></label>
+        <label><span data-i18n="pf_seed_behave"></span><input id="seedBehave" type="text" inputmode="numeric" autocomplete="off"></label>
+        <button id="seedDice" type="button" data-i18n="pf_dice"></button>
+      </div>
+      <input id="replayFile" type="file" accept=".json,application/json" hidden>
       <div class="row"><button id="pfOk" class="main" data-i18n="pf_ok"></button></div>
     </div>
   </div>
@@ -789,7 +801,7 @@ const L5 = {
     size_custom: "Custom size", oc_0: "Mostly land", oc_1: "Balanced", oc_2: "Mostly sea",
     er_0: "Strong", er_1: "Average", er_2: "Weak", lf_0: "Rare", lf_1: "Average", lf_2: "Abundant", cl_0: "Sparse", cl_1: "Average", cl_2: "Dense",
     r_0: "Play with standard rules", r_1: "Play with current rules", r_2: "Customize rules", f_continue: "Continue as {a}", f_later: "Picking a faction comes in the next item.",
-    pf_head: "LANDING!", pf_ok: "Begin", pf_hand: "Found the first base by hand", pf_1: "Colony Year 1. After the long night between the stars, the landing pods of {a} come down through the clouds of the new world.",
+    pf_head: "LANDING!", pf_ok: "Begin", pf_hand: "Found the first base by hand", pf_seeds: "Seeds (the same three play the same game)", pf_seed_map: "Map", pf_seed_start: "Start", pf_seed_behave: "Behaviour", pf_dice: "New seeds", pf_1: "Colony Year 1. After the long night between the stars, the landing pods of {a} come down through the clouds of the new world.",
     pf_2: "The world below: {a}. Difficulty: {b}.", pf_3: "Rules: {a}. Your colonists wait for your first orders.",
     year: "Colony year", setup: "Setup", my: "Year {a}", rules_std: "standard", rules_cur: "your rules file",
     map_random_n: "random map, {a}", map_custom_n: "customized map, {a}", map_planet_n: "the standard planet", map_huge_n: "the huge planet",
@@ -804,7 +816,7 @@ const L5 = {
     size_custom: "Eigene Größe", oc_0: "Meist Land", oc_1: "Ausgewogen", oc_2: "Meist Meer",
     er_0: "Stark", er_1: "Mittel", er_2: "Schwach", lf_0: "Selten", lf_1: "Mittel", lf_2: "Häufig", cl_0: "Dünn", cl_1: "Mittel", cl_2: "Dicht",
     r_0: "Mit Standardregeln spielen", r_1: "Mit aktuellen Regeln spielen", r_2: "Regeln anpassen", f_continue: "Weiter als {a}", f_later: "Die Fraktionswahl kommt im nächsten Punkt.",
-    pf_head: "LANDUNG!", pf_ok: "Beginnen", pf_hand: "Erste Basis von Hand gründen", pf_1: "Koloniejahr 1. Nach der langen Nacht zwischen den Sternen sinken die Landekapseln von {a} durch die Wolken der neuen Welt.",
+    pf_head: "LANDUNG!", pf_ok: "Beginnen", pf_hand: "Erste Basis von Hand gründen", pf_seeds: "Seeds (dieselben drei spielen dasselbe Spiel)", pf_seed_map: "Karte", pf_seed_start: "Start", pf_seed_behave: "Verhalten", pf_dice: "Neue Seeds", pf_1: "Koloniejahr 1. Nach der langen Nacht zwischen den Sternen sinken die Landekapseln von {a} durch die Wolken der neuen Welt.",
     pf_2: "Die Welt unter euch: {a}. Schwierigkeit: {b}.", pf_3: "Regeln: {a}. Deine Siedler warten auf die ersten Befehle.",
     year: "Koloniejahr", setup: "Einstellungen", my: "Jahr {a}", rules_std: "Standard", rules_cur: "deine Regeldatei",
     map_random_n: "Zufallskarte, {a}", map_custom_n: "angepasste Karte, {a}", map_planet_n: "der Standardplanet", map_huge_n: "der Riesenplanet",
@@ -819,7 +831,7 @@ const L5 = {
     size_custom: "Tamaño propio", oc_0: "Sobre todo tierra", oc_1: "Equilibrado", oc_2: "Sobre todo mar",
     er_0: "Fuerte", er_1: "Media", er_2: "Débil", lf_0: "Escasa", lf_1: "Media", lf_2: "Abundante", cl_0: "Escasa", cl_1: "Media", cl_2: "Densa",
     r_0: "Jugar con las reglas estándar", r_1: "Jugar con las reglas actuales", r_2: "Personalizar reglas", f_continue: "Seguir como {a}", f_later: "Elegir facción llega en el siguiente punto.",
-    pf_head: "¡ATERRIZAJE!", pf_ok: "Empezar", pf_hand: "Fundar la primera base a mano", pf_1: "Año 1 de la colonia. Tras la larga noche entre las estrellas, las cápsulas de {a} atraviesan las nubes del nuevo mundo.",
+    pf_head: "¡ATERRIZAJE!", pf_ok: "Empezar", pf_hand: "Fundar la primera base a mano", pf_seeds: "Semillas (las mismas tres juegan la misma partida)", pf_seed_map: "Mapa", pf_seed_start: "Inicio", pf_seed_behave: "Conducta", pf_dice: "Nuevas semillas", pf_1: "Año 1 de la colonia. Tras la larga noche entre las estrellas, las cápsulas de {a} atraviesan las nubes del nuevo mundo.",
     pf_2: "El mundo de abajo: {a}. Dificultad: {b}.", pf_3: "Reglas: {a}. Tus colonos esperan las primeras órdenes.",
     year: "Año de la colonia", setup: "Ajustes", my: "Año {a}", rules_std: "estándar", rules_cur: "tu archivo de reglas",
     map_random_n: "mapa aleatorio, {a}", map_custom_n: "mapa personalizado, {a}", map_planet_n: "el planeta estándar", map_huge_n: "el planeta enorme",
@@ -834,7 +846,7 @@ const L5 = {
     size_custom: "Taille libre", oc_0: "Surtout terre", oc_1: "Équilibré", oc_2: "Surtout mer",
     er_0: "Fortes", er_1: "Moyennes", er_2: "Faibles", lf_0: "Rare", lf_1: "Moyenne", lf_2: "Abondante", cl_0: "Faible", cl_1: "Moyenne", cl_2: "Dense",
     r_0: "Règles standard", r_1: "Règles actuelles", r_2: "Personnaliser les règles", f_continue: "Continuer avec {a}", f_later: "Le choix de faction arrive à l'étape suivante.",
-    pf_head: "ATTERRISSAGE !", pf_ok: "Commencer", pf_hand: "Fonder la première base à la main", pf_1: "Année 1 de la colonie. Après la longue nuit entre les étoiles, les capsules de {a} traversent les nuages du nouveau monde.",
+    pf_head: "ATTERRISSAGE !", pf_ok: "Commencer", pf_hand: "Fonder la première base à la main", pf_seeds: "Graines (les trois mêmes jouent la même partie)", pf_seed_map: "Carte", pf_seed_start: "Départ", pf_seed_behave: "Comportement", pf_dice: "Nouvelles graines", pf_1: "Année 1 de la colonie. Après la longue nuit entre les étoiles, les capsules de {a} traversent les nuages du nouveau monde.",
     pf_2: "Le monde en dessous : {a}. Difficulté : {b}.", pf_3: "Règles : {a}. Vos colons attendent leurs premiers ordres.",
     year: "Année de la colonie", setup: "Réglages", my: "An {a}", rules_std: "standard", rules_cur: "votre fichier de règles",
     map_random_n: "carte aléatoire, {a}", map_custom_n: "carte personnalisée, {a}", map_planet_n: "la planète standard", map_huge_n: "la planète géante",
@@ -3911,6 +3923,7 @@ function renderFlow() {
     for (const line of [t("pf_1", { a: displayFaction(st.faction) }), t("pf_4", { a: playerLeader() }), t("pf_2", { a: mapWords(st), b: diffName(st.difficulty) }), t("pf_3", { a: rulesWords(st) + ", " + optsWords(st) })]) { const p = document.createElement("p"); p.textContent = line; el.appendChild(p); }
     document.getElementById("pfOk").disabled = entering;
     document.getElementById("pfHand").checked = foundByHand();
+    fillSeedFields(false);
   } else {
     const bits = ada.ac_setup_get(9), nOpts = ada.ac_rules_option_count();
     for (let i = 0; i < ada.ac_flow_items(); i++) {
@@ -4033,7 +4046,7 @@ function back() {
   if (!ada || entering) return;
   const scr = ada.ac_flow_screen(); if (scr === SCR.TITLE || scr === SCR.GAME) return;
   ada.ac_flow_back(); menuSound(scr, -2, 0);
-  if (scr === SCR.LANDING) stopVoices();
+  if (scr === SCR.LANDING) { stopVoices(); document.getElementById("pfSeeds").dataset.filled = ""; }
   hlog("flow", "back from " + scr + " to " + ada.ac_flow_screen()); renderFlow();
 }
 document.getElementById("menuBack").onclick = back;
@@ -4053,12 +4066,42 @@ function restoreSetup() {
   ada.ac_flow_reset(1);
   hlog("setup", "last setup " + JSON.stringify(readSetup()));
 }
+// v0.29.4 three seeds (SAV-03): the map seed makes the map, the start seed picks the landing sites, the behaviour seed drives all play
+// after the landing. A replay (replayReport) comes first, then the link (?seed= the behaviour, ?mapseed=, ?startseed=; a link with any of
+// them keeps its old game: map = mapseed or seed, start = startseed or seed), then the landing screen's three fields, random unless typed.
+const randSeed = () => crypto.getRandomValues(new Uint32Array(1))[0] & 0x7fffffff;
+const linkSeeded = () => params.has("seed") || params.has("mapseed") || params.has("startseed");
+function linkSeeds() {
+  const b = params.has("seed") ? +params.get("seed") | 0 : 7919;
+  return { map: params.has("mapseed") ? +params.get("mapseed") | 0 : b, start: params.has("startseed") ? +params.get("startseed") | 0 : b, behaviour: b };
+}
+function parseSeed(raw) { const v = String(raw == null ? "" : raw).trim(); return /^-?\d+$/.test(v) ? Number(BigInt.asIntN(32, BigInt(v))) : null; }
+const SEED_FIELDS = [["seedMap", "map"], ["seedStart", "start"], ["seedBehave", "behaviour"]];
+let replayPlan = null, gameSeeds = null, lastReplay = null;
+function fillSeedFields(dice) {
+  const box = document.getElementById("pfSeeds");
+  if (!dice && box.dataset.filled === "1") return;
+  const v = !dice && linkSeeded() ? linkSeeds() : { map: randSeed(), start: randSeed(), behaviour: randSeed() };
+  for (const [id, k] of SEED_FIELDS) document.getElementById(id).value = String(v[k]);
+  box.dataset.filled = "1";
+  if (dice) hlog("setup", "new seeds " + JSON.stringify(v));
+}
+document.getElementById("seedDice").onclick = () => fillSeedFields(true);
+function chosenSeeds() {
+  if (replayPlan) return Object.assign({}, replayPlan.seeds);
+  const d = linkSeeded() ? linkSeeds() : { map: randSeed(), start: randSeed(), behaviour: randSeed() };
+  if (document.getElementById("pfSeeds").dataset.filled !== "1") return d;   // the landing screen was not shown
+  const out = {};
+  for (const [id, k] of SEED_FIELDS) { const v = parseSeed(document.getElementById(id).value); out[k] = v === null ? d[k] : v; }
+  return out;
+}
 async function startPlay(quick) {
   entering = true; renderFlow();
   const st = readSetup();
   localStorage.setItem("ac.setup", JSON.stringify(st));
   try { await enterGame(curMode(), st, quick); }
   catch (e) { errors.push({ kind: "start", file: "", line: 0, detail: String(e) }); hlog("start", e); }
+  document.getElementById("pfSeeds").dataset.filled = "";   // the next landing draws new seeds
   entering = false;
 }
 async function enterGame(m, st, quick) {
@@ -4068,13 +4111,16 @@ async function enterGame(m, st, quick) {
     effective_rules: gameRules, numbers_from_file: ada.ac_setup_numbers_from_file(flowCaps()) === 1 });
   await loadRules(m, setupInfo.numbers_from_file);
   show("game");
-  newGame(params.has("seed") ? +params.get("seed") : 7919);
-  await enterMap(st, seed);
+  const sd = chosenSeeds(); gameSeeds = sd;
+  newGame(sd.behaviour);
+  if (ada.ac_set_start_seed) ada.ac_set_start_seed(sd.start);
+  hlog("game", "seeds map " + sd.map + " start " + sd.start + " behaviour " + sd.behaviour + (replayPlan ? " (replay)" : ""));
+  await enterMap(st, sd.map);
   await beginPlay(st);
   setupInfo.year = ada.ac_year();
   hlog("game", "landing: " + JSON.stringify(setupInfo));
   if (quick) {
-    lastQuick = Object.assign({}, lastQuick || {}, { mode: m, ok: true, screen: SCR.GAME, year: setupInfo.year, seed: (params.has("seed") ? +params.get("seed") : 7919), setup_hash: setupInfo.setup_hash, errors: errors.slice(-5).map((e) => e.detail || String(e)) });
+    lastQuick = Object.assign({}, lastQuick || {}, { mode: m, ok: true, screen: SCR.GAME, year: setupInfo.year, seed: sd.behaviour, setup_hash: setupInfo.setup_hash, errors: errors.slice(-5).map((e) => e.detail || String(e)) });
     hlog("flow", "quick start entered the game: " + JSON.stringify(lastQuick));
   }
   refresh();
@@ -6564,7 +6610,7 @@ async function enterMap(st, playSeed) {
   }
   const size = params.has("mapsize") ? +params.get("mapsize") : Math.min(st.size, sel.options.length - 1);
   sel.value = String(size);
-  const ms = params.has("mapseed") ? +params.get("mapseed") : (playSeed !== undefined && playSeed !== null ? playSeed : (Math.random() * 2147483647) | 0);
+  const ms = playSeed !== undefined && playSeed !== null ? playSeed : params.has("mapseed") ? +params.get("mapseed") : (Math.random() * 2147483647) | 0;   // v0.29.4: the game's map seed first
   newMap(ms, size);
   syncMapInputs();
 }
@@ -6715,7 +6761,7 @@ function factionKind(slot) { return ada && ada.ac_landed() ? ada.ac_faction_kind
 // is left); the new-game setting "found the first base by hand" (localStorage ac.foundhand = 1) keeps the old start.
 let startRules = null;               // for F9: how the last game started
 let startPending = false;            // true while an automatic start is still loading: the found key does nothing then
-function foundByHand() { try { return localStorage.getItem("ac.foundhand") === "1"; } catch (e) { return false; } }
+function foundByHand() { if (replayPlan) return replayPlan.hand; try { return localStorage.getItem("ac.foundhand") === "1"; } catch (e) { return false; } }
 document.getElementById("pfHand").onchange = (e) => {
   try { if (e.target.checked) localStorage.setItem("ac.foundhand", "1"); else localStorage.removeItem("ac.foundhand"); } catch (err) { /* no storage */ }
   hlog("setup", "found the first base by hand: " + (e.target.checked ? "on" : "off"));
@@ -8230,7 +8276,8 @@ const MENU_ROWS = {
     ["resign", "Shift+Q", null, "Resign", "Aufgeben", "Rendirse", "Abandonner"],
     ["newgame", "Ctrl+Shift+Q", "newGame", "Start New Game", "Neues Spiel beginnen", "Empezar partida nueva", "Nouvelle partie"],
     ["quit", "Ctrl+Q", "quit", "Quit", "Beenden", "Salir", "Quitter"],
-    ["rules", "", "rules", "Rules", "Regeln", "Reglas", "Règles"]],
+    ["rules", "", "rules", "Rules", "Regeln", "Reglas", "Règles"],
+    ["replayrep", "", "replayRep", "Replay a Report...", "Bericht nachspielen...", "Reproducir un informe...", "Rejouer un rapport..."]],   // v0.29.4, ours
   hq: [
     ["society", "E", null, "Society...", "Gesellschaft...", "Sociedad...", "Société..."],
     ["priorities", "Shift+R", null, "Research Priorities...", "Forschungsschwerpunkte...", "Prioridades de investigación...", "Priorités de recherche..."],
@@ -8437,6 +8484,11 @@ const MENU_WORDS = {
   quit_q: ["Quit to the start screen? Your last turn is kept in the autosave.", "Zum Startbildschirm? Dein letzter Zug bleibt im Autospeicher.",
     "¿Salir a la pantalla de inicio? Tu último turno queda en el guardado automático.", "Quitter vers l'écran de départ ? Votre dernier tour reste dans la sauvegarde auto."],
   quit_ok: ["Quit", "Beenden", "Salir", "Quitter"],
+  replay_ok: ["Replayed to turn {a}. The state matches the report.", "Bis Zug {a} nachgespielt. Der Stand gleicht dem Bericht.",
+    "Reproducido hasta el turno {a}. El estado coincide con el informe.", "Rejoué jusqu'au tour {a}. L'état correspond au rapport."],
+  replay_off: ["Replayed to turn {a}, but the state differs from the report (another build, or game files that differ).", "Bis Zug {a} nachgespielt, aber der Stand weicht vom Bericht ab (anderer Build oder andere Spieldateien).",
+    "Reproducido hasta el turno {a}, pero el estado difiere del informe (otra versión u otros archivos).", "Rejoué jusqu'au tour {a}, mais l'état diffère du rapport (autre version ou autres fichiers)."],
+  replay_bad: ["This file cannot be replayed: {a}", "Diese Datei lässt sich nicht nachspielen: {a}", "Este archivo no se puede reproducir: {a}", "Ce fichier ne peut pas être rejoué : {a}"],
   no_bases: ["You have no bases yet.", "Du hast noch keine Basen.", "Aún no tienes bases.", "Vous n'avez pas encore de base."],
   version: ["Version", "Version", "Versión", "Version"],
   credits_t: ["About Colony4X", "Über Colony4X", "Acerca de Colony4X", "À propos de Colony4X"],
@@ -8472,6 +8524,7 @@ const MENU_DO = {
   prefsAV: () => menuToggles(mL("game.av"), ["soundBtn", "introBtn"]),
   prefsMap: () => menuToggles(mL("game.mapprefs"), ["yieldsBtn", "labelsBtn"]),
   save: clickId("saveBtn"), load: clickId("loadBtn"), newGame: clickId("backBtn"), rules: clickId("rulesBtn"),
+  replayRep: () => { const f = document.getElementById("replayFile"); f.value = ""; f.click(); },
   quit: () => menuDialog(mL("game.quit"), (body) => {
     const p = document.createElement("p"); p.textContent = mw("quit_q"); body.appendChild(p);
     const ok = document.createElement("button"); ok.type = "button"; ok.className = "mi"; ok.id = "menuQuitOk"; ok.textContent = mw("quit_ok");
@@ -8934,7 +8987,8 @@ function buildReport(exp, reason) {
   const env = { user_agent: navigator.userAgent, url: location.href, viewport: innerWidth + "x" + innerHeight, language: navigator.language, ui_language: lang,
     reduced_motion: matchMedia("(prefers-reduced-motion: reduce)").matches, sound: soundOn, decompression_stream: typeof DecompressionStream === "function",
     indexeddb: typeof indexedDB !== "undefined", abi: ada ? ada.ac_abi_version() : 0, engine_check: engineCheck, page_ms: Math.round(performance.now() - T0) };
-  const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + repMode + " seed=" + seed + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount
+  const seeds = { map: ada && ada.ac_map_seed ? ada.ac_map_seed() : seed, start: ada && ada.ac_start_seed ? ada.ac_start_seed() : seed, behaviour: seed, ai: seed };   // v0.29.4
+  const summary = ["BUILD " + STAMP, "TEST KEY " + reason, "SUMMARY mode=" + repMode + " seed=" + seed + " seeds=" + seeds.map + "/" + seeds.start + "/" + seeds.behaviour + " turn=" + turn + " hash=" + h + " actions=" + actions.length + " refused=" + refusedCount
     + (rulesInfo ? " rules=" + rulesInfo.source + ":" + rulesInfo.hash + " rows=" + rulesInfo.rows_total + " warnings=" + rulesInfo.warnings.length : "")
     + (sumSetup ? " setup=" + SETUP_FIELDS.map((f) => sumSetup[f]).join(",") + ":" + (inGame ? setupInfo.setup_hash : setupHash) + (inGame ? " year=" + ada.ac_year() : " screen=" + ada.ac_flow_screen()) + " game_rules=" + ruleBits : "")
     + (mapInfo ? " map=" + (mapInfo.file || mapInfo.size) + ":" + mapInfo.seed + ":" + mapInfo.hash + " tiles=" + mapInfo.tiles + " art=" + mapInfo.art + " places=" + mapInfo.places.length : "")];
@@ -8942,7 +8996,7 @@ function buildReport(exp, reason) {
   { const sv = spriteArt && spriteArt.survey, m = sv && sv.models, g = m && m.gallery;
     if (m && m.verdict) summary.push("UNITS scout=" + m.verdict.scout + " | pod=" + m.verdict.pod + (g ? " | models: " + (g.done ? g.summary : "gallery still being built") : "")); }
   return {
-    schema: "poncelet-report", schema_version: "v1", stamp: STAMP, seeds: { map: seed, ai: seed }, test_key: reason, expected: exp,
+    schema: "poncelet-report", schema_version: "v1", stamp: STAMP, seeds, test_key: reason, expected: exp,
     action_log: actions, state_hash: h, events: eventLines.slice(-200), events_dropped: ada ? ada.ac_events_dropped() : 0, errors: errors.slice(-50), environment: env,
     custom: {
       summary,
@@ -8950,6 +9004,7 @@ function buildReport(exp, reason) {
         summary: { mode: repMode, turn, hash: h, autoplayTurns: autoTurns }, opts: { seed, mode: repMode, autoplay: params.get("autoplay") === "1" },
         errors: errors.slice(-50), actions, turnSummaries, stats: { actions: actions.length, refused: refusedCount, autoplayTurns: autoTurns }, events: eventLines.slice(-200) },
       menus: menuReport(),   // v0.29.3
+      replay: lastReplay,    // v0.29.4: the last Replay a report (seeds, actions, hash match)
       input_moves: moveReport(),
       start_rules: startRules,
       auto_end_turn: autoEndReport(),
@@ -9068,6 +9123,44 @@ function downloadReport(exp, reason) {
   hlog("report", "downloaded " + name);
 }
 window.acReport = buildReport;
+// v0.29.4 Replay a report (SAV-04, ours): a report's setup and three seeds start the same game, its action log is played on, and the
+// state hash is compared with the report's. The report must come from this build for the hash to match (the log holds every act).
+async function replayReport(rep) {
+  const no = (why) => { lastReplay = { ok: false, why }; hlog("replay", "refused: " + why); return { ok: false, why }; };
+  if (!ada || entering || importing) return no("busy");
+  if (!rep || typeof rep !== "object" || !rep.seeds || !rep.custom || !rep.custom.setup) return no("not a report with seeds");
+  const sd = rep.seeds, st = rep.custom.setup, log = Array.isArray(rep.action_log) ? rep.action_log : [];
+  if (![sd.map, sd.start, sd.behaviour].every(Number.isInteger)) return no("the report has no map, start and behaviour seeds");
+  if (rep.custom.assets && rep.custom.assets.mode === "ac" && curMode() !== "ac") return no("the report played with game files: load the data zip first");
+  autoOn = false; clearInterval(flowAutoTimer); flowAutoTimer = null; stopAuto(); autoRun = null; clearTimeout(autoEndTimer); autoEndTimer = 0;
+  ada.ac_flow_reset(0);
+  let bad = false;
+  SETUP_FIELDS.forEach((f, k) => { if (Number.isInteger(st[f]) && ada.ac_setup_set(k, st[f]) !== 0) bad = true; });
+  if (bad || ada.ac_setup_valid(flowCaps()) !== 1) { restoreSetup(); renderFlow(); return no("the report's setup is not valid here"); }
+  ada.ac_flow_reset(1);
+  replayPlan = { seeds: { map: sd.map | 0, start: sd.start | 0, behaviour: sd.behaviour | 0 }, hand: !!(rep.custom.start_rules && rep.custom.start_rules.mode === "hand") };
+  try {
+    if (ada.ac_flow_screen() !== SCR.TITLE) return no("the start flow is not at the title");
+    await choose(1, "replay");   // Quick Launch with the report's setup
+    if (ada.ac_flow_screen() === SCR.LANDING) await choose(0, "replay");
+    if (ada.ac_flow_screen() !== SCR.GAME || !ada.ac_landed()) return no("the game did not start (screen " + ada.ac_flow_screen() + ")");
+    // the logged acts straight into the core: the page's own follow-ups (a research pick after a turn) are in the log already
+    for (let i = ada.ac_log_count(); i < log.length; i++) { const e = log[i]; if (ada.ac_act(e.code | 0, e.a | 0, e.b | 0, e.c | 0) !== 0) refusedCount++; drainEvents(); }
+  } finally { replayPlan = null; }
+  drainEvents(); refresh();
+  const h = hex(ada.ac_hash());
+  lastReplay = { ok: true, seeds: { map: sd.map, start: sd.start, behaviour: sd.behaviour }, actions: log.length, turn: ada.ac_turn(), hash: h, report_hash: rep.state_hash, hash_match: h === rep.state_hash };
+  hlog("replay", JSON.stringify(lastReplay));
+  return { ok: true, hash_match: lastReplay.hash_match, turn: lastReplay.turn, hash: h };
+}
+window.replayReport = replayReport;
+document.getElementById("replayFile").onchange = async (e) => {
+  const file = e.target.files && e.target.files[0]; if (!file) return;
+  let rep = null; try { rep = JSON.parse(await file.text()); } catch (err) { /* not JSON */ }
+  const r = rep ? await replayReport(rep) : { ok: false, why: "not JSON" };
+  const say = r.ok ? mw(r.hash_match ? "replay_ok" : "replay_off").replace("{a}", String(r.turn)) : mw("replay_bad").replace("{a}", r.why);
+  menuDialog(mL("game.replayrep"), (body) => { const p = document.createElement("p"); p.id = "replayMsg"; p.textContent = say; body.appendChild(p); });
+};
 // Factions for the report: numbers and the names on screen (your own
 // renamings included); for your files only the file name, counts and hash.
 function factionReport(st) {
