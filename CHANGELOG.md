@@ -4,6 +4,23 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.29.5 - landmarks on the right ground (2026-12-08)
+
+- **Two-way** (revert the commits to undo). Robert, 2026-12-08, on a map at turn 33: "The location seem off. Thats not a crater thats
+  not a monsoon jungle." Cause: the generator put each landmark on any land tile with room round it. The crater landed on a mountain
+  slope, and its rim was raised only relative to the slope it stood on, so no ring showed; the jungle landed on a 3,000 m peak, which is
+  drawn as mountain whatever its rain. The labels were on the right tiles. Now:
+  - **Crater**: the evenest low or middle ground (0 to 1800 m) of 600 tries, then shaped: a flat floor and a rocky rim at least 700 m above it.
+  - **Jungle**: the wettest lowland (0 to 1100 m); its tiles are made rainy and not rocky.
+  - **Uranium** and **dunes**: the evenest (uranium) or driest (dunes) ground below 1500 m, made arid and flat as before.
+  - No two landmarks start closer than 4 tiles. The other kinds keep their first fitting seat and shape as before.
+  - The same map seed now gives the same land, seas, rivers, stones and pods, but other landmark seats, so the machines play differently
+    and the fixtures are re-pinned. A "Replay a Report" of a v0.29.4 report gets the new landmark seats. Saves carry their own map and load
+    unchanged (the v0.29.3 save test passes as before); map files from your zip are not touched.
+  - Test: `ac_check landmarks` (5 sizes x 12 seeds, including the reported seed): each label on its landmark's tile, the crater ring,
+    the jungle, uranium and dunes on their ground, labels 4 tiles apart. The escort check skips the polar rows (the new map put its
+    scene on the edge row).
+
 ## ac v0.29.4 - workers stay, offworld capture, three seeds (2026-12-08)
 
 - **Two-way** (revert the commits to undo; saves from v0.29.3 still load in v0.29.4 and take defaults for the two new fields; a save

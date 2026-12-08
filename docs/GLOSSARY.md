@@ -97,6 +97,7 @@ Terms the rule tables of `docs/DESIGN-TARGET.md` use. "Planned" means not built 
 | convoy | the Hauler's order to ship one yield each turn | planned |
 | covert team | the unarmed unit that acts on rival bases and units (planned, COV) | planned |
 | offworld side | one of the two factions from off the planet (planned, OFW) | planned |
+| landmark | a named natural feature of the map (crater, volcano, jungle, ...) on a few tiles, with its label on its first tile; a generated one sits on ground of its kind, at least 4 tiles from the next | `Mk_*`, `Tile.Landmarks`, `F_Landmark`, `Place` in `AC.Map`; UI map labels |
 | refugee pods | settler pods that leave a base taken between an offworld and a human side: size 1 stays, ceil((size-1)/2) pods appear next to the base (CAP-04; dormant until offworld sides exist) | `Relocate` in `Change_Hands`, `Ev_Fled`, `ac_set_offworld`, `ac_offworld` |
 | capital | the base with the headquarters; waste grows with distance from it (planned, FAC-01, ECO-02) | planned |
 | Nursery | the facility that raises its base's growth rating (planned, FAC-02) | planned |

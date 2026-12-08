@@ -1466,7 +1466,7 @@ run or Robert decides.
 | MAP-05 | Rivers | Rivers run from high ground to the sea and give energy and fast moves. | partial | river tiles | rivers along edges | must |
 | MAP-06 | Elder stones on the map | Elder stones are spread over the map. | done | stones (v0.27.0) | - | must |
 | MAP-07 | Bonus marks on the map | Bonus marks for food, minerals and energy are spread over the map. | done | bonus tiles (v0.25.0) | - | must |
-| MAP-08 | Landmark regions | A set of named regions with yield bonuses. | partial | zip mode | our own regions | later |
+| MAP-08 | Landmark regions | A set of named regions with yield bonuses. | partial | zip mode; generated landmarks sit on ground of their kind (`Fits`, `Score` in `AC.Map.Generate`, v0.29.5) | our own regions | later |
 | MAP-09 | Wrap and poles | The map wraps east to west and has poles. | done | `Wrap_X` | - | must |
 | MAP-10 | Premade map | A fixed map of the world can be played instead of a random one. | done | map files (`AC.Map.File`) | - | must |
 | MAP-11 | Fog of war | Each side sees only what its units and bases see now or saw before. | done | ABI 12 fog | - | must |
