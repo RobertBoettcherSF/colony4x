@@ -4,6 +4,24 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.30.1-play - turns become choices (2026-12-10, overnight branch `overnight-playability`, not pushed)
+
+- **Page-led, additive.** ABI 12 gains one export, `ac_goto(id, x, y, field)` (a read-only plan); no save change, the replay hashes are
+  unchanged (every step of an order is an ordinary move). Orders and sentries live on the page and are not kept in saves.
+- **Go-to orders (MOV-09, partial).** Click a far land tile, or press G and then a tile: the unit walks one step per turn on the
+  workers' shortest path (reach 16, same land mass, around stone, foreign bases, wild beasts and growth) and stops when it arrives, when
+  an armed rival at war comes within 2 tiles, or when the way is gone. Faint dashed lines show the goals. The page and the core agree
+  (`ac_check goto`, wasm parity of the plan).
+- **Sentry (MOV-11) and units waiting.** H or L lets a unit wait; it wakes when a rival comes next to it. The unit panel and the notes
+  head count the units still waiting for orders; End Turn follows on its own when none is left. Tab or "." jumps to the next one.
+- **Base overview (F4, HQ > Base Overview).** All your bases in one sortable table (size, building, turns left, food, mood); a click
+  shows the base on the map.
+- **Standing line.** The console shows "Rank a of b · c years left" from the standings and the core's term.
+- **Help > Basic Ideas** is one short page in our own words (aim, go-to, sentry, F4, orders not saved).
+- Texts in en, de, es, fr (tables L52 to L54 in `template.html`; there is no `data/` folder). New browser tests: `goto_test`,
+  `sentry_test`, `overview_test`, `rank_test`; F9 has `custom.goto` and `custom.rank`.
+- Not done: the "fewer clicks over a 50-turn game" count; automatic go-to over sea; saving orders.
+
 ## ac v0.29.9 - the retirement year crowns nobody (2026-12-09)
 
 - **Core behaviour change, tagged one-way for the pinned lines only** (the hashes of every game that runs to the term end changed
