@@ -3932,7 +3932,7 @@ function renderFlow() {
     document.getElementById("pfOk").disabled = entering;
     document.getElementById("pfHand").checked = foundByHand();
     fillSeedFields(false);
-    // v0.29.7: a planet map file sets the terrain, so the map seed has no say: grey it out and say why
+    // v0.30.0: a planet map file sets the terrain, so the map seed has no say: grey it out and say why
     const fromFile = curMode() === "ac" && (st.map === 2 || st.map === 3) && !!planetFile(st.map === 2 ? "planet.mp" : "planetx.mp");
     document.getElementById("seedMap").disabled = fromFile;
     document.getElementById("seedMapNote").hidden = !fromFile;
@@ -6816,7 +6816,7 @@ async function beginPlay(st) {
       if (info && info.rules) ada.ac_study_set(i, Math.max(-4, Math.min(4, info.rules.filter((x) => x.code === 17 && x.effect === 10).reduce((a, x) => a + (x.delta || 0), 0))));
     }
   }
-  // v0.29.7: the rules' technology discovery rate (row 7 of the rule list in the original layout: one value, per cent of standard) sets
+  // v0.30.0: the rules' technology discovery rate (row 7 of the rule list in the original layout: one value, per cent of standard) sets
   // how fast every advance comes; our own numbers and the plain mode keep 100
   if (ada.ac_pace_set) {
     const rate = !clean && ada.ac_rules_source() === 2 && ada.ac_rules_rows(1) > 7 && ada.ac_rules_value(1, 7, 0) === 1 ? ada.ac_rules_value(1, 7, 2) : 100;
