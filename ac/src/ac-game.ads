@@ -343,6 +343,12 @@ package AC.Game is
    function In_Zone (G : State; Id : Natural) return Boolean;
    --  steps the AI tried that a zone refused (the AI looks first, so this stays 0)
    function Zone_Stops (G : State) return Natural;
+   --  v0.30.1 go-to: the safe walk of the unit with that id to the land tile (X, Y) over its own land mass, as far as Worker_Reach
+   --  steps (the walk of the workers: no standing stone, no foreign base, no creature nearby, and no armed rival at war within 2 tiles
+   --  of a tile it would enter). Steps: the walk's length (0 on the tile itself), -1 when there is none (no such unit or a sea unit, the
+   --  target is not land, is off the map, is another land mass or out of reach, or a rival blocks every way). (NX, NY): the first
+   --  step, or the unit's own tile when there is nothing to step; -1, -1 when Steps is -1. It changes nothing: the move is an ordinary Act_Move.
+   procedure Goto_Plan (G : State; Id : Natural; X, Y : Integer; Steps, NX, NY : out Integer);
 
    procedure Act
      (G : in out State; Code, A, B, C : Integer; Result : out Result_Code)

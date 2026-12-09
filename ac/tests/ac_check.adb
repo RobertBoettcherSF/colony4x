@@ -4484,6 +4484,105 @@ procedure AC_Check is
       end;
    end Terrain_Lines;
 
+   --  v0.30.1 go-to (mirrored by wasm_check goto): AC.Game.Goto_Plan gives the number of steps of the safe walk to a land tile and its
+   --  first step. On 3 seeds the player's own scout is sent to a tile 8 or more steps away and walked there by that function alone
+   --  (a refused step or an empty move allowance ends the turn); every step is a normal Act_Move, so the replay hash is the game's.
+   procedure Goto_Lines is
+      Sds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
+      Scout, Sx, Sy, Tx, Ty, St, Nx, Ny, St2, R, Turns, Moves, Found, Mass_Free, Sea_Free : Integer;
+      Last : Natural;
+      Line : String (1 .. 200);
+      procedure Add (Text : String) is
+      begin
+         Line (Last + 1 .. Last + Text'Length) := Text;
+         Last := Last + Text'Length;
+      end Add;
+      procedure Where (G : AC.Game.State; Id : Integer; X, Y : out Integer) is
+      begin
+         X := -1;
+         Y := -1;
+         for I in 1 .. AC.Game.Units (G) loop
+            if AC.Game.Unit_Value (G, I, AC.Game.U_Id) = Id then
+               X := AC.Game.Unit_Value (G, I, AC.Game.U_X);
+               Y := AC.Game.Unit_Value (G, I, AC.Game.U_Y);
+            end if;
+         end loop;
+      end Where;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for Sd of Sds loop
+         Fresh_Game (G1, Sd, AC.Setup.Standard_Rules, Found_First => False);
+         Scout := -1;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = 0 and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Scout then
+               Scout := AC.Game.Unit_Value (G1, I, AC.Game.U_Id);
+            end if;
+         end loop;
+         pragma Assert (Scout >= 0, "no scout at the start");
+         Where (G1, Scout, Sx, Sy);
+         --  the unit's own tile is 0 steps and needs no step
+         AC.Game.Goto_Plan (G1, Scout, Sx, Sy, St, Nx, Ny);
+         pragma Assert (St = 0 and then Nx = Sx and then Ny = Sy, "own tile is not 0 steps");
+         --  the first target 8 to 14 steps away (scan order), and the number of land tiles that give none
+         Tx := -1;
+         Ty := -1;
+         Mass_Free := 0;
+         Sea_Free := 0;
+         for Dy in -16 .. 16 loop
+            for Dx in -32 .. 32 loop
+               if Sy + Dy >= 0 and then Sy + Dy < Save_Objs.Map_L.Rows then
+                  AC.Game.Goto_Plan (G1, Scout, (Sx + Dx + Save_Objs.Map_L.Width) mod Save_Objs.Map_L.Width, Sy + Dy, St, Nx, Ny);
+                  if St >= 8 and then St <= 14 and then Tx < 0 then
+                     Tx := (Sx + Dx + Save_Objs.Map_L.Width) mod Save_Objs.Map_L.Width;
+                     Ty := Sy + Dy;
+                  end if;
+                  if St < 0 then
+                     if AC.Game.Terrain_At (G1, (Sx + Dx + Save_Objs.Map_L.Width) mod Save_Objs.Map_L.Width, Sy + Dy) >= 0 then
+                        Mass_Free := Mass_Free + 1;   --  land that cannot be reached (another land mass, a stone or too far)
+                     else
+                        Sea_Free := Sea_Free + 1;
+                     end if;
+                  end if;
+               end if;
+            end loop;
+         end loop;
+         pragma Assert (Tx >= 0, "no land tile 8 to 14 steps away");
+         pragma Assert (Sea_Free > 0, "no sea tile answered none");
+         --  sea, beyond the edge and the far side of the planet give none
+         AC.Game.Goto_Plan (G1, Scout, Sx, -3, St, Nx, Ny);
+         pragma Assert (St = -1 and then Nx = -1 and then Ny = -1, "beyond the edge is a target");
+         --  walk there: one normal Act_Move per step, the turn ends when the moves run out
+         AC.Game.Goto_Plan (G1, Scout, Tx, Ty, St, Nx, Ny);
+         Found := St;
+         Turns := 0;
+         Moves := 0;
+         for N in 1 .. 80 loop
+            AC.Game.Goto_Plan (G1, Scout, Tx, Ty, St, Nx, Ny);
+            exit when St <= 0;
+            AC.Game.Act (G1, AC.Act_Move, Scout, Nx, Ny, R);
+            if R = AC.OK then
+               Moves := Moves + 1;
+               AC.Game.Goto_Plan (G1, Scout, Tx, Ty, St2, Nx, Ny);
+               pragma Assert (St2 = St - 1, "a step did not shorten the walk by one");
+            elsif R = AC.Err_No_Moves then
+               AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+               Turns := Turns + 1;
+            else
+               Put_Line ("J stopped result=" & Img (R));
+               exit;
+            end if;
+         end loop;
+         Where (G1, Scout, Sx, Sy);
+         pragma Assert (Sx = Tx and then Sy = Ty, "the scout did not reach the target");
+         pragma Assert (Moves = Found, "the walk was not as long as it said");
+         Last := 0;
+         Add ("J seed=" & Img (Sd) & " target=" & Img (Tx) & "," & Img (Ty) & " steps=" & Img (Found) & " turns=" & Img (Turns)
+              & " none_sea=" & Img (Sea_Free) & " arrived=yes hash=" & Hex (AC.Game.Hash (G1)));
+         Put_Line (Line (1 .. Last));
+      end loop;
+      pragma Assert (Mass_Free >= 0);
+   end Goto_Lines;
+
    --  v0.28.3 budget lines (mirrored by wasm_check budget): the refusals of Act_Budget, a base's split, then Auto plays all sides for 150
    --  turns at level 5 on 3 seeds. The player's side starts at 50/0/50; the AI moves the shares, always in steps of 10 under the cap.
    procedure Budget_Lines is
@@ -7043,6 +7142,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "terrain"
    then
       Terrain_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "goto"
+   then
+      Goto_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "budget"
    then

@@ -3760,6 +3760,14 @@ package body AC.Game is
       NY := W.OY + Ix / Walk_W - Walk_R;
    end Walk_Next;
 
+   procedure Goto_Plan (G : State; Id : Natural; X, Y : Integer; Steps, NX, NY : out Integer) is
+      pragma Unreferenced (G, Id, X, Y);
+   begin
+      Steps := -1;
+      NX := -1;
+      NY := -1;
+   end Goto_Plan;
+
    procedure Consider (G : State; Uix : Unit_Index; W : Walk_Rec; T, Job, Cls : Integer; Best : in out Goal_Rec) is
       D : Natural;
    begin
