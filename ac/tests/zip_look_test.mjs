@@ -17,6 +17,7 @@ const pw = await import("playwright-core");
 const ac = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 mkdirSync(path.join(ac, "obj"), { recursive: true });
 const zipPath = path.join(ac, "obj", "synthetic-look.zip");
+const seaZipPath = path.join(ac, "obj", "synthetic-sea.zip");   // v0.30.1: the same zip, its faction file made a sea people (the aquatic rule)
 execFileSync("python3", ["-c", `
 import sys, zipfile
 sys.path.insert(0, ${JSON.stringify(path.join(ac, "tools"))})
@@ -37,6 +38,13 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
                 z.writestr(n, t.read(n))
     # v0.29.7: the grid in the expansion-file layout (a wider framed label box right of it, an emblem top right)
     z.writestr(top + "firstone.pcx", make_synth_art.faction_pcx_framed_label())
+# v0.30.1: the same zip with the faction file's rule line ending in the aquatic rule
+src = open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-faction.txt"))}, "rb").read().decode()
+assert "FACILITY, 8, UNIT" in src
+sea_src = src.replace("FACILITY, 8, UNIT", "FACILITY, 8, AQUATIC, 0, UNIT")
+with zipfile.ZipFile(${JSON.stringify(zipPath)}) as a, zipfile.ZipFile(${JSON.stringify(seaZipPath)}, "w", zipfile.ZIP_DEFLATED) as b:
+    for n in a.namelist():
+        b.writestr(n, sea_src.encode() if n.endswith("FIRSTONE.TXT") else a.read(n))
 `]);
 // v0.29.7: fourteen invented faction files (seven plain grids, seven with the expansion-style label box) and one
 // without a grid, for the in-page land and sea check (base64)
@@ -59,11 +67,11 @@ const pageNoise = /raw\.githubusercontent|jsdelivr|Failed to load resource|ERR_|
 // the shore cells of the synthetic sheet (columns 13-16 of row 0: x = 1 + 57c, y = 1)
 const SHORE_X = [742, 799, 856, 913];
 let failed = 0;
-async function start(page, zip) {
+async function start(page, zip, zipFile = zipPath) {
   await page.goto(base + "?mapseed=" + 1 /* v0.29.6: was 7919, whose new landing shows almost no shore on screen (21 sand px) */);
   await page.waitForFunction(() => typeof ada !== "undefined" && ada && document.querySelectorAll("#menuItems button").length === 7, null, { timeout: 30000 });
   if (zip) {
-    await page.setInputFiles("#zipInput", zipPath);
+    await page.setInputFiles("#zipInput", zipFile);
     await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 60000 });
   }
   await page.click('#menuItems button[data-item="1"]');
@@ -115,14 +123,44 @@ for (const name of names) {
   const browser = await pw[name].launch(exe[name] ? { executablePath: exe[name] } : {});
   const errs = [];
   try {
-    for (const zip of [false, true]) {
+    for (const zip of [false, true, "sea"]) {
       const ctx = await browser.newContext({ viewport: { width: 1280, height: 800 } });
       await ctx.addInitScript(() => { try { localStorage.setItem("ac.intro", "off"); localStorage.setItem("ac.autoend", "off"); localStorage.removeItem("ac.setup"); localStorage.removeItem("ac.player"); } catch (e) { /* no storage */ } });
       const page = await ctx.newPage();
       page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });
+      if (zip === "sea") {
+        // v0.30.1: a sea people (the aquatic rule in the faction file) starts on the water: sea pods and a sea scout, no land unit, the
+        // first base founded at once from the sea pod stands on the sea; F9's base list names the start; a game without the rule has none
+        await page.goto(base + "?mapseed=1");
+        await page.waitForFunction(() => typeof ada !== "undefined" && ada && document.querySelectorAll("#menuItems button").length === 7, null, { timeout: 30000 });
+        await page.setInputFiles("#zipInput", seaZipPath);
+        await page.waitForFunction(() => !importing && zipIndex, null, { timeout: 60000 });
+        await page.click('#menuItems button[data-item="1"]');
+        await page.waitForFunction(() => ada.ac_flow_screen() === 10, null, { timeout: 30000 });
+        await page.click("#pfOk");
+        await page.waitForFunction(() => !entering && ada.ac_flow_screen() === 11 && !document.getElementById("game").hidden, null, { timeout: 60000 });
+        await page.waitForTimeout(600);
+        const sr = await page.evaluate(() => {
+          const me = ada.ac_player_slot(), mine = listBases().filter((b) => b.faction === me), us = listUnits().filter((u) => u.alive && u.faction === me);
+          const rep = baseListReport(), st = (rep.sea_start || []).find((q) => q.side === me) || null;
+          const row = mine.length ? ada.ac_base(1, 42) : -1;
+          const first = listBases().find((b) => b.faction === me);
+          return { bases: mine.length, sea_base: first ? ada.ac_base(first.id, 42) : -1, kinds: us.map((u) => u.kind).sort((a, b) => a - b), start: st, names: [kindName(15), kindName(16)],
+                   scouts: rep.sea_scouts_by_side ? rep.sea_scouts_by_side[me] : -1, row };
+        });
+        console.log(`${name}: sea start ${JSON.stringify(sr)}`);
+        need(sr.bases === 1 && sr.sea_base === 1, "sea: the first base is not on the sea " + JSON.stringify(sr));
+        need(sr.kinds.length >= 1 && sr.kinds.includes(16) && !sr.kinds.includes(0) && !sr.kinds.includes(1), "sea: the start units are not sea units " + JSON.stringify(sr.kinds));
+        need(sr.start && sr.start.result === 0 && sr.start.x >= 0, "sea: F9 has no sea start for the side " + JSON.stringify(sr.start));
+        need(sr.scouts === 1, "sea: F9 counts " + sr.scouts + " sea scouts, want 1");
+        need(sr.names[0] === "Sea Pod" && sr.names[1] === "Sea Scout", "sea: unit names " + JSON.stringify(sr.names));
+        await ctx.close();
+        continue;
+      }
       const r = await start(page, zip);
       if (process.env.LOOK_SHOT) await page.screenshot({ path: process.env.LOOK_SHOT + "-" + name + (zip ? "-zip" : "-builtin") + ".png" });
       const tag = zip ? "zip" : "built-in";
+      need(r.look && (await page.evaluate(() => baseListReport().sea_start.length)) === 0, tag + ": a side started at sea without the aquatic rule");
       need(r.look && typeof r.look === "object", tag + ": acPlay().look missing");
       if (!r.look) { await ctx.close(); continue; }
       if (!zip) {
