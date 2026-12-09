@@ -56,11 +56,13 @@ for (const name of names) {
     await page.waitForFunction(() => document.getElementById("endDlg") && document.getElementById("endDlg").open, null, { timeout: 10000 });
     const scr = await page.evaluate(() => ({ title: document.getElementById("endTitle").textContent, cls: document.getElementById("endTitle").className, reason: document.getElementById("endReason").textContent,
       rows: Array.from(document.querySelectorAll("#endTable tr.side")).map((tr) => ({ slot: +tr.dataset.slot, score: +tr.querySelector("td.score").textContent, you: tr.classList.contains("you"), text: tr.textContent })), me: ada.ac_player_slot(), name: sideName(ada.ac_end(1)) }));
-    const iWon = run.winner === run.me;
-    need(iWon ? /Your colony prevailed/.test(scr.title) && /win/.test(scr.cls) : scr.title.includes(scr.name) && /prevailed/.test(scr.title) && /loss/.test(scr.cls), "win or loss title: " + JSON.stringify({ iWon, title: scr.title, cls: scr.cls }));
-    need(/colony year 8/.test(scr.reason) && /score/i.test(scr.reason), "reason text: " + scr.reason);
+    // v0.29.9: the retire year ends the term and crowns nobody (no win switch is met); the standings and scores still show
+    const iWon = false;
+    need(run.winner === -1 && run.rows.every((r) => r[2] === 0), "the term end crowned a side: " + JSON.stringify(run));
+    need(/No colony prevailed/.test(scr.title) && /none/.test(scr.cls) && !/prevailed/.test(scr.title.replace("No colony prevailed", "")), "title at the term end: " + JSON.stringify({ title: scr.title, cls: scr.cls }));
+    need(/colony year 8/.test(scr.reason) && /no colony won/i.test(scr.reason) && !/decides/i.test(scr.reason), "reason text: " + scr.reason);
     need(scr.rows.length === run.rows.length && scr.rows.every((r) => run.rows.find((x) => x[0] === r.slot)[1] === r.score) && scr.rows.filter((r) => r.you).length === 1, "final standings do not match the core's scores: " + JSON.stringify({ scr: scr.rows.map((r) => [r.slot, r.score]), core: run.rows }));
-    need(scr.rows.every((r, i) => i === 0 || scr.rows[i - 1].score >= r.score) && scr.rows[0].slot === run.winner, "standings not best first, or the winner is not on top");
+    need(scr.rows.every((r, i) => i === 0 || scr.rows[i - 1].score >= r.score) && !/★/.test(scr.rows.map((r) => r.text).join("")), "standings not best first, or a side is marked as the winner");
     need(!VIOLENT.test(scr.title + " " + scr.reason), "violent words: " + scr.title + " / " + scr.reason);
     // nothing is accepted any more
     const after = await page.evaluate(() => { const h = ada.ac_hash(), t0 = ada.ac_turn(); const r = act(1, 0, 0, 0, "player"); return { r, turn: ada.ac_turn(), over: ada.ac_over(), same: ada.ac_turn() === t0 }; });
@@ -68,10 +70,10 @@ for (const name of names) {
     // four languages, and the words stay neutral
     for (const code of ["de", "es", "fr", "en"]) {
       const r = await page.evaluate((c) => { lang = c; applyLang(); const out = [];
-        for (const [reason, winner] of [[1, ada.ac_player_slot()], [1, 1], [2, ada.ac_player_slot()], [2, 1], [3, -1]]) out.push(endWords(reason, winner));
+        for (const [reason, winner] of [[1, ada.ac_player_slot()], [1, 1], [2, -1], [3, -1]]) out.push(endWords(reason, winner));
         return { title: document.getElementById("endTitle").textContent, words: out, head: document.getElementById("endHead").textContent, close: document.getElementById("endClose").textContent }; }, code);
       const all = r.words.map((w) => w.title + " " + w.reason).join(" ");
-      need((iWon ? true : PREVAILED[code].test(r.title)) && r.words.slice(0, 4).every((w) => PREVAILED[code].test(w.title)) && !/\{[a-f]\}|^end_|undefined/.test(all + r.head + r.close) && !VIOLENT.test(all) && r.head.length > 3, code + ": end words " + JSON.stringify(r));
+      need(r.words.slice(0, 2).every((w) => PREVAILED[code].test(w.title)) && r.words.slice(2).every((w) => /none/.test(w.cls)) && r.words[2].title !== r.words[0].title && r.words[2].reason !== r.words[3].reason && /\d/.test(r.words[2].reason) && !/\{[a-f]\}|^end_|undefined/.test(all + r.head + r.close) && !VIOLENT.test(all) && r.head.length > 3, code + ": end words " + JSON.stringify(r));
     }
     // Close keeps the finished game on screen; Save carries the end
     await page.click("#endClose");
@@ -96,7 +98,7 @@ for (const name of names) {
       title: document.getElementById("endTitle").textContent, scores: Array.from({ length: ada.ac_faction_count() }, (_, s) => ada.ac_score(s, 0)) }));
     need(loaded.hash === endHash && loaded.winner === run.winner && loaded.reason === 2 && loaded.turn === 8 && loaded.term === 8 && loaded.r === 16 && JSON.stringify(loaded.scores) === JSON.stringify(run.rows.map((x) => x[1])),
       "the loaded finished game: " + JSON.stringify(loaded) + " want winner " + run.winner + " hash " + endHash);
-    need(/prevailed/.test(loaded.title), "end screen after load: " + loaded.title);
+    need(/No colony prevailed/.test(loaded.title), "end screen after load: " + loaded.title);
     const f9 = await p2.evaluate(() => acReport("", "end").custom.end);
     need(f9 && f9.over === true && f9.winner === run.winner && f9.reason === 2 && f9.turn === 8 && Array.isArray(f9.scores) && f9.scores.length === run.rows.length, "F9 custom.end: " + JSON.stringify(f9));
     await ctx2.close();
