@@ -6444,6 +6444,314 @@ procedure AC_Check is
       end if;
    end Spread_Lines;
 
+
+   --  v0.30.1 the sea start (our own rule, the original's sea people start on the water; written before the core). Per map (30 maps of
+   --  three sizes, 7 sides, slot 3 the sea side): after the landing, Sea_Start moves the side's start units to the water. (1) the side's
+   --  settler pods are sea pods and its scout a sea scout, none of its units stands on land, all on open sea off the polar rows with at
+   --  least Open_Min open sea tiles within two steps and land within three steps of the pod's tile; the side keeps the number of units it
+   --  had; it sees nothing of its old landing. (2) every other side's units are exactly as the landing left them (same kind, tile, id).
+   --  (3) the sea pod founds a base on turn 1, the base stands on the sea; the sea scout steps on open sea and refuses land. (4) a side
+   --  with a base is refused, and the game with no Sea_Start call is untouched (the other fixtures). (5) played by the machines the sea
+   --  side founds its first base at sea by turn Found_By, and the first base of the sea side is still standing at turn 60.
+   procedure Sea_Start_Lines is
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      Lineup : constant array (0 .. 6) of Integer := [9, 1, 3, 0, 4, 12, 13];
+      Sea_Slot : constant := 3;
+      Open_Min : constant := 10;
+      Found_By : constant := 4;
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      Res, R, Bad, Games, Units_Before, Units_After, Sea_Pods, Sea_Scouts, X, Y, Near_Sea, Near_Land, Pod_Id, Scout_Id, Bn : Integer;
+      Gap_Min : Integer;
+      type Snap_Rec is record
+         Id, Kind, X, Y, Slot : Integer := 0;
+      end record;
+      type Snap_Array is array (1 .. 400) of Snap_Rec;
+      Before : Snap_Array;
+      Before_N : Natural;
+      procedure Check (Ok : Boolean; What : String) is
+      begin
+         if not Ok then
+            Bad := Bad + 1;
+            Put_Line ("X seastart " & What);
+         end if;
+      end Check;
+      function Land (XX, YY : Integer) return Boolean is
+         T : constant Integer := AC.Map.Index_Of (Map_A, XX, YY);
+      begin
+         return T >= 0 and then AC.Map.Is_Land (Map_A.Tiles (T));
+      end Land;
+      function Open_Sea (XX, YY : Integer) return Boolean is
+        (AC.Map.Index_Of (Map_A, XX, YY) >= 0 and then not Land (XX, YY) and then not AC.Game.Growth_At (G1, XX, YY));
+      function Steps (X1, Y1, X2, Y2 : Integer) return Integer is
+         W : constant Integer := Map_A.Width;
+         DXX : Integer := abs (X1 - X2) mod W;
+         DYY : constant Integer := abs (Y1 - Y2);
+      begin
+         if DXX > W - DXX then
+            DXX := W - DXX;
+         end if;
+         return Integer'Max (DYY, (DXX + DYY) / 2);
+      end Steps;
+      procedure Snap is
+      begin
+         Before_N := 0;
+         for U in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then Before_N < Before'Last then
+               Before_N := Before_N + 1;
+               Before (Before_N) := (Id => AC.Game.Unit_Value (G1, U, AC.Game.U_Id), Kind => AC.Game.Unit_Value (G1, U, AC.Game.U_Kind),
+                                     X => AC.Game.Unit_Value (G1, U, AC.Game.U_X), Y => AC.Game.Unit_Value (G1, U, AC.Game.U_Y),
+                                     Slot => AC.Game.Unit_Value (G1, U, AC.Game.U_Faction));
+            end if;
+         end loop;
+      end Snap;
+      procedure One_Map (Tag : String; Size, Sd : Integer) is
+      begin
+         AC.Map.Generate (Map_A, Rules, Sd * 7919 + Size, Size, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         for S in 0 .. 6 loop
+            Ids (S) := Lineup (S);
+         end loop;
+         AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Land (G1, Map_A, Rules, 0, Ids, 7, R);
+         pragma Assert (R = AC.OK);
+         Snap;
+         Units_Before := 0;
+         for K in 1 .. Before_N loop
+            if Before (K).Slot = Sea_Slot then
+               Units_Before := Units_Before + 1;
+            end if;
+         end loop;
+         AC.Game.Sea_Start (G1, Sea_Slot, R);
+         Check (R = AC.OK, Tag & " Sea_Start result" & R'Image);
+         if R /= AC.OK then
+            return;
+         end if;
+         Games := Games + 1;
+         Units_After := 0;
+         Sea_Pods := 0;
+         Sea_Scouts := 0;
+         Pod_Id := -1;
+         Scout_Id := -1;
+         X := -1;
+         Y := -1;
+         for U in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Faction) = Sea_Slot then
+               Units_After := Units_After + 1;
+               Check (not Land (AC.Game.Unit_Value (G1, U, AC.Game.U_X), AC.Game.Unit_Value (G1, U, AC.Game.U_Y)), Tag & " a unit on land");
+               if AC.Game.Unit_Value (G1, U, AC.Game.U_Kind) = AC.Kind_Sea_Pod then
+                  Sea_Pods := Sea_Pods + 1;
+                  Pod_Id := AC.Game.Unit_Value (G1, U, AC.Game.U_Id);
+                  X := AC.Game.Unit_Value (G1, U, AC.Game.U_X);
+                  Y := AC.Game.Unit_Value (G1, U, AC.Game.U_Y);
+               elsif AC.Game.Unit_Value (G1, U, AC.Game.U_Kind) = AC.Kind_Sea_Scout then
+                  Sea_Scouts := Sea_Scouts + 1;
+                  Scout_Id := AC.Game.Unit_Value (G1, U, AC.Game.U_Id);
+                  Check (AC.Game.Unit_Value (G1, U, AC.Game.U_Moves) = 2, Tag & " sea scout moves");
+               else
+                  Check (False, Tag & " a land unit kind" & Integer'Image (AC.Game.Unit_Value (G1, U, AC.Game.U_Kind)));
+               end if;
+            end if;
+         end loop;
+         Check (Units_After = Units_Before, Tag & " unit count" & Units_After'Image & " /=" & Units_Before'Image);
+         Check (Sea_Pods >= 1 and then Sea_Scouts = 1, Tag & " pods" & Sea_Pods'Image & " scouts" & Sea_Scouts'Image);
+         if Pod_Id < 0 then
+            return;
+         end if;
+         Check (Y in 3 .. Map_A.Rows - 4, Tag & " polar start row" & Y'Image);
+         Near_Sea := 0;
+         Near_Land := 0;
+         for DYY in -3 .. 3 loop
+            for DXX in -6 .. 6 loop
+               if (DXX + DYY) mod 2 = 0 then
+                  if Steps (X, Y, X + DXX, Y + DYY) <= 2 and then Open_Sea (X + DXX, Y + DYY) then
+                     Near_Sea := Near_Sea + 1;
+                  end if;
+                  if Steps (X, Y, X + DXX, Y + DYY) <= 3 and then Land (X + DXX, Y + DYY) then
+                     Near_Land := Near_Land + 1;
+                  end if;
+               end if;
+            end loop;
+         end loop;
+         Check (Near_Sea >= Open_Min, Tag & " open sea round the start" & Near_Sea'Image);
+         Check (Near_Land >= 1, Tag & " no land within three steps");
+         --  isolation: the distance to the nearest unit of another side (the number is reported)
+         Gap_Min := 1000;
+         for K in 1 .. Before_N loop
+            if Before (K).Slot /= Sea_Slot then
+               Gap_Min := Integer'Min (Gap_Min, Steps (X, Y, Before (K).X, Before (K).Y));
+            end if;
+         end loop;
+         Check (Gap_Min >= 6, Tag & " the start is" & Gap_Min'Image & " steps from another side");
+         --  every other side as the landing left it
+         for K in 1 .. Before_N loop
+            if Before (K).Slot /= Sea_Slot then
+               for U in 1 .. AC.Game.Units (G1) loop
+                  if AC.Game.Unit_Value (G1, U, AC.Game.U_Id) = Before (K).Id then
+                     Check (AC.Game.Unit_Value (G1, U, AC.Game.U_Kind) = Before (K).Kind
+                            and then AC.Game.Unit_Value (G1, U, AC.Game.U_X) = Before (K).X
+                            and then AC.Game.Unit_Value (G1, U, AC.Game.U_Y) = Before (K).Y
+                            and then AC.Game.Unit_Value (G1, U, AC.Game.U_Faction) = Before (K).Slot, Tag & " another side's unit moved");
+                  end if;
+               end loop;
+            end if;
+         end loop;
+         --  the side no longer sees its old landing (unless it lies within sight of the new site)
+         for K in 1 .. Before_N loop
+            if Before (K).Slot = Sea_Slot and then Steps (X, Y, Before (K).X, Before (K).Y) > 4 then
+               Check (AC.Game.Fog (G1, Sea_Slot, AC.Map.Index_Of (Map_A, Before (K).X, Before (K).Y)) = 0, Tag & " the old landing is still seen");
+               exit;
+            end if;
+         end loop;
+      end One_Map;
+      --  (3) and (4) with the sea side as the player, and the machines' game of (5)
+      procedure Player_Game is
+      begin
+         AC.Map.Generate (Map_A, Rules, 1158275666, 2, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         for S in 0 .. 6 loop
+            Ids (S) := Lineup (S);
+         end loop;
+         AC.Game.Start (G1, 1505846035, AC.Setup.Standard_Rules);
+         AC.Game.Set_Start_Seed (G1, 1812968606);
+         AC.Game.Land (G1, Map_A, Rules, Sea_Slot, Ids, 7, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Sea_Start (G1, Sea_Slot, R);
+         Check (R = AC.OK, "player game Sea_Start" & R'Image);
+         Pod_Id := -1;
+         Scout_Id := -1;
+         for U in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Faction) = Sea_Slot then
+               if AC.Game.Unit_Value (G1, U, AC.Game.U_Kind) = AC.Kind_Sea_Pod then
+                  Pod_Id := AC.Game.Unit_Value (G1, U, AC.Game.U_Id);
+                  X := AC.Game.Unit_Value (G1, U, AC.Game.U_X);
+                  Y := AC.Game.Unit_Value (G1, U, AC.Game.U_Y);
+               elsif AC.Game.Unit_Value (G1, U, AC.Game.U_Kind) = AC.Kind_Sea_Scout then
+                  Scout_Id := AC.Game.Unit_Value (G1, U, AC.Game.U_Id);
+               end if;
+            end if;
+         end loop;
+         Check (Pod_Id > 0 and then Scout_Id > 0, "player game: units");
+         if Pod_Id > 0 and then Scout_Id > 0 then
+            --  the scout steps on open sea, never on land
+            declare
+               Moved, Refused : Boolean := False;
+               SX, SY : Integer := 0;
+            begin
+               for U in 1 .. AC.Game.Units (G1) loop
+                  if AC.Game.Unit_Value (G1, U, AC.Game.U_Id) = Scout_Id then
+                     SX := AC.Game.Unit_Value (G1, U, AC.Game.U_X);
+                     SY := AC.Game.Unit_Value (G1, U, AC.Game.U_Y);
+                  end if;
+               end loop;
+               for K in DX'Range loop
+                  if not Moved and then Open_Sea (SX + DX (K), SY + DY (K)) then
+                     AC.Game.Act (G1, AC.Act_Move, Scout_Id, SX + DX (K), SY + DY (K), R);
+                     Check (R = AC.OK, "sea scout step on open sea" & R'Image);
+                     Moved := R = AC.OK;
+                  end if;
+               end loop;
+               Check (Moved, "sea scout had no open sea to step on");
+               for U in 1 .. AC.Game.Units (G1) loop
+                  if AC.Game.Unit_Value (G1, U, AC.Game.U_Id) = Scout_Id then
+                     SX := AC.Game.Unit_Value (G1, U, AC.Game.U_X);
+                     SY := AC.Game.Unit_Value (G1, U, AC.Game.U_Y);
+                  end if;
+               end loop;
+               for Round in 1 .. 24 loop   --  walk the scout on over open sea until land is beside it: the step onto land is refused
+                  exit when Refused;
+                  for K in DX'Range loop
+                     if not Refused and then Land (SX + DX (K), SY + DY (K)) then
+                        AC.Game.Act (G1, AC.Act_Move, Scout_Id, SX + DX (K), SY + DY (K), R);
+                        Check (R /= AC.OK, "sea scout stepped on land");
+                        Refused := True;
+                     end if;
+                  end loop;
+                  if not Refused then
+                     AC.Game.Set_Unit_For_Test (G1, Scout_Id, Natural (SX), Natural (SY), 2);
+                     for K in 0 .. 7 loop
+                        if Open_Sea (SX + DX ((Round + K) mod 8), SY + DY ((Round + K) mod 8)) then
+                           AC.Game.Act (G1, AC.Act_Move, Scout_Id, SX + DX ((Round + K) mod 8), SY + DY ((Round + K) mod 8), R);
+                           if R = AC.OK then
+                              SX := SX + DX ((Round + K) mod 8);
+                              SY := SY + DY ((Round + K) mod 8);
+                              exit;
+                           end if;
+                        end if;
+                     end loop;
+                  end if;
+               end loop;
+               Check (Refused, "sea scout never met land to refuse");
+            end;
+            --  a land-built found order is not needed: the sea pod founds at once
+            Bn := AC.Game.Bases (G1);
+            AC.Game.Act (G1, AC.Act_Found, Pod_Id, 0, 0, R);
+            Check (R = AC.OK and then AC.Game.Bases (G1) = Bn + 1, "the sea start pod did not found:" & R'Image);
+            Check (AC.Game.Base_Value (G1, AC.Game.Bases (G1), AC.Game.B_Sea) = 1, "the first base is not on the sea");
+            --  (4) a side with a base is refused
+            AC.Game.Sea_Start (G1, Sea_Slot, R);
+            Check (R = AC.Err_Bad_Argument, "Sea_Start with a base was not refused:" & R'Image);
+         end if;
+      end Player_Game;
+      --  (5) the machines play the sea side from the landing
+      procedure Machine_Game (Sd : Integer) is
+         First : Integer := 0;
+         Sea_First : Boolean := False;
+      begin
+         AC.Map.Generate (Map_A, Rules, Sd * 31 + 5, 2, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         for S in 0 .. 6 loop
+            Ids (S) := Lineup (S);
+         end loop;
+         AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Land (G1, Map_A, Rules, 0, Ids, 7, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Set_Difficulty (G1, 5);
+         AC.Game.Sea_Start (G1, Sea_Slot, R);
+         Check (R = AC.OK, "machine game Sea_Start" & R'Image);
+         while AC.Game.Turn (G1) < 60 and then not AC.Game.Over (G1) loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            if First = 0 then
+               for I in 1 .. AC.Game.Bases (G1) loop
+                  if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = Sea_Slot then
+                     First := AC.Game.Base_Value (G1, I, AC.Game.B_Founded);
+                     Sea_First := AC.Game.Base_Value (G1, I, AC.Game.B_Sea) = 1;
+                     exit;
+                  end if;
+               end loop;
+            end if;
+         end loop;
+         Check (First in 1 .. Found_By and then Sea_First, "machines: first base of the sea side at turn" & First'Image & " sea=" & Sea_First'Image);
+         Bn := 0;
+         for I in 1 .. AC.Game.Bases (G1) loop
+            if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = Sea_Slot then
+               Bn := Bn + 1;
+            end if;
+         end loop;
+         Check (Bn >= 1, "machines: the sea side holds no base at turn 60");
+         Put_Line ("S machines seed " & Img (Sd) & " first base turn " & Img (First) & " sea " & Boolean'Image (Sea_First) & " bases at 60: " & Img (Bn));
+      end Machine_Game;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      Bad := 0;
+      Games := 0;
+      for Size in 1 .. 3 loop
+         for Sd in 1 .. 10 loop
+            One_Map ("size " & Img (Size) & " seed " & Img (Sd), Size, Sd);
+         end loop;
+      end loop;
+      Put_Line ("S seastart maps=30 started=" & Img (Games) & " bad=" & Img (Bad));
+      Player_Game;
+      for Sd in 1 .. 8 loop
+         Machine_Game (Sd);
+      end loop;
+      Put_Line ("S seastart bad=" & Img (Bad));
+      if Bad > 0 then
+         raise Program_Error with "sea start: " & Img (Bad);
+      end if;
+   end Sea_Start_Lines;
+
    --  v0.29.5: every generated landmark lies where its kind belongs. Per map: the label sits on its landmark's first tile
    --  (landmark bit and feature set); the crater is a flat floor on low or middle ground ringed by eight rocky tiles at
    --  least 500 m higher; the jungle is rainy lowland (0 to 1100 m, not rocky, no fungus, at least 6 tiles); uranium and dunes
@@ -6925,6 +7233,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "spread"
    then
       Spread_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "seastart"
+   then
+      Sea_Start_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "landmarks"
    then

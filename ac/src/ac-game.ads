@@ -559,6 +559,14 @@ package AC.Game is
    function Sees_Beast (G : State; Slot : Faction_Index; X, Y : Integer; R : Natural) return Boolean
    with Pre => Slot < Factions (G);   --  a creature within R of (X, Y) on a tile the side sees now
 
+   --  v0.30.1 sea start (our own rule; the sea people start on the water): Slot's start units, still unmoved on its landing, go to open
+   --  sea instead: every settler pod becomes a sea pod and the scout a sea scout, all on one sea site that is off the polar rows,
+   --  has open sea round it and land within three steps, and is as far from the other sides as the map allows; the side sees only
+   --  what is round the new site. OK, or Err_Not_Land when the side has no start unit or the map has no such site (the land start
+   --  stays), or Err_Bad_Argument when the side already has a base. No random draw: no other side changes.
+   procedure Sea_Start (G : in out State; Slot : Faction_Index; Result : out Result_Code)
+   with Pre => Landed (G) and then Slot < Factions (G);
+
    --  v0.29.6: the side knows advance A from now on (a faction that starts with it); its study moves on if it was on A
    procedure Grant_Advance (G : in out State; Slot : Faction_Index; A : Advance)
    with Pre => Slot < Factions (G);

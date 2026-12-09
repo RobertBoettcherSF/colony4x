@@ -5326,6 +5326,13 @@ package body AC.Game is
       Hurt_Base (G, Bi);
    end Hurt_For_Test;
 
+   --  v0.30.1 sea start: RED STUB (the side keeps its land start)
+   procedure Sea_Start (G : in out State; Slot : Faction_Index; Result : out Result_Code) is
+      pragma Unreferenced (G, Slot);
+   begin
+      Result := Err_Not_Land;
+   end Sea_Start;
+
    procedure Grant_Advance (G : in out State; Slot : Faction_Index; A : Advance) is
    begin
       if not Bit_Set (G.Side (Slot).Known, A) then

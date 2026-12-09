@@ -133,6 +133,13 @@ if ! cmp -s obj/native-spread.txt tests/fixtures/spread.expect; then
   exit 1
 fi
 echo "spread ok: 30 maps x 7 sides land off the poles with room; the reported seeds played to 240: every side over 2 bases, pods found more than they join, sea bases, the same hash when replayed; a sea pod step by step"
+./obj/native/ac_check seastart > obj/native-seastart.txt
+if ! cmp -s obj/native-seastart.txt tests/fixtures/seastart.expect; then
+  echo "sea start lines differ from tests/fixtures/seastart.expect:" >&2
+  diff tests/fixtures/seastart.expect obj/native-seastart.txt | head -6 >&2
+  exit 1
+fi
+echo "seastart ok: 30 maps x 7 sides: the sea side's units go to open sea off the poles (sea pods and a sea scout), nothing of another side moves; the pod founds on the sea, the scout refuses land; the machines found its first base at sea"
 ./obj/native/ac_check landmarks > obj/native-landmarks.txt
 if ! cmp -s obj/native-landmarks.txt tests/fixtures/landmarks.expect; then
   echo "landmark lines differ from tests/fixtures/landmarks.expect:" >&2
