@@ -53,6 +53,9 @@ cmp -s obj/native-victory.txt obj/wasm-victory.txt || { echo "native and wasm vi
 grep '^Z ' obj/native-terrain.txt > obj/native-terrain-z.txt
 node tools/wasm_check.mjs obj/wasm/ac.wasm terrain > obj/wasm-terrain.txt
 cmp -s obj/native-terrain-z.txt obj/wasm-terrain.txt || { echo "native and wasm terrain play differ" >&2; diff obj/native-terrain-z.txt obj/wasm-terrain.txt | head -5 >&2; exit 1; }
+grep '^P ' obj/native-goto.txt > obj/native-goto-p.txt
+node tools/wasm_check.mjs obj/wasm/ac.wasm goto > obj/wasm-goto.txt
+cmp -s obj/native-goto-p.txt obj/wasm-goto.txt || { echo "native and wasm go-to plans differ" >&2; diff obj/native-goto-p.txt obj/wasm-goto.txt | head -5 >&2; exit 1; }
 node tools/wasm_check.mjs obj/wasm/ac.wasm budget > obj/wasm-budget.txt
 cmp -s obj/native-budget.txt obj/wasm-budget.txt || { echo "native and wasm budget play differ" >&2; diff obj/native-budget.txt obj/wasm-budget.txt | head -5 >&2; exit 1; }
 grep '^W ' obj/native-workers.txt > obj/native-workers-w.txt

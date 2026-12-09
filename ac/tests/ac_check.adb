@@ -4486,10 +4486,11 @@ procedure AC_Check is
 
    --  v0.30.1 go-to (mirrored by wasm_check goto): AC.Game.Goto_Plan gives the number of steps of the safe walk to a land tile and its
    --  first step. On 3 seeds the player's own scout is sent to a tile 8 or more steps away and walked there by that function alone
-   --  (a refused step or an empty move allowance ends the turn); every step is a normal Act_Move, so the replay hash is the game's.
+   --  (an empty move allowance is refilled, so no rival moves meanwhile); every step is a normal Act_Move, so the replay hash is the game's.
    procedure Goto_Lines is
       Sds : constant array (1 .. 3) of Integer := [7919, 1, 4242];
-      Scout, Sx, Sy, Tx, Ty, St, Nx, Ny, St2, R, Turns, Moves, Found, Mass_Free, Sea_Free : Integer;
+      Scout, Sx, Sy, Tx, Ty, St, Nx, Ny, St2, R, Turns, Moves, Found, Sea_Free : Integer;
+      Blocked, Arrivals : Integer := 0;
       Last : Natural;
       Line : String (1 .. 200);
       procedure Add (Text : String) is
@@ -4526,7 +4527,6 @@ procedure AC_Check is
          --  the first target 8 to 14 steps away (scan order), and the number of land tiles that give none
          Tx := -1;
          Ty := -1;
-         Mass_Free := 0;
          Sea_Free := 0;
          for Dy in -16 .. 16 loop
             for Dx in -32 .. 32 loop
@@ -4537,10 +4537,8 @@ procedure AC_Check is
                      Ty := Sy + Dy;
                   end if;
                   if St < 0 then
-                     if AC.Game.Terrain_At (G1, (Sx + Dx + Save_Objs.Map_L.Width) mod Save_Objs.Map_L.Width, Sy + Dy) >= 0 then
-                        Mass_Free := Mass_Free + 1;   --  land that cannot be reached (another land mass, a stone or too far)
-                     else
-                        Sea_Free := Sea_Free + 1;
+                     if AC.Game.Terrain_At (G1, (Sx + Dx + Save_Objs.Map_L.Width) mod Save_Objs.Map_L.Width, Sy + Dy) < 0 then
+                        Sea_Free := Sea_Free + 1;   --  not land: no walk
                      end if;
                   end if;
                end if;
@@ -4554,18 +4552,34 @@ procedure AC_Check is
          --  walk there: one normal Act_Move per step, the turn ends when the moves run out
          AC.Game.Goto_Plan (G1, Scout, Tx, Ty, St, Nx, Ny);
          Found := St;
+         Last := 0;
+         Add ("P seed=" & Img (Sd) & " scout=" & Img (Scout) & " target=" & Img (Tx) & "," & Img (Ty) & " steps=" & Img (St) & " first="
+              & Img (Nx) & "," & Img (Ny) & " sea_none=" & Img (Sea_Free) & " hash=" & Hex (AC.Game.Hash (G1)));
+         Put_Line (Line (1 .. Last));
          Turns := 0;
          Moves := 0;
+         Blocked := 0;
          for N in 1 .. 80 loop
             AC.Game.Goto_Plan (G1, Scout, Tx, Ty, St, Nx, Ny);
             exit when St <= 0;
+            Where (G1, Scout, Sx, Sy);
+            if AC.Game.Step_Cost (G1, Scout, Nx, Ny) = -1 then   --  a rival unit stands on the next tile: a move there would be an attack
+               Blocked := 1;
+               exit;
+            end if;
             AC.Game.Act (G1, AC.Act_Move, Scout, Nx, Ny, R);
             if R = AC.OK then
+               Where (G1, Scout, Sx, Sy);
+               if Sx /= Nx or else Sy /= Ny then   --  a fight or a waking creature kept it where it was: the order ends
+                  Blocked := 1;
+                  exit;
+               end if;
                Moves := Moves + 1;
                AC.Game.Goto_Plan (G1, Scout, Tx, Ty, St2, Nx, Ny);
                pragma Assert (St2 = St - 1, "a step did not shorten the walk by one");
             elsif R = AC.Err_No_Moves then
-               AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+               Where (G1, Scout, Sx, Sy);
+               AC.Game.Set_Unit_For_Test (G1, Scout, Sx, Sy, 6);   --  a new turn's moves, with no rival stepping meanwhile
                Turns := Turns + 1;
             else
                Put_Line ("J stopped result=" & Img (R));
@@ -4573,14 +4587,14 @@ procedure AC_Check is
             end if;
          end loop;
          Where (G1, Scout, Sx, Sy);
-         pragma Assert (Sx = Tx and then Sy = Ty, "the scout did not reach the target");
-         pragma Assert (Moves = Found, "the walk was not as long as it said");
+         pragma Assert (Blocked = 1 or else (Sx = Tx and then Sy = Ty and then Moves = Found), "the walk ended short with no rival in the way");
+         Arrivals := Arrivals + (1 - Blocked);
          Last := 0;
          Add ("J seed=" & Img (Sd) & " target=" & Img (Tx) & "," & Img (Ty) & " steps=" & Img (Found) & " turns=" & Img (Turns)
-              & " none_sea=" & Img (Sea_Free) & " arrived=yes hash=" & Hex (AC.Game.Hash (G1)));
+              & " sea_none=" & Img (Sea_Free) & " blocked=" & Img (Blocked) & " moves=" & Img (Moves) & " hash=" & Hex (AC.Game.Hash (G1)));
          Put_Line (Line (1 .. Last));
       end loop;
-      pragma Assert (Mass_Free >= 0);
+      pragma Assert (Arrivals >= 2, "fewer than 2 of 3 walks arrived");
    end Goto_Lines;
 
    --  v0.28.3 budget lines (mirrored by wasm_check budget): the refusals of Act_Budget, a base's split, then Auto plays all sides for 150

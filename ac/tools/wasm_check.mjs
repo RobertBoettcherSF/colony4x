@@ -394,6 +394,31 @@ if (mode === "oracle") {
     out.push(`Z seed=${sd} turns=150 stops=${stops} oldest_pod_lt12=yes zoned=${zoned} hash=${hex(x.ac_hash())}`);
   }
   if (total === 0) throw new Error("no unit stood in a zone");
+} else if (mode === "goto") {
+  // v0.30.1: the same P lines as `ac_check goto` (the J lines walk with test hooks and are native only): the plan of the player's scout to the
+  // first land tile 8 to 14 steps away in scan order, as ac_goto answers it, and the count of tiles in the window that are not land
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  for (const sd of [7919, 1, 4242]) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 3; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 3) !== 0) throw new Error("land");
+    let scout = -1;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 0 && x.ac_unit(i, 2) === 1) scout = x.ac_unit(i, 0);
+    if (scout < 0) throw new Error("no scout");
+    let sx = -1, sy = -1;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 0) === scout) { sx = x.ac_unit(i, 3); sy = x.ac_unit(i, 4); }
+    const w = x.ac_map_width(), rows = x.ac_map_rows();
+    let tx = -1, ty = -1, seaNone = 0;
+    for (let dy = -16; dy <= 16; dy++) for (let dx = -32; dx <= 32; dx++) {
+      if (sy + dy < 0 || sy + dy >= rows) continue;
+      const cx = (((sx + dx) % w) + w) % w, cy = sy + dy, st = x.ac_goto(scout, cx, cy, 0);
+      if (st >= 8 && st <= 14 && tx < 0) { tx = cx; ty = cy; }
+      if (st < 0 && x.ac_terrain(cx, cy) < 0) seaNone++;
+    }
+    if (tx < 0) throw new Error("no target");
+    out.push(`P seed=${sd} scout=${scout} target=${tx},${ty} steps=${x.ac_goto(scout, tx, ty, 0)} first=${x.ac_goto(scout, tx, ty, 1)},${x.ac_goto(scout, tx, ty, 2)} sea_none=${seaNone} hash=${hex(x.ac_hash())}`);
+  }
 } else if (mode === "budget") {
   // v0.28.3: the same K and L lines as `ac_check budget`: the refusals of Act_Budget, a base's split, then Auto plays every side for 150 turns
   // at level 5 on 3 seeds; the shares stay in steps of 10 under the cap and the side's riots stay under a quarter of its base-turns

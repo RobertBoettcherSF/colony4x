@@ -3761,11 +3761,23 @@ package body AC.Game is
    end Walk_Next;
 
    procedure Goto_Plan (G : State; Id : Natural; X, Y : Integer; Steps, NX, NY : out Integer) is
-      pragma Unreferenced (G, Id, X, Y);
+      K : constant Natural := Unit_Slot (G, Id);
+      T : constant Integer := Tile (G, X, Y);
+      W : Walk_Rec;
+      D : Natural;
    begin
       Steps := -1;
       NX := -1;
       NY := -1;
+      if K = 0 or else T < 0 or else G.U (K).Kind = Kind_Sea_Pod or else not G.Is_Land (T) then
+         return;
+      end if;
+      Walk_From (G, K, W);
+      D := Walk_To (G, W, T);
+      if D /= Unwalked and then D <= Worker_Reach then
+         Steps := D;
+         Walk_Next (G, W, T, NX, NY);
+      end if;
    end Goto_Plan;
 
    procedure Consider (G : State; Uix : Unit_Index; W : Walk_Rec; T, Job, Cls : Integer; Best : in out Goal_Rec) is
