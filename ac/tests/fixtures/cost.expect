@@ -1,0 +1,27 @@
+C case 1 3
+C case 2 40
+C case 3 308
+C case 4 756
+C case 5 1176
+C case 6 196
+C case 7 392
+C case 8 245
+C case 9 98
+C case 10 287
+C case 11 252
+C case 12 420
+C case 13 588
+C case 14 294
+C case 15 365
+C case 16 525
+C case 17 735
+C case 18 378
+C case 19 462
+C case 20 280
+C case 21 840
+C case 22 1274
+C a start advance does not raise the cost ok
+C an advance found raises the cost ok
+C a side behind the leader pays less ok
+C a discovery rate of 200 halves the cost ok
+C the player's side pays more than a machine side at level 5 ok

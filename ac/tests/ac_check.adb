@@ -5762,7 +5762,7 @@ procedure AC_Check is
       Sides : constant Natural := (if Ada.Command_Line.Argument_Count >= 2 then Natural'Value (Ada.Command_Line.Argument (2)) else 7);
       Games : constant Natural := (if Ada.Command_Line.Argument_Count >= 3 then Natural'Value (Ada.Command_Line.Argument (3)) else 8);
       Level : constant Natural := (if Ada.Command_Line.Argument_Count >= 4 then Natural'Value (Ada.Command_Line.Argument (4)) else 5);
-      Line : String (1 .. 700);
+      Line : String (1 .. 900);
       Last : Natural;
       Slot0_Wins, Riot_Sum, Work_Sum, Base_Sum, Score_Sum, Built_Sum, Disb_Sum, Beast_Sum, Sold_Sum : Natural := 0;
       Task_Sum, Tech_Sum, Tech_Min, Tech_Max : Natural := 0;   --  v0.29.4: jobs done and advances known at the end
@@ -5772,6 +5772,11 @@ procedure AC_Check is
       --  v0.29.6: bases per side at turns 100 and 240, sea bases at the end, starts on the polar rows, sides with 2 bases or fewer at 240
       type Side_Nat is array (0 .. 6) of Natural;
       B100, B240 : Side_Nat := [others => 0];
+      --  v0.29.7: advances known per side at turns 100 and 240, the labs then, and the longest wait between two advances of a side
+      T100, T240, L100, L240, Prev_N, Last_At : Side_Nat := [others => 0];
+      Tech100_Sum, Tech240_Sum, Lab100_Sum, Lab240_Sum, Gap_Sum, Gap_Max, Gap_Games : Natural := 0;
+      Tech100_Min, Tech100_Max, Tech240_Min, Tech240_Max : Natural := 0;
+      Game_Gap : Natural;
       Polar_Sum, Sea_Sum, Low240_Sum, B100_Sum : Natural := 0;
       function Sea_Bases_Of (G : AC.Game.State; S : Integer) return Natural is
          N : Natural := 0;
@@ -5826,20 +5831,46 @@ procedure AC_Check is
          pragma Assert (R = AC.OK);
          B100 := [others => 0];
          B240 := [others => 0];
+         T100 := [others => 0];
+         T240 := [others => 0];
+         L100 := [others => 0];
+         L240 := [others => 0];
+         Prev_N := [others => 0];
+         Last_At := [others => 0];
+         Game_Gap := 0;
          while not AC.Game.Over (G1) loop
             AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
+            for S in 0 .. Sides - 1 loop
+               if AC.Game.Research (G1, S, AC.Game.R_Count) > Prev_N (S) then
+                  Prev_N (S) := AC.Game.Research (G1, S, AC.Game.R_Count);
+                  Game_Gap := Natural'Max (Game_Gap, AC.Game.Turn (G1) - Last_At (S));
+                  Last_At (S) := AC.Game.Turn (G1);
+               end if;
+            end loop;
             if AC.Game.Turn (G1) = 100 then
                for S in 0 .. Sides - 1 loop
                   B100 (S) := Bases_Of (G1, S);
+                  T100 (S) := AC.Game.Research (G1, S, AC.Game.R_Count);
+                  L100 (S) := AC.Game.Stock (G1, S, AC.Game.S_Labs);
+                  Tech100_Sum := Tech100_Sum + T100 (S);
+                  Lab100_Sum := Lab100_Sum + L100 (S);
+                  Tech100_Min := (if (N = 1 and then S = 0) or else T100 (S) < Tech100_Min then T100 (S) else Tech100_Min);
+                  Tech100_Max := Natural'Max (Tech100_Max, T100 (S));
                   B100_Sum := B100_Sum + B100 (S);
                end loop;
             end if;
             if AC.Game.Turn (G1) = 240 then
                for S in 0 .. Sides - 1 loop
                   B240 (S) := Bases_Of (G1, S);
+                  T240 (S) := AC.Game.Research (G1, S, AC.Game.R_Count);
+                  L240 (S) := AC.Game.Stock (G1, S, AC.Game.S_Labs);
+                  Tech240_Sum := Tech240_Sum + T240 (S);
+                  Lab240_Sum := Lab240_Sum + L240 (S);
+                  Tech240_Min := (if (N = 1 and then S = 0) or else T240 (S) < Tech240_Min then T240 (S) else Tech240_Min);
+                  Tech240_Max := Natural'Max (Tech240_Max, T240 (S));
                   if B240 (S) <= 2 then
                      Low240_Sum := Low240_Sum + 1;
                   end if;
@@ -5901,6 +5932,22 @@ procedure AC_Check is
          for S in 0 .. Sides - 1 loop
             Add (Img (B240 (S)) & (if S < Sides - 1 then "/" else ""));
          end loop;
+         Add (" t100=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (T100 (S)) & (if S < Sides - 1 then "/" else ""));
+         end loop;
+         Add (" t240=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (T240 (S)) & (if S < Sides - 1 then "/" else ""));
+         end loop;
+         Add (" labs240=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (L240 (S)) & (if S < Sides - 1 then "/" else ""));
+         end loop;
+         Add (" gap=" & Img (Game_Gap));
+         Gap_Sum := Gap_Sum + Game_Gap;
+         Gap_Max := Natural'Max (Gap_Max, Game_Gap);
+         Gap_Games := Gap_Games + 1;
          Add (" sea=");
          for S in 0 .. Sides - 1 loop
             Add (Img (Sea_Bases_Of (G1, S)) & (if S < Sides - 1 then "/" else ""));
@@ -5916,9 +5963,81 @@ procedure AC_Check is
                 & " techs_min=" & Img (Tech_Min) & " techs_max=" & Img (Tech_Max) & " riot_turns_per_game=" & Img (Riot_Sum / Natural'Max (1, Games)));
       Put_Line ("X turn240 workers_per_100_bases=" & Img (T240_Work * 100 / Natural'Max (1, T240_Base)) & " workers=" & Img (T240_Work)
                 & " bases=" & Img (T240_Base) & " jobs_done=" & Img (T240_Tasks) & " techs_avg_x10=" & Img (T240_Tech * 10 / Natural'Max (1, Games * Sides)));
+      Put_Line ("X research games=" & Img (Games) & " techs100_avg_x10=" & Img (Tech100_Sum * 10 / Natural'Max (1, Games * Sides)) & " min=" & Img (Tech100_Min) & " max=" & Img (Tech100_Max)
+                & " techs240_avg_x10=" & Img (Tech240_Sum * 10 / Natural'Max (1, Games * Sides)) & " min=" & Img (Tech240_Min) & " max=" & Img (Tech240_Max)
+                & " labs100_avg=" & Img (Lab100_Sum / Natural'Max (1, Games * Sides)) & " labs240_avg=" & Img (Lab240_Sum / Natural'Max (1, Games * Sides))
+                & " turns_per_advance_t100_x10=" & Img (Games * Sides * 1000 / Natural'Max (1, Tech100_Sum)) & " t240_x10=" & Img (Games * Sides * 2400 / Natural'Max (1, Tech240_Sum))
+                & " longest_wait_avg=" & Img (Gap_Sum / Natural'Max (1, Gap_Games)) & " max=" & Img (Gap_Max));
       Put_Line ("X starts polar=" & Img (Polar_Sum) & " bases_t100=" & Img (B100_Sum) & " bases_t240=" & Img (T240_Base)
                 & " sides_with_2_or_fewer_at_240=" & Img (Low240_Sum) & " sea_bases_end=" & Img (Sea_Sum));
    end Batch_Lines;
+
+   --  v0.29.7 research cost (RES-02): the pure formula on 22 chosen cases, pinned in tests/fixtures/cost.expect (worked out by hand from
+   --  the rule's steps, not by this program), and the cost as the game uses it: advances a side started with do not count, advances it
+   --  found do, a side behind the leader pays less, a higher discovery rate pays less.
+   procedure Cost_Lines is
+      type Case_Rec is record
+         Known, Most, Turn, Level : Natural;
+         Player : Boolean;
+         Tiles : Natural;
+         Study : Integer;
+         Rate : Natural;
+      end record;
+      Cases : constant array (1 .. 22) of Case_Rec :=
+     [
+      (0, 0, 1, 5, True, 3200, 0, 100),
+      (1, 1, 30, 5, True, 3200, 0, 100),
+      (4, 4, 100, 5, True, 3200, 0, 100),
+      (8, 8, 240, 5, True, 3200, 0, 100),
+      (12, 12, 240, 5, True, 3200, 0, 100),
+      (4, 4, 100, 5, False, 3200, 0, 100),
+      (8, 8, 240, 5, False, 3200, 0, 100),
+      (4, 10, 100, 5, True, 3200, 0, 100),
+      (4, 10, 100, 5, False, 3200, 0, 100),
+      (4, 10, 100, 0, False, 3200, 0, 100),
+      (6, 6, 50, 0, True, 3200, 0, 100),
+      (6, 6, 50, 3, True, 3200, 0, 100),
+      (6, 6, 50, 5, True, 3200, 0, 100),
+      (6, 6, 400, 5, True, 3200, 0, 100),
+      (6, 6, 50, 2, True, 1600, 0, 100),
+      (6, 6, 50, 2, True, 6400, 0, 100),
+      (6, 6, 50, 2, True, 12800, 0, 100),
+      (6, 6, 50, 2, True, 3200, 2, 100),
+      (6, 6, 50, 2, True, 3200, -2, 100),
+      (6, 6, 50, 2, True, 3200, 0, 150),
+      (6, 6, 50, 2, True, 3200, 0, 50),
+      (13, 13, 300, 5, True, 3200, 0, 100)];
+      Plain, Gifted, Found, Behind, Fast : Natural;
+      procedure Check (Name : String; Ok : Boolean) is
+      begin
+         Put_Line ("C " & Name & (if Ok then " ok" else " WRONG"));
+      end Check;
+   begin
+      for I in Cases'Range loop
+         Put_Line ("C case " & Img (I) & " " & Img (AC.Game.Adv_Cost_For (Cases (I).Known, Cases (I).Most, Cases (I).Turn, Cases (I).Level, Cases (I).Player,
+                                                                         Cases (I).Tiles, Cases (I).Study, Cases (I).Rate)));
+      end loop;
+      AC.Rules.Builtin.Load (Rules);
+      Land_For_Help (G1, 7919, 4, 0);
+      AC.Game.Set_Difficulty (G1, 5);
+      Plain := AC.Game.Research (G1, 1, AC.Game.R_Cost);
+      AC.Game.Grant_Advance (G1, 1, 4);
+      Gifted := AC.Game.Research (G1, 1, AC.Game.R_Cost);
+      Check ("a start advance does not raise the cost", Gifted = Plain);
+      AC.Game.Set_Known_For_Test (G1, 1, 2 ** 0);
+      Found := AC.Game.Research (G1, 1, AC.Game.R_Cost);
+      Check ("an advance found raises the cost", Found > Gifted);
+      AC.Game.Set_Known_For_Test (G1, 2, 2 ** 0 + 2 ** 1 + 2 ** 2 + 2 ** 3 + 2 ** 4 + 2 ** 5);
+      Behind := AC.Game.Research (G1, 1, AC.Game.R_Cost);
+      Check ("a side behind the leader pays less", Behind < Found);
+      AC.Game.Set_Rate (G1, 200);
+      Fast := AC.Game.Research (G1, 1, AC.Game.R_Cost);
+      Check ("a discovery rate of 200 halves the cost", Fast * 2 in Behind - 1 .. Behind + 1);
+      AC.Game.Set_Rate (G1, 100);
+      AC.Game.Set_Known_For_Test (G1, 0, 2 ** 0 + 2 ** 1);
+      AC.Game.Set_Known_For_Test (G1, 3, 2 ** 0 + 2 ** 1);
+      Check ("the player's side pays more than a machine side at level 5", AC.Game.Research (G1, 0, AC.Game.R_Cost) > AC.Game.Research (G1, 3, AC.Game.R_Cost));
+   end Cost_Lines;
 
    --  v0.29.1 machine brain: (1) the pick is the best fitness: for every base of every side in three Auto games the pick scores at least as
    --  much as every other kind, a tie goes to the lower kind, the pick is allowed; the same for the advance a side would study (open, best
@@ -6861,6 +6980,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "batch"
    then
       Batch_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "cost"
+   then
+      Cost_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "spread"
    then

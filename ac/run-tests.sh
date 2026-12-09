@@ -126,6 +126,13 @@ if ! cmp -s obj/native-offworld.txt tests/fixtures/offworld.expect; then
   exit 1
 fi
 echo "offworld ok: $(grep -c '^O ' obj/native-offworld.txt) seeds x 16 captures (offworld and human either way: size 1 and ceil((size-1)/2) refugee pods next to the base; like sides: no change)"
+./obj/native/ac_check cost > obj/native-cost.txt
+if ! cmp -s obj/native-cost.txt tests/fixtures/cost.expect; then
+  echo "research cost lines differ from tests/fixtures/cost.expect:" >&2
+  diff tests/fixtures/cost.expect obj/native-cost.txt | head -8 >&2
+  exit 1
+fi
+echo "cost ok: $(grep -c '^C case' obj/native-cost.txt) pinned cases of the research cost rule; start advances free, finds count, catch-up, discovery rate, player against machine side"
 ./obj/native/ac_check spread > obj/native-spread.txt
 if ! cmp -s obj/native-spread.txt tests/fixtures/spread.expect; then
   echo "start and spread lines differ from tests/fixtures/spread.expect:" >&2

@@ -718,6 +718,15 @@ package body AC.API is
       return OK;
    end Study_Set;
 
+   function Pace_Set (Percent : Integer) return Integer is
+   begin
+      if Percent not in 10 .. 400 then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Set_Rate (The_Game, Percent);
+      return OK;
+   end Pace_Set;
+
    function Sea_Lore (Slot : Integer) return Integer is
    begin
       if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) then
