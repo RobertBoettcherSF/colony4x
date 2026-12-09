@@ -4,6 +4,24 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.29.7 - base pictures for every faction, never the emblem (2026-12-09)
+
+- **Two-way** (revert the commits); page only, no Ada change, ABI 12 unchanged, saves unchanged.
+  Robert's screenshot (v0.29.6, your data zip, the sea faction, turn 21): all three bases were drawn as the faction's compass emblem.
+  - **Cause**: the page finds a faction file's base pictures in the framed grid at its top left (4 size columns; land rows, then
+    sea rows). In the seven expansion factions' files the frame lines also run around a wider label box right of the grid (125 px
+    against 100), and its label is written in the frame colour, so that box counted as a fifth column with no picture in it, and
+    the whole grid was refused. The old fallback then took the first "base-sized" block in the upper half, which in those files is
+    the emblem. The seven original factions' files have no such box and were fine.
+  - **Fix**: the grid takes only cells as wide (and rows as high) as the first one, within 2 px. A file without a grid now keeps our
+    own building cluster; the "first base-sized block" fallback is gone, so the emblem can no longer stand in for a base.
+  - **Checked** on your files, box only (nothing of them is in the repo): all 14 factions now give a 6 x 4 grid of 100 x 75 cells,
+    the land row at y 1 and the sea row at y 229 (before: the 7 expansion factions gave none).
+  - Tests: `zip_look` (browser) uses an invented faction file in the expansion layout (grid, a wider framed label box with strokes
+    in the frame colour, an emblem block top right): the base shows the size-1 picture and no emblem pixel is on the map; an in-page
+    check reads three invented layouts (plain grid, label box, no grid) and wants 4 cells of 100 x 75 with the pictures by size, or
+    none. Red on v0.29.6 (no grid, 7818 emblem pixels on the map), green now.
+
 ## ac v0.29.6 - room to start, pods that found, bases on the sea (2026-12-09)
 
 - **One-way** for saves: a base now keeps the turn it was founded and there is a 13th advance, so the save layout changed; a save
