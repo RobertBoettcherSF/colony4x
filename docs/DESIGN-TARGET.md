@@ -1372,8 +1372,8 @@ run or Robert decides.
 
 | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 |---|---|---|---|---|---|---|
-| SEA-01 | Sea bodies | Ships use light or heavy hulls; they move on sea tiles and enter coastal bases. | partial | the sea pod (unit kind 15) moves 2 a turn on open sea and into its side's bases (v0.29.6) | ships of other kinds, heavy hulls | later |
-| SEA-02 | Sea bases | A settler pod on a sea body founds a base on the sea after a sea advance. | done | Float Craft (advance 12) lets coastal bases build sea pods, which found sea bases; every side's AI researches it and expands onto sea sites; a faction whose rules start it with the sea hull's advance knows it from the start (v0.29.6) | - | later |
+| SEA-01 | Sea bodies | Ships use light or heavy hulls; they move on sea tiles and enter coastal bases. | partial | the sea pod (unit kind 15) moves 2 a turn on open sea and into its side's bases (v0.29.6); the sea scout (unit kind 16, the sea people's start unit) moves 2 a turn on open sea, explores and fights there (v0.30.1) | ships of other kinds, heavy hulls | later |
+| SEA-02 | Sea bases | A settler pod on a sea body founds a base on the sea after a sea advance. | done | Float Craft (advance 12) lets coastal bases build sea pods, which found sea bases; every side's AI researches it and expands onto sea sites; a faction whose rules start it with the sea hull's advance knows it from the start (v0.29.6); a faction with the aquatic rule starts on the water with sea pods and a sea scout and founds its first base at sea (v0.30.1) | - | later |
 | SEA-03 | Sea works | Sea farms, platforms and tide harnesses improve sea tiles. | missing | - | sea works | later |
 | SEA-04 | Transports | A transport carries land units; capacity by power plant. | missing | - | transports | later |
 | SEA-05 | Ships bombard | Ships bombard coasts; ground guns hit back harder. | missing | - | naval fire | later |

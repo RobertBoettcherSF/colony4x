@@ -25,6 +25,8 @@ All names are Colony4X's own. Columns: term, meaning, identifier in code (Ada `a
 | sea pod | a settler pod on a sea hull: moves 2 a turn on open sea (sea tiles without native growth) and into its side's bases, founds a sea base; built by a coastal base of a side that knows Float Craft (v0.29.6) | `Kind_Sea_Pod` (15), `Sea_Pod_Turn`, `Sea_Plan`, `B_Sea_Pod` |
 | sea base | a base on a sea tile; it builds no land units; its sea pods are priced by the side's sea bases only | `Sea_Base`, `B_Sea`, `Sea_Pod_Price` |
 | Float Craft | advance 12 (needs Tide Reading and Light Frames): coastal bases build sea pods; a faction whose rules start it with the sea hull's advance, or make it a sea people, knows it from the start | `Adv_Hull`, `ac_sea_lore`, `Grant_Advance` |
+| sea scout | a scout on a sea hull, the start unit of a sea people: armed like a scout, 2 moves a turn, on open sea and its side's bases only; not buildable yet (v0.30.1) | `Kind_Sea_Scout` (16), `Sea_Hull`, `Explore_Dir` |
+| sea start | a sea people (the faction file's aquatic rule) starts on the water: its pods are sea pods and its scout a sea scout, all on one sea site off the polar rows with open sea round it, land within three steps and as far from the other sides as the map allows; its first base is a sea base (v0.30.1) | `Sea_Start`, `Sea_Site_Ok`, `Sea_Gap`, `ac_sea_start` |
 | start room | a landing site off the polar rows (3 at either edge) with 12 land tiles within two steps on land of 36 tiles or more | `Roomy`, `Pole_Keep`, `Start_Near`, `Start_Mass` |
 | scout | the first armed unit, one move | `Kind_Scout` |
 | rover | a fast armed scout, two moves (after advance 4) | `Kind_Rover` |

@@ -6731,7 +6731,27 @@ procedure AC_Check is
                Bn := Bn + 1;
             end if;
          end loop;
-         Check (Bn >= 1, "machines: the sea side holds no base at turn 60");
+         Check (Bn >= 2, "machines: the sea side holds" & Bn'Image & " base at turn 60, want 2 or more");
+         if Sd = 1 then
+            --  a game with sea units (a sea scout, sea pods) is saved and loaded: the same hash, and it plays on the same
+            declare
+               Len, Code : Integer;
+               Same : Boolean := True;
+            begin
+               AC.Save.Write (G1, Map_A, Rules, Fac, Save_Objs.Flow_S, Ids, Save_Objs.Blob, Len);
+               Check (Len > 0 and then AC.Save.Check (Save_Objs.Blob, Len) = AC.Save.Save_OK, "sea game: the save is not accepted");
+               AC.Save.Read (Save_Objs.Blob, Len, Save_Objs.G_B, Save_Objs.Map_L, Save_Objs.Rules_L, Save_Objs.Fac_L, Save_Objs.Flow_L, Save_Objs.Lineup_L, Code);
+               Check (Code = AC.Save.Save_OK and then AC.Game.Hash (Save_Objs.G_B) = AC.Game.Hash (G1), "sea game: the loaded game differs");
+               for K in 1 .. 8 loop
+                  AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+                  AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+                  AC.Game.Act (Save_Objs.G_B, AC.Act_Auto_Side, 0, 0, 0, R);
+                  AC.Game.Act (Save_Objs.G_B, AC.Act_End_Turn, 0, 0, 0, R);
+                  Same := Same and then AC.Game.Hash (G1) = AC.Game.Hash (Save_Objs.G_B);
+               end loop;
+               Check (Same, "sea game: the loaded game plays another way");
+            end;
+         end if;
          Put_Line ("S machines seed " & Img (Sd) & " first base turn " & Img (First) & " sea " & Boolean'Image (Sea_First) & " bases at 60: " & Img (Bn));
       end Machine_Game;
    begin

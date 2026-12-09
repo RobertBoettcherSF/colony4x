@@ -200,7 +200,9 @@ package body Brain is
             end if;
          end if;
       end loop;
-      Sea_Want := Base_Can_Make (G, Bi, Kind_Sea_Pod) and then Sea_Pods < 1 + Own / 8
+      --  v0.30.1: a side whose bases all stand at sea (a sea people) has no other room to settle, so it keeps up to 1 + Own / 2 sea
+      --  pods out or on order
+      Sea_Want := Base_Can_Make (G, Bi, Kind_Sea_Pod) and then Sea_Pods < 1 + Own / (if Sea_Own = Own then 2 else 8)
         and then T (Kind_Pod) > Integer'First and then T (Kind_Pod) < Integer'Last
         and then Site_Within (G, G.B (Bi).X, G.B (Bi).Y, Sea => True);
       if Sea_Base (G, Bi) then

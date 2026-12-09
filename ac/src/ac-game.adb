@@ -5339,7 +5339,7 @@ package body AC.Game is
    end Hurt_For_Test;
 
    --  v0.30.1 sea start (our own rule). The sea site: open sea off the polar rows with at least Sea_Open_Min open sea tiles within two
-   --  steps and land within Sea_Coast steps (the island its bases will ring); of those the one that scores most: three points for each
+   --  steps, land within Sea_Coast steps (the island its bases will ring) and food for a base (Site_Food); of those the one that scores most: three points for each
    --  step from the nearest unit or base of another side (at most Sea_Iso_Cap steps count) plus the site rating, the first tile on a tie.
    --  A first pass wants Sea_Gap_Want steps from every other side; with no such site a second pass takes any.
    Sea_Pole_Keep : constant := 3;
@@ -5366,7 +5366,9 @@ package body AC.Game is
             end if;
          end loop;
       end loop;
-      return Shore and then Open >= Sea_Open_Min;
+      --  and the site feeds a base (a size 1 base would gain at least Food_Margin, as a land pod's site must): a base that never grows
+      --  never builds its first sea pod
+      return Shore and then Open >= Sea_Open_Min and then Site_Food (G, X, Y) >= 10 * Food_Margin;
    end Sea_Site_Ok;
 
    --  steps from (X, Y) to the nearest unit or base of a side other than Slot (Sea_Iso_Cap at most)
