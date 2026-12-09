@@ -43,7 +43,7 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
     sea bases at the end: 0 before, 29.8 per game after (3.2 5.1 4.6 5.0 4.3 3.6 3.9 per side); sides with 2 or fewer bases at
     turn 240: 6 before, 4 after (island starts that stay small); polar starts: 35 before, 0 after. Riot turns per game 2217 -> 2598 on
     73.2 -> 87.7 bases (30.3 -> 29.6 per base). Workers per 100 bases at turn 300: 26 -> 18 (they are kept for land bases only).
-  - **Test limits that moved** (each for the reason given, no other limit changed):
+  - **Test limits that moved** (each for the reason given, no other limit changed; 7-12 are browser tests whose set-up moved on purpose with the new starts and the new sea advance):
     1. `auto`: bases at turn 200 / 300 at most 75 / 100, was 60 / 80 (seed 4242 plays 63 / 80 now; the sea is new room; Max_Bases 128).
     2. `workers`: an idle surplus worker may wait one turn longer, not two turns in a row (seed 4242 turn 141: a worker idle for 10
        turns while its side's keep fell from 7 to 6 that turn; it stood down the next turn).
@@ -55,6 +55,19 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
        now against 39 of 132 = 29.5 %; the help goes to fewer games, 94 of 200 against 132, because the starts are roomier).
     6. `legacysave`: the v0.29.3 save blob is refused by its layout (code 23) and no longer loaded (the one-way step); native and
        wasm print the same refusal line.
+    7. `research` (browser): thirteen named advances, was twelve (a fact: Float Craft is new); the player's first advance now completes
+       on turn 3, so the check stops at turn 2 (`autocap=2`, was 3).
+    8. `works` (browser): same timing move, `autocap=2`, was 3 (Soil Lore is known at turn 3, not later); the mine-works check plays to
+       turn 260, was 200 (Deep Survey now comes after Float Craft in the study order: turn 200 has 0 mined tiles, turn 260 has 68).
+    9. `moves` (browser): the scout's first test seed must have plain ground all round (no rock, river, road or growth: a step there
+       costs more than one move) and the seed list is longer (30 seeds); it plays on seed 13, was 7919.
+    10. `zip_look` (browser): start seed 1, was 7919 (the new landing on 7919 shows almost no shore: 21 sand pixels against more than 200
+        needed; seed 1 shows 5656).
+    11. `limit` (browser): seed 7 in place of seed 1 (seed 1 never logs a full base in 300 turns with the roomier start and its sea
+        bases; seed 7 logs 3 and has 4 skies).
+    12. `help` (browser): seeds 13, 18, 24, 25, was 1, 4, 6, 7919 (the roomier starts leave no weak start on the old seeds: 0 helped
+        sides; each new seed gives 2 extra pods to the second side).
+  - Page bug found by the research test and fixed: the advance list stopped at twelve names and the new advance had no "gives" text.
   - Open: the slot-0 edge in two-side games; four sides still end with 2 or fewer bases on a tiny island; a sea start base and sea
     scout for a sea faction; the save blob is 1,671,645 bytes of the 1,700,000 allowed.
 
