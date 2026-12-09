@@ -1356,7 +1356,13 @@ const L49 = {   // v0.28.7 help for a weak start: a poor start site lands with e
 const L50 = {   // v0.29.3 menus: an entry we do not have yet (our own words)
   en: { menu_soon: "Not in yet" }, de: { menu_soon: "Noch nicht drin" }, es: { menu_soon: "Aún no está" }, fr: { menu_soon: "Pas encore là" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k], L49[k], L50[k]);
+const L51 = {   // v0.29.6 sea expansion: a sea pod founds a base on the open sea (our own words)
+  en: { unit_seapod: "Sea Pod", adv12: "Float Craft", adv_gives12: "coastal bases build sea pods, which found bases on the open sea", auto_ev_built15: "{a} launched a sea pod" },
+  de: { unit_seapod: "Seekapsel", adv12: "Schwimmbau", adv_gives12: "Küstenbasen bauen Seekapseln, die Basen auf offener See gründen", auto_ev_built15: "{a} hat eine Seekapsel gestartet" },
+  es: { unit_seapod: "Cápsula marina", adv12: "Arte de flotación", adv_gives12: "las bases costeras construyen cápsulas marinas, que fundan bases en mar abierto", auto_ev_built15: "{a} botó una cápsula marina" },
+  fr: { unit_seapod: "Capsule marine", adv12: "Art de la flottaison", adv_gives12: "les bases côtières construisent des capsules marines, qui fondent des bases en haute mer", auto_ev_built15: "{a} a lancé une capsule marine" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k], L49[k], L50[k], L51[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1786,7 +1792,7 @@ function autoSnapshot() {
 function autoNote(turn, kind, a, b) {
   let key = null, slot = -1, other = -1, x = -1, y = -1;
   if (kind === 5 || kind === 7 || kind === 8) { if (a < 1 || a > ada.ac_base_count()) return; slot = ada.ac_base(a, 1); x = ada.ac_base(a, 2); y = ada.ac_base(a, 3);
-    key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b >= 0 && b <= 14 ? b : 1) : "auto_ev_grew"; }
+    key = kind === 5 ? "auto_ev_founded" : kind === 7 ? "auto_ev_built" + (b >= 0 && b <= 15 ? b : 1) : "auto_ev_grew"; }
   else if (kind === 9) { key = "auto_ev_met"; slot = a; other = b; }
   else if (kind === 10) { key = "auto_ev_learned"; slot = a; }
   else if (kind === 11) { key = "auto_ev_fight"; slot = a; other = b; }
@@ -6257,7 +6263,7 @@ function flagImage(kindId, col) {
 // with a glass dome) and a scout (a figure with a rifle), in the faction
 // colour, drawn once at 64x64 and scaled.
 const ownSpriteCache = new Map();
-function zipUnitCell(kind) { return curMode() === "ac" && spriteArt.unitCells ? spriteArt.unitCells[kind === 0 || kind === 10 ? 0 : 1] || null : null; }
+function zipUnitCell(kind) { return curMode() === "ac" && spriteArt.unitCells && kind !== 15 ? spriteArt.unitCells[kind === 0 || kind === 10 ? 0 : 1] || null : null; }   // v0.29.6: a sea pod is always our own drawing
 // A unit picture fitted into a box (console): the zip's cell if it has one, else ours.
 // v0.23.7: with a unit given, its model is shown in the turn it faces on the map.
 function drawUnitIn(g, kind, col, x, y, bw, bh, u) {
@@ -6283,6 +6289,15 @@ function unitImage(kind, col) {
     g.fillStyle = dome; g.beginPath(); g.ellipse(32, 26, 11, 9, 0, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
     g.strokeStyle = "#1c2022"; g.lineWidth = 1.2; g.beginPath(); g.moveTo(46, 32); g.lineTo(50, 14); g.stroke();
     g.fillStyle = "#e06a40"; g.beginPath(); g.arc(50, 14, 1.8, 0, 7); g.fill();
+  } else if (kind === 15) {   // v0.29.6: a sea pod: the settler capsule on a flat hull with a wake
+    g.strokeStyle = "#1c2022"; g.lineWidth = 1.5;
+    g.fillStyle = "rgba(220,240,255,0.55)"; g.beginPath(); g.ellipse(32, 54, 27, 5, 0, 0, 7); g.fill();
+    g.fillStyle = "#3b4246"; g.beginPath(); g.moveTo(6, 42); g.lineTo(58, 42); g.lineTo(50, 54); g.lineTo(14, 54); g.closePath(); g.fill(); g.stroke();   // hull
+    g.fillStyle = c; g.fillRect(12, 44, 40, 4);   // faction band
+    const body = g.createLinearGradient(0, 24, 0, 42); body.addColorStop(0, "#c3cbcf"); body.addColorStop(1, "#5b6367");
+    g.fillStyle = body; g.beginPath(); g.moveTo(16, 42); g.quadraticCurveTo(16, 28, 32, 27); g.quadraticCurveTo(48, 28, 48, 42); g.closePath(); g.fill(); g.stroke();
+    const dome = g.createRadialGradient(28, 22, 1, 32, 26, 10); dome.addColorStop(0, "#e8fbff"); dome.addColorStop(0.5, "#6fb6c8"); dome.addColorStop(1, "#1e4c5a");
+    g.fillStyle = dome; g.beginPath(); g.ellipse(32, 28, 9, 8, 0, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
   } else if (kind === 10) {   // v0.28.4: a worker: a small tracked hauler with a digging arm
     g.fillStyle = "#23272a"; g.beginPath(); g.ellipse(32, 52, 22, 6, 0, 0, 7); g.fill();
     g.fillStyle = "#3b4246"; for (const x of [18, 32, 46]) { g.beginPath(); g.arc(x, 50, 5, 0, 7); g.fill(); }
@@ -6750,6 +6765,7 @@ function unitsAt(x, y) { return listUnits().filter((u) => u.alive && u.x === x &
 function kindName(k) {
   if (k === 5) return t("kind5");   // v0.25.8 field works
   if (k === 10) return t("unit_worker");   // v0.28.4
+  if (k === 15) return t("unit_seapod");   // v0.29.6
   if (curMode() === "ac" && zipNames && zipNames.rows[11] && k < 3) { const n = zipNames.rows[11][k === 0 ? 0 : 2]; if (n) return n; }
   if (k === 2) return t("unit_rover");
   if (k === 3 || k === 4 || k === 6 || k === 7 || k === 8 || k === 9 || (k >= 11 && k <= 14)) return t("fac" + k);   // v0.25.2 facilities, v0.26.9 Terrace Hall and Sky Dome
@@ -6820,6 +6836,18 @@ async function beginPlay(st) {
       const info = facFile(ids[i]);
       if (info && info.rules) ada.ac_study_set(i, Math.max(-4, Math.min(4, info.rules.filter((x) => x.code === 17 && x.effect === 10).reduce((a, x) => a + (x.delta || 0), 0))));
     }
+  }
+  // v0.29.6: a faction whose rules start it with the advance that opens the sea hull (the first chassis row of the sea triad in
+  // the rules, its prerequisite column), or that make it a sea people, knows Float Craft from the start
+  if (!clean && zipNames && zipNames.facFiles && ada.ac_sea_lore) {
+    let seaTech = -1;
+    for (let r = 0; r < ada.ac_rules_rows(7); r++) if (ada.ac_rules_value(7, r, 1) === 1) { seaTech = ada.ac_rules_value(7, r, 6); break; }
+    const lore = [];
+    for (let i = 0; i < count; i++) {
+      const info = facFile(ids[i]);
+      if (info && info.rules && info.rules.some((x) => x.code === 30 || (x.code === 1 && seaTech >= 0 && x.ref === seaTech))) { ada.ac_sea_lore(i); lore.push(i); }
+    }
+    hlog("game", "sea lore tech=" + seaTech + " sides " + JSON.stringify(lore));
   }
   hlog("game", "study " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_research(i, 7))));
   hlog("game", "planet " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_planet(i))));
@@ -7861,6 +7889,18 @@ function drawBeasts(g, w, h, vw, vh) {
 // units drove off and lost, the bases hurt and the glow seeds paid, and the beasts in view
 // v0.27.8: the settler pods for the F9 report: how many are out, how long the oldest has roamed, and what pods did
 // when no site was left (joined a base, stood down) and how many steps armed units took to cover pods near wild creatures
+// v0.29.6 F9: every base on the map: its tile, side, land or sea, the turn it was founded, size; and the sea pods out per side
+function baseListReport() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
+  const n = ada.ac_faction_count(), sea = new Array(n).fill(0), pods = new Array(n).fill(0), list = [];
+  for (let i = 1; i <= ada.ac_base_count(); i++) {
+    const s = ada.ac_base(i, 1), atSea = ada.ac_base(i, 42) === 1;
+    if (atSea && s >= 0 && s < n) sea[s]++;
+    list.push({ id: ada.ac_base(i, 0), x: ada.ac_base(i, 2), y: ada.ac_base(i, 3), side: s, ground: atSea ? "sea" : "land", founded: ada.ac_base(i, 41), size: ada.ac_base(i, 5) });
+  }
+  for (const u of listUnits()) if (u.alive && u.kind === 15 && u.faction >= 0 && u.faction < n) pods[u.faction]++;
+  return { count: list.length, sea_by_side: sea, sea_pods_by_side: pods, sea_lore_by_side: Array.from({ length: n }, (_, s) => (ada.ac_research(s, 0) >> 12) & 1), bases: list };
+}
 function podsReport() {
   if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
   const n = ada.ac_faction_count(), side = (f) => { const a = []; for (let s = 0; s < n; s++) a.push(ada.ac_war(s, f)); return a; };
@@ -8095,7 +8135,8 @@ function renderBaseView() {
   const bb = document.getElementById("baseBuild"); bb.textContent = "";
   const lab = document.createElement("span"); lab.textContent = t("base_build") + " "; bb.appendChild(lab);
   const known = ada.ac_research(ada.ac_player_slot(), 0);
-  const kinds = [0, 1].concat((known >> 4) & 1 ? [2] : [], (known >> 2) & 1 && !(b.facs & 1) ? [3] : [], (known >> 3) & 1 && !(b.facs & 2) ? [4] : [], b.works >= 0 ? [5] : [], known & 1 ? [10] : [], (known >> 10) & 1 && !(b.facs & 4) ? [6] : [], (known >> 11) & 1 && (b.facs & 4) && !(b.facs & 8) ? [7] : [], (known >> 9) & 1 && !(b.facs & 16) ? [8] : [], (known >> 5) & 1 && !(b.facs & 32) ? [9] : [], (known >> 1) & 1 && !(b.facs & 64) ? [11] : [], (known >> 7) & 1 && !(b.facs & 128) ? [12] : [], (known >> 4) & 1 && !(b.facs & 256) ? [13] : [], (known >> 6) & 1 && !(b.facs & 512) ? [14] : []);
+  const atSea = ada.ac_base(bi, 42) === 1;   // v0.29.6: a sea base makes no land units; a sea pod where the base may launch one
+  const kinds = (atSea ? [] : [0, 1]).concat((known >> 4) & 1 && !atSea ? [2] : [], (known >> 2) & 1 && !(b.facs & 1) ? [3] : [], (known >> 3) & 1 && !(b.facs & 2) ? [4] : [], b.works >= 0 ? [5] : [], known & 1 && !atSea ? [10] : [], ada.ac_base(bi, 43) === 1 ? [15] : [], (known >> 10) & 1 && !(b.facs & 4) ? [6] : [], (known >> 11) & 1 && (b.facs & 4) && !(b.facs & 8) ? [7] : [], (known >> 9) & 1 && !(b.facs & 16) ? [8] : [], (known >> 5) & 1 && !(b.facs & 32) ? [9] : [], (known >> 1) & 1 && !(b.facs & 64) ? [11] : [], (known >> 7) & 1 && !(b.facs & 128) ? [12] : [], (known >> 4) & 1 && !(b.facs & 256) ? [13] : [], (known >> 6) & 1 && !(b.facs & 512) ? [14] : []);
   for (const k of kinds.concat([-1])) {
     const btn = document.createElement("button"); btn.type = "button"; btn.dataset.kind = k;
     btn.textContent = k < 0 ? t("base_auto") : kindName(k);
@@ -9020,7 +9061,7 @@ function buildReport(exp, reason) {
       end: endInfo(),
       terrain: terrainReport(),
       planet: { seam: planetCount[0], bloom: planetCount[1], glow: planetCount[2] },
-      unrest: unrestReport(), upkeep: upkeepReport(), budget: budgetReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(), workers: workersReport(), facilities: facilitiesReport(), start_help: startHelpReport(), base_names: baseNamesReport(),
+      unrest: unrestReport(), upkeep: upkeepReport(), budget: budgetReport(), pollution: pollutionReport(), wild: wildReport(), pods: podsReport(), base_list: baseListReport(), workers: workersReport(), facilities: facilitiesReport(), start_help: startHelpReport(), base_names: baseNamesReport(),
       yields: { on: yieldsOn(), drawn: yieldsDrawn, base_view: baseView ? baseInfo(baseIndexById(baseView)) : null, bases: ada && ada.ac_landed && ada.ac_landed() ? listBases().filter((b) => b.faction === ada.ac_player_slot()).slice(0, 20).map((b) => { const q = baseInfo(baseIndexById(b.id)); return { id: q.id, size: q.size, food: q.food_rate, store: q.food, grow_at: q.grow_at, prod: q.prod_rate, labs: q.labs_rate, tiles: q.worked.length, build: q.build, chosen: q.chosen, facs: q.facs, restless: q.restless, inspired: q.inspired, riot: q.riot, spec: q.spec }; }) : [] },
       assets: zipInfo ? Object.assign({ mode: repMode }, zipInfo) : { mode: repMode, verdict: "none" },
       game_rules: { bits: ruleBits, from: inGame ? "game" : "setup", standard: ada ? ada.ac_rules_standard_bits() : 0, on: ada ? ruleBitsList(ruleBits) : [],
