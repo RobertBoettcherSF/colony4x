@@ -4,7 +4,7 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
-## ac v0.30.1-play - turns become choices (2026-12-10, overnight branch `overnight-playability`, not pushed)
+## ac v0.30.1 - turns become choices (2026-12-10, overnight branch `overnight-playability`, not pushed)
 
 - **Page-led, additive.** ABI 12 gains one export, `ac_goto(id, x, y, field)` (a read-only plan); no save change, the replay hashes are
   unchanged (every step of an order is an ordinary move). Orders and sentries live on the page and are not kept in saves.

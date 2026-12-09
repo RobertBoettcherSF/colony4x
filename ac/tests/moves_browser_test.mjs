@@ -189,12 +189,12 @@ for (const name of names) {
     need(moved.x === before.x + ddx && moved.y === before.y + ddy && moved.moves === 0, "click-to-move " + JSON.stringify(moved));
     need(lm && lm.source === "click" && lm.ok, "click history " + JSON.stringify(lm));
     await endTurn();
-    // click far away: refused, nothing moves, no partial move
+    // click far away: since v0.30.1 a far land tile is a go-to order, so the unit takes its first step now (one tile toward the goal) and the history says "goto"
     await page.evaluate(([x, y]) => centreOn(x, y), [moved.x, moved.y]);   // the walk may end near the edge of the view (v0.27.1)
     [cx, cy] = await centreOf(moved.x, moved.y); await page.mouse.click(cx, cy);
     const a4 = (await mine()).actions; [cx, cy] = await centreOf(moved.x + 6, moved.y); await page.mouse.click(cx, cy);
     const farU = await unit(sc0.id); lm = await lastMove();
-    need(farU.x === moved.x && farU.y === moved.y && lm.source === "click" && lm.result === 7 && (await mine()).actions === a4 + 1, "far click " + JSON.stringify(lm));
+    need(farU.x === moved.x + 2 && farU.y === moved.y && lm.source === "goto" && lm.result === 0 && (await mine()).actions === a4 + 1, "far click " + JSON.stringify(lm));
     await noteGone();
     need(errs.length === 0, "page errors " + errs.join("; "));
 
