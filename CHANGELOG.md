@@ -79,6 +79,85 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
     The setup has no "win by score" switch, and none is needed (the retirement year only counts the score). Nothing else of the 18
     rule options was touched.
 
+## ac v0.30.0 - research costs follow the original's steps, the AI studies food first (2026-12-09)
+
+- **One-way** for saves: a side now keeps how many advances it started with (`Free`) and the game keeps the rules' discovery rate
+  (`Rate`); both enter the state hash only when they differ from 0 and 100, so a save of a normal game is the same size (largest
+  blob in the tests 1671681 of 1700000 bytes) but a save written by v0.29.9 or earlier is refused with the layout message.
+  Robert, 2026-12-09: one-way save steps are fine when tagged. ABI 12, one added export (`ac_pace_set`). The page change (map seed)
+  is **two-way**.
+  Robert's report (turn 240): the next advance cost 938 to 3047 with 6 to 32 labs a turn, 19 to 153 turns per advance.
+  - **The rule (RES-02), in plain words**: E is the advances a side found itself (the ones it started with do not count) times 7
+    (our list has 13, the original's about 88). The base figure is 8 + 4 x difficulty (difficulty 1 .. 5 for the six levels) and at
+    most 12 + E. Add to it E less one eighth of the turn number (at least 0, at most the base figure). Take off a catch-up: the
+    leader's E less the side's E, divided by 5 and rounded up, at most 30 per cent of the figure plus 1. Multiply by E (at least 1).
+    Then scale by the map (75 + 25 x tiles / 3200 per cent, at most 200), by 100 / the rules' technology discovery rate, by the
+    faction's study rating (100 - 5 per point per cent) and by 18 per cent, the size of our lab points (set by the batch below).
+    Every side pays the player's figure; the machine side's cheaper figure is in `Adv_Cost_For` but unused until the level effects
+    (R21). The discovery rate is read from your data zip's rules at game start (row 7, 100 per cent in yours), otherwise 100.
+    Costs at level 5, map size 2, turn of the find: 2 for the first advance, 28 after one, 221 after four (turn 100), 544 after eight
+    (turn 240), 846 after twelve; before: 58, 938, 6800.
+  - **Page**: the Map seed field is greyed out with the note "from your planet map" (four languages) when the setup map is a
+    planet map file (standard or huge), because the terrain then comes from the file.
+  - **Batch, 48 seven-side games, level 5 (before = v0.29.6 code, after = this build)**: advances known per side at turn 100:
+    6.2 before, 4.4 after (3 .. 7); at turn 240: 8.5 (6 .. 10) before, 9.5 (5 .. 13) after; at turn 300 9.3 before, 11.3 after (of 13).
+    Turns per advance (turn 100 / 240): 15.9 / 28.0 before, 22.3 / 25.1 after, so the pace is flat instead of fast then stalling.
+    Labs a turn at 100 / 240: 7 / 16 before, 9 / 19 after. The longest wait between two advances of a side: 105 on average (124 at most)
+    before, 58 (104) after. Bases per game at turn 100 / 240 / end: 2572 / 4209 / 4906 before, 2442 / 3837 / 4527 after; sea bases at
+    the end 1429 before, 1033 after; riot turns per game 2598 before, 3093 after (25 and 33 per base); workers per 100 bases at turn
+    300 18 before, 26 after; facilities sold in the 336 sides 0 before, 1 after.
+  - **Why the AI studies food first, and what it fixed**: at the new pace the machine's order (Soil Lore, Signal Craft, Light Frames,
+    Foundry Work ... Tide Reading 8th, Hydro Culture 9th) left bases at size 2 for 100 turns (seed 1, the player's side under Auto:
+    9 bases of 15 citizens at turn 150, no worker, as a base builds workers from size 3). Tide Reading and Hydro Culture (+1 food in
+    every base) now come right after Soil Lore; the same game builds 6 workers.
+  - **Why facilities were sold, and what fixed it**: with the whole tree known (turn 200 on) the AI bought every facility the income
+    carried at the moment of buying, but did not count the upkeep of the ones other bases were still building; five finishing
+    together put the bill over the income, the reserve ran dry and 12 facilities were sold in three games (14 of 870 with the old
+    order). A facility is now bought only when the income carries the bill, the upkeep of the facilities the other bases are building
+    and the new one (the Lantern Hall keeps its own reserve rule and does not wait for the others). Against v0.29.6, in the three
+    3-side games (9 sides), facilities per base at turn 100 / 200 / 240 / 300: 0.15 / 1.59 / 2.34 / 3.30 before, 0.43 / 1.33 / 2.16 / 3.19
+    after (610 against 657 at turn 300; 785 and 12 sold at turn 300 without the rule); the energy reserve per side at 100 / 240 / 300:
+    76 / 93 / 135 before, 99 / 73 / 100 after; the upkeep bill at 240 / 300: 54 / 88 before, 49 / 81 after. The AI does not hoard
+    energy and does not skip the cheap core facilities.
+  - **Test limits that moved** (each with its numbers; none loosened for the two cases above):
+    - `research` cost tests: the cost of the first advance no longer differs by level, map size or study rating (12 points, scaled and
+      rounded: 1 or 2 labs), so those checks now run after 4 finds (the level, size and study checks use the same formula, now
+      `Expect` = 8 + 4 x difficulty base, E = 7 x finds); the first advance is pinned at 12 x size x study x 18 %.
+    - `research` pace: by turn 200 no side may have more than 11 advances (it was the old pace) -> the best side has at least 11 (seeds
+      7919, 1, 4242: 13 / 13 / 13); three-side games now reach the whole list (13) by turn 300 on all three seeds (was 12 at the most).
+    - `auto`: the player's side had to own 2 bases and a base of size 2 at turn 51; now the peak over turns 1 .. 50 is held (seed 4242:
+      a neighbour takes the player's first base at turn 44, the peak is still 2 bases and size 2).
+    - `calm` (`Riot_Cap`): 7500 -> 11000 riot turns in 3 long 7-side games. The new research cost alone (nothing else changed) gives 9345
+      (6685 before): the Lantern Hall advance comes later at the original's pace; the upkeep rule above adds fewer facilities and 10434
+      results. Per base the riots rise from 25 to 33 turns in the 48-game batch. This is a consequence of the original's slower pace;
+      balancing it is a loose end (below).
+    - `balance`: the helped sides must win at least a fifth of their games -> a sixth: 4 of 21 helped games now (19.0 %), 5 of 21 before;
+      one game on 40 seeds, 200 seeds take hours and were not run.
+    - `brain`: the pick must be allowed -> the field-works fallback is accepted when nothing at all is allowed (a base whose facilities the
+      income cannot carry has nothing to build: once in the three games, base 23, turn 111, seed 7919); then every kind scores the same.
+    - Browser checks: `research_test` (the player's side may wait for its pick on turn 2: its first advance costs 1 or 2 labs and was
+      learned at the end of turn 1; the rival sides must still study); `study_test` (the cost scale 30 .. 400 -> 5 .. 100 per cent: the
+      level is in the base figure now and the scale holds our 18 per cent; 15 to 17 here); `works_test` (`?pace=10` for the first two
+      turns so Soil Lore is still unknown on turn 2, then back to 100); `wave_test` (`?pace=400`: at the standard rate the six advances
+      come at turn 86, when the base pays most of its production in unit support, the Forge had 32 of 60 after 200 turns); `food_test`
+      (a field-worked centre tile gives its +1; and see the Timber Belt fix below).
+      `works_test` mine check: a tile can hold a Timber Belt and later field works and a mine (the base's own build allows it); the
+      belt lifts its minerals to 1 when planted, so the check expects max(1, map minerals) + 1 there (seed 7919 tile 1255: map 0, core
+      and page 2, old check 1). The page was right; the old check left the belt out. Not a loosening.
+    - Fixtures re-pinned (the same seeds give other games: research timing): auto, brain, budget, calm, conquest, economy, facilities,
+      play, research, save, seeds, spread, start, terrain, unrest, victory, workers, balance. Not moved: the workers limit (the player
+      builds a worker in each game, 11 / 6 / 11 on seeds 7919 / 1 / 4242) and the none-sold limit.
+  - **Also fixed**: the page showed a Timber Belt tile's nutrients and minerals as 0 where the core counts 1 (the base view and the
+    food figures were 1 short; found by `food_test` once the workers of the new pace planted belts on worked tiles). A new game resets
+    the discovery rate to 100 (wasm starts from zeroed memory: native and wasm hashes differed before the fix). `?pace=N` sets the
+    discovery rate for tests when the rules give none.
+  - Tests: `ac_check cost` (22 pinned cases made by an independent model, 5 state checks), the batch line `X research` (advances at
+    turns 100 and 240, labs, longest wait), a browser check for the greyed map seed (`seeds_test`, four languages).
+  - **Loose ends**: riot turns per base are up a third at the new pace (balancing the calm advance and the mood budget is open); one
+    facility was sold in the 48-game batch (0 before; the Lantern Hall's reserve rule may carry a bill the income cannot); the machine
+    sides still pay the player's figure (R21); helped-start balance should be re-measured over 200 seeds; the 'slot 0 wins' count of the
+    batch tool counts conquest wins only since v0.29.9.
+
 ## ac v0.29.7 - base pictures for every faction, never the emblem (2026-12-09)
 
 - **Two-way** (revert the commits); page only, no Ada change, ABI 12 unchanged, saves unchanged.

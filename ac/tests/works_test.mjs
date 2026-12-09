@@ -32,14 +32,17 @@ for (const name of names) {
   const kinds = () => page.evaluate(() => Array.from(document.querySelectorAll("#baseBuild button")).map((b) => +b.dataset.kind));
   let achieved = "";
   try {
-    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=2");   // v0.29.6: was autocap=3; the first advance now completes on turn 3
+    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=2&pace=10");   // v0.29.6: was autocap=3; the first advance now completes on turn 3
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
+    // v0.30.0: the first advance costs 1 or 2 labs now and Auto learns Soil Lore at the end of turn 1; a discovery rate of 10 per cent
+    // (?pace=10, the rate the page sets at the landing when the rules give none) keeps it unknown on turn 2, so the base view can be seen before it
     await page.evaluate(() => { speedIx = 2; refreshButtons(); });
     await page.click("#autoBtn");
     await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 2, null, { timeout: 60000 });
     const id = await page.evaluate(() => listBases().find((b) => b.faction === ada.ac_player_slot()).id);
     const before = await page.evaluate((id) => { openBaseView(id); return { known: ada.ac_research(ada.ac_player_slot(), 0) & 1, works: baseInfo(baseIndexById(id)).works, r: act(6, id, 5, 0, "test") }; }, id);
     need(!before.known && before.works === -1 && before.r !== 0 && !(await kinds()).includes(5), "field works before Soil Lore: " + JSON.stringify(before));
+    await page.evaluate(() => ada.ac_pace_set(100));   // v0.30.0: back to the standard rate for the rest
     // learn Soil Lore
     const learned = await page.evaluate(() => { act(5, 0, 0, 0, "test"); while (ada.ac_turn() < 60 && !(ada.ac_research(ada.ac_player_slot(), 0) & 1)) act(1, 0, 0, 0, "player"); return { turn: ada.ac_turn(), known: ada.ac_research(ada.ac_player_slot(), 0) & 1, gives: researchInfo().list.find((a) => a.k === 0).gives }; });
     need(learned.known && /field works/.test(learned.gives || ""), "Soil Lore: " + JSON.stringify(learned));
@@ -69,8 +72,10 @@ for (const name of names) {
     // v0.29.6: Float Craft (the sea advance) sits fourth in the AI's study order, so Deep Survey comes about 40 turns later: play on to turn 260 (was 200)
     await page.evaluate(() => { while (ada.ac_turn() < 260) { act(4, 0, 0, 0, "test"); act(1, 0, 0, 0, "test"); } });
     const mine = await page.evaluate(() => {
+      // v0.30.0: a Timber Belt planted before the works lifts the tile's minerals to 1 first (the core does it once, when planted)
+      const tbm = (i) => { const tb = ada.ac_terrain(mapData.x[i], mapData.y[i]), y = ada.ac_map_yield(i, 1); return tb > 0 && (tb & 8) ? Math.max(1, y) : y; };
       let n = 0, bad = 0, first = -1, yok = true;   // v0.27.6: blight halves a tile, so a blighted tile is not checked for the +1; v0.27.7: the mine mark is checked on the first mined tile that has been seen
-      for (let i = 0; i < mapData.n; i++) if (ada.ac_mined(i) === 1) { n++; if (ada.ac_farmed(i) !== 1) bad++; if (first < 0 && fogAt(i) !== 0) first = i; if (ada.ac_blight(i) !== 1 && tileYield(i, 1) !== Math.min(9, ada.ac_map_yield(i, 1)) + 1) yok = false; }
+      for (let i = 0; i < mapData.n; i++) if (ada.ac_mined(i) === 1) { n++; if (ada.ac_farmed(i) !== 1) bad++; if (first < 0 && fogAt(i) !== 0) first = i; if (ada.ac_blight(i) !== 1 && tileYield(i, 1) !== Math.min(9, tbm(i)) + 1) yok = false; }
       if (first >= 0) { centreOn(mapData.x[first], mapData.y[first]); paint(); }
       const gives = researchInfo().list.find((a) => a.k === 8).gives;
       return { n, bad, yok, marks: minesDrawn, gives, off: ada.ac_mined(-1), offEnd: ada.ac_mined(mapData.n) };

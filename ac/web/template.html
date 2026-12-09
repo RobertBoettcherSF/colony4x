@@ -318,6 +318,8 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
 #landing p { margin: .45rem 0; }
 #pfSeeds { display: flex; flex-wrap: wrap; gap: .4rem .6rem; align-items: end; margin: .5rem 0; font-size: .85rem; }
 #pfSeeds label { display: flex; flex-direction: column; gap: .15rem; }
+#pfSeeds input:disabled { opacity: .4; cursor: not-allowed; }
+#pfSeeds small { color: #8fb89a; max-width: 9rem; }
 #pfSeeds input { width: 7.5rem; font: inherit; background: #08110d; color: #cfe; border: 1px solid #3c6a49; padding: .15rem .3rem; }
 #pfSeedsHead { width: 100%; color: #8fe0a0; }
 @media (max-aspect-ratio: 1/1) {
@@ -429,7 +431,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
       <label id="pfHandRow" class="row"><input type="checkbox" id="pfHand"> <span id="pfHandText" data-i18n="pf_hand"></span></label>
       <div id="pfSeeds" role="group" aria-labelledby="pfSeedsHead">
         <span id="pfSeedsHead" data-i18n="pf_seeds"></span>
-        <label><span data-i18n="pf_seed_map"></span><input id="seedMap" type="text" inputmode="numeric" autocomplete="off"></label>
+        <label id="seedMapRow"><span data-i18n="pf_seed_map"></span><input id="seedMap" type="text" inputmode="numeric" autocomplete="off"><small id="seedMapNote" hidden data-i18n="pf_seed_file"></small></label>
         <label><span data-i18n="pf_seed_start"></span><input id="seedStart" type="text" inputmode="numeric" autocomplete="off"></label>
         <label><span data-i18n="pf_seed_behave"></span><input id="seedBehave" type="text" inputmode="numeric" autocomplete="off"></label>
         <button id="seedDice" type="button" data-i18n="pf_dice"></button>
@@ -801,7 +803,7 @@ const L5 = {
     size_custom: "Custom size", oc_0: "Mostly land", oc_1: "Balanced", oc_2: "Mostly sea",
     er_0: "Strong", er_1: "Average", er_2: "Weak", lf_0: "Rare", lf_1: "Average", lf_2: "Abundant", cl_0: "Sparse", cl_1: "Average", cl_2: "Dense",
     r_0: "Play with standard rules", r_1: "Play with current rules", r_2: "Customize rules", f_continue: "Continue as {a}", f_later: "Picking a faction comes in the next item.",
-    pf_head: "LANDING!", pf_ok: "Begin", pf_hand: "Found the first base by hand", pf_seeds: "Seeds (the same three play the same game)", pf_seed_map: "Map", pf_seed_start: "Start", pf_seed_behave: "Behaviour", pf_dice: "New seeds", pf_1: "Colony Year 1. After the long night between the stars, the landing pods of {a} come down through the clouds of the new world.",
+    pf_head: "LANDING!", pf_ok: "Begin", pf_hand: "Found the first base by hand", pf_seeds: "Seeds (the same three play the same game)", pf_seed_map: "Map", pf_seed_file: "from your planet map", pf_seed_start: "Start", pf_seed_behave: "Behaviour", pf_dice: "New seeds", pf_1: "Colony Year 1. After the long night between the stars, the landing pods of {a} come down through the clouds of the new world.",
     pf_2: "The world below: {a}. Difficulty: {b}.", pf_3: "Rules: {a}. Your colonists wait for your first orders.",
     year: "Colony year", setup: "Setup", my: "Year {a}", rules_std: "standard", rules_cur: "your rules file",
     map_random_n: "random map, {a}", map_custom_n: "customized map, {a}", map_planet_n: "the standard planet", map_huge_n: "the huge planet",
@@ -816,7 +818,7 @@ const L5 = {
     size_custom: "Eigene Größe", oc_0: "Meist Land", oc_1: "Ausgewogen", oc_2: "Meist Meer",
     er_0: "Stark", er_1: "Mittel", er_2: "Schwach", lf_0: "Selten", lf_1: "Mittel", lf_2: "Häufig", cl_0: "Dünn", cl_1: "Mittel", cl_2: "Dicht",
     r_0: "Mit Standardregeln spielen", r_1: "Mit aktuellen Regeln spielen", r_2: "Regeln anpassen", f_continue: "Weiter als {a}", f_later: "Die Fraktionswahl kommt im nächsten Punkt.",
-    pf_head: "LANDUNG!", pf_ok: "Beginnen", pf_hand: "Erste Basis von Hand gründen", pf_seeds: "Seeds (dieselben drei spielen dasselbe Spiel)", pf_seed_map: "Karte", pf_seed_start: "Start", pf_seed_behave: "Verhalten", pf_dice: "Neue Seeds", pf_1: "Koloniejahr 1. Nach der langen Nacht zwischen den Sternen sinken die Landekapseln von {a} durch die Wolken der neuen Welt.",
+    pf_head: "LANDUNG!", pf_ok: "Beginnen", pf_hand: "Erste Basis von Hand gründen", pf_seeds: "Seeds (dieselben drei spielen dasselbe Spiel)", pf_seed_map: "Karte", pf_seed_file: "aus deiner Planetenkarte", pf_seed_start: "Start", pf_seed_behave: "Verhalten", pf_dice: "Neue Seeds", pf_1: "Koloniejahr 1. Nach der langen Nacht zwischen den Sternen sinken die Landekapseln von {a} durch die Wolken der neuen Welt.",
     pf_2: "Die Welt unter euch: {a}. Schwierigkeit: {b}.", pf_3: "Regeln: {a}. Deine Siedler warten auf die ersten Befehle.",
     year: "Koloniejahr", setup: "Einstellungen", my: "Jahr {a}", rules_std: "Standard", rules_cur: "deine Regeldatei",
     map_random_n: "Zufallskarte, {a}", map_custom_n: "angepasste Karte, {a}", map_planet_n: "der Standardplanet", map_huge_n: "der Riesenplanet",
@@ -831,7 +833,7 @@ const L5 = {
     size_custom: "Tamaño propio", oc_0: "Sobre todo tierra", oc_1: "Equilibrado", oc_2: "Sobre todo mar",
     er_0: "Fuerte", er_1: "Media", er_2: "Débil", lf_0: "Escasa", lf_1: "Media", lf_2: "Abundante", cl_0: "Escasa", cl_1: "Media", cl_2: "Densa",
     r_0: "Jugar con las reglas estándar", r_1: "Jugar con las reglas actuales", r_2: "Personalizar reglas", f_continue: "Seguir como {a}", f_later: "Elegir facción llega en el siguiente punto.",
-    pf_head: "¡ATERRIZAJE!", pf_ok: "Empezar", pf_hand: "Fundar la primera base a mano", pf_seeds: "Semillas (las mismas tres juegan la misma partida)", pf_seed_map: "Mapa", pf_seed_start: "Inicio", pf_seed_behave: "Conducta", pf_dice: "Nuevas semillas", pf_1: "Año 1 de la colonia. Tras la larga noche entre las estrellas, las cápsulas de {a} atraviesan las nubes del nuevo mundo.",
+    pf_head: "¡ATERRIZAJE!", pf_ok: "Empezar", pf_hand: "Fundar la primera base a mano", pf_seeds: "Semillas (las mismas tres juegan la misma partida)", pf_seed_map: "Mapa", pf_seed_file: "de tu mapa del planeta", pf_seed_start: "Inicio", pf_seed_behave: "Conducta", pf_dice: "Nuevas semillas", pf_1: "Año 1 de la colonia. Tras la larga noche entre las estrellas, las cápsulas de {a} atraviesan las nubes del nuevo mundo.",
     pf_2: "El mundo de abajo: {a}. Dificultad: {b}.", pf_3: "Reglas: {a}. Tus colonos esperan las primeras órdenes.",
     year: "Año de la colonia", setup: "Ajustes", my: "Año {a}", rules_std: "estándar", rules_cur: "tu archivo de reglas",
     map_random_n: "mapa aleatorio, {a}", map_custom_n: "mapa personalizado, {a}", map_planet_n: "el planeta estándar", map_huge_n: "el planeta enorme",
@@ -846,7 +848,7 @@ const L5 = {
     size_custom: "Taille libre", oc_0: "Surtout terre", oc_1: "Équilibré", oc_2: "Surtout mer",
     er_0: "Fortes", er_1: "Moyennes", er_2: "Faibles", lf_0: "Rare", lf_1: "Moyenne", lf_2: "Abondante", cl_0: "Faible", cl_1: "Moyenne", cl_2: "Dense",
     r_0: "Règles standard", r_1: "Règles actuelles", r_2: "Personnaliser les règles", f_continue: "Continuer avec {a}", f_later: "Le choix de faction arrive à l'étape suivante.",
-    pf_head: "ATTERRISSAGE !", pf_ok: "Commencer", pf_hand: "Fonder la première base à la main", pf_seeds: "Graines (les trois mêmes jouent la même partie)", pf_seed_map: "Carte", pf_seed_start: "Départ", pf_seed_behave: "Comportement", pf_dice: "Nouvelles graines", pf_1: "Année 1 de la colonie. Après la longue nuit entre les étoiles, les capsules de {a} traversent les nuages du nouveau monde.",
+    pf_head: "ATTERRISSAGE !", pf_ok: "Commencer", pf_hand: "Fonder la première base à la main", pf_seeds: "Graines (les trois mêmes jouent la même partie)", pf_seed_map: "Carte", pf_seed_file: "de votre carte de la planète", pf_seed_start: "Départ", pf_seed_behave: "Comportement", pf_dice: "Nouvelles graines", pf_1: "Année 1 de la colonie. Après la longue nuit entre les étoiles, les capsules de {a} traversent les nuages du nouveau monde.",
     pf_2: "Le monde en dessous : {a}. Difficulté : {b}.", pf_3: "Règles : {a}. Vos colons attendent leurs premiers ordres.",
     year: "Année de la colonie", setup: "Réglages", my: "An {a}", rules_std: "standard", rules_cur: "votre fichier de règles",
     map_random_n: "carte aléatoire, {a}", map_custom_n: "carte personnalisée, {a}", map_planet_n: "la planète standard", map_huge_n: "la planète géante",
@@ -3930,6 +3932,10 @@ function renderFlow() {
     document.getElementById("pfOk").disabled = entering;
     document.getElementById("pfHand").checked = foundByHand();
     fillSeedFields(false);
+    // v0.30.0: a planet map file sets the terrain, so the map seed has no say: grey it out and say why
+    const fromFile = curMode() === "ac" && (st.map === 2 || st.map === 3) && !!planetFile(st.map === 2 ? "planet.mp" : "planetx.mp");
+    document.getElementById("seedMap").disabled = fromFile;
+    document.getElementById("seedMapNote").hidden = !fromFile;
   } else {
     const bits = ada.ac_setup_get(9), nOpts = ada.ac_rules_option_count();
     for (let i = 0; i < ada.ac_flow_items(); i++) {
@@ -6820,6 +6826,15 @@ async function beginPlay(st) {
       if (info && info.rules) ada.ac_study_set(i, Math.max(-4, Math.min(4, info.rules.filter((x) => x.code === 17 && x.effect === 10).reduce((a, x) => a + (x.delta || 0), 0))));
     }
   }
+  // v0.30.0: the rules' technology discovery rate (row 7 of the rule list in the original layout: one value, per cent of standard) sets
+  // how fast every advance comes; our own numbers and the plain mode keep 100
+  if (ada.ac_pace_set) {
+    // ?pace=N (tests): the rate when the rules give none, e.g. 10 to keep the first advance unknown for a few turns
+    const plain = params.has("pace") ? +params.get("pace") | 0 : 100;
+    const rate = !clean && ada.ac_rules_source() === 2 && ada.ac_rules_rows(1) > 7 && ada.ac_rules_value(1, 7, 0) === 1 ? ada.ac_rules_value(1, 7, 2) : plain;
+    ada.ac_pace_set(rate >= 10 && rate <= 400 ? rate : 100);
+    hlog("game", "discovery rate " + (rate >= 10 && rate <= 400 ? rate : 100));
+  }
   // v0.29.6: a faction whose rules start it with the advance that opens the sea hull (the first chassis row of the sea triad in
   // the rules, its prerequisite column), or that make it a sea people, knows Float Craft from the start
   if (!clean && zipNames && zipNames.facFiles && ada.ac_sea_lore) {
@@ -7947,7 +7962,9 @@ function baseInfo(bi) {
 }
 // v0.25.8: a tile's yield in play (the map's, capped at 9, +1 nutrients where field works improved it)
 // v0.26.0: +1 minerals where mine works went on an improved tile
-function tileYield(i, k) { const v = ada.ac_map_yield(i, k), on = ada.ac_landed && ada.ac_landed(); if (on && ada.ac_blight && ada.ac_blight(i) === 1) return Math.floor((k === 0 && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v) / 2);   // v0.27.6: blight halves a tile
+// v0.30.0: a Timber Belt lifts a tile's nutrients and minerals to 1 at least, as the core does (the base view and the food figures
+// showed 0 there; seen with the many workers of the new research pace)
+function tileYield(i, k) { const on = ada.ac_landed && ada.ac_landed(), tb = on && ada.ac_terrain && mapData && mapData.x ? ada.ac_terrain(mapData.x[i], mapData.y[i]) : 0, v = tb > 0 && (tb & 8) && k <= 1 ? Math.max(1, ada.ac_map_yield(i, k)) : ada.ac_map_yield(i, k); if (on && ada.ac_blight && ada.ac_blight(i) === 1) return Math.floor((k === 0 && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v) / 2);   // v0.27.6: blight halves a tile
   return k === 0 && on && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && on && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v; }
 // v0.25.8: improved tiles carry three short furrows (seen tiles only)
 // v0.26.6: unsearched ruins on seen tiles: three grey standing stones

@@ -75,7 +75,7 @@ package body Brain is
       procedure Propose_First (From, To : Integer; Rank : Natural; Only_Fac : Boolean := False) is
       begin
          for K in From .. To loop
-            if (not Only_Fac or else Is_Fac (K)) and then Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K) then
+            if (not Only_Fac or else Is_Fac (K)) and then Can_Fac (G, Bi, K) and then Fac_Ok (G, Slot, K, Bi) then
                Propose (K, Rank);
                return;
             end if;
@@ -97,7 +97,7 @@ package body Brain is
       Own := Own_Bases (G, Slot);
       --  1  v0.27.4: a base whose citizens would riot builds a Lantern Hall before anything else
       if Can_Fac (G, Bi, Fac_Hall) and then Restless_Bare (G, Bi) > Inspired_Of (G, Bi)
-        and then (Fac_Ok (G, Slot, Fac_Hall) or else Hall_Reserve_Ok (G, Slot))
+        and then (Fac_Ok (G, Slot, Fac_Hall, Bi) or else Hall_Reserve_Ok (G, Slot))
       then
          Propose (Fac_Hall, 1);
       end if;
@@ -115,7 +115,7 @@ package body Brain is
          Propose (Scout_Kind, 3);
       end if;
       --  4  v0.27.6: a base that pollutes (the care chance or more) builds its Filter Marsh
-      if Can_Fac (G, Bi, Fac_Marsh) and then Pollution_Chance (G, Bi) >= Pollute_Care and then Fac_Ok (G, Slot, Fac_Marsh) then
+      if Can_Fac (G, Bi, Fac_Marsh) and then Pollution_Chance (G, Bi) >= Pollute_Care and then Fac_Ok (G, Slot, Fac_Marsh, Bi) then
          Propose (Fac_Marsh, 4);
       end if;
       --  5  v0.28.4: a worker (v0.29.4: up to the ones it wants, and one for each full four bases)

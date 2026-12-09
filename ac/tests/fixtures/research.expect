@@ -1,12 +1,12 @@
-C seed=7919 level=0 cost=4/5/5
-C seed=7919 level=1 cost=5/6/6
-C seed=7919 level=2 cost=6/7/7
-K level=2 side=1 costs=7/11/15/24/90/700/3304
-C seed=7919 level=3 cost=6/7/7
-C seed=7919 level=4 cost=7/8/8
-C seed=7919 level=5 cost=8/9/9
-M tiles=968/2888/7200 cost=6/7/10
-R seed=7919 labs20=7 turns_slow=2 turns_fast=1 learned_after=1 next=6
-P seed=7919 t100=8/7/8 t200=10/10/10 t300=11/11/11 over=300 idle=0 hash=54da420d
-P seed=1 t100=8/9/7 t200=10/11/10 t300=11/12/12 over=300 idle=0 hash=1f0cfdc7
-P seed=4242 t100=8/8/9 t200=10/10/11 t300=12/12/12 over=300 idle=0 hash=84d656e2
+C seed=7919 level=0 cost=1/1/1
+C seed=7919 level=1 cost=1/1/1
+C seed=7919 level=2 cost=1/1/1
+K level=2 side=1 costs=1/31/82/146/244/390/537
+C seed=7919 level=3 cost=1/1/1
+C seed=7919 level=4 cost=1/1/1
+C seed=7919 level=5 cost=1/1/1
+M tiles=968/2888/7200 cost=165/195/264
+R seed=7919 labs20=6 turns_slow=4 turns_fast=3 learned_after=2 next=5
+P seed=7919 t100=7/5/6 t200=13/12/13 t300=13/13/13 over=300 idle=0 hash=c90422c5
+P seed=1 t100=5/8/6 t200=11/13/13 t300=13/13/13 over=300 idle=0 hash=d11e12a3
+P seed=4242 t100=5/7/8 t200=13/12/13 t300=13/13/13 over=300 idle=0 hash=bc2af134

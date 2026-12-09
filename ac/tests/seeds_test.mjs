@@ -68,10 +68,30 @@ for (const name of names) {
     const menu = await page.evaluate(() => { const m = acMenus(); const e = Object.values(m.rows).flat().find((x) => x.id === "replayrep"); return { built: !!(e && e.built) }; });
     need(menu.built === true, "no Replay a report entry in the Game menu");
     achieved = ` seeds 11/22/33, replay to turn ${r.turn} hash ${rep.state_hash}`;
+    // 4: v0.30.0: with a planet map file set up, the map seed is greyed out and says where the terrain comes from (no zip is needed:
+    // the page only asks whether the data zip has the map file, so a stand-in index is enough)
+    await page.goto(base);
+    await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
+    await toLanding(page);
+    const NOTE = { en: "from your planet map", de: "aus deiner Planetenkarte", es: "de tu mapa del planeta", fr: "de votre carte de la planète" };
+    const seedState = () => page.evaluate(() => ({ off: document.getElementById("seedMap").disabled, note: document.getElementById("seedMapNote").hidden ? "" : document.getElementById("seedMapNote").textContent,
+      others: ["seedStart", "seedBehave"].map((id) => document.getElementById(id).disabled), value: document.getElementById("seedMap").value }));
+    const withSetup = (m, files) => page.evaluate(([m, files]) => { zipIndex = files.map((k) => ({ key: k })); zipInfo = { verdict: "ok" }; useZipNames = true; ada.ac_setup_set(0, m); renderFlow(); return curMode(); }, [m, files]);
+    need((await seedState()).off === false && (await seedState()).note === "", "random map without a zip: the map seed is greyed out " + JSON.stringify(await seedState()));
+    need(await withSetup(2, ["planet.mp"]) === "ac", "the stand-in zip is not in use");
+    let ss = await seedState();
+    need(ss.off === true && ss.note === NOTE.en && ss.others.every((x) => x === false) && /^-?\d+$/.test(ss.value), "standard planet map file: " + JSON.stringify(ss));
+    for (const c of ["de", "es", "fr", "en"]) { await page.evaluate((c) => { lang = c; applyLang(); }, c); ss = await seedState(); need(ss.note === NOTE[c], c + ": note " + JSON.stringify(ss)); }
+    await withSetup(3, ["x/planetx.mp"]); ss = await seedState();
+    need(ss.off === true && ss.note === NOTE.en, "huge planet map file: " + JSON.stringify(ss));
+    await withSetup(3, ["planet.mp"]); ss = await seedState();   // the huge map has no file in this zip: a random map, the seed counts
+    need(ss.off === false && ss.note === "", "huge planet without its file: " + JSON.stringify(ss));
+    await withSetup(0, ["planet.mp", "planetx.mp"]); ss = await seedState();
+    need(ss.off === false && ss.note === "", "random map with files in the zip: " + JSON.stringify(ss));
     need(errs.length === 0, "page errors " + errs.join("; "));
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} seeds: FAIL\n  ${bad.join("\n  ")}`); }
-  else console.log(`${name} seeds: ok (${checks} checks: three seed fields, dice, typed seeds used, F9 seeds, replay to the same hash, menu entry)\n  ${name}${achieved}`);
+  else console.log(`${name} seeds: ok (${checks} checks: three seed fields, dice, typed seeds used, F9 seeds, replay to the same hash, menu entry, map seed greyed out for a planet map file in 4 languages)\n  ${name}${achieved}`);
   await browser.close();
 }
 server.close();

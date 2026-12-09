@@ -160,7 +160,7 @@ TFM-23	Auto workers	done	must
 TFM-24	Worker survival	done	must
 # RES: Research (section 12)
 RES-01	Research from study energy	done	must
-RES-02	Cost of the next advance	partial	must
+RES-02	Cost of the next advance	done	must
 RES-03	Research rating	done	must
 RES-04	Advance tree	partial	must
 RES-05	Steering by direction	partial	later

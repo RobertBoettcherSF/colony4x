@@ -386,6 +386,10 @@ package AC.API is
    --  bases build sea pods (unit kind 15, build 15; moves 2 on open sea, founds a base on a sea tile); the host calls it before the
    --  first turn for a faction whose rules start it with the sea hull's advance or make it a sea people. 0 or Err_Bad_Argument.
    --  Base fields 41 the turn the base was founded, 42 1 when it stands on a sea tile, 43 1 when it may build a sea pod.
+   --  v0.30.0 (additive): ac_pace_set (percent) sets the rules' technology discovery rate, 10 .. 400 per cent of standard (100 plain; a
+   --  higher rate makes every advance cheaper); 0 or Err_Bad_Argument.
+   function Pace_Set (Percent : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_pace_set";
    function Sea_Lore (Slot : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_sea_lore";
    --  v0.30.1 sea start (ABI 12, additive): ac_sea_start (slot) moves the side's start units from its landing to open sea: its settler pods

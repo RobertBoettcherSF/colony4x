@@ -72,8 +72,10 @@ for (const name of names) {
     w = await panel();
     need(r.player.study_pct === 60 && r.player.labs > p0.labs && r.player.turns <= before, "a bigger study share did not speed up the study: " + JSON.stringify([r.player.study_pct, p0.labs, r.player.labs, before, r.player.turns]));
     need(w.turns.includes(String(r.player.turns)) && w.share.includes("60%") && w.bar.value === r.player.points, "the panel did not follow the budget: " + w.turns + " / " + w.share);
-    // the cost grows with the advances known and carries the scale (level, map, faction)
-    need(r.sides.every((s) => s.scale >= 30 && s.scale <= 400), "cost scale out of range: " + JSON.stringify(r.sides.map((s) => s.scale)));
+    // the cost grows with the advances known and carries the scale (map, faction study rating, discovery rate)
+    // v0.30.0: 30 .. 400 -> 5 .. 100: the level is in the base figure now and the scale holds our lab size (18 %): map size 2 and study
+    // ratings 0 and +2 give 15 to 17
+    need(r.sides.every((s) => s.scale >= 5 && s.scale <= 100), "cost scale out of range: " + JSON.stringify(r.sides.map((s) => s.scale)));
     // four languages
     for (const code of ["de", "es", "fr", "en"]) {
       await page.evaluate((c) => { lang = c; applyLang(); renderResearch(); }, code);

@@ -52,7 +52,10 @@ for (const name of names) {
           for (let e = 1; e <= ada.ac_event_count(); e++) if (ada.ac_event(e, 1) === 22) starved++;
           for (let i = 1; i <= ada.ac_base_count(); i++) {
             const q = baseInfo(i), ci = ada_index(q.x, q.y);
-            let n = Math.max(1, ada.ac_map_yield(ci, 0));
+            // v0.30.0: a field-worked centre tile gives its +1 too (the core's centre is the tile's yield now; with workers on the centre
+            // tile this was never seen before, seed 7919 at the new pace)
+            const cv = ada.ac_map_yield(ci, 0);
+            let n = Math.max(1, ada.ac_farmed(ci) === 1 ? Math.min(9, cv) + 1 : cv);
             for (const w of q.worked) if (w.tile !== ci) n += w.yields[0];
             const kn = ada.ac_research(q.faction, 0);
             const want = n - 2 * q.size + ((kn >> 5) & 1) + ((q.facs & 1) ? 2 : 0);

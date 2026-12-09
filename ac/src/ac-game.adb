@@ -248,27 +248,61 @@ package body AC.Game is
    function Bit_Set (Bits : Natural; A : Advance) return Boolean is ((Bits / 2 ** A) mod 2 = 1);
 
 
-   --  v0.28.5 research cost (our own rule). The plain cost of the next advance is Adv_Raw (advances known K) = 8 + 4 K + K^5 / 48: almost nothing
-   --  for the first few (the housing and calm advances come in time, even at the hardest level), steep at the end of the tree. The level
-   --  (80 + 10 per level, per cent), the map size (75 + 25 x tiles / 3200, per cent, at most 200) and the faction's study rating (100 - 5 per
-   --  point) scale it in turn, each step rounded down. The study points come from the study share of the budget (Labs, v0.28.3).
-   Adv_Base    : constant := 8;
-   Adv_Step    : constant := 4;
-   Adv_Quint   : constant := 48;   --  the fifth power's divisor
-   Level_Base  : constant := 80;
-   Level_Step  : constant := 10;
+   --  v0.30.0 research cost (RES-02), the original's steps in our own words and integers. E is the count of advances the side has found itself
+   --  (not the ones it started with) scaled by Tree_Ratio, because our list is a seventh of the original's: 1. a base figure that is 8 + 4 x difficulty
+   --  for a player (difficulty 1 .. 5) and 29 - 3 x difficulty for a machine side, at most 12 + E; 2. add E less one eighth of the turn (not below
+   --  0, not above the base figure); 3. the sum is the figure; 4. take off a catch-up for lagging behind the leader: (leader's E - E) / 5 rounded
+   --  up (a machine side divides by 8 .. 3 with the level), but at most 30 per cent of the figure plus 1 (a machine side 0 .. 50 per cent plus 1);
+   --  5. multiply by E (at least 1); 6. scale by the map size (75 + 25 x tiles / 3200 per cent, at most 200), by 100 / the rules' discovery
+   --  rate, by the faction's study rating (100 - 5 per point, per cent) and by Cost_Unit, the size of our lab points against the original's.
+   Tree_Ratio  : constant := 7;
+   Cost_Unit   : constant := 18;   --  per cent
    Size_Base   : constant := 75;
    Size_Step   : constant := 25;
    Size_Std    : constant := 3200;   --  tiles of a standard world
    Size_Top    : constant := 200;
    Study_Step  : constant := 5;
-   function Adv_Raw (K : Natural) return Natural is (Adv_Base + Adv_Step * K + K * K * K * K * K / Adv_Quint);
+   Ease_Turns  : constant := 8;
+   Catch_Step  : constant := 5;
+   Diff_Of_Level : constant array (0 .. 5) of Positive := [1, 2, 3, 3, 4, 5];   --  the original's six levels share five difficulty steps
+   Ai_Divisor    : constant array (1 .. 5) of Positive := [8, 7, 5, 4, 3];
+   Ai_Catch_Pct  : constant array (1 .. 5) of Natural := [0, 12, 25, 37, 50];
+
+   function Adv_Cost_For (Known, Most, Turn, Level : Natural; Player : Boolean; Tiles : Natural; Study : Integer; Rate : Natural) return Natural is
+      D     : constant Positive := Diff_Of_Level (Integer'Min (5, Level));
+      E     : constant Natural := Known * Tree_Ratio;
+      M     : constant Natural := Natural'Max (Known, Most) * Tree_Ratio;
+      Raw   : constant Natural := (if Player then 4 * D + 8 else 29 - 3 * D);
+      S1    : constant Natural := Natural'Min (Raw, 12 + E);
+      S2    : constant Natural := Natural'Min (S1, Natural'Max (0, E - Turn / Ease_Turns));
+      S3    : constant Natural := S1 + S2;
+      Lag   : constant Natural := (M - E + (if Player then Catch_Step else Ai_Divisor (D)) - 1) / (if Player then Catch_Step else Ai_Divisor (D));
+      Cap   : constant Natural := (S3 * (if Player then 30 else Ai_Catch_Pct (D)) + 50) / 100 + 1;
+      S4    : constant Natural := S3 - Natural'Min (Lag, Cap);
+      S5    : constant Natural := Natural'Max (1, E) * S4;
+      Size  : constant Natural := Natural'Min (Size_Top, Size_Base + Size_Step * Tiles / Size_Std);
+   begin
+      return Natural'Max (1, S5 * Size / 100 * 100 / Natural'Max (10, Rate) * (100 - Study_Step * Study) / 100 * Cost_Unit / 100);
+   end Adv_Cost_For;
+
+   --  step 6 alone, in per cent (map size, discovery rate, study rating, Cost_Unit)
    function Adv_Scale (G : State; Slot : Faction_Index) return Natural is
-     ((Level_Base + Level_Step * G.Level) * Natural'Min (Size_Top, Size_Base + Size_Step * G.Tiles / Size_Std) / 100
-      * (100 - Study_Step * G.Side (Slot).Study) / 100);
+     (Natural'Min (Size_Top, Size_Base + Size_Step * G.Tiles / Size_Std) * (100 - Study_Step * G.Side (Slot).Study) / 100 * 100 / Natural'Max (10, G.Rate)
+      * Cost_Unit / 100);
+   function Known_Own (G : State; Slot : Faction_Index) return Natural is
+     (Natural'Max (0, Known_Count (G.Side (Slot).Known) - G.Side (Slot).Free));
+   function Most_Known (G : State) return Natural is
+      M : Natural := 0;
+   begin
+      for S in 0 .. G.Side_N - 1 loop
+         M := Natural'Max (M, Known_Own (G, S));
+      end loop;
+      return M;
+   end Most_Known;
+   --  Every side pays the player's figure: a level is harder for all, and the machine side's cheaper figure (a handicap that grows with the
+   --  level) waits for the level effects item (R21, DIF-03); Adv_Cost_For has it ready.
    function Adv_Cost (G : State; Slot : Faction_Index) return Natural is
-     (Natural'Max (1, (Adv_Raw (Known_Count (G.Side (Slot).Known)) * (Level_Base + Level_Step * G.Level) / 100
-                       * Natural'Min (Size_Top, Size_Base + Size_Step * G.Tiles / Size_Std) / 100) * (100 - Study_Step * G.Side (Slot).Study) / 100));
+     (Adv_Cost_For (Known_Own (G, Slot), Most_Known (G), G.Turn, G.Level, True, G.Tiles, G.Side (Slot).Study, G.Rate));
 
    function Is_Open (Bits : Natural; A : Advance) return Boolean is
      (not Bit_Set (Bits, A)
@@ -277,7 +311,10 @@ package body AC.Game is
 
    --  The AI's pick: the first open advance in its order of preference
    --  (the rover and the production advances first), -1 when none is left.
-   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 12, 7, 3, 6, 10, 2, 5, 9, 8, 11];
+   --  v0.30.0: the food advances (Tide Reading, then Hydro Culture, +1 food in every base) come right after Soil Lore; with the new
+   --  research pace (about 4 advances by turn 100, not 6) the bases of a side stayed at size 2 for 100 turns when food came 8th (seed 1,
+   --  the player's side: 0 workers in 150 turns, as a base builds them from size 3), and with it 6 workers
+   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 2, 1, 5, 4, 12, 7, 3, 6, 10, 9, 8, 11];
 
    --  v0.27.2: a side whose bases hold fewer citizens (Ring_First) goes for the advance of the Dwelling Ring
    --  (and the ones it needs) before anything else
@@ -1116,6 +1153,7 @@ package body AC.Game is
       G.Start_Seed := Seed;   --  v0.29.4: the landing's seed is the game seed unless the host sets another
       G.Offworld_Mask := 0;
       G.Rules := Rules;
+      G.Rate := 100;   --  v0.30.0: a new game starts at the standard discovery rate (the host sets another after the start)
       AC.Random.Reset (G.Rng, Seed);
       G.Turn := 1;
       G.Level := Default_Level;
@@ -1623,7 +1661,7 @@ package body AC.Game is
       for S in 0 .. Count - 1 loop
          G.Side (S) :=
            (Kind => Ids (S), Energy => 10, Econ => 0, Psych => 0,
-            Labs => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
+            Labs => 0, Free => 0, Found => 0, Met => 0, Known => 0, Current => -1, Progress => 0,
             Met_At => [others => 0], Won => 0, Lost => 0, Raids => 0, Planets => 0, Last_Raid => 0, Taken => 0, Bought => 0, Ruins => 0,
             Cut => AC.Faction_File.Builtin.Size_Cut (Ids (S)),
             Drone_Per => AC.Faction_File.Builtin.Trait (Ids (S), AC.Faction_File.R_Drone, 99),
@@ -1700,8 +1738,22 @@ package body AC.Game is
       return N;
    end Income_Of;
 
-   function Fac_Ok (G : State; Slot : Faction_Index; K : Build_Kind) return Boolean is
-     (Income_Of (G, Slot) >= Upkeep_Bill (G, Slot) + Fac_Upkeep (K) + 1);
+   --  v0.30.0: the upkeep of the facilities the side's other bases are building counts too, as it will fall due when they are done (it
+   --  was the bill of the finished ones only: with the whole list known, five bases finishing together put the bill over the income
+   --  and the reserve ran dry, 12 facilities were sold in three games)
+   function Pending_Upkeep (G : State; Slot : Faction_Index; Skip : Base_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if I /= Skip and then G.B (I).Faction = Slot and then Is_Fac (G.B (I).Build) and then G.B (I).Build /= Fac_Hall then
+            N := N + Fac_Upkeep (G.B (I).Build);
+         end if;
+      end loop;
+      return N;
+   end Pending_Upkeep;
+
+   function Fac_Ok (G : State; Slot : Faction_Index; K : Build_Kind; Bi : Base_Index) return Boolean is
+     (Income_Of (G, Slot) >= Upkeep_Bill (G, Slot) + (if K = Fac_Hall then 0 else Pending_Upkeep (G, Slot, Bi)) + Fac_Upkeep (K) + 1);
 
    --  a rioting base may take a Lantern Hall past the income when the reserve carries the shortfall for Hall_Turns turns
    function Hall_Reserve_Ok (G : State; Slot : Faction_Index) return Boolean is
@@ -1879,21 +1931,21 @@ package body AC.Game is
       if G.B (Bi).Size < 2 or else Wave_Building (G, Slot, Bi) > Own_Bases (G, Slot) / 4 then
          return -1;
       end if;
-      if Can_Fac (G, Bi, Fac_Bulwark) and then Fac_Ok (G, Slot, Fac_Bulwark)
+      if Can_Fac (G, Bi, Fac_Bulwark) and then Fac_Ok (G, Slot, Fac_Bulwark, Bi)
         and then (G.B (Bi).Hits > 0 or else G.B (Bi).Wild_At /= 0 or else Sees_Beast (G, Slot, G.B (Bi).X, G.B (Bi).Y, Wild_Guard_Reach))
       then
          return Fac_Bulwark;
       end if;
-      if Can_Fac (G, Bi, Fac_Exchange) and then G.B (Bi).Size >= Exchange_Size and then Coin_E_Of (G, Bi) >= 2 and then Fac_Ok (G, Slot, Fac_Exchange) then
+      if Can_Fac (G, Bi, Fac_Exchange) and then G.B (Bi).Size >= Exchange_Size and then Coin_E_Of (G, Bi) >= 2 and then Fac_Ok (G, Slot, Fac_Exchange, Bi) then
          return Fac_Exchange;
       end if;
       if Can_Fac (G, Bi, Fac_Forge) and then G.B (Bi).Size >= Forge_Size and then Plain_Prod (G, Bi) >= Forge_Prod
-        and then Pollution_Chance (G, Bi) < Pollute_Care and then Fac_Ok (G, Slot, Fac_Forge)
+        and then Pollution_Chance (G, Bi) < Pollute_Care and then Fac_Ok (G, Slot, Fac_Forge, Bi)
       then
          return Fac_Forge;
       end if;
       if Can_Fac (G, Bi, Fac_Drill) and then G.B (Bi).Size >= Drill_Size and then (G.B (Bi).Hits > 0 or else Side_At_War (G, Slot))
-        and then Fac_Ok (G, Slot, Fac_Drill)
+        and then Fac_Ok (G, Slot, Fac_Drill, Bi)
       then
          return Fac_Drill;
       end if;
@@ -5460,10 +5512,16 @@ package body AC.Game is
       Result := OK;
    end Sea_Start;
 
+   procedure Set_Rate (G : in out State; Rate : Integer) is
+   begin
+      G.Rate := Integer'Max (10, Integer'Min (400, Rate));
+   end Set_Rate;
+
    procedure Grant_Advance (G : in out State; Slot : Faction_Index; A : Advance) is
    begin
       if not Bit_Set (G.Side (Slot).Known, A) then
          G.Side (Slot).Known := G.Side (Slot).Known + 2 ** A;
+         G.Side (Slot).Free := Natural'Min (Advance_Count, G.Side (Slot).Free + 1);   --  v0.30.0: a start advance, not a find
       end if;
       if G.Side (Slot).Current = A then
          G.Side (Slot).Current := (if Slot /= G.Player then Best_Research (G, Slot) else -1);
@@ -5473,6 +5531,7 @@ package body AC.Game is
    procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural) is
    begin
       G.Side (Slot).Known := Known;
+      G.Side (Slot).Free := 0;   --  v0.30.0: every advance set here counts as found
    end Set_Known_For_Test;
 
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean) is
@@ -5780,6 +5839,11 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Calm_Trait);
          end if;
          AC.Hash.Add_Int (H, G.Side (S).Riots);
+         if G.Rate /= 100 or else G.Side (S).Free /= 0 then   --  v0.30.0
+            AC.Hash.Add_Char (H, 'z');
+            AC.Hash.Add_Int (H, G.Rate);
+            AC.Hash.Add_Int (H, G.Side (S).Free);
+         end if;
          if G.Side (S).Study /= 0 then   --  v0.28.5
             AC.Hash.Add_Char (H, 'y');
             AC.Hash.Add_Int (H, G.Side (S).Study);

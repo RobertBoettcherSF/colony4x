@@ -1,4 +1,4 @@
 S starts maps=30 sides=7 bad=0
-S report turn=240 bases=81 sea=7 hash=d088c3a3 bad=0
+S report turn=240 bases=85 sea=10 hash=548bbf4c bad=0
 S report replay same hash
 S sea steps at 26,4 base 1 bad=0
