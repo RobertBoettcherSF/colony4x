@@ -453,8 +453,8 @@ SAV-05	Multiplayer	missing	later
 SAV-06	Map and scenario editor	missing	later
 SAV-07	Custom rules	partial	later
 # SEA: Sea units and sea bases (section 26)
-SEA-01	Sea bodies	missing	later
-SEA-02	Sea bases	missing	later
+SEA-01	Sea bodies	partial	later
+SEA-02	Sea bases	done	later
 SEA-03	Sea works	missing	later
 SEA-04	Transports	missing	later
 SEA-05	Ships bombard	missing	later

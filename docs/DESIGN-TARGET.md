@@ -77,7 +77,7 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | DIF | 23 | Difficulty levels | 12 | 5 | 2 | 5 | 0 | 4 |
 | WIN | 24 | Victory, score and end of term | 11 | 3 | 1 | 7 | 0 | 1 |
 | SAV | 25 | Save, load, seeds and multiplayer | 7 | 4 | 1 | 2 | 0 | 0 |
-| SEA | 26 | Sea units and sea bases | 8 | 0 | 0 | 8 | 0 | 0 |
+| SEA | 26 | Sea units and sea bases | 8 | 1 | 1 | 6 | 0 | 0 |
 | AIR | 26 | Air units and orbit | 7 | 0 | 0 | 7 | 0 | 0 |
 | COV | 26 | Covert teams | 11 | 0 | 0 | 10 | 1 | 0 |
 | MNU | 27 | Menus | 3 | 1 | 0 | 2 | 0 | 0 |
@@ -85,7 +85,7 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | CAP | 29 | Base capture and loss | 10 | 3 | 3 | 3 | 1 | 3 |
 | HAU | 30 | Hauler and convoys | 9 | 0 | 0 | 9 | 0 | 7 |
 | OFW | 31 | Offworld sides | 7 | 1 | 0 | 6 | 0 | 0 |
-| **all** | | | **491** | **99** | **80** | **304** | **8** | **158** |
+| **all** | | | **491** | **100** | **81** | **302** | **8** | **158** |
 
 <!-- /coverage -->
 
@@ -1361,12 +1361,12 @@ run or Robert decides.
 
 <!-- rules:SEA -->
 
-**Rules (SEA):** 8 ids: 0 done, 0 partial, 8 missing, 0 excluded.
+**Rules (SEA):** 8 ids: 1 done, 1 partial, 6 missing, 0 excluded.
 
 | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 |---|---|---|---|---|---|---|
-| SEA-01 | Sea bodies | Ships use light or heavy hulls; they move on sea tiles and enter coastal bases. | missing | - | ships | later |
-| SEA-02 | Sea bases | A settler pod on a sea body founds a base on the sea after a sea advance. | missing | - | sea bases | later |
+| SEA-01 | Sea bodies | Ships use light or heavy hulls; they move on sea tiles and enter coastal bases. | partial | the sea pod (unit kind 15) moves 2 a turn on open sea and into its side's bases (v0.29.6) | ships of other kinds, heavy hulls | later |
+| SEA-02 | Sea bases | A settler pod on a sea body founds a base on the sea after a sea advance. | done | Float Craft (advance 12) lets coastal bases build sea pods, which found sea bases; every side's AI researches it and expands onto sea sites; a faction whose rules start it with the sea hull's advance knows it from the start (v0.29.6) | - | later |
 | SEA-03 | Sea works | Sea farms, platforms and tide harnesses improve sea tiles. | missing | - | sea works | later |
 | SEA-04 | Transports | A transport carries land units; capacity by power plant. | missing | - | transports | later |
 | SEA-05 | Ships bombard | Ships bombard coasts; ground guns hit back harder. | missing | - | naval fire | later |

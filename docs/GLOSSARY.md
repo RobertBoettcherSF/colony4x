@@ -22,6 +22,10 @@ All names are Colony4X's own. Columns: term, meaning, identifier in code (Ada `a
 | riot | a base with too many restless citizens; it produces little | `Ev_Riot`, `Ev_Calm` |
 | unit | a piece on the map belonging to a side and a home base | unit fields, `Unit_Kind` |
 | settler pod | the unit that founds a base or joins one | `Kind_Pod`, `Act_Found`, `Ev_Pod_Join` |
+| sea pod | a settler pod on a sea hull: moves 2 a turn on open sea (sea tiles without native growth) and into its side's bases, founds a sea base; built by a coastal base of a side that knows Float Craft (v0.29.6) | `Kind_Sea_Pod` (15), `Sea_Pod_Turn`, `Sea_Plan`, `B_Sea_Pod` |
+| sea base | a base on a sea tile; it builds no land units; its sea pods are priced by the side's sea bases only | `Sea_Base`, `B_Sea`, `Sea_Pod_Price` |
+| Float Craft | advance 12 (needs Tide Reading and Light Frames): coastal bases build sea pods; a faction whose rules start it with the sea hull's advance, or make it a sea people, knows it from the start | `Adv_Hull`, `ac_sea_lore`, `Grant_Advance` |
+| start room | a landing site off the polar rows (3 at either edge) with 12 land tiles within two steps on land of 36 tiles or more | `Roomy`, `Pole_Keep`, `Start_Near`, `Start_Mass` |
 | scout | the first armed unit, one move | `Kind_Scout` |
 | rover | a fast armed scout, two moves (after advance 4) | `Kind_Rover` |
 | worker | an unarmed unit that does tile jobs | `Kind_Worker`, `Act_Work` |
