@@ -309,7 +309,10 @@ package body AC.Game is
 
    --  The AI's pick: the first open advance in its order of preference
    --  (the rover and the production advances first), -1 when none is left.
-   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 12, 7, 3, 6, 10, 2, 5, 9, 8, 11];
+   --  v0.29.7: the food advances (Tide Reading, then Hydro Culture, +1 food in every base) come right after Soil Lore; with the new
+   --  research pace (about 4 advances by turn 100, not 6) the bases of a side stayed at size 2 for 100 turns when food came 8th (seed 1,
+   --  the player's side: 0 workers in 150 turns, as a base builds them from size 3), and with it 6 workers
+   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 2, 1, 5, 4, 12, 7, 3, 6, 10, 9, 8, 11];
 
    --  v0.27.2: a side whose bases hold fewer citizens (Ring_First) goes for the advance of the Dwelling Ring
    --  (and the ones it needs) before anything else
@@ -1732,8 +1735,22 @@ package body AC.Game is
       return N;
    end Income_Of;
 
-   function Fac_Ok (G : State; Slot : Faction_Index; K : Build_Kind) return Boolean is
-     (Income_Of (G, Slot) >= Upkeep_Bill (G, Slot) + Fac_Upkeep (K) + 1);
+   --  v0.29.7: the upkeep of the facilities the side's other bases are building counts too, as it will fall due when they are done (it
+   --  was the bill of the finished ones only: with the whole list known, five bases finishing together put the bill over the income
+   --  and the reserve ran dry, 12 facilities were sold in three games)
+   function Pending_Upkeep (G : State; Slot : Faction_Index; Skip : Base_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if I /= Skip and then G.B (I).Faction = Slot and then Is_Fac (G.B (I).Build) and then G.B (I).Build /= Fac_Hall then
+            N := N + Fac_Upkeep (G.B (I).Build);
+         end if;
+      end loop;
+      return N;
+   end Pending_Upkeep;
+
+   function Fac_Ok (G : State; Slot : Faction_Index; K : Build_Kind; Bi : Base_Index) return Boolean is
+     (Income_Of (G, Slot) >= Upkeep_Bill (G, Slot) + (if K = Fac_Hall then 0 else Pending_Upkeep (G, Slot, Bi)) + Fac_Upkeep (K) + 1);
 
    --  a rioting base may take a Lantern Hall past the income when the reserve carries the shortfall for Hall_Turns turns
    function Hall_Reserve_Ok (G : State; Slot : Faction_Index) return Boolean is
@@ -1911,21 +1928,21 @@ package body AC.Game is
       if G.B (Bi).Size < 2 or else Wave_Building (G, Slot, Bi) > Own_Bases (G, Slot) / 4 then
          return -1;
       end if;
-      if Can_Fac (G, Bi, Fac_Bulwark) and then Fac_Ok (G, Slot, Fac_Bulwark)
+      if Can_Fac (G, Bi, Fac_Bulwark) and then Fac_Ok (G, Slot, Fac_Bulwark, Bi)
         and then (G.B (Bi).Hits > 0 or else G.B (Bi).Wild_At /= 0 or else Sees_Beast (G, Slot, G.B (Bi).X, G.B (Bi).Y, Wild_Guard_Reach))
       then
          return Fac_Bulwark;
       end if;
-      if Can_Fac (G, Bi, Fac_Exchange) and then G.B (Bi).Size >= Exchange_Size and then Coin_E_Of (G, Bi) >= 2 and then Fac_Ok (G, Slot, Fac_Exchange) then
+      if Can_Fac (G, Bi, Fac_Exchange) and then G.B (Bi).Size >= Exchange_Size and then Coin_E_Of (G, Bi) >= 2 and then Fac_Ok (G, Slot, Fac_Exchange, Bi) then
          return Fac_Exchange;
       end if;
       if Can_Fac (G, Bi, Fac_Forge) and then G.B (Bi).Size >= Forge_Size and then Plain_Prod (G, Bi) >= Forge_Prod
-        and then Pollution_Chance (G, Bi) < Pollute_Care and then Fac_Ok (G, Slot, Fac_Forge)
+        and then Pollution_Chance (G, Bi) < Pollute_Care and then Fac_Ok (G, Slot, Fac_Forge, Bi)
       then
          return Fac_Forge;
       end if;
       if Can_Fac (G, Bi, Fac_Drill) and then G.B (Bi).Size >= Drill_Size and then (G.B (Bi).Hits > 0 or else Side_At_War (G, Slot))
-        and then Fac_Ok (G, Slot, Fac_Drill)
+        and then Fac_Ok (G, Slot, Fac_Drill, Bi)
       then
          return Fac_Drill;
       end if;
