@@ -72,8 +72,10 @@ for (const name of names) {
     // v0.29.6: Float Craft (the sea advance) sits fourth in the AI's study order, so Deep Survey comes about 40 turns later: play on to turn 260 (was 200)
     await page.evaluate(() => { while (ada.ac_turn() < 260) { act(4, 0, 0, 0, "test"); act(1, 0, 0, 0, "test"); } });
     const mine = await page.evaluate(() => {
+      // v0.30.0: a Timber Belt planted before the works lifts the tile's minerals to 1 first (the core does it once, when planted)
+      const tbm = (i) => { const tb = ada.ac_terrain(mapData.x[i], mapData.y[i]), y = ada.ac_map_yield(i, 1); return tb > 0 && (tb & 8) ? Math.max(1, y) : y; };
       let n = 0, bad = 0, first = -1, yok = true;   // v0.27.6: blight halves a tile, so a blighted tile is not checked for the +1; v0.27.7: the mine mark is checked on the first mined tile that has been seen
-      for (let i = 0; i < mapData.n; i++) if (ada.ac_mined(i) === 1) { n++; if (ada.ac_farmed(i) !== 1) bad++; if (first < 0 && fogAt(i) !== 0) first = i; if (ada.ac_blight(i) !== 1 && tileYield(i, 1) !== Math.min(9, ada.ac_map_yield(i, 1)) + 1) yok = false; }
+      for (let i = 0; i < mapData.n; i++) if (ada.ac_mined(i) === 1) { n++; if (ada.ac_farmed(i) !== 1) bad++; if (first < 0 && fogAt(i) !== 0) first = i; if (ada.ac_blight(i) !== 1 && tileYield(i, 1) !== Math.min(9, tbm(i)) + 1) yok = false; }
       if (first >= 0) { centreOn(mapData.x[first], mapData.y[first]); paint(); }
       const gives = researchInfo().list.find((a) => a.k === 8).gives;
       return { n, bad, yok, marks: minesDrawn, gives, off: ada.ac_mined(-1), offEnd: ada.ac_mined(mapData.n) };

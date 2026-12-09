@@ -95,6 +95,9 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
       turns so Soil Lore is still unknown on turn 2, then back to 100); `wave_test` (`?pace=400`: at the standard rate the six advances
       come at turn 86, when the base pays most of its production in unit support, the Forge had 32 of 60 after 200 turns); `food_test`
       (a field-worked centre tile gives its +1; and see the Timber Belt fix below).
+      `works_test` mine check: a tile can hold a Timber Belt and later field works and a mine (the base's own build allows it); the
+      belt lifts its minerals to 1 when planted, so the check expects max(1, map minerals) + 1 there (seed 7919 tile 1255: map 0, core
+      and page 2, old check 1). The page was right; the old check left the belt out. Not a loosening.
     - Fixtures re-pinned (the same seeds give other games: research timing): auto, brain, budget, calm, conquest, economy, facilities,
       play, research, save, seeds, spread, start, terrain, unrest, victory, workers, balance. Not moved: the workers limit (the player
       builds a worker in each game, 11 / 6 / 11 on seeds 7919 / 1 / 4242) and the none-sold limit.
