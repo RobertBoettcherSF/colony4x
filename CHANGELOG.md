@@ -10,7 +10,7 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
   because the end now has no winner; saves load as before, the save layout is unchanged). Revert the commits to undo. ABI 12
   unchanged; page and Ada.
   Robert's F9 report (v0.29.6, rule options 18466 = Conquest the only win switch on, retire year 240): at year 240 the page showed
-  "The Free Drones prevailed" by highest score with all 7 sides still alive.
+  "a rival side prevailed" by highest score with all 7 sides still alive.
   - **Cause**: `Victory_Check` ended the term at the retire year and always named the best score as the winner (with a bonus of 25),
     whatever the win switches were.
   - **Rule** (the original's retirement ends the game and counts the score): only a win switch that is on can crown a winner. Reaching
