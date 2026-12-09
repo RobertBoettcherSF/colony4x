@@ -439,7 +439,7 @@ WIN-03	Mandate win	missing	later
 WIN-04	Buy-out win	missing	later
 WIN-05	Final project win	missing	later
 WIN-06	Offworld win	missing	later
-WIN-07	Win by score at term end	done	must
+WIN-07	Retirement year ends the game	done	must
 WIN-08	Score	partial	must
 WIN-09	Defeat	done	must
 WIN-10	Scenario goals	missing	later

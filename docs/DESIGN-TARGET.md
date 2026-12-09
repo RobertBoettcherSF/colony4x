@@ -1295,14 +1295,14 @@ run or Robert decides.
 
 | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 |---|---|---|---|---|---|---|
-| WIN-01 | Unification | A side wins when every other side is gone or has joined it by capture or submission. | done | `Victory_Check` (v0.28.1) | submission and shared wins | must |
+| WIN-01 | Unification | A side wins when every other side is gone or has joined it by capture or submission, if that win switch is on (with no win switch on it counts as the default). | done | `Victory_Check`, `AC.Setup.Conquest_Active` (v0.28.1, v0.29.9) | submission and shared wins | must |
 | WIN-02 | Shared win with partners | Pact partners can win together. | missing | - | shared win | later |
 | WIN-03 | Mandate win | Winning the council's supreme mandate wins the game. | missing | - | see CNC-05 | later |
 | WIN-04 | Buy-out win | A side that can pay to buy every rival base wins after a set wait. | missing | - | see ECO-13 | later |
 | WIN-05 | Final project win | Finishing the final great project wins the game. | missing | - | see PRJ-33 | later |
 | WIN-06 | Offworld win | An offworld side wins by building a beacon from several generators in large bases. | missing | - | with OFW | later |
-| WIN-07 | Win by score at term end | At the last year the best score wins. | done | `End_Term` (v0.28.1) | - | must |
-| WIN-08 | Score | Score counts citizens, advances, projects and commerce, plus a win bonus that is bigger for an early win. | partial | our own score (v0.28.1) | the win bonus by time | must |
+| WIN-07 | Retirement year ends the game | At the retirement year the game ends and the score is counted; no side wins by that alone. | done | `End_Term`, winner -1 (v0.29.9) | - | must |
+| WIN-08 | Score | Score counts citizens, advances, projects and commerce, plus a win bonus for the side that wins by unification, bigger for an early win. | partial | our own score (v0.28.1), bonus for unification only (v0.29.9) | the bonus by time for the other wins | must |
 | WIN-09 | Defeat | A side with no bases and no settler pods is out. | done | `Eliminated` | - | must |
 | WIN-10 | Scenario goals | Scenarios can set their own goals. | missing | - | scenarios | later |
 | WIN-11 | Hall of fame | Finished games are listed with their score. | missing | - | list | later |
@@ -1321,6 +1321,13 @@ run or Robert decides.
   side that holds every base while the rest hold none wins by unification (the setup's `win_conquest` flag); a side with no bases and no pods
   is eliminated; a win window and a loss window with the final standings; Auto stops on it; save and load carry the end. Score is citizens +
   2 per advance + 3 per project + commerce (energy / 20) + a win bonus (25 at term end; 50 + half the turns left for unification).
+- **v0.29.9 (CX-61):** only a win switch that is on can crown a winner. The retirement year ends the term, counts the scores and shows the
+  final standings with "no colony won"; it no longer crowns the best score (a report with Conquest the only switch on, retire year 240,
+  had shown the best-scoring side as the winner with all seven sides alive). Conquest is the only win the core plays: it is active when
+  its switch is on, or when none of the four win switches (Ascent, Conquest, Diplomatic, Economic) is on (`AC.Setup.Conquest_Active`).
+  The win bonus now goes to the conquest winner only. Win switches that still do nothing: Ascent, Diplomatic, Economic, and Allies
+  share a victory (WIN-02); the setup has no switch for a win by score, and none is needed, as the original's retirement counts the
+  score only.
 - **Left:** council mandate, buy-out win, the final great project; Unification has not yet happened in
   a 300-turn Auto game.
 - **Tuning after test:** all three M1 seeds ended by score, none by unification (the sides rarely capture every base), so the unification

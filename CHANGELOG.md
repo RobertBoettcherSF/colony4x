@@ -4,6 +4,35 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.29.9 - the retirement year crowns nobody (2026-12-09)
+
+- **Core behaviour change, tagged one-way for the pinned lines only** (the hashes of every game that runs to the term end changed
+  because the end now has no winner; saves load as before, the save layout is unchanged). Revert the commits to undo. ABI 12
+  unchanged; page and Ada.
+  Robert's F9 report (v0.29.6, rule options 18466 = Conquest the only win switch on, retire year 240): at year 240 the page showed
+  "The Free Drones prevailed" by highest score with all 7 sides still alive.
+  - **Cause**: `Victory_Check` ended the term at the retire year and always named the best score as the winner (with a bonus of 25),
+    whatever the win switches were.
+  - **Rule** (the original's retirement ends the game and counts the score): only a win switch that is on can crown a winner. Reaching
+    the retire year ends the term with the scores counted and **no winner**. The result screen says "No colony prevailed", gives the year
+    and says that no colony won because none of the victory conditions you switched on was met, and shows the final standings
+    (nobody is starred). "Keep looking" and "Back to start" stay.
+  - **Conquest** (the only win the core plays) is active when its switch is on, **or when none of the four win switches is on** (new
+    pure function `AC.Setup.Conquest_Active`, used by `Victory_Check` and by `ac_end` field 4). Before, with none on, nothing could
+    win by conquest. The conquest win bonus (50 + half the turns left) goes to the conquest winner only; the 25 for a term win is gone.
+  - **Texts**: `end_r2` in the page's result texts (English, German, Spanish, French, our own words). The decision stays in Ada; the
+    page only shows it. (The texts live in the page's own text tables, `L45`; there is no data/ folder in this repo.)
+  - Tests (red first): `ac_check conquest` has the reported setup (18466): the term at turn 40 ends with every side alive, winner -1,
+    no bonus; the same switches with one side left: conquest wins; no win switch on: conquest wins; Economic the only switch: no
+    conquest win; `Conquest_Active` over the cases. `ac_check victory` (three 20-year terms) wants winner -1 and bonus 0. Browser
+    `victory` and `m1` want "No colony prevailed", no star, the reason text without a winner, in 4 languages.
+    Fixtures re-pinned: victory (T lines), conquest (off case, new conquest-only case), research (P hashes). The balance and spread batch
+    counts ("slot 0 wins") now ask who led on score, via a test helper, so their numbers are unchanged.
+  - **Open points: win switches that do nothing today**: Ascent victory allowed (bit 0), Diplomatic victory allowed (bit 2), Economic
+    victory allowed (bit 3) and Allies share a victory (bit 4) are stored and hashed only; switching them on or off changes no game.
+    The setup has no "win by score" switch, and none is needed (the retirement year only counts the score). Nothing else of the 18
+    rule options was touched.
+
 ## ac v0.29.7 - base pictures for every faction, never the emblem (2026-12-09)
 
 - **Two-way** (revert the commits); page only, no Ada change, ABI 12 unchanged, saves unchanged.
