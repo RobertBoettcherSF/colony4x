@@ -246,27 +246,47 @@ package body AC.Game is
    function Bit_Set (Bits : Natural; A : Advance) return Boolean is ((Bits / 2 ** A) mod 2 = 1);
 
 
-   --  v0.28.5 research cost (our own rule): Adv_Raw (K) = 8 + 4 K + K^5 / 48, scaled by level, map size and study rating (RES-02 replaces it)
-   Adv_Base    : constant := 8;
-   Adv_Step    : constant := 4;
-   Adv_Quint   : constant := 48;
-   Level_Base  : constant := 80;
-   Level_Step  : constant := 10;
+   --  v0.29.7 research cost (RES-02), the original's steps in our own words and integers. E is the count of advances the side has found itself
+   --  (not the ones it started with) scaled by Tree_Ratio, because our list is a seventh of the original's: 1. a base figure that is 8 + 4 x difficulty
+   --  for a player (difficulty 1 .. 5) and 29 - 3 x difficulty for a machine side, at most 12 + E; 2. add E less one eighth of the turn (not below
+   --  0, not above the base figure); 3. the sum is the figure; 4. take off a catch-up for lagging behind the leader: (leader's E - E) / 5 rounded
+   --  up (a machine side divides by 8 .. 3 with the level), but at most 30 per cent of the figure plus 1 (a machine side 0 .. 50 per cent plus 1);
+   --  5. multiply by E (at least 1); 6. scale by the map size (75 + 25 x tiles / 3200 per cent, at most 200), by 100 / the rules' discovery
+   --  rate, by the faction's study rating (100 - 5 per point, per cent) and by Cost_Unit, the size of our lab points against the original's.
+   Tree_Ratio  : constant := 7;
+   Cost_Unit   : constant := 18;   --  per cent
    Size_Base   : constant := 75;
    Size_Step   : constant := 25;
    Size_Std    : constant := 3200;   --  tiles of a standard world
    Size_Top    : constant := 200;
    Study_Step  : constant := 5;
-   function Adv_Raw (K : Natural) return Natural is (Adv_Base + Adv_Step * K + K * K * K * K * K / Adv_Quint);
+   Ease_Turns  : constant := 8;
+   Catch_Step  : constant := 5;
+   Diff_Of_Level : constant array (0 .. 5) of Positive := [1, 2, 3, 3, 4, 5];   --  the original's six levels share five difficulty steps
+   Ai_Divisor    : constant array (1 .. 5) of Positive := [8, 7, 5, 4, 3];
+   Ai_Catch_Pct  : constant array (1 .. 5) of Natural := [0, 12, 25, 37, 50];
+
    function Adv_Cost_For (Known, Most, Turn, Level : Natural; Player : Boolean; Tiles : Natural; Study : Integer; Rate : Natural) return Natural is
-     (Natural'Max (1, (Adv_Raw (Known) * (Level_Base + Level_Step * Level) / 100
-                       * Natural'Min (Size_Top, Size_Base + Size_Step * Tiles / Size_Std) / 100) * (100 - Study_Step * Study) / 100)
-      + 0 * (Most + Turn + Rate + (if Player then 0 else 0)));
+      D     : constant Positive := Diff_Of_Level (Integer'Min (5, Level));
+      E     : constant Natural := Known * Tree_Ratio;
+      M     : constant Natural := Natural'Max (Known, Most) * Tree_Ratio;
+      Raw   : constant Natural := (if Player then 4 * D + 8 else 29 - 3 * D);
+      S1    : constant Natural := Natural'Min (Raw, 12 + E);
+      S2    : constant Natural := Natural'Min (S1, Natural'Max (0, E - Turn / Ease_Turns));
+      S3    : constant Natural := S1 + S2;
+      Lag   : constant Natural := (M - E + (if Player then Catch_Step else Ai_Divisor (D)) - 1) / (if Player then Catch_Step else Ai_Divisor (D));
+      Cap   : constant Natural := (S3 * (if Player then 30 else Ai_Catch_Pct (D)) + 50) / 100 + 1;
+      S4    : constant Natural := S3 - Natural'Min (Lag, Cap);
+      S5    : constant Natural := Natural'Max (1, E) * S4;
+      Size  : constant Natural := Natural'Min (Size_Top, Size_Base + Size_Step * Tiles / Size_Std);
+   begin
+      return Natural'Max (1, S5 * Size / 100 * 100 / Natural'Max (10, Rate) * (100 - Study_Step * Study) / 100 * Cost_Unit / 100);
+   end Adv_Cost_For;
 
    --  step 6 alone, in per cent (map size, discovery rate, study rating, Cost_Unit)
    function Adv_Scale (G : State; Slot : Faction_Index) return Natural is
-     ((Level_Base + Level_Step * G.Level) * Natural'Min (Size_Top, Size_Base + Size_Step * G.Tiles / Size_Std) / 100
-      * (100 - Study_Step * G.Side (Slot).Study) / 100);
+     (Natural'Min (Size_Top, Size_Base + Size_Step * G.Tiles / Size_Std) * (100 - Study_Step * G.Side (Slot).Study) / 100 * 100 / Natural'Max (10, G.Rate)
+      * Cost_Unit / 100);
    function Known_Own (G : State; Slot : Faction_Index) return Natural is
      (Natural'Max (0, Known_Count (G.Side (Slot).Known) - G.Side (Slot).Free));
    function Most_Known (G : State) return Natural is
@@ -277,8 +297,10 @@ package body AC.Game is
       end loop;
       return M;
    end Most_Known;
+   --  Every side pays the player's figure: a level is harder for all, and the machine side's cheaper figure (a handicap that grows with the
+   --  level) waits for the level effects item (R21, DIF-03); Adv_Cost_For has it ready.
    function Adv_Cost (G : State; Slot : Faction_Index) return Natural is
-     (Adv_Cost_For (Known_Own (G, Slot), Most_Known (G), G.Turn, G.Level, Slot = G.Player, G.Tiles, G.Side (Slot).Study, G.Rate));
+     (Adv_Cost_For (Known_Own (G, Slot), Most_Known (G), G.Turn, G.Level, True, G.Tiles, G.Side (Slot).Study, G.Rate));
 
    function Is_Open (Bits : Natural; A : Advance) return Boolean is
      (not Bit_Set (Bits, A)
@@ -5364,6 +5386,7 @@ package body AC.Game is
    procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural) is
    begin
       G.Side (Slot).Known := Known;
+      G.Side (Slot).Free := 0;   --  v0.29.7: every advance set here counts as found
    end Set_Known_For_Test;
 
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean) is
