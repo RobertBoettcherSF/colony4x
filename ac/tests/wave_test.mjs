@@ -40,7 +40,7 @@ for (const name of names) {
   const view = () => page.evaluate(() => ({ v: acPlay().base_view, kinds: Array.from(document.querySelectorAll("#baseBuild button")).map((b) => +b.dataset.kind), rows: document.getElementById("baseRows").textContent }));
   let achieved = "";
   try {
-    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=3");
+    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=3&pace=400");   // v0.30.0: four times the standard discovery rate: at the standard one the advances come at turn 86, when the base pays most of its production in unit support (the Forge had 32 of 60 after 200 turns)
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
     await page.evaluate(() => { speedIx = 2; refreshButtons(); });
     await page.click("#autoBtn");

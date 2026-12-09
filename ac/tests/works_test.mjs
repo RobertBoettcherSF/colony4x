@@ -32,14 +32,17 @@ for (const name of names) {
   const kinds = () => page.evaluate(() => Array.from(document.querySelectorAll("#baseBuild button")).map((b) => +b.dataset.kind));
   let achieved = "";
   try {
-    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=2");   // v0.29.6: was autocap=3; the first advance now completes on turn 3
+    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=2&pace=10");   // v0.29.6: was autocap=3; the first advance now completes on turn 3
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
+    // v0.30.0: the first advance costs 1 or 2 labs now and Auto learns Soil Lore at the end of turn 1; a discovery rate of 10 per cent
+    // (?pace=10, the rate the page sets at the landing when the rules give none) keeps it unknown on turn 2, so the base view can be seen before it
     await page.evaluate(() => { speedIx = 2; refreshButtons(); });
     await page.click("#autoBtn");
     await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 2, null, { timeout: 60000 });
     const id = await page.evaluate(() => listBases().find((b) => b.faction === ada.ac_player_slot()).id);
     const before = await page.evaluate((id) => { openBaseView(id); return { known: ada.ac_research(ada.ac_player_slot(), 0) & 1, works: baseInfo(baseIndexById(id)).works, r: act(6, id, 5, 0, "test") }; }, id);
     need(!before.known && before.works === -1 && before.r !== 0 && !(await kinds()).includes(5), "field works before Soil Lore: " + JSON.stringify(before));
+    await page.evaluate(() => ada.ac_pace_set(100));   // v0.30.0: back to the standard rate for the rest
     // learn Soil Lore
     const learned = await page.evaluate(() => { act(5, 0, 0, 0, "test"); while (ada.ac_turn() < 60 && !(ada.ac_research(ada.ac_player_slot(), 0) & 1)) act(1, 0, 0, 0, "player"); return { turn: ada.ac_turn(), known: ada.ac_research(ada.ac_player_slot(), 0) & 1, gives: researchInfo().list.find((a) => a.k === 0).gives }; });
     need(learned.known && /field works/.test(learned.gives || ""), "Soil Lore: " + JSON.stringify(learned));

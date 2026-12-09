@@ -46,7 +46,8 @@ for (const name of names) {
     let r = await res();
     need(r && r.list.length === 13 && new Set(r.list.map((a) => a.name)).size === 13, "thirteen named advances: " + JSON.stringify(r && r.list.map((a) => a.name)));
     need(r.list.filter((a) => a.gives).length === 13, "thirteen advances say what they give");   // v0.29.6 Float Craft   // v0.25.8 Soil Lore, v0.26.0 Deep Survey, v0.27.4 Commons Charter, v0.28.6 Signal Craft and Grid Logic
-    need(r.player.current >= 0 && r.sides.every((s) => s.current >= 0), "Auto and the rival sides picked: " + JSON.stringify(r.sides.map((s) => s.current)));
+    // v0.30.0: the first advance costs 1 or 2 labs, so the player's side may have learned it at the end of turn 1 and waits for its pick
+    need((r.player.current >= 0 || r.player.known.length >= 1) && r.sides.every((s) => s.slot === r.player.slot || s.current >= 0), "Auto and the rival sides picked: " + JSON.stringify(r.sides.map((s) => s.current)));
     need(r.auto_pick === false, "Auto-pick is off by default");
     // the window: open advances are buttons, locked ones say what they need
     await page.click("#researchBtn");
