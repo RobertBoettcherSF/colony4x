@@ -6,9 +6,11 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
 ## ac v0.30.1 - a sea people starts on the water (2026-12-09)
 
-- **Two-way** (revert the commits): no existing fixture, hash or test limit changed; a save written by v0.29.9 loads (the save layout is
-  unchanged, a unit kind 16 is one more value of the same field). ABI 12, one added export (`ac_sea_start`). Robert asked whether the
-  sea people start at sea; in the original they do, and until now ours landed on dry ground.
+- **Two-way** (revert the commits): no existing fixture, hash or test limit changed; the new `seastart.expect` is a new fixture and only
+  sea start games are in it. The save layout is unchanged (a unit kind 16 is one more value of the same field); the save rule of v0.30.0
+  stays: saves of v0.29.9 and earlier are refused (one-way, from that release), and the largest save is 1,671,681 of 1,700,000
+  bytes (the save test's blob line, unchanged by this build). ABI 12, one added export (`ac_sea_start`). Robert asked whether the
+  sea people start at sea; in the original they do, and until now ours landed on dry ground. Built on v0.30.0.
   - **What the original's documentation gives a sea faction** (our words): the aquatic rule makes a faction start in the ocean, with a
     gun-armed hull in place of its basic scout and a sea settler capsule in place of its basic settler pod; it also gives +1 minerals on shelf
     squares and sea terraforming on ocean and trench squares after the engineering advance. The faction's strategy page adds that it
@@ -18,7 +20,9 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
     the aquatic rule (the same rule that gives Float Craft from turn 1). The side's start units leave their land site: each settler pod
     becomes a sea pod and the scout a **sea scout** (new unit kind 16: armed like a scout, 2 moves, open sea and its own side's bases only; it
     explores over the sea with the scout's own AI; not buildable yet), all on one sea site: off the polar rows (3 at either edge), at
-    least 10 open sea tiles within 2 steps, land within 3 steps (the island to ring), food for a base (the land pod's own test), and as
+    least 10 open sea tiles within 2 steps, land within 3 steps (the island to ring), food for a base (the land pod's own test), minerals
+    for a base (its own tile and the best 3 beside it give at least 3: a base that makes 1 a turn riots before its first pod is built,
+    seen in 2 of 48 games after v0.30.0's slower research; the last pass drops this on a map with no other site), and as
     far from the units of every other side as the map allows (3 points a step, 24 at most, plus the site rating; at least 8 steps
     when any such site exists). Nothing random is drawn, so no other side's landing moves. The side's fog is reset to the new site.
     When the map has no such site the land start stays (`Err_Not_Land`); a side that already has a base is refused.
@@ -39,13 +43,14 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
     core (stubs), green now.
   - **F9 check**: the report of a sea-people game lists `custom.base_list.sea_start` with the side's start tile and result 0, and its
     first base in `bases` with ground "sea" and founded turn 1.
-  - **Batch, 48 seven-side games, level 5, played to turn 240, the sea side is slot 3 with the sea advance** (before = the land start of v0.29.9,
-    after = this build), the sea side's bases (mean over games): turn 100 before 8.3, after 5.8; turn 240 before 13.9 (6.9 sea + 6.9
-    land), after 9.6 (all sea); standing at turn 240 48 of 48 before and after; with 2 bases or fewer at turn 240 0 and 0; first base on turn
-    1 in both; the six other sides' bases at turn 240 12.1 before, 12.2 after, all six alive in every game both times. A first try without the food rule for the site and the
-    larger sea-pod cap gave 4.0 and 6.5 (and 2 of 48 games stuck on one base that never grew). The sea people expand slower than the
-    land start did, because their pods cannot reach land yet (transports are SEA-04); the land half of the old count came from
-    settling the shore.
+  - **Batch, 48 seven-side games, level 5, played to turn 240, the sea side is slot 3 with the sea advance** (before = the land start, on
+    the v0.30.0 core; after = this build; the same 48 games), the sea side's bases (mean over games): turn 100 before 8.3, after 5.8; turn
+    240 before 14.2 (6.7 sea + 7.4 land), after 9.2 (all sea); standing at turn 240 48 of 48 before and after; with 2 bases or fewer at
+    turn 240 0 and 0; first base on turn 1 in both; the six other sides' bases at turn 240 11.2 before, 11.3 after, all six alive in
+    every game both times. Without the site rules (food, minerals) and the larger sea-pod cap the sea side held 4.0 at turn 100 and
+    6.5 at turn 240 (v0.29.9 core), and on the v0.30.0 core, with the food rule only, 2 of 48 games stuck on one rioting base (9.0 at turn
+    240). The sea people expand slower than the land start did, because their pods cannot reach land yet (transports are SEA-04); the
+    land half of the old count came from settling the shore.
   - Not in yet: transports and sea-to-land settling (SEA-04), the +1 mineral on shelf squares and sea terraforming on ocean and trench
     squares (SEA-03), a buildable sea scout, and the original's "total isolation" as a separate rule (our site only keeps 8 steps).
     The land sides' starts are as before.
