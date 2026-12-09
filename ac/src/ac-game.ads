@@ -560,7 +560,7 @@ package AC.Game is
    with Pre => Slot < Factions (G);   --  a creature within R of (X, Y) on a tile the side sees now
 
    --  v0.29.6: the side knows advance A from now on (a faction that starts with it); its study moves on if it was on A
-   --  v0.29.7: the pure cost of the next advance (RES-02): Known the side's own finds, Most the leader's, Turn, difficulty Level, Player
+   --  v0.30.0: the pure cost of the next advance (RES-02): Known the side's own finds, Most the leader's, Turn, difficulty Level, Player
    --  (else a machine side), map Tiles, the study rating and the discovery rate in per cent
    function Adv_Cost_For (Known, Most, Turn, Level : Natural; Player : Boolean; Tiles : Natural; Study : Integer; Rate : Natural) return Natural;
    procedure Set_Rate (G : in out State; Rate : Integer)
@@ -684,7 +684,7 @@ private
       Coin_Pct : Natural range 0 .. 100 := 50;     --  v0.28.3: the budget: per cent of its base energy for the reserve
       Mood_Pct : Natural range 0 .. 100 := 0;      --  v0.28.3: ... for mood (study is the rest)
       Cap_Pct  : Natural range 40 .. 100 := 60;    --  v0.28.3: no share may be above this
-      Free   : Natural range 0 .. Advance_Count := 0;   --  v0.29.7: advances it started with (they do not count for its advance cost)
+      Free   : Natural range 0 .. Advance_Count := 0;   --  v0.30.0: advances it started with (they do not count for its advance cost)
       Study  : Integer range -4 .. 4 := 0;         --  v0.28.5: study rating (a faction trait): each point takes 5 per cent off its advance cost
       Planet : Integer range -3 .. 3 := 0;         --  v0.27.6: planet rating (a faction trait): the harmony factor of the pollution chance
       Blooms : Natural := 0;                       --  v0.27.6: backlashes it has had (each raises its clean allowance)
@@ -769,7 +769,7 @@ private
       Base_At   : Occ_Array := [others => 0];
       Side      : Faction_Array := [others => <>];
       Level     : Natural range 0 .. 5 := 2;   --  v0.27.4: difficulty level (content citizens per base = 6 - level, at least 1)
-      Rate      : Natural range 10 .. 400 := 100;   --  v0.29.7: the rules' technology discovery rate, per cent of standard (RES-02)
+      Rate      : Natural range 10 .. 400 := 100;   --  v0.30.0: the rules' technology discovery rate, per cent of standard (RES-02)
       Side_N    : Faction_Count := 0;
       Player    : Faction_Index := 0;
       U         : Unit_Array := [others => <>];

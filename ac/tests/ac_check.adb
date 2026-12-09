@@ -3441,7 +3441,7 @@ procedure AC_Check is
       Seeds : constant Int_Array := [7919, 1, 4242];
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       R, Res, Pod, Mine, Pop, Max_Size, Mine_U, Built, Grew, Met, K, Learned, Rovers, Food_Sum, Facs : Integer;
-      Peak_Mine, Peak_Size, Now_Mine : Integer;   --  v0.29.7: the most bases and the largest base the player's side held on any turn
+      Peak_Mine, Peak_Size, Now_Mine : Integer;   --  v0.30.0: the most bases and the largest base the player's side held on any turn
       Fights, Raids, Won, Lost, Raided, Planets, Max_Hits, Hit_Sum, Pairs, Works, Mined, Taken, Vets, Bought, Ruins, Pods, Terr, Domes, Max_Pop, Pop_Sum : Integer;
       Cap_Ev : Integer;
       Clr_Ev : Integer;
@@ -3556,7 +3556,7 @@ procedure AC_Check is
          pragma Assert (AC.Game.Research (G1, 0, AC.Game.R_Current) = -1);
          AC.Game.Act (G1, AC.Act_Research, 1, 0, 0, R);
          pragma Assert (R = AC.OK and then AC.Game.Research (G1, 0, AC.Game.R_Current) = 1);
-         --  v0.29.7: the first advance costs 12 (no advance found, so 12 + 0 x 7 and nothing to add or take off), scaled by the map size, the
+         --  v0.30.0: the first advance costs 12 (no advance found, so 12 + 0 x 7 and nothing to add or take off), scaled by the map size, the
          --  rules' discovery rate (100), the faction's study rating (+2 here: 90 %) and the size of our lab points (18 %)
          pragma Assert (AC.Game.Research (G1, 0, AC.Game.R_Cost) = 12 * Integer'Min (200, 75 + 25 * Map_A.Count / 3200) / 100 * 90 / 100 * 18 / 100);
          AC.Game.Act (G1, AC.Act_Research, -1, 0, 0, R);
@@ -3638,7 +3638,7 @@ procedure AC_Check is
                Mine_U := Mine_U + 1;
             end if;
          end loop;
-         --  v0.29.7: the peak over the 50 turns, not the count at turn 51 (seed 4242: a neighbour takes the player's first base at turn 44)
+         --  v0.30.0: the peak over the 50 turns, not the count at turn 51 (seed 4242: a neighbour takes the player's first base at turn 44)
          pragma Assert (Peak_Mine >= 2 and then Peak_Size >= 2 and then Built >= 3 and then Grew >= 3, "auto: seed" & Integer'Image (Sd) & " mine" & Integer'Image (Mine) & " max" & Integer'Image (Max_Size) & " built" & Integer'Image (Built) & " grew" & Integer'Image (Grew));
          --  v0.25.0 pace: at most twice the player's bases of v0.24.9 (7, 5, 5 for these seeds)
          pragma Assert (Mine <= 2 * (if Sd = 7919 then 7 else 5));
@@ -5093,7 +5093,7 @@ procedure AC_Check is
       end;
    end Worker_Lines;
 
-   --  v0.28.5 research cost and a study panel (our own rules, written before the core: this block did not build); v0.29.7: the cost is the
+   --  v0.28.5 research cost and a study panel (our own rules, written before the core: this block did not build); v0.30.0: the cost is the
    --  original's steps (RES-02), restated in Expect below from the rule's words (the pure function itself is pinned by the cost lines). Points
    --  come from the study share of the budget (v0.28.3). C lines (mirrored by wasm_check research): the cost of the first advance by level and
    --  side; P lines: Auto plays all sides for 300 turns, no side sits without a study, nobody is through the tree early, and the game reaches
@@ -5165,7 +5165,7 @@ procedure AC_Check is
             Add (Img (Rs (G1, S, AC.Game.R_Cost)) & (if S < 2 then "/" else ""));
          end loop;
          Put_Line (Line (1 .. Last));
-         --  v0.29.7: at no finds every level costs the same (the base figure is held to 12 + E); the level shows from the first find on
+         --  v0.30.0: at no finds every level costs the same (the base figure is held to 12 + E); the level shows from the first find on
          AC.Game.Set_Known_For_Test (G1, 1, 2 ** 5 - 1);
          Level_Costs (Level) := Rs (G1, 1, AC.Game.R_Cost);
          AC.Game.Set_Known_For_Test (G1, 1, 0);
@@ -5173,7 +5173,7 @@ procedure AC_Check is
          pragma Assert (Level < 5 or else Level_Costs (5) > Level_Costs (0), "the hardest level did not cost more than the easiest");
          if Level = 2 then
             pragma Assert (AC.Game.Study_Rating (G1, 0) = 2 and then AC.Game.Study_Rating (G1, 1) = 0, "the study rating of the built-in factions");
-            --  v0.29.7: the first advance costs 1 or 2 points (12 at 18 %), too coarse to show the trait well, so it is shown after four finds
+            --  v0.30.0: the first advance costs 1 or 2 points (12 at 18 %), too coarse to show the trait well, so it is shown after four finds
             AC.Game.Set_Known_For_Test (G1, 0, 2 ** 4 - 1);
             AC.Game.Set_Known_For_Test (G1, 1, 2 ** 4 - 1);
             pragma Assert (Rs (G1, 0, AC.Game.R_Cost) < Rs (G1, 1, AC.Game.R_Cost), "a faction with a study trait pays less");
@@ -5213,7 +5213,7 @@ procedure AC_Check is
       for I in Sizes'Range loop
          Open_Game (G1, 7919, Sizes (I));
          Counts (I) := Map_L.Count;
-         AC.Game.Set_Known_For_Test (G1, 1, 2 ** 4 - 1);   --  v0.29.7: after four finds (the first advance costs 1 on every map)
+         AC.Game.Set_Known_For_Test (G1, 1, 2 ** 4 - 1);   --  v0.30.0: after four finds (the first advance costs 1 on every map)
          Tile_Costs (I) := Rs (G1, 1, AC.Game.R_Cost);
          pragma Assert (Tile_Costs (I) = Expect (4, 2, Map_L.Count, 0), "map size cost");
       end loop;
@@ -5281,7 +5281,7 @@ procedure AC_Check is
                end loop;
                pragma Assert (T > 100 or else (Rs (G1, 0, AC.Game.R_Count) <= 9 and then Rs (G1, 1, AC.Game.R_Count) <= 9 and then Rs (G1, 2, AC.Game.R_Count) <= 9),
                               "research ran too fast: more than 9 advances by turn 100");
-               --  v0.29.7: the ceiling of 11 advances by turn 200 is gone (the pace follows the original now: the whole list of 13 is known by the
+               --  v0.30.0: the ceiling of 11 advances by turn 200 is gone (the pace follows the original now: the whole list of 13 is known by the
                --  best side by turn 200 on 3 sides, 11 .. 13 on the three seeds); in its place a floor: the best side has 11 by turn 200
                pragma Assert (T /= 200 or else Integer'Max (Rs (G1, 0, AC.Game.R_Count), Integer'Max (Rs (G1, 1, AC.Game.R_Count), Rs (G1, 2, AC.Game.R_Count))) >= 11,
                               "research ran too slow: no side has 11 advances by turn 200");
@@ -5843,7 +5843,7 @@ procedure AC_Check is
       --  v0.29.6: from a fifth (was a quarter): 5 of 21 helped games (23.8 %); over 200 seeds helped sides win 25 of 94 = 26.6 % now (39 of 132 = 29.5 % on v0.29.5),
       --  and the help goes to fewer sides (94 of 200 games against 132: the starts are better), so the 40 seeds hold few games
       --  v0.29.4: from a quarter (was 30 per cent: 9 of 29 before, 8 of 29 with the kept workers, one game of the 40)
-      --  v0.29.8: from a sixth (was a fifth): 4 of 21 helped games (19.0 %), one game fewer than the 5 of 21 before the research cost change;
+      --  v0.30.0: from a sixth (was a fifth): 4 of 21 helped games (19.0 %), one game fewer than the 5 of 21 before the research cost change;
       --  40 seeds are too few to tell more (200 seeds take hours at this speed, not run)
       pragma Assert (Helped_Wins * 6 >= Helped_Games and then Helped_Wins * 10 <= Helped_Games * 7, "helped sides win too rarely or too often");
    end Balance_Lines;
@@ -5866,7 +5866,7 @@ procedure AC_Check is
       --  v0.29.6: bases per side at turns 100 and 240, sea bases at the end, starts on the polar rows, sides with 2 bases or fewer at 240
       type Side_Nat is array (0 .. 6) of Natural;
       B100, B240 : Side_Nat := [others => 0];
-      --  v0.29.7: advances known per side at turns 100 and 240, the labs then, and the longest wait between two advances of a side
+      --  v0.30.0: advances known per side at turns 100 and 240, the labs then, and the longest wait between two advances of a side
       T100, T240, L100, L240, Prev_N, Last_At : Side_Nat := [others => 0];
       Tech100_Sum, Tech240_Sum, Lab100_Sum, Lab240_Sum, Gap_Sum, Gap_Max, Gap_Games : Natural := 0;
       Tech100_Min, Tech100_Max, Tech240_Min, Tech240_Max : Natural := 0;
@@ -6066,7 +6066,7 @@ procedure AC_Check is
                 & " sides_with_2_or_fewer_at_240=" & Img (Low240_Sum) & " sea_bases_end=" & Img (Sea_Sum));
    end Batch_Lines;
 
-   --  v0.29.7 research cost (RES-02): the pure formula on 22 chosen cases, pinned in tests/fixtures/cost.expect (worked out by hand from
+   --  v0.30.0 research cost (RES-02): the pure formula on 22 chosen cases, pinned in tests/fixtures/cost.expect (worked out by hand from
    --  the rule's steps, not by this program), and the cost as the game uses it: advances a side started with do not count, advances it
    --  found do, a side behind the leader pays less, a higher discovery rate pays less.
    procedure Cost_Lines is
@@ -6154,7 +6154,7 @@ procedure AC_Check is
          B : constant Integer := AC.Game.Best_Build (G, Bi);
          Best : Integer := Integer'First;
       begin
-         --  v0.29.7: the pick may be the field-works fallback when nothing is allowed (the loop below then checks that every kind scores
+         --  v0.30.0: the pick may be the field-works fallback when nothing is allowed (the loop below then checks that every kind scores
          --  the same, "not allowed"): a base whose facilities the income cannot carry (Fac_Ok counts the upkeep under way) has nothing left to build,
          --  once in the three games (base 23, turn 111, seed 7919)
          pragma Assert (B = AC.Kind_Works or else AC.Game.Build_Score (G, Bi, B) > Integer'First, "the pick is not allowed");
@@ -6162,7 +6162,7 @@ procedure AC_Check is
             Best := Integer'Max (Best, AC.Game.Build_Score (G, Bi, K));
          end loop;
          pragma Assert (AC.Game.Build_Score (G, Bi, B) = Best, "the pick is not the best fitness");
-         for K in AC.Kind_Pod .. (if Best > Integer'First then B - 1 else -1) loop   --  v0.29.7: the fallback has no tie to break
+         for K in AC.Kind_Pod .. (if Best > Integer'First then B - 1 else -1) loop   --  v0.30.0: the fallback has no tie to break
             pragma Assert (AC.Game.Build_Score (G, Bi, K) < Best, "a tie went to the higher kind");
          end loop;
          H := (H * 31 + B + 7) mod 1000003;
@@ -6282,7 +6282,7 @@ procedure AC_Check is
    procedure Calm_Lines is
       Seeds : constant array (1 .. 3) of Integer := [7919, 4242, 1];
       Stops : constant array (1 .. 3) of Integer := [100, 200, 300];
-      Riot_Cap : constant := 11000;  --  v0.29.7: was 7500: 10434 here. The new research cost alone (nothing else changed) gives 9345 (6685 before): the Lantern Hall
+      Riot_Cap : constant := 11000;  --  v0.30.0: was 7500: 10434 here. The new research cost alone (nothing else changed) gives 9345 (6685 before): the Lantern Hall
                                      --  advance comes later at the original's pace; with the upkeep under way counted (Fac_Ok) the AI builds fewer facilities and 10434 results
                                      --  v0.29.6: was 6500; the sea adds about a fifth more bases (3 games: 393 against 386 bases at turns 100 and 200, 4297 against 3515
                                      --  over 48 games at turn 240) and riots per base did not rise (48 games: 2623 against 2217 riot turns per game on 22 per cent more bases); 6685 here

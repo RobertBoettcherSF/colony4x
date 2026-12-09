@@ -660,7 +660,7 @@ run or Robert decides.
 | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 |---|---|---|---|---|---|---|
 | RES-01 | Research from study energy | Research points come from the study share of each base's energy and from specialists. | done | `Labs_Rate` (v0.28.3) | specialists | must |
-| RES-02 | Cost of the next advance | The next advance costs more with every one found and on harder levels; it eases slowly over time and is cheaper for a side behind the leader; map size and the rules' discovery rate scale it. | done | `Adv_Cost_For` (v0.29.7): the original's six steps, advances found scaled by 7 (our list is a seventh of the original's), 18 per cent lab size | machine sides' cheaper figure (R21), cost cut for advances other sides know (RES-09, unsettled) | must |
+| RES-02 | Cost of the next advance | The next advance costs more with every one found and on harder levels; it eases slowly over time and is cheaper for a side behind the leader; map size and the rules' discovery rate scale it. | done | `Adv_Cost_For` (v0.30.0): the original's six steps, advances found scaled by 7 (our list is a seventh of the original's), 18 per cent lab size | machine sides' cheaper figure (R21), cost cut for advances other sides know (RES-09, unsettled) | must |
 | RES-03 | Research rating | A side's research rating speeds or slows study in tenths. | done | study rating trait (v0.28.5) | from social settings | must |
 | RES-04 | Advance tree | About ninety advances in four directions, each needing one or two earlier ones. | partial | twelve advances of our own (v0.24.9, v0.26.9) | the full tree of our own | must |
 | RES-05 | Steering by direction | The player can steer study by direction instead of picking each advance. | partial | pick or pick-for-me (v0.28.5) | a direction setting | later |
@@ -681,7 +681,7 @@ run or Robert decides.
   - Cost grows with advances known and with level, eases slowly over time, and is lower for a side
     that is behind the leader. Map size scales it.
   - Research comes from the energy share set to study.
-- **Now:** partial. Thirteen advances of our own (v0.24.9, v0.26.9, v0.29.6). The cost of the next advance (RES-02, v0.29.7) follows
+- **Now:** partial. Thirteen advances of our own (v0.24.9, v0.26.9, v0.29.6). The cost of the next advance (RES-02, v0.30.0) follows
   the original's steps: E is the advances the side found (not start advances) times 7; the base figure is 8 + 4 x difficulty (1 .. 5;
   the six levels share five steps) and at most 12 + E; add E less one eighth of the turn (at least 0, at most the base figure); take
   off (leader's E - E) / 5 rounded up, at most 30 per cent of the figure plus 1; multiply by E (at least 1); then scale by map size
@@ -689,8 +689,13 @@ run or Robert decides.
   start, else 100), by the study rating (100 - 5 per point) and by 18 per cent (our lab points are small). A machine side's cheaper
   figure (29 - 3 x difficulty, a catch-up divisor 8 .. 3) is in `Adv_Cost_For` but unused until the level effects (R21). Study panel
   with turns left and "pick for me" (v0.28.5).
-- **Pace (48 seven-side games, level 5):** advances known per side at turn 100 / 240: 6.2 / 8.5 before, see CHANGELOG for after; the
-  longest wait between two advances of a side fell from 105 to under 70 turns on average.
+- **Pace (48 seven-side games, level 5):** advances known per side at turn 100 / 240: 6.2 / 8.5 before, 4.4 / 9.5 after (turns per
+  advance 15.9 / 28.0 before, 22.3 / 25.1 after); the longest wait between two advances of a side fell from 105 to 58 turns on average;
+  three-side games know the whole list of 13 by turn 200 to 300.
+- **Tuning after test (v0.30.0):** the AI studies Tide Reading and Hydro Culture (food) right after Soil Lore: at the new pace
+  its bases sat at size 2 for 100 turns and a base builds workers from size 3. A facility is bought only when the income carries the
+  bill, the upkeep of the facilities other bases are building and the new one (the Lantern Hall is exempt from the second term): with
+  the whole list known the bill had overtaken the income and 12 facilities were sold in three games.
 - **Tuning after test:** (v0.26.9, v0.27.4) the AI's research order puts housing and the Lantern Hall
   advance early. (v0.28.5) from level 4, or once a base riots, the AI goes for the Lantern Hall chain
   first; with a glut of energy it moves budget share to study; its scouts may explore through growth

@@ -246,7 +246,7 @@ package body AC.Game is
    function Bit_Set (Bits : Natural; A : Advance) return Boolean is ((Bits / 2 ** A) mod 2 = 1);
 
 
-   --  v0.29.7 research cost (RES-02), the original's steps in our own words and integers. E is the count of advances the side has found itself
+   --  v0.30.0 research cost (RES-02), the original's steps in our own words and integers. E is the count of advances the side has found itself
    --  (not the ones it started with) scaled by Tree_Ratio, because our list is a seventh of the original's: 1. a base figure that is 8 + 4 x difficulty
    --  for a player (difficulty 1 .. 5) and 29 - 3 x difficulty for a machine side, at most 12 + E; 2. add E less one eighth of the turn (not below
    --  0, not above the base figure); 3. the sum is the figure; 4. take off a catch-up for lagging behind the leader: (leader's E - E) / 5 rounded
@@ -309,7 +309,7 @@ package body AC.Game is
 
    --  The AI's pick: the first open advance in its order of preference
    --  (the rover and the production advances first), -1 when none is left.
-   --  v0.29.7: the food advances (Tide Reading, then Hydro Culture, +1 food in every base) come right after Soil Lore; with the new
+   --  v0.30.0: the food advances (Tide Reading, then Hydro Culture, +1 food in every base) come right after Soil Lore; with the new
    --  research pace (about 4 advances by turn 100, not 6) the bases of a side stayed at size 2 for 100 turns when food came 8th (seed 1,
    --  the player's side: 0 workers in 150 turns, as a base builds them from size 3), and with it 6 workers
    AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 2, 1, 5, 4, 12, 7, 3, 6, 10, 9, 8, 11];
@@ -1735,7 +1735,7 @@ package body AC.Game is
       return N;
    end Income_Of;
 
-   --  v0.29.7: the upkeep of the facilities the side's other bases are building counts too, as it will fall due when they are done (it
+   --  v0.30.0: the upkeep of the facilities the side's other bases are building counts too, as it will fall due when they are done (it
    --  was the bill of the finished ones only: with the whole list known, five bases finishing together put the bill over the income
    --  and the reserve ran dry, 12 facilities were sold in three games)
    function Pending_Upkeep (G : State; Slot : Faction_Index; Skip : Base_Index) return Natural is
@@ -5386,7 +5386,7 @@ package body AC.Game is
    begin
       if not Bit_Set (G.Side (Slot).Known, A) then
          G.Side (Slot).Known := G.Side (Slot).Known + 2 ** A;
-         G.Side (Slot).Free := Natural'Min (Advance_Count, G.Side (Slot).Free + 1);   --  v0.29.7: a start advance, not a find
+         G.Side (Slot).Free := Natural'Min (Advance_Count, G.Side (Slot).Free + 1);   --  v0.30.0: a start advance, not a find
       end if;
       if G.Side (Slot).Current = A then
          G.Side (Slot).Current := (if Slot /= G.Player then Best_Research (G, Slot) else -1);
@@ -5396,7 +5396,7 @@ package body AC.Game is
    procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural) is
    begin
       G.Side (Slot).Known := Known;
-      G.Side (Slot).Free := 0;   --  v0.29.7: every advance set here counts as found
+      G.Side (Slot).Free := 0;   --  v0.30.0: every advance set here counts as found
    end Set_Known_For_Test;
 
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean) is
@@ -5704,7 +5704,7 @@ package body AC.Game is
             AC.Hash.Add_Int (H, G.Side (S).Calm_Trait);
          end if;
          AC.Hash.Add_Int (H, G.Side (S).Riots);
-         if G.Rate /= 100 or else G.Side (S).Free /= 0 then   --  v0.29.7
+         if G.Rate /= 100 or else G.Side (S).Free /= 0 then   --  v0.30.0
             AC.Hash.Add_Char (H, 'z');
             AC.Hash.Add_Int (H, G.Rate);
             AC.Hash.Add_Int (H, G.Side (S).Free);

@@ -68,7 +68,7 @@ for (const name of names) {
     const menu = await page.evaluate(() => { const m = acMenus(); const e = Object.values(m.rows).flat().find((x) => x.id === "replayrep"); return { built: !!(e && e.built) }; });
     need(menu.built === true, "no Replay a report entry in the Game menu");
     achieved = ` seeds 11/22/33, replay to turn ${r.turn} hash ${rep.state_hash}`;
-    // 4: v0.29.7: with a planet map file set up, the map seed is greyed out and says where the terrain comes from (no zip is needed:
+    // 4: v0.30.0: with a planet map file set up, the map seed is greyed out and says where the terrain comes from (no zip is needed:
     // the page only asks whether the data zip has the map file, so a stand-in index is enough)
     await page.goto(base);
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
