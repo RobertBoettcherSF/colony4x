@@ -1151,6 +1151,7 @@ package body AC.Game is
       G.Start_Seed := Seed;   --  v0.29.4: the landing's seed is the game seed unless the host sets another
       G.Offworld_Mask := 0;
       G.Rules := Rules;
+      G.Rate := 100;   --  v0.30.0: a new game starts at the standard discovery rate (the host sets another after the start)
       AC.Random.Reset (G.Rng, Seed);
       G.Turn := 1;
       G.Level := Default_Level;
