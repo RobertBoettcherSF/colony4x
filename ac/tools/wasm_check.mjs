@@ -327,7 +327,7 @@ if (mode === "oracle") {
   out.push(`L old=v0.29.3 refused code=${code} bytes=${len}`);
 } else if (mode === "victory") {
   // v0.28.1: the same T lines as `ac_check victory`: a 20-year term, Auto plays every side until the game is over; the end is the last turn of
-  // the term, the best score wins, every action is refused afterwards, and the finished game survives a save and a load
+  // the term, nobody wins (v0.29.9), every action is refused afterwards, and the finished game survives a save and a load
   if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
   if (x.ac_term_set(0) === 0 || x.ac_term_set(1001) === 0 || x.ac_term_set(20) !== 0 || x.ac_term_year() !== 20) throw new Error("term set");
   for (const sd of [7919, 1, 4242]) {
@@ -351,16 +351,16 @@ if (mode === "oracle") {
     for (let s = 0; s < 3; s++) {
       const bonus = x.ac_score(s, 5);
       if (sc[s] !== x.ac_score(s, 1) + 2 * x.ac_score(s, 2) + 3 * x.ac_score(s, 3) + x.ac_score(s, 4) + bonus) throw new Error("score parts");
-      if (bonus !== (s === w ? 25 : 0)) throw new Error("win bonus");
+      if (bonus !== 0) throw new Error("win bonus without a winner");
       best = Math.max(best, sc[s] - bonus);
     }
-    if (w < 0 || w > 2 || sc[w] - 25 !== best) throw new Error("the winner is not the best score");
+    if (w !== -1 || best <= 0) throw new Error("the term end crowned a side: " + w);
     if (x.ac_score(3, 0) !== -1 || x.ac_score(0, 8) !== -1) throw new Error("score bounds");
     for (const c of [1, 4, 2, 3, 5, 6]) if (x.ac_act(c, 1, 0, 0) !== 16) throw new Error("an action was accepted after the end: " + c);
     if (x.ac_turn() !== 20 || x.ac_over() !== 1) throw new Error("the end moved");
     const hSaved = x.ac_hash() >>> 0, len = x.ac_save();
     if (x.ac_save_check(len) !== 0 || x.ac_load(len) !== 0) throw new Error("save of the end");
-    if (x.ac_over() !== 1 || x.ac_end(1) !== w || x.ac_end(0) !== 2 || x.ac_end(3) !== 20 || x.ac_turn() !== 20 || sc[w] !== x.ac_score(w, 0)) throw new Error("end state lost in a save");
+    if (x.ac_over() !== 1 || x.ac_end(1) !== w || x.ac_end(0) !== 2 || x.ac_end(3) !== 20 || x.ac_turn() !== 20 || sc[0] !== x.ac_score(0, 0)) throw new Error("end state lost in a save");
     if ((x.ac_hash() >>> 0) !== hSaved || x.ac_act(1, 0, 0, 0) !== 16) throw new Error("a loaded finished game differs or went on");
     out.push(`T seed=${sd} term=20 turn=${x.ac_turn()} reason=${x.ac_end(0)} winner=${w} scores=${sc.join("/")} bases=${[0, 1, 2].map((s) => x.ac_score(s, 6)).join("/")} hash=${hex(hEnd)}`);
   }

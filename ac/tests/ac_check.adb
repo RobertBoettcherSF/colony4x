@@ -3969,6 +3969,20 @@ procedure AC_Check is
    end Save_Lines;
 
 
+   --  v0.29.9: the side that leads on score (without the win bonus; a tie goes to more citizens, then the lower slot). The core's term end
+   --  crowns nobody, so the batch counts that ask "who is ahead" use this.
+   function Score_Leader (G : AC.Game.State) return Integer is
+      Best : Integer := 0;
+      function Raw (S : Integer) return Integer is (AC.Game.Score (G, S, 0) - AC.Game.Score (G, S, 5));
+   begin
+      for S in 1 .. AC.Game.Factions (G) - 1 loop
+         if Raw (S) > Raw (Best) or else (Raw (S) = Raw (Best) and then AC.Game.Score (G, S, 1) > AC.Game.Score (G, Best, 1)) then
+            Best := S;
+         end if;
+      end loop;
+      return Best;
+   end Score_Leader;
+
    --  v0.28.1 victory and end of term. Term lines: three seeds, a short term (20 years = 20 turns since v0.28.8), Auto plays every side until the game
    --  is over; pinned (and the same in wasm). The game ends on the last turn of the term, the best score wins, nothing is accepted
    --  afterwards, and the end state survives a save and a load.
@@ -4042,7 +4056,7 @@ procedure AC_Check is
             Sum : Integer := 0;
             H_End : constant AC.U32 := AC.Game.Hash (G1);
          begin
-            pragma Assert (W in 0 .. 2);
+            pragma Assert (W = -1, "v0.29.9: the term end crowned a side by score");
             for S in 0 .. 2 loop
                declare
                   Tot : constant Integer := AC.Game.Score (G1, S, 0);
@@ -4050,13 +4064,13 @@ procedure AC_Check is
                begin
                   pragma Assert (Tot = AC.Game.Score (G1, S, 1) + 2 * AC.Game.Score (G1, S, 2) + 3 * AC.Game.Score (G1, S, 3)
                                        + AC.Game.Score (G1, S, 4) + Bonus, "score parts do not add up");
-                  pragma Assert (Bonus = (if S = W then 25 else 0), "win bonus");
+                  pragma Assert (Bonus = 0, "win bonus without a winner");
                   pragma Assert (AC.Game.Score (G1, S, 7) = 1 or else AC.Game.Score (G1, S, 6) = 0);
                   Best := Integer'Max (Best, Tot - Bonus);
                   Sum := Sum + Tot;
                end;
             end loop;
-            pragma Assert (AC.Game.Score (G1, W, 0) - 25 = Best, "the winner is not the best score");
+            pragma Assert (Best >= 0 and then Sum >= Best, "scores are still counted at the end");
             --  nothing is accepted any more, and a refusal changes no turn
             for C of Codes loop
                AC.Game.Act (G1, C, 1, 0, 0, R);
@@ -4070,7 +4084,7 @@ procedure AC_Check is
             pragma Assert (Code = AC.Save.Save_OK);
             pragma Assert (AC.Game.Hash (G_B) = AC.Game.Hash (G1) and then AC.Game.Over (G_B) and then AC.Game.Winner (G_B) = W
                            and then AC.Game.End_Reason (G_B) = AC.Game.End_Term and then AC.Game.Term_Year (G_B) = 20
-                           and then AC.Game.Turn (G_B) = 20 and then AC.Game.Score (G_B, W, 0) = AC.Game.Score (G1, W, 0), "end state lost in a save");
+                           and then AC.Game.Turn (G_B) = 20 and then AC.Game.Score (G_B, 0, 0) = AC.Game.Score (G1, 0, 0), "end state lost in a save");
             AC.Game.Act (G_B, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.Err_Game_Over, "a loaded finished game went on");
             Last := 0;
@@ -4089,6 +4103,9 @@ procedure AC_Check is
    procedure Conquest_Lines is
       Std : constant AC.Setup.Rule_Bits := AC.Setup.Standard_Rules;
       No_Conquest : constant AC.Setup.Rule_Bits := AC.Setup.Toggle (Std, AC.Setup.Rule_Win_Conquest);
+      Only_Conquest : constant AC.Setup.Rule_Bits := 18466;             --  the reported setup: Conquest the only win switch (bits 1, 5, 11, 14)
+      No_Win : constant AC.Setup.Rule_Bits := 2#10_0000#;               --  no win switch on, an unrelated switch (bit 5) on
+      Only_Economic : constant AC.Setup.Rule_Bits := 2#1000#;
       type Int_Array is array (Positive range <>) of Integer;
       Sds : constant Int_Array := [7919, 1, 4242];
       R : Integer;
@@ -4149,9 +4166,10 @@ procedure AC_Check is
          End_It (G1);
          pragma Assert (not AC.Game.Over (G1) and then AC.Game.Turn (G1) = 62);
          End_It (G1);
-         pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Term and then AC.Game.Turn (G1) = 62, "the term did not decide");
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Term and then AC.Game.Turn (G1) = 62, "the term did not end");
+         pragma Assert (AC.Game.Winner (G1) = -1 and then AC.Game.Score (G1, 0, 5) = 0, "v0.29.9: the term crowned a side");
          Put_Line ("C seed=" & Img (Sd) & " case=off turn=" & Img (AC.Game.Turn (G1)) & " reason=" & Img (AC.Game.End_Reason (G1)) & " winner=" & Img (AC.Game.Winner (G1))
-                   & " score=" & Img (AC.Game.Score (G1, AC.Game.Winner (G1), 0)) & " hash=" & Hex (AC.Game.Hash (G1)));
+                   & " score=" & Img (AC.Game.Score (G1, 0, 0)) & " hash=" & Hex (AC.Game.Hash (G1)));
          --  3: eliminated sides (no base, no pod): side 0 founds, the others lose their pods
          Fresh_Game (G1, Sd, Std);
          pragma Assert (not AC.Game.Over (G1));
@@ -4178,6 +4196,44 @@ procedure AC_Check is
          End_It (G1);
          pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Extinct and then AC.Game.Winner (G1) = -1, "no end when no side is left");
          Put_Line ("C seed=" & Img (Sd) & " case=none turn=" & Img (AC.Game.Turn (G1)) & " reason=" & Img (AC.Game.End_Reason (G1)) & " winner=" & Img (AC.Game.Winner (G1)));
+         --  7 (v0.29.9): Conquest the only win switch on (Robert's setup, bits 1 5 11 14): at the retire year the term ends with
+         --  every side alive and nobody wins; the scores are still there
+         Fresh_Game (G1, Sd, Only_Conquest);
+         AC.Game.Set_Term_Year (G1, 40);
+         Play_To (G1, 40);
+         pragma Assert (not AC.Game.Over (G1) and then AC.Game.Turn (G1) = 40);
+         End_It (G1);   --  the last turn of the term year ends
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Term and then AC.Game.Turn (G1) = 40, "no end at the retire year");
+         pragma Assert (AC.Game.Winner (G1) = -1, "v0.29.9: conquest-only crowned a side at the retire year");
+         for S in 0 .. 2 loop
+            pragma Assert (AC.Game.Score (G1, S, 5) = 0 and then AC.Game.Score (G1, S, 7) = 1 and then AC.Game.Score (G1, S, 0) > 0, "scores or sides at the end");
+         end loop;
+         Put_Line ("C seed=" & Img (Sd) & " case=conquest-only turn=" & Img (AC.Game.Turn (G1)) & " reason=" & Img (AC.Game.End_Reason (G1)) & " winner=" & Img (AC.Game.Winner (G1))
+                   & " score=" & Img (AC.Game.Score (G1, 0, 0)) & "/" & Img (AC.Game.Score (G1, 1, 0)) & "/" & Img (AC.Game.Score (G1, 2, 0)) & " hash=" & Hex (AC.Game.Hash (G1)));
+         --  8: the same switches, one side left: conquest wins, also before the retire year
+         Fresh_Game (G1, Sd, Only_Conquest);
+         Play_To (G1, 60);
+         All_To (G1, 0);
+         Kill_Pods (G1, 0);
+         End_It (G1);
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Conquest and then AC.Game.Winner (G1) = 0, "conquest-only: no conquest win");
+         --  9: no win switch on at all: conquest is the default way to win
+         Fresh_Game (G1, Sd, No_Win);
+         Play_To (G1, 60);
+         All_To (G1, 0);
+         Kill_Pods (G1, 0);
+         End_It (G1);
+         pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Conquest and then AC.Game.Winner (G1) = 0, "no switch on: conquest is not the default");
+         --  10: a win switch on that is not conquest (Economic): no conquest win while it is on, and nobody wins at the retire year
+         Fresh_Game (G1, Sd, Only_Economic);
+         Play_To (G1, 60);
+         All_To (G1, 0);
+         Kill_Pods (G1, 0);
+         End_It (G1);
+         pragma Assert (not AC.Game.Over (G1), "conquest won with only Economic on");
+         --  11: the Conquest switch alone decides nothing else: the default only applies with no win switch on
+         pragma Assert (AC.Setup.Conquest_Active (Only_Conquest) and then AC.Setup.Conquest_Active (No_Win) and then AC.Setup.Conquest_Active (Std)
+                        and then not AC.Setup.Conquest_Active (Only_Economic) and then not AC.Setup.Conquest_Active (No_Conquest));
       end loop;
    end Conquest_Lines;
 
@@ -5760,7 +5816,11 @@ procedure AC_Check is
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
          end loop;
+         --  v0.29.9: the term end crowns nobody; the balance count still asks who led on score (a conquest winner leads)
          W := AC.Game.Winner (G1);
+         if W < 0 then
+            W := Score_Leader (G1);
+         end if;
          Hs := (if AC.Game.Stock (G1, 0, AC.Game.S_Start_Help) > 0 then 0 elsif AC.Game.Stock (G1, 1, AC.Game.S_Start_Help) > 0 then 1 else -1);
          Last := 0;
          Add ("B seed=" & Img (Sd) & " winner=" & Img (W) & " score=" & Img (AC.Game.Score (G1, 0, 0) - AC.Game.Score (G1, 0, 5)) & "/"
@@ -5915,7 +5975,7 @@ procedure AC_Check is
                end loop;
             end if;
          end loop;
-         if AC.Game.Winner (G1) = 0 then
+         if AC.Game.Winner (G1) = 0 or else (AC.Game.Winner (G1) < 0 and then Score_Leader (G1) = 0) then   --  v0.29.9: the term end has no winner: led on score
             Slot0_Wins := Slot0_Wins + 1;
          end if;
          Last := 0;

@@ -383,7 +383,7 @@ package body AC.API is
          when 1 => AC.Game.Winner (The_Game),
          when 2 => AC.Game.Turn (The_Game),
          when 3 => AC.Game.Term_Year (The_Game),
-         when 4 => Boolean'Pos (AC.Setup.Has_Rule (AC.Game.Rules_Of (The_Game), AC.Setup.Rule_Win_Conquest)),
+         when 4 => Boolean'Pos (AC.Setup.Conquest_Active (AC.Game.Rules_Of (The_Game))),
          when others => -1);
 
    function Score_Of (Slot, Field : Integer) return Integer is

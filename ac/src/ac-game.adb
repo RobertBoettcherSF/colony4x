@@ -4782,7 +4782,7 @@ package body AC.Game is
       Bonus : Natural := 0;
    begin
       if G.Over and then G.Won_By = Slot then
-         Bonus := (if G.Why = End_Conquest then 50 + Natural'Max (0, G.Term_Year - G.Turn) / 2 else 25);   --  TESTING BASELINE, retune before release
+         Bonus := 50 + Natural'Max (0, G.Term_Year - G.Turn) / 2;   --  v0.29.9: only a conquest crowns a side; TESTING BASELINE, retune before release
       end if;
       case F is
          when 0 => return Score_Without_Bonus (G, Slot) + Bonus;
@@ -4795,7 +4795,6 @@ package body AC.Game is
    procedure Victory_Check (G : in out State) is
       Alive : Natural := 0;
       Holder : Integer := -1;
-      Best  : Integer := -1;
       Beaten : Boolean;
    begin
       if G.Over or else not G.Ready or else G.Side_N = 0 then
@@ -4808,7 +4807,7 @@ package body AC.Game is
       end loop;
       if Alive = 0 then
          G.Over := True; G.Why := End_Extinct; G.Won_By := -1;
-      elsif AC.Setup.Has_Rule (G.Rules, AC.Setup.Rule_Win_Conquest) and then G.Side_N > 1 then
+      elsif AC.Setup.Conquest_Active (G.Rules) and then G.Side_N > 1 then
          --  one side holds the bases; every other side lost its bases (it had some) or is eliminated
          for S in 0 .. G.Side_N - 1 loop
             if Bases_Of (G, S) > 0 then
@@ -4828,14 +4827,8 @@ package body AC.Game is
          end if;
       end if;
       if not G.Over and then G.Turn >= G.Term_Year then   --  v0.28.8: one colony year a turn
-         for S in 0 .. G.Side_N - 1 loop
-            if Best < 0 or else Score_Without_Bonus (G, S) > Score_Without_Bonus (G, Best)
-              or else (Score_Without_Bonus (G, S) = Score_Without_Bonus (G, Best) and then Raw_Score (G, S, 1) > Raw_Score (G, Best, 1))
-            then
-               Best := S;
-            end if;
-         end loop;
-         G.Over := True; G.Why := End_Term; G.Won_By := Best;
+         --  v0.29.9: the retire year ends the term and counts the scores; it crowns nobody, no win switch being met
+         G.Over := True; G.Why := End_Term; G.Won_By := -1;
       end if;
       if G.Over then
          Push_Event (G, Ev_Game_Over, G.Won_By, G.Why);
