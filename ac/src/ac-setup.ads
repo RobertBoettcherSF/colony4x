@@ -74,8 +74,12 @@ package AC.Setup with Pure is
    function Has_Rule (B : Rule_Bits; R : Rule_Id) return Boolean is
      ((B / 2 ** R) mod 2 = 1);
 
-   --  v0.29.9 (red stub, the v0.29.8 rule): whether a side may win by conquest under the rule options
-   function Conquest_Active (B : Rule_Bits) return Boolean is (Has_Rule (B, Rule_Win_Conquest));
+   --  v0.29.9: whether a side may win by conquest under the rule options. Only a win switch that is on can crown a winner. Ascent,
+   --  Conquest, Diplomatic and Economic (bits 0 .. 3) are the win conditions; Conquest is the only one the core plays so far, and it is
+   --  the default: with none of the four on it still counts. Allies sharing a victory (bit 4) is not a condition of its own.
+   Win_Condition_Bits : constant := 2 ** 4 - 1;
+   function Conquest_Active (B : Rule_Bits) return Boolean is
+     (Has_Rule (B, Rule_Win_Conquest) or else B mod (Win_Condition_Bits + 1) = 0);
 
    function Toggle (B : Rule_Bits; R : Rule_Id) return Rule_Bits is
      (if Has_Rule (B, R) then B - 2 ** R else B + 2 ** R)

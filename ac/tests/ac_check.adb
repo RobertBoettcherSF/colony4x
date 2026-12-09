@@ -4173,9 +4173,9 @@ procedure AC_Check is
          --  every side alive and nobody wins; the scores are still there
          Fresh_Game (G1, Sd, Only_Conquest);
          AC.Game.Set_Term_Year (G1, 40);
-         Play_To (G1, 39);
-         pragma Assert (not AC.Game.Over (G1));
-         End_It (G1);
+         Play_To (G1, 40);
+         pragma Assert (not AC.Game.Over (G1) and then AC.Game.Turn (G1) = 40);
+         End_It (G1);   --  the last turn of the term year ends
          pragma Assert (AC.Game.Over (G1) and then AC.Game.End_Reason (G1) = AC.Game.End_Term and then AC.Game.Turn (G1) = 40, "no end at the retire year");
          pragma Assert (AC.Game.Winner (G1) = -1, "v0.29.9: conquest-only crowned a side at the retire year");
          for S in 0 .. 2 loop

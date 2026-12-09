@@ -265,23 +265,24 @@ package AC.Game is
                  else not Landed (G) and then Units (G) = 0);
 
    --  v0.28.1 victory and end of term (our own rules). The term ends when the turn a side ends is the last of the term year
-   --  (v0.28.8: a colony year is one turn, so that is turn Term_Year; it was 2 * Term_Year when a year took two turns); the highest score wins. Before that, Conquest wins when one side holds every base left and each other
-   --  side has lost all its bases (it had some) or is eliminated (no bases, no pods), if the Conquest rule option is on; if every
-   --  side is eliminated nobody wins. When the game is over the turn stays the last one played, no action is accepted
-   --  (Err_Game_Over) and the end is part of the state hash.
+   --  (v0.28.8: a colony year is one turn, so that is turn Term_Year). Before that, Conquest wins when one side holds every base
+   --  left and each other side has lost all its bases (it had some) or is eliminated, if AC.Setup.Conquest_Active holds for the rule
+   --  options; if every side is eliminated nobody wins. v0.29.9: reaching the retire year ends the term with the scores counted and
+   --  no winner (only a win switch that is on can crown one, and the others are not played yet). When the game is over the turn stays
+   --  the last one played, no action is accepted (Err_Game_Over) and the end is part of the state hash.
    End_Conquest : constant := 1;
    End_Term     : constant := 2;
    End_Extinct  : constant := 3;
    Default_Term_Year : constant := 300;   --  v0.28.8: was 150 (years of two turns); the term is still 300 turns
    function Over (G : State) return Boolean;
    function End_Reason (G : State) return Natural;
-   function Winner (G : State) return Integer;   --  the winning slot, -1 for none (or not over)
+   function Winner (G : State) return Integer;   --  the winning slot, -1 for none (not over, the retire year, or no side left)
    function Term_Year (G : State) return Positive;
    procedure Set_Term_Year (G : in out State; Year : Integer);   --  1 .. 1000; the page passes the setup's retire year
    function Eliminated (G : State; Slot : Faction_Index) return Boolean;   --  no bases and no settler pods
    --  Score fields: 0 total, 1 citizens, 2 advances, 3 projects (facilities), 4 commerce (energy / 20), 5 win bonus, 6 bases, 7 still in play
-   --  total = citizens + 2 per advance + 3 per project + commerce + bonus; the bonus is 50 + the turns left in the term / 2 for a
-   --  conquest win, 25 for a term win, 0 for the rest and while the game runs.
+   --  total = citizens + 2 per advance + 3 per project + commerce + bonus; the bonus is 50 + the turns left in the term / 2 for the
+   --  conquest winner, 0 for the rest, at the retire year and while the game runs.
    subtype Score_Field is Integer range 0 .. 7;
    function Score (G : State; Slot : Faction_Index; F : Score_Field) return Natural
    with Pre => Slot < Factions (G);
