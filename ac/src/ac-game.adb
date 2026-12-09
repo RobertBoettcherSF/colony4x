@@ -5424,7 +5424,8 @@ package body AC.Game is
    --  v0.30.1 sea start (our own rule). The sea site: open sea off the polar rows with at least Sea_Open_Min open sea tiles within two
    --  steps, land within Sea_Coast steps (the island its bases will ring) and food for a base (Site_Food); of those the one that scores most: three points for each
    --  step from the nearest unit or base of another side (at most Sea_Iso_Cap steps count) plus the site rating, the first tile on a tie.
-   --  A first pass wants Sea_Gap_Want steps from every other side; with no such site a second pass takes any.
+   --  A first pass wants Sea_Gap_Want steps from every other side and Sea_Mins_Min minerals (Site_Mins); with no such site a second pass
+   --  drops the minerals, a third the room too.
    Sea_Pole_Keep : constant := 3;
    Sea_Open_Min  : constant := 10;
    Sea_Mins_Min  : constant := 3;     --  minerals the site must gather (Site_Mins)
@@ -5432,7 +5433,7 @@ package body AC.Game is
    Sea_Gap_Want  : constant := 8;
    Sea_Iso_Cap   : constant := 24;
 
-   function Sea_Site_Ok (G : State; X, Y : Integer) return Boolean is
+   function Sea_Site_Ok (G : State; X, Y : Integer; Mins : Boolean) return Boolean is
       Open : Natural := 0;
       Shore : Boolean := False;
    begin
@@ -5453,7 +5454,7 @@ package body AC.Game is
       --  and the site feeds a base (a size 1 base would gain at least Food_Margin, as a land pod's site must): a base that never grows
       --  never builds its first sea pod
       return Shore and then Open >= Sea_Open_Min and then Site_Food (G, X, Y) >= 10 * Food_Margin
-        and then Site_Mins (G, X, Y) >= Sea_Mins_Min;
+        and then (not Mins or else Site_Mins (G, X, Y) >= Sea_Mins_Min);
    end Sea_Site_Ok;
 
    --  steps from (X, Y) to the nearest unit or base of a side other than Slot (Sea_Iso_Cap at most)
@@ -5494,13 +5495,13 @@ package body AC.Game is
          Result := Err_Not_Land;
          return;
       end if;
-      for Pass in 1 .. 2 loop
+      for Pass in 1 .. 3 loop   --  1: room and minerals, 2: room, 3: any site that feeds
          exit when Best >= 0;
          for T in 0 .. G.Tiles - 1 loop
             Tile_XY (G, T, X, Y);
-            if Sea_Site_Ok (G, X, Y) then
+            if Sea_Site_Ok (G, X, Y, Pass = 1) then
                Gap := Sea_Gap (G, Slot, X, Y);
-               if Pass = 2 or else Gap >= Sea_Gap_Want then
+               if Pass = 3 or else Gap >= Sea_Gap_Want then
                   Score := 3 * Gap + Site_Rating (G, X, Y);
                   if Score > Best then
                      Best := Score;
