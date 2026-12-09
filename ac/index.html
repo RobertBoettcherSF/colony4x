@@ -355,7 +355,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.29.6 b20261209-1545 daf2539</span>
+  <span id="stamp">v0.29.7 b20261209-1738 b8faa3b</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -615,7 +615,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "daf2539c95d4f2e99c84836b3056311187ce3efb";
+const COMMIT = "b8faa3bb966cd2b76c6b0639d7e997dcb6a89047";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -6162,11 +6162,11 @@ function baseGrid(img) {
   const steps = (a, lo, hi) => { const out = []; for (let k = 0; k + 1 < a.length; k++) { const g = a[k + 1] - a[k] - 1; if (g >= lo && g <= hi) out.push([a[k] + 1, g]); } return out; };
   const cols = steps(vx, 60, 140), rows = steps(hy, 40, 110);
   if (cols.length < 2 || !rows.length) return null;
-  // the first run of columns that touch each other (one shared line) from the left
-  const cs = [cols[0]];
-  for (let k = 1; k < cols.length && cs.length < 8; k++) { const p = cs[cs.length - 1]; if (cols[k][0] === p[0] + p[1] + 1) cs.push(cols[k]); else break; }
-  const rs = [rows[0]];
-  for (let k = 1; k < rows.length && rs.length < 8; k++) { const p = rs[rs.length - 1]; if (rows[k][0] === p[0] + p[1] + 1) rs.push(rows[k]); else break; }
+  // the first run of cells that touch each other (one shared line) from the left or top, all as wide (or high)
+  // as the first one: v0.29.7, the expansion files frame a wider label box ("bases" text in the line colour)
+  // right of the grid, which made the whole grid fail and the emblem take its place
+  const chain = (a) => { const out = [a[0]]; for (let k = 1; k < a.length && out.length < 8; k++) { const p = out[out.length - 1]; if (a[k][0] === p[0] + p[1] + 1 && Math.abs(a[k][1] - a[0][1]) <= 2) out.push(a[k]); else break; } return out; };
+  const cs = chain(cols), rs = chain(rows);
   if (cs.length < 2) return null;
   const out = rs.map(([y0, ch]) => cs.map(([x0, cw]) => {
     let minx = 1e9, miny = 1e9, maxx = -1, maxy = -1;
@@ -6179,33 +6179,6 @@ function baseGrid(img) {
 // The size steps for a base's picture (our own): sizes 1-2, 3-5, 6-9 and 10 or more on a four-column grid.
 const BASE_STEPS = [3, 6, 10];
 function baseGrade(size, cols) { let k = 0; while (k < BASE_STEPS.length && size >= BASE_STEPS[k]) k++; return Math.min(cols - 1, Math.round((k * (cols - 1)) / BASE_STEPS.length)); }
-function baseBoxes(img) {
-  const cells = [];
-  const w = img.width, h = img.height, d = img.data;
-  const clear = (x, y) => { const o = (y * w + x) * 4; return d[o + 3] === 0 || (d[o] === 255 && d[o + 1] === 0 && d[o + 2] === 255); };
-  // Prefer a 99x75 block in the upper half (faction atlas convention).
-  const y1 = Math.floor(h * 0.55);
-  const visited = new Uint8Array(w * y1);
-  for (let y = 0; y < y1; y++) for (let x = 0; x < w; x++) {
-    const i = y * w + x; if (visited[i] || clear(x, y)) continue;
-    let minx = x, miny = y, maxx = x, maxy = y;
-    const q = [i]; visited[i] = 1;
-    while (q.length) {
-      const p = q.pop(), px = p % w, py = (p - px) / w;
-      if (px < minx) minx = px; if (px > maxx) maxx = px; if (py < miny) miny = py; if (py > maxy) maxy = py;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = px + dx, ny = py + dy;
-        if (nx < 0 || ny < 0 || nx >= w || ny >= y1) continue;
-        const ni = ny * w + nx; if (visited[ni] || clear(nx, ny)) continue;
-        visited[ni] = 1; q.push(ni);
-      }
-    }
-    const bw = maxx - minx + 1, bh = maxy - miny + 1;
-    if (bw >= 60 && bh >= 40 && bw <= 140 && bh <= 110) cells.push({ x: minx, y: miny, w: bw, h: bh });
-  }
-  return cells.sort((a, b) => Math.abs(a.w - 99) + Math.abs(a.h - 75) - (Math.abs(b.w - 99) + Math.abs(b.h - 75)));
-}
-
 function ensureBaseArt() {
   if (curMode() !== "ac" || !ada || !ada.ac_landed || !ada.ac_landed()) return;
   for (const b of listBases()) {
@@ -6221,18 +6194,15 @@ async function loadBaseArt(kindId) {
   try {
     const cv = decodePcx(await readEntry(await sourceFor(e), e));
     const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
-    const boxes = baseBoxes(img), grid = baseGrid(img);
-    if (boxes.length) {
-      spriteArt.bases[kindId] = { file: e.key, image: cropCanvas(cv, boxes[0]), box: boxes[0] };
-      hlog("art", e.key + " base at " + boxes[0].x + "," + boxes[0].y + " " + boxes[0].w + "x" + boxes[0].h);
-    }
-    if (grid) {
-      const cut = (row) => row.map((c) => ({ cell: c.cell, pic: c.pic, image: c.pic ? cropCanvas(cv, c.pic) : null }));
-      const land = cut(grid.rows[0]), sea = grid.rows.length >= 4 && grid.rows[3].length === grid.rows[0].length ? cut(grid.rows[3]) : land;
-      const big = land[land.length - 1];
-      spriteArt.bases[kindId] = Object.assign(spriteArt.bases[kindId] || { file: e.key, image: big.image, box: big.pic }, { grades: { land, sea, rows: grid.rows.length, cols: land.length, line: grid.line } });
-      hlog("art", e.key + " base grid " + grid.rows.length + "x" + land.length + " (cells " + land.map((c) => c.cell.w + "x" + c.cell.h).join(" ") + "), pictures by base size");
-    }
+    // v0.29.7: only the framed grid counts (by size, land and sea rows); a file without one keeps our building
+    // cluster. The old fallback took the first base-sized block, which in the expansion files is the emblem.
+    const grid = baseGrid(img);
+    if (!grid) { hlog("art", e.key + " has no base grid: our building cluster"); return null; }
+    const cut = (row) => row.map((c) => ({ cell: c.cell, pic: c.pic, image: c.pic ? cropCanvas(cv, c.pic) : null }));
+    const land = cut(grid.rows[0]), seaRow = grid.rows.length >= 4 && grid.rows[3].length === land.length && grid.rows[3].every((c) => c.pic) ? cut(grid.rows[3]) : null;
+    const big = land[land.length - 1];
+    spriteArt.bases[kindId] = { file: e.key, image: big.image, box: big.pic, grades: { land, sea: seaRow || land, rows: grid.rows.length, cols: land.length, line: grid.line } };
+    hlog("art", e.key + " base grid " + grid.rows.length + "x" + land.length + " (cells " + land.map((c) => c.cell.x + "," + c.cell.y + " " + c.cell.w + "x" + c.cell.h).join(" ") + (seaRow ? ", sea row 4" : ", no sea row") + "), pictures by base size");
   } catch (err) { hlog("art", "base " + e.key + ": " + err); }
   return spriteArt.bases[kindId];
 }
