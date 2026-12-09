@@ -147,3 +147,6 @@ Terms the rule tables of `docs/DESIGN-TARGET.md` use. "Planned" means not built 
 | `AC.Random` | the seeded random generator |
 | `AC.Hash` | hashes for native vs wasm checks |
 | `ac/tests/ac_check.adb` | the check program (`ac_check <suite>`) run by `run-tests.sh` |
+| go-to order | one unit's walk to a far land tile, a step each turn, ended by arrival, a near rival or no way (MOV-09) | `Goto_Plan`, `ac_goto`, page `orderGoto` |
+| sentry | a unit that is not waited for and wakes when a rival comes next to it (MOV-11); the hold flag | page `unitHold`, `sentryTick` |
+| units waiting | the count of your units with a move left, no sentry and no go-to order | page `waitingUnits` |

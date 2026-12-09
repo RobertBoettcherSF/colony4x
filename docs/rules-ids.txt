@@ -128,7 +128,7 @@ MOV-05	A short move always enters	done	must
 MOV-06	Zones of control	done	must
 MOV-07	Units that ignore zones	partial	later
 MOV-08	Hover body ignores terrain	missing	later
-MOV-09	Go-to orders and waypoints	missing	must
+MOV-09	Go-to orders and waypoints	partial	must
 MOV-10	Patrol orders	missing	later
 MOV-11	Sentry, hold, explore	partial	must
 MOV-12	Moving onto a transport	missing	later

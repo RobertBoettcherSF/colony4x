@@ -60,7 +60,7 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | UNR | 7 | Unrest | 15 | 4 | 3 | 8 | 0 | 9 |
 | UPK | 8 | Upkeep and unit support | 9 | 5 | 1 | 3 | 0 | 1 |
 | ECL | 9 | Pollution and planet backlash | 10 | 4 | 4 | 2 | 0 | 3 |
-| MOV | 10 | Terrain movement and zones of control | 13 | 4 | 4 | 5 | 0 | 3 |
+| MOV | 10 | Terrain movement and zones of control | 13 | 4 | 5 | 4 | 0 | 3 |
 | TFM | 11 | Terrain improvement | 24 | 7 | 3 | 14 | 0 | 5 |
 | RES | 12 | Research | 13 | 6 | 4 | 3 | 0 | 3 |
 | FAC | 13 | Facilities | 48 | 7 | 5 | 35 | 1 | 11 |
@@ -85,7 +85,7 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | CAP | 29 | Base capture and loss | 10 | 3 | 3 | 3 | 1 | 3 |
 | HAU | 30 | Hauler and convoys | 9 | 0 | 0 | 9 | 0 | 7 |
 | OFW | 31 | Offworld sides | 7 | 1 | 0 | 6 | 0 | 0 |
-| **all** | | | **491** | **101** | **80** | **302** | **8** | **157** |
+| **all** | | | **491** | **101** | **81** | **301** | **8** | **157** |
 
 <!-- /coverage -->
 
@@ -550,7 +550,7 @@ run or Robert decides.
 
 <!-- rules:MOV -->
 
-**Rules (MOV):** 13 ids: 4 done, 4 partial, 5 missing, 0 excluded.
+**Rules (MOV):** 13 ids: 4 done, 5 partial, 4 missing, 0 excluded.
 
 | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 |---|---|---|---|---|---|---|
@@ -562,9 +562,9 @@ run or Robert decides.
 | MOV-06 | Zones of control | A land unit next to a non-friendly unit may not step to another tile next to one, unless a friendly unit or base is there. | done | `Zone_Blocks`, `Err_Zone` (v0.28.2) | allies as friendly zones, hidden units | must |
 | MOV-07 | Units that ignore zones | Covert teams, hidden units and the wild side ignore zones of control. | partial | scouts and attacks are exempt (ours) | covert and hidden units | later |
 | MOV-08 | Hover body ignores terrain | A hover body pays flat cost on rough ground. | missing | - | hover body (UDS-02) | later |
-| MOV-09 | Go-to orders and waypoints | A unit can be given a far target with waypoints and walks there over turns. | missing | units step one tile per order | go-to with path finding | must |
+| MOV-09 | Go-to orders and waypoints | A unit can be given a far target with waypoints and walks there over turns. | partial | go-to for one land unit: `G` then a tile, or a click on a tile more than one step away; the core plans the walk (`Goto_Plan`, `ac_goto`, v0.30.1; round native growth, up to 16 steps over its own land mass), the page sends one ordinary move per step each turn and stops on arrival, near a rival or with no way (page functions `orderGoto`, `gotoRun`) | waypoints, targets beyond 16 steps or across water, orders in saves | must |
 | MOV-10 | Patrol orders | A unit can patrol between points and wakes when a rival comes near. | missing | - | patrol order | later |
-| MOV-11 | Sentry, hold, explore | A unit can sleep until a rival comes near, hold its tile, or explore by itself. | partial | Auto explores | the orders for the player | must |
+| MOV-11 | Sentry, hold, explore | A unit can sleep until a rival comes near, hold its tile, or explore by itself. | partial | Auto explores; sentry (`H`, `L` or the Sentry entry): the unit is not waited for and wakes when a rival comes next to it (`sentryTick`, v0.30.1); a counter of units waiting and Next Unit (`.` or Tab) | explore for the player, hold for a number of turns, sentries in saves | must |
 | MOV-12 | Moving onto a transport | Land units board a transport at sea or in a base and land from it. | missing | - | transports (SEA-04) | later |
 | MOV-13 | Heights give sight | Units see farther from high ground; watchtowers and a wide-sight ability widen it. | partial | units and bases see 2 tiles (`Sight_Unit`, `Sight_Base`) | height and radar | later |
 

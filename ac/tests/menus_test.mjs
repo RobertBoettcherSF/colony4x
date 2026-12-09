@@ -25,7 +25,7 @@ const WANT = {
   hq: "society priorities *goal workshop library *labs *energy bases projects orbit military *score milestones fame *comms buyout goals",
   net: "chat voice pause custom time basemsg bonus *endturn resume",
   map: "view *zin *zout *zstdin *zstdout *zfullin *zfullout flat grid basegrid routes patrols survey *names *yields namelm eraselm *findbase prevpos nextpos *center",
-  act: "*found join raze longfire airdrop detonate gate convoy wreck disband automate explore patrol strike airguard goto groupgo assemble gohome sethome movenow movelater unload upgrade handover defender sentry alert hold10 *hold skip *clean",
+  act: "*found join raze longfire airdrop detonate gate convoy wreck disband automate explore patrol strike airguard *goto groupgo assemble gohome sethome movenow movelater unload upgrade handover defender *sentry alert hold10 *hold skip *clean",
   terra: "*plot enrich *stone sun *timber *road track bunker airstrip *mast *cleargrowth plantgrowth condenser mirror bore water raise lower level combosun combostone roadto trackto autoroads autotrack automasts autoclear improvehome autoworker *stop",
   scen: "editor seeall mkunit edunit grant edadv sides level reserve year remside reside remunits replay films resetadv resetall diplo persona strategy custrules scrules params victory undo redo loadsc savesc",
   edit: "savemap loadmap heights rocks rivers specials pods works cover placelm remlm minorlm placeat removeat paint brush round climate slowgen fastgen growth randrocks randres togres clear poles clearbases clearworks editoronly",

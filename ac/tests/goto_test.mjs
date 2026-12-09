@@ -44,16 +44,19 @@ for (const name of names) {
   const st = () => page.evaluate(() => { const p = acPlay(); return { turn: p.turn, actions: ada.ac_log_count(), units: p.units.filter((u) => u.alive && u.faction === p.player), bases: p.bases.filter((b) => b.faction === p.player).length,
     last: ada.ac_log_count() ? [1, 2, 3, 4, 5].map((f) => ada.ac_log(ada.ac_log_count(), f)) : null }; });
   const f9 = () => page.evaluate(() => acReport("", "goto").custom.goto);
-  const scout = async () => (await st()).units.find((u) => u.kind === 1);
+  let sid = 0;
+  const scout = async () => (await st()).units.find((u) => (sid ? u.id === sid : u.kind === 1));
+  // a unit built meanwhile would wait for orders and keep the turn open: park everything but the walker on sentry
+  const park = () => page.evaluate((id) => { for (const u of waitingUnits()) if (u.id !== id) toggleHold(u.id); }, sid);
   // a land tile that the core says is n steps away for that unit (scan order), as the page sees it
-  const target = (id, lo, hi) => page.evaluate(([id, lo, hi]) => {
+  const target = (id, lo, hi, rev) => page.evaluate(([id, lo, hi, rev]) => {
     const u = unitById(id), w = mapData.w;
     for (let dy = -16; dy <= 16; dy++) for (let dx = -32; dx <= 32; dx++) {
-      const x = (((u.x + dx) % w) + w) % w, y = u.y + dy; if (y < 0 || y >= mapData.rows) continue;
+      const x = (((u.x + (rev ? -dx : dx)) % w) + w) % w, y = u.y + (rev ? -dy : dy); if (y < 0 || y >= mapData.rows) continue;
       const n = ada.ac_goto(id, x, y, 0); if (n >= lo && n <= hi) return { x, y, n };
     }
     return null;
-  }, [id, lo, hi]);
+  }, [id, lo, hi, !!rev]);
   const sea = (id) => page.evaluate((id) => {
     const u = unitById(id), w = mapData.w;
     for (let dy = -8; dy <= 8; dy++) for (let dx = -16; dx <= 16; dx++) {
@@ -66,7 +69,7 @@ for (const name of names) {
   const waitFor = async (fn, ms) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await fn()) return true; await sleep(100); } return false; };
   try {
     // ---------- the text, four languages ----------
-    await start(7919, false, true);
+    await start(4242, false, true);
     for (const code of ["en", "de", "es", "fr"]) {
       const tx = await page.evaluate((c) => { lang = c; applyLang(); const k = ["goto_pick", "goto_none", "on_goto", "units_waiting", "units_waiting_none", "note_goto_arrived", "note_goto_rival", "note_goto_blocked", "note_goto_none", "note_woke"]; return k.map((q) => t(q, { a: "A", b: "B" })); }, code);
       need(tx.every((s) => s && s.length > 3 && !/^(goto_|on_goto|units_|note_)/.test(s)), "text missing in " + code + ": " + JSON.stringify(tx));
@@ -75,6 +78,7 @@ for (const name of names) {
     // ---------- G, then a tile: the scout walks there by itself (auto end of turn on) ----------
     let s = await scout();
     need(!!s && s.moves > 0, "no scout");
+    sid = s.id;
     const tg = await target(s.id, 7, 10);
     need(!!tg, "no target 7 to 10 steps away");
     let r = await f9();
@@ -86,7 +90,7 @@ for (const name of names) {
     need(r.given === 1 && r.goto_orders.length + r.arrived === 1, "order not given " + JSON.stringify(r));
     need(await page.evaluate(() => gotoArmed === false), "the pick stayed armed");
     const t0 = (await st()).turn;
-    need(await waitFor(async () => { const q = await scout(); return q && q.x === tg.x && q.y === tg.y; }, 40000), "the scout did not reach the target with no further input");
+    need(await waitFor(async () => { await park(); const q = await scout(); return q && q.x === tg.x && q.y === tg.y; }, 40000), "the scout did not reach the target with no further input");
     r = await f9();
     need(r.arrived === 1 && r.interrupted === 0 && r.goto_orders.length === 0, "F9 after arrival " + JSON.stringify(r));
     const s2 = await st();
@@ -97,19 +101,19 @@ for (const name of names) {
     // ---------- a far tile clicked with no G: also an order; the hold flag ends it ----------
     await page.evaluate(() => localStorage.setItem("ac.autoend", "off"));
     s = await scout();
-    const tg2 = await target(s.id, 6, 12);
+    const tg2 = await target(s.id, 6, 12, true);
     need(!!tg2, "no second target");
     await page.evaluate((id) => { selUnit = id; }, s.id);
     await clickTile(tg2.x, tg2.y);
     r = await f9();
-    need(r.given === 2 && r.goto_orders.length === 1 && r.goto_orders[0].goal[0] === tg2.x, "far click gave no order " + JSON.stringify(r));
+    need(r.given === 2 && r.goto_orders.length === 1 && r.goto_orders[0].unit === sid && r.goto_orders[0].goal[0] === tg2.x, "far click gave no order " + JSON.stringify(r));
     need((await page.evaluate(() => unitOrderText(unitById(selUnit)))).includes("(" + tg2.x + ", " + tg2.y + ")"), "the unit panel does not say where it goes");
     // with the automatic end off the end-turn button advances the walk
     const pos0 = await scout(), turn0 = (await st()).turn;
     await page.click("#endTurnBtn");
     await sleep(300);
     const pos1 = await scout();
-    need((await st()).turn === turn0 + 1 && (pos1.x !== pos0.x || pos1.y !== pos0.y || (await f9()).arrived === 2), "the walk did not go on with End Turn");
+    need((await st()).turn === turn0 + 1 && (pos1.x !== pos0.x || pos1.y !== pos0.y || (await f9()).arrived === 2), "the walk did not go on with End Turn " + JSON.stringify([pos0, pos1, turn0, (await st()).turn, await f9()]));
     await page.evaluate((id) => { selUnit = id; toggleHold(id); }, s.id);
     r = await f9();
     need(r.goto_orders.length === 0 && r.sentries.includes(s.id), "H did not end the order " + JSON.stringify(r));
@@ -124,16 +128,16 @@ for (const name of names) {
     need(r.given === g0 && r.refused === 1 && r.goto_orders.length === 0, "a sea tile was ordered " + JSON.stringify(r));
     // ---------- a rival next to the unit stops the order ----------
     await page.evaluate((id) => { selUnit = id; }, s.id);
-    const tg3 = await target(s.id, 5, 12);
+    const tg3 = await target(s.id, 5, 12, true);
     await clickTile(tg3.x, tg3.y);
     need((await f9()).goto_orders.length === 1, "third order not given");
-    await page.evaluate(() => { window.__zone = ada.ac_in_zone; ada.ac_in_zone = () => 1; gotoOrders.get(selUnit).calm = true; });
+    await page.evaluate(() => { window.__zone = inZone; inZone = () => true; gotoOrders.get(selUnit).calm = true; });
     await page.click("#endTurnBtn");
     await sleep(300);
     r = await f9();
     need(r.goto_orders.length === 0 && r.interrupted === 1 && r.last && r.last.why === "rival", "a rival did not stop the order " + JSON.stringify(r));
     need(await page.evaluate(() => turnNotes.some((n) => n.key === "note_goto_rival")), "no rival note");
-    await page.evaluate(() => { ada.ac_in_zone = window.__zone; });
+    await page.evaluate(() => { inZone = window.__zone; });
     need(errs.length === 0, "page errors " + errs.join("; "));
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} go-to: FAIL\n  ${bad.join("\n  ")}`); }

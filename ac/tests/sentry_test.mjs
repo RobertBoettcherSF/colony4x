@@ -61,7 +61,8 @@ for (const name of names) {
     need((await page.textContent("#conNotesHead")).includes("no unit is waiting"), "console does not say none waits");
     need(await waitFor(async () => (await st()).turn >= 2, 4000), "the turn did not end by itself with the only unit on sentry");
     // ---------- the counter is the real number; a new unit waits and holds the turn ----------
-    need(await waitFor(async () => (await waitingNow()).length >= 1, 30000), "no new unit appeared in 30 s");
+    for (let k = 0; k < 40 && (await waitingNow()).length === 0; k++) { await page.click("#endTurnBtn"); await sleep(120); }   // End Turn by hand until the base finishes a unit
+    need((await waitingNow()).length >= 1, "no new unit appeared in 40 turns");
     let w = await waitingNow();
     const real = await page.evaluate(() => { const p = acPlay(); return p.units.filter((u) => u.alive && u.faction === p.player && u.moves > 0 && !unitHold.has(u.id) && !(u.kind === 10 && u.job > 0)).map((u) => u.id); });
     need(JSON.stringify(w) === JSON.stringify(real), "counter differs from the units with a move left: " + JSON.stringify([w, real]));
@@ -78,6 +79,7 @@ for (const name of names) {
     for (let k = 0; k < w.length; k++) { await page.keyboard.press("."); seen.push(await page.evaluate(() => selUnit)); }
     need(new Set(seen).size === w.length && seen.every((q) => w.includes(q)), "Next Unit did not visit each waiting unit once: " + JSON.stringify([w, seen]));
     need(seen[seen.length - 1] === w[0], "Next Unit does not go round: " + JSON.stringify([w, seen]));
+    await page.locator("#mapCanvas").focus();
     await page.keyboard.press("Tab");
     need((await page.evaluate(() => selUnit)) === seen[0], "Tab did not do the same as .");
     // ---------- a sentry wakes when a rival comes next to it ----------
