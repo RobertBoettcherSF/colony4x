@@ -269,6 +269,24 @@ if (mode === "oracle") {
     for (const [c, a, b, cc, rr] of log) if (x.ac_act(c, a, b, cc) !== rr) throw new Error("replay result differs");
     out.push(line + ((x.ac_hash() >>> 0) === h ? " replay=ok" : " replay=FAIL"));
   }
+} else if (mode === "seastart") {
+  // v0.30.1: the same W lines as `ac_check seastart`: 4 sides (lineup 0..3), side 2 a sea side (the sea advance, ac_sea_start), played 80 turns
+  // by the machines; the sea pod's start tile, the hash, the side's bases and its sea bases
+  if (x.ac_rules_builtin() !== 0) throw new Error("builtin");
+  for (let sd = 1; sd <= 6; sd++) {
+    if (x.ac_map_new(sd, 2, 1, 1, 1, 1) !== 0) throw new Error("map");
+    if (x.ac_start(sd, x.ac_rules_standard_bits()) !== 0) throw new Error("start");
+    for (let k = 0; k < 4; k++) if (x.ac_land_set(k, k) !== 0) throw new Error("land set");
+    if (x.ac_land(0, 4) !== 0) throw new Error("land");
+    x.ac_sea_lore(2);
+    const res = x.ac_sea_start(2);
+    let px = -1, py = -1;
+    for (let i = 1; i <= x.ac_unit_count(); i++) if (x.ac_unit(i, 1) === 2 && x.ac_unit(i, 2) === 15) { px = x.ac_unit(i, 3); py = x.ac_unit(i, 4); break; }
+    while (x.ac_turn() < 80 && x.ac_over() === 0) { x.ac_act(4, 0, 0, 0); x.ac_act(1, 0, 0, 0); }
+    let bn = 0, sea = 0;
+    for (let b = 1; b <= x.ac_base_count(); b++) if (x.ac_base(b, 1) === 2) { bn++; sea += x.ac_base(b, 42); }
+    out.push(`W seed=${sd} result=${res} pod=${px},${py} turn=${x.ac_turn()} bases=${bn} sea=${sea} hash=${hex(x.ac_hash())}`);
+  }
 } else if (mode === "save") {
   // v0.28.0: the same V lines as `ac_check save`: one game saved at turns 1, 51, 150 and 300, loaded back into the same engine,
   // refused when cut or changed, and played on 10 turns against what the game that never loaded did (the hash after the first 10)

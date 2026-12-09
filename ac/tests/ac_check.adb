@@ -6748,11 +6748,149 @@ procedure AC_Check is
       for Sd in 1 .. 8 loop
          Machine_Game (Sd);
       end loop;
+      --  W lines: the same through the wasm build (tools/wasm_check.mjs seastart): 4 sides, lineup 0..3, side 2 the sea side with the
+      --  sea advance, played 80 turns by the machines; the sea pod's start tile, the hash, the sea side's bases and its sea bases
+      for Sd in 1 .. 6 loop
+         AC.Map.Generate (Map_A, Rules, Sd, 2, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         Ids := [0 => 0, 1 => 1, 2 => 2, 3 => 3, others => 0];
+         AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
+         AC.Game.Land (G1, Map_A, Rules, 0, Ids, 4, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Grant_Advance (G1, 2, AC.Game.Adv_Hull);
+         AC.Game.Sea_Start (G1, 2, R);
+         X := -1;
+         Y := -1;
+         for U in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, U, AC.Game.U_Faction) = 2 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Kind) = AC.Kind_Sea_Pod then
+               X := AC.Game.Unit_Value (G1, U, AC.Game.U_X);
+               Y := AC.Game.Unit_Value (G1, U, AC.Game.U_Y);
+               exit;
+            end if;
+         end loop;
+         while AC.Game.Turn (G1) < 80 and then not AC.Game.Over (G1) loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, Res);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, Res);
+         end loop;
+         Bn := 0;
+         Near_Sea := 0;
+         for I in 1 .. AC.Game.Bases (G1) loop
+            if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = 2 then
+               Bn := Bn + 1;
+               Near_Sea := Near_Sea + AC.Game.Base_Value (G1, I, AC.Game.B_Sea);
+            end if;
+         end loop;
+         Put_Line ("W seed=" & Img (Sd) & " result=" & Img (R) & " pod=" & Img (X) & "," & Img (Y) & " turn=" & Img (AC.Game.Turn (G1))
+                   & " bases=" & Img (Bn) & " sea=" & Img (Near_Sea) & " hash=" & Hex (AC.Game.Hash (G1)));
+      end loop;
       Put_Line ("S seastart bad=" & Img (Bad));
       if Bad > 0 then
          raise Program_Error with "sea start: " & Img (Bad);
       end if;
    end Sea_Start_Lines;
+
+
+   --  v0.30.1 sea start batch (not a gate; the CX-64 before/after numbers): ac_check seabatch GAMES SEA, SEA = 0 the sea side (slot 3) keeps its
+   --  land start (the v0.29.9 game, with the sea advance), 1 it starts at sea. 7 sides, map size 2, level 5, played to turn 240. Per game
+   --  the sea side's bases at turns 100 and 240, its sea bases and whether it stands at 240; totals also give the other six sides' mean.
+   procedure Sea_Batch_Lines is
+      Games : constant Natural := (if Ada.Command_Line.Argument_Count >= 2 then Natural'Value (Ada.Command_Line.Argument (2)) else 48);
+      Sea_On : constant Boolean := Ada.Command_Line.Argument_Count >= 3 and then Ada.Command_Line.Argument (3) = "1";
+      Sea_Slot : constant := 3;
+      Lineup : constant array (0 .. 6) of Integer := [9, 1, 3, 0, 4, 12, 13];
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      Res, R, First : Integer;
+      B100, B240, Sea240, Other240, Alive240, Other_Alive, First_Sum, First_N, Land240 : Integer;
+      Sum100, Sum240, SeaSum, OtherSum, AliveSum, OtherAliveSum, LandSum, FirstSum, FirstCount, Low : Natural := 0;
+      function Bases_Of (S : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Bases (G1) loop
+            if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = S then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Bases_Of;
+      function Sea_Of (S : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Bases (G1) loop
+            if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = S and then AC.Game.Base_Value (G1, I, AC.Game.B_Sea) = 1 then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Sea_Of;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      for N in 1 .. Games loop
+         AC.Map.Generate (Map_A, Rules, N * 7919 + 2, 2, 1, 1, 1, 1, Res);
+         pragma Assert (Res = AC.Map.Map_OK);
+         for S in 0 .. 6 loop
+            Ids (S) := Lineup (S);
+         end loop;
+         AC.Game.Start (G1, N, AC.Setup.Standard_Rules);
+         AC.Game.Land (G1, Map_A, Rules, 0, Ids, 7, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Set_Difficulty (G1, 5);
+         AC.Game.Grant_Advance (G1, Sea_Slot, AC.Game.Adv_Hull);
+         if Sea_On then
+            AC.Game.Sea_Start (G1, Sea_Slot, R);
+            pragma Assert (R = AC.OK);
+         end if;
+         B100 := 0; B240 := 0; Sea240 := 0; Other240 := 0; Alive240 := 0; Other_Alive := 0; Land240 := 0; First := 0;
+         while AC.Game.Turn (G1) < 240 and then not AC.Game.Over (G1) loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+            if First = 0 then
+               for I in 1 .. AC.Game.Bases (G1) loop
+                  if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = Sea_Slot then
+                     First := AC.Game.Base_Value (G1, I, AC.Game.B_Founded);
+                     exit;
+                  end if;
+               end loop;
+            end if;
+            if AC.Game.Turn (G1) = 100 then
+               B100 := Bases_Of (Sea_Slot);
+            end if;
+         end loop;
+         B240 := Bases_Of (Sea_Slot);
+         Sea240 := Sea_Of (Sea_Slot);
+         Land240 := B240 - Sea240;
+         Alive240 := (if B240 > 0 then 1 else 0);
+         for S in 0 .. 6 loop
+            if S /= Sea_Slot then
+               Other240 := Other240 + Bases_Of (S);
+               if Bases_Of (S) > 0 then
+                  Other_Alive := Other_Alive + 1;
+               end if;
+            end if;
+         end loop;
+         First_Sum := First;
+         First_N := (if First > 0 then 1 else 0);
+         Put_Line ("Q game=" & Img (N) & " turns=" & Img (AC.Game.Turn (G1)) & " sea_side_bases100=" & Img (B100) & " bases240=" & Img (B240)
+                   & " sea_bases240=" & Img (Sea240) & " land_bases240=" & Img (Land240) & " first_base_turn=" & Img (First)
+                   & " others240=" & Img (Other240) & " others_alive=" & Img (Other_Alive));
+         Sum100 := Sum100 + B100;
+         Sum240 := Sum240 + B240;
+         SeaSum := SeaSum + Sea240;
+         LandSum := LandSum + Land240;
+         OtherSum := OtherSum + Other240;
+         AliveSum := AliveSum + Alive240;
+         OtherAliveSum := OtherAliveSum + Other_Alive;
+         FirstSum := FirstSum + First_Sum;
+         FirstCount := FirstCount + First_N;
+         if B240 <= 2 then
+            Low := Low + 1;
+         end if;
+      end loop;
+      Put_Line ("Q totals sea=" & Boolean'Image (Sea_On) & " games=" & Img (Games) & " sea_side: bases100_mean_x10=" & Img (Sum100 * 10 / Games)
+                & " bases240_mean_x10=" & Img (Sum240 * 10 / Games) & " sea_bases240_mean_x10=" & Img (SeaSum * 10 / Games)
+                & " land_bases240_mean_x10=" & Img (LandSum * 10 / Games) & " standing_at_240=" & Img (AliveSum) & "/" & Img (Games)
+                & " two_or_fewer_at_240=" & Img (Low) & " first_base_turn_mean_x10=" & Img (FirstSum * 10 / Natural'Max (1, FirstCount))
+                & " other_sides: bases240_mean_x10=" & Img (OtherSum * 10 / (Games * 6)) & " alive_mean_x100=" & Img (OtherAliveSum * 100 / (Games * 6)));
+   end Sea_Batch_Lines;
 
    --  v0.29.5: every generated landmark lies where its kind belongs. Per map: the label sits on its landmark's first tile
    --  (landmark bit and feature set); the crater is a flat floor on low or middle ground ringed by eight rocky tiles at
@@ -7235,6 +7373,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "spread"
    then
       Spread_Lines;
+   elsif Ada.Command_Line.Argument_Count >= 1
+     and then Ada.Command_Line.Argument (1) = "seabatch"
+   then
+      Sea_Batch_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "seastart"
    then

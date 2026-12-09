@@ -7,4 +7,10 @@ S machines seed 5 first base turn 1 sea TRUE bases at 60: 3
 S machines seed 6 first base turn 1 sea TRUE bases at 60: 2
 S machines seed 7 first base turn 1 sea TRUE bases at 60: 3
 S machines seed 8 first base turn 1 sea TRUE bases at 60: 3
+W seed=1 result=0 pod=43,67 turn=80 bases=1 sea=1 hash=5e7580c
+W seed=2 result=0 pod=45,37 turn=80 bases=4 sea=4 hash=25601f03
+W seed=3 result=0 pod=2,58 turn=80 bases=3 sea=3 hash=46e49cee
+W seed=4 result=0 pod=72,44 turn=80 bases=4 sea=4 hash=987a448c
+W seed=5 result=0 pod=29,19 turn=80 bases=4 sea=4 hash=4ac34064
+W seed=6 result=0 pod=68,30 turn=80 bases=1 sea=1 hash=58d44d0
 S seastart bad=0
