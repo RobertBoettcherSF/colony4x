@@ -1333,6 +1333,37 @@ package body AC.Game is
       return 10 * (C + B1 - Food_Eat) + B2;
    end Site_Food;
 
+   --  v0.30.1 the minerals a base at (X, Y) gathers once it has grown: its centre tile's and the best Sea_Mine_Tiles tiles beside it (a base
+   --  that gathers little never builds its first pod before its citizens riot)
+   Sea_Mine_Tiles : constant := 3;
+   function Site_Mins (G : State; X, Y : Integer) return Natural is
+      T : constant Integer := Tile (G, X, Y);
+      Best : array (1 .. Sea_Mine_Tiles) of Natural := [others => 0];
+      V, W : Natural;
+      Sum : Natural := (if T >= 0 then Integer'Max (1, G.Yld (T).M) else 1);
+   begin
+      for D in 0 .. 7 loop
+         T0 : declare
+            Q : constant Integer := Tile (G, X + DX (D), Y + DY (D));
+         begin
+            if Q >= 0 and then G.Base_At (Q) = 0 then
+               V := G.Yld (Q).M;
+               for K in Best'Range loop
+                  if V > Best (K) then
+                     W := Best (K);
+                     Best (K) := V;
+                     V := W;
+                  end if;
+               end loop;
+            end if;
+         end T0;
+      end loop;
+      for K in Best'Range loop
+         Sum := Sum + Best (K);
+      end loop;
+      return Sum;
+   end Site_Mins;
+
    --  v0.28.7 how good a start site is (our own rule, TESTING BASELINE): the sum of the best Rating_Tiles tile values within 2 steps
    --  (growth and standing stones count 0; a tile is worth 2 x nutrients + minerals + energy as the map gives it) plus the free land
    --  within Room_Reach steps (one for each land tile that is neither growth nor a stone): a site boxed in by sea or growth rates low
@@ -5396,6 +5427,7 @@ package body AC.Game is
    --  A first pass wants Sea_Gap_Want steps from every other side; with no such site a second pass takes any.
    Sea_Pole_Keep : constant := 3;
    Sea_Open_Min  : constant := 10;
+   Sea_Mins_Min  : constant := 3;     --  minerals the site must gather (Site_Mins)
    Sea_Coast     : constant := 3;
    Sea_Gap_Want  : constant := 8;
    Sea_Iso_Cap   : constant := 24;
@@ -5420,7 +5452,8 @@ package body AC.Game is
       end loop;
       --  and the site feeds a base (a size 1 base would gain at least Food_Margin, as a land pod's site must): a base that never grows
       --  never builds its first sea pod
-      return Shore and then Open >= Sea_Open_Min and then Site_Food (G, X, Y) >= 10 * Food_Margin;
+      return Shore and then Open >= Sea_Open_Min and then Site_Food (G, X, Y) >= 10 * Food_Margin
+        and then Site_Mins (G, X, Y) >= Sea_Mins_Min;
    end Sea_Site_Ok;
 
    --  steps from (X, Y) to the nearest unit or base of a side other than Slot (Sea_Iso_Cap at most)
