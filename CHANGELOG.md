@@ -4,6 +4,37 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.29.6 - room to start, pods that found, bases on the sea (2026-12-09)
+
+- **One-way** for saves: a base now keeps the turn it was founded and there is a 13th advance, so the save layout changed; a save
+  written by v0.29.5 or earlier does not load in v0.29.6 (it is refused with the layout message, the v0.29.3 legacy loader test now
+  checks that refusal). Robert, 2026-12-09: one-way save steps are fine when tagged. Everything else is **two-way** (revert the
+  commits). ABI 12, only added exports (`ac_sea_lore`) and base fields (41, 42, 43).
+  Robert's F9 report (data-zip rules, size 2, 7 sides, difficulty 5, autoplay to 240): his side landed on the bottom polar row with
+  hardly any land, ended with 2 bases and no workers, and 12 of its pods joined bases.
+  - **Causes**: the landing picked the first site at random among all free land and the next sites as far from the others as
+    possible, which pushes sides to the map's edges; polar rows and small islands were allowed. A pod looked for a founding site only
+    8 steps out but would walk 16 to join a base, so a pod on a crowded or small land joined. There were no sea pods or sea bases
+    at all. The two bases never grew to size 3, the size a base needs before it builds a worker.
+  - **Start room**: a side lands off the polar rows (3 at either edge), with 12 or more land tiles within two steps, on land of 36
+    tiles or more; when the map has fewer such sites than sides, any free land as before.
+  - **Pods found first**: a pod looks for a site as far as it would walk to join (16 steps); joining stays the fallback.
+  - **Sea pods and sea bases** (SEA-01 partial, SEA-02 done): advance 12, Float Craft (needs Tide Reading and Light Frames), lets
+    a coastal base build a sea pod (unit 15, the pod's price). It moves 2 a turn on open sea (sea without native growth) and into its
+    side's bases and founds a base on an open sea tile (same spacing as on land). A sea base builds no land units. The machines
+    research Float Craft early when they have a coastal base with open sea near it, and a coastal base sends a sea pod instead of a pod
+    when no free land site is near it, or when its side has none out and fewer than a third of its bases at sea. A sea pod's price
+    climbs with the side's sea bases only, and the sprawl brake does not hold it (the sea is new room).
+  - **Sea factions**: with your own game files, a faction whose rules start it with the advance that opens the sea hull (the first sea
+    chassis row's prerequisite in the rules) or make it a sea people knows Float Craft from turn 1 (`ac_sea_lore`). Its sea start
+    base and sea scout are not in yet.
+  - **F9**: `base_list` lists every base with its tile, side, land or sea, founded turn and size, plus sea bases, sea pods and Float
+    Craft per side.
+  - Tests: `ac_check spread` (30 maps x 7 sides land with room; Robert's seeds played to turn 240: every side over 2 bases, pods
+    found more than they join, sea bases exist; a sea pod step by step: a land pod cannot found at sea, a sea pod moves and founds,
+    the base fields, building rules at a sea base). The `auto` check allows 75 bases at turn 200 and 100 at 300 (was 60 and 80; the
+    sea adds room). Fixtures re-pinned: the same seeds give other games now (new advance, starts, pods).
+
 ## ac v0.29.5 - landmarks on the right ground (2026-12-08)
 
 - **Two-way** (revert the commits to undo). Robert, 2026-12-08, on a map at turn 33: "The location seem off. Thats not a crater thats
