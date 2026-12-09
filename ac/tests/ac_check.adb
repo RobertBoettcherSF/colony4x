@@ -5753,13 +5753,31 @@ procedure AC_Check is
       Sides : constant Natural := (if Ada.Command_Line.Argument_Count >= 2 then Natural'Value (Ada.Command_Line.Argument (2)) else 7);
       Games : constant Natural := (if Ada.Command_Line.Argument_Count >= 3 then Natural'Value (Ada.Command_Line.Argument (3)) else 8);
       Level : constant Natural := (if Ada.Command_Line.Argument_Count >= 4 then Natural'Value (Ada.Command_Line.Argument (4)) else 5);
-      Line : String (1 .. 300);
+      Line : String (1 .. 700);
       Last : Natural;
       Slot0_Wins, Riot_Sum, Work_Sum, Base_Sum, Score_Sum, Built_Sum, Disb_Sum, Beast_Sum, Sold_Sum : Natural := 0;
       Task_Sum, Tech_Sum, Tech_Min, Tech_Max : Natural := 0;   --  v0.29.4: jobs done and advances known at the end
       T240_Tech, T240_Work, T240_Base, T240_Tasks : Natural := 0;   --  v0.29.4: the same at turn 240 (the term of the F9 reports)
       Seeds : constant array (1 .. 24) of Integer := [7919, 4242, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
       R, Sd, Pod : Integer;
+      --  v0.29.6: bases per side at turns 100 and 240, sea bases at the end, starts on the polar rows, sides with 2 bases or fewer at 240
+      type Side_Nat is array (0 .. 6) of Natural;
+      B100, B240 : Side_Nat := [others => 0];
+      Polar_Sum, Sea_Sum, Low240_Sum, B100_Sum : Natural := 0;
+      function Sea_Bases_Of (G : AC.Game.State; S : Integer) return Natural is
+         N : Natural := 0;
+         T : Integer;
+      begin
+         for I in 1 .. AC.Game.Bases (G) loop
+            if AC.Game.Base_Value (G, I, AC.Game.B_Faction) = S then
+               T := AC.Map.Index_Of (Save_Objs.Map_L, AC.Game.Base_Value (G, I, AC.Game.B_X), AC.Game.Base_Value (G, I, AC.Game.B_Y));
+               if T >= 0 and then not AC.Map.Is_Land (Save_Objs.Map_L.Tiles (T)) then
+                  N := N + 1;
+               end if;
+            end if;
+         end loop;
+         return N;
+      end Sea_Bases_Of;
       procedure Add (Text : String) is
       begin
          Line (Last + 1 .. Last + Text'Length) := Text;
@@ -5788,15 +5806,34 @@ procedure AC_Check is
                exit;
             end if;
          end loop;
+         for I in 1 .. AC.Game.Units (G1) loop
+            if AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Scout
+              and then (AC.Game.Unit_Value (G1, I, AC.Game.U_Y) < 3 or else AC.Game.Unit_Value (G1, I, AC.Game.U_Y) >= Save_Objs.Map_L.Rows - 3)
+            then
+               Polar_Sum := Polar_Sum + 1;   --  a side's scout lands beside its pods
+            end if;
+         end loop;
          AC.Game.Act (G1, AC.Act_Found, Pod, 0, 0, R);
          pragma Assert (R = AC.OK);
+         B100 := [others => 0];
+         B240 := [others => 0];
          while not AC.Game.Over (G1) loop
             AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
+            if AC.Game.Turn (G1) = 100 then
+               for S in 0 .. Sides - 1 loop
+                  B100 (S) := Bases_Of (G1, S);
+                  B100_Sum := B100_Sum + B100 (S);
+               end loop;
+            end if;
             if AC.Game.Turn (G1) = 240 then
                for S in 0 .. Sides - 1 loop
+                  B240 (S) := Bases_Of (G1, S);
+                  if B240 (S) <= 2 then
+                     Low240_Sum := Low240_Sum + 1;
+                  end if;
                   T240_Tech := T240_Tech + AC.Game.Research (G1, S, AC.Game.R_Count);
                   T240_Work := T240_Work + AC.Game.Stock (G1, S, AC.Game.S_Workers);
                   T240_Tasks := T240_Tasks + AC.Game.Stock (G1, S, AC.Game.S_Tasks);
@@ -5847,6 +5884,19 @@ procedure AC_Check is
             Add (Img (AC.Game.Score (G1, S, 0) - AC.Game.Score (G1, S, 5)) & (if S < Sides - 1 then "/" else ""));
             Score_Sum := Score_Sum + (AC.Game.Score (G1, S, 0) - AC.Game.Score (G1, S, 5));
          end loop;
+         Add (" b100=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (B100 (S)) & (if S < Sides - 1 then "/" else ""));
+         end loop;
+         Add (" b240=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (B240 (S)) & (if S < Sides - 1 then "/" else ""));
+         end loop;
+         Add (" sea=");
+         for S in 0 .. Sides - 1 loop
+            Add (Img (Sea_Bases_Of (G1, S)) & (if S < Sides - 1 then "/" else ""));
+            Sea_Sum := Sea_Sum + Sea_Bases_Of (G1, S);
+         end loop;
          Put_Line (Line (1 .. Last));
       end loop;
       Put_Line ("X total games=" & Img (Games) & " sides=" & Img (Sides) & " level=" & Img (Level) & " riot_turns=" & Img (Riot_Sum) & " workers_end=" & Img (Work_Sum)
@@ -5857,6 +5907,8 @@ procedure AC_Check is
                 & " techs_min=" & Img (Tech_Min) & " techs_max=" & Img (Tech_Max) & " riot_turns_per_game=" & Img (Riot_Sum / Natural'Max (1, Games)));
       Put_Line ("X turn240 workers_per_100_bases=" & Img (T240_Work * 100 / Natural'Max (1, T240_Base)) & " workers=" & Img (T240_Work)
                 & " bases=" & Img (T240_Base) & " jobs_done=" & Img (T240_Tasks) & " techs_avg_x10=" & Img (T240_Tech * 10 / Natural'Max (1, Games * Sides)));
+      Put_Line ("X starts polar=" & Img (Polar_Sum) & " bases_t100=" & Img (B100_Sum) & " bases_t240=" & Img (T240_Base)
+                & " sides_with_2_or_fewer_at_240=" & Img (Low240_Sum) & " sea_bases_end=" & Img (Sea_Sum));
    end Batch_Lines;
 
    --  v0.29.1 machine brain: (1) the pick is the best fitness: for every base of every side in three Auto games the pick scores at least as
@@ -6078,6 +6130,148 @@ procedure AC_Check is
    --  way, drops to size 1 and ceil((size - 1) / 2) settler pods of the side that lost it stand next to it (Ev_Fled names the base and the
    --  pods). Between two human sides (or two offworld ones) the base keeps its size and nobody flees. No side is offworld unless the host
    --  says so (the rule is dormant until offworld sides come). The capture goes through Capture_For_Test, the same change of hands as Take.
+   --  v0.29.6 starts and spread. (1) Every side lands off the polar rows (3 .. rows - 4), with at least 12 land tiles within two
+   --  steps and at least 36 tiles of land it can walk to (room for several bases): 30 maps of three sizes with 7 sides, and the map,
+   --  start and behaviour seeds of Robert's report (built-in rules, so another map than his). (2) That game played by the machines
+   --  to turn 240 at level 5: every side holds more than 2 bases, settler pods founded more often than they joined, and the
+   --  sides together hold at least one sea base.
+   procedure Spread_Lines is
+      DX : constant array (0 .. 7) of Integer := [2, -2, 0, 0, 1, 1, -1, -1];
+      DY : constant array (0 .. 7) of Integer := [0, 0, 2, -2, 1, -1, 1, -1];
+      Lineup : constant array (0 .. 6) of Integer := [9, 1, 3, 0, 4, 12, 13];
+      Ids : AC.Game.Faction_Id_Array := [others => 0];
+      Res, R, Bad, Sea, X, Y, Near, Reach : Integer;
+      type Mark_Array is array (0 .. AC.Map.Max_Tiles - 1) of Boolean;
+      type Queue_Array is array (1 .. AC.Map.Max_Tiles) of Integer;
+      Seen : Mark_Array;
+      Queue : Queue_Array;
+      function Land (XX, YY : Integer) return Boolean is
+         T : constant Integer := AC.Map.Index_Of (Map_A, XX, YY);
+      begin
+         return T >= 0 and then AC.Map.Is_Land (Map_A.Tiles (T));
+      end Land;
+      --  land tiles one can walk to from (X0, Y0), counted up to 400
+      function Walkable (X0, Y0 : Integer) return Integer is
+         Head, Tail, T, J : Integer;
+      begin
+         Seen := [others => False];
+         T := AC.Map.Index_Of (Map_A, X0, Y0);
+         if T < 0 or else not AC.Map.Is_Land (Map_A.Tiles (T)) then
+            return 0;
+         end if;
+         Head := 1;
+         Tail := 1;
+         Queue (1) := T;
+         Seen (T) := True;
+         while Head <= Tail and then Tail < 400 loop
+            T := Queue (Head);
+            Head := Head + 1;
+            for K in DX'Range loop
+               J := AC.Map.Index_Of (Map_A, AC.Map.X_Of (Map_A, T) + DX (K), AC.Map.Y_Of (Map_A, T) + DY (K));
+               if J >= 0 and then not Seen (J) and then AC.Map.Is_Land (Map_A.Tiles (J)) then
+                  Seen (J) := True;
+                  Tail := Tail + 1;
+                  Queue (Tail) := J;
+               end if;
+            end loop;
+         end loop;
+         return Tail;
+      end Walkable;
+      procedure Check_Starts (Tag : String; Sides : Natural) is
+      begin
+         for S in 0 .. Sides - 1 loop
+            for I in 1 .. AC.Game.Units (G1) loop
+               if AC.Game.Unit_Value (G1, I, AC.Game.U_Faction) = S and then AC.Game.Unit_Value (G1, I, AC.Game.U_Kind) = AC.Kind_Pod then
+                  X := AC.Game.Unit_Value (G1, I, AC.Game.U_X);
+                  Y := AC.Game.Unit_Value (G1, I, AC.Game.U_Y);
+                  Near := 0;
+                  for DYY in -2 .. 2 loop
+                     for DXX in -4 .. 4 loop
+                        if (abs DXX + abs DYY) / 2 <= 2 and then (DXX + DYY) mod 2 = 0 and then Land (X + DXX, Y + DYY) then
+                           Near := Near + 1;
+                        end if;
+                     end loop;
+                  end loop;
+                  Reach := Walkable (X, Y);
+                  if Y < 3 or else Y > Map_A.Rows - 4 or else Near < 12 or else Reach < 36 then
+                     Bad := Bad + 1;
+                     Put_Line ("X " & Tag & " side " & Img (S) & " lands at " & Img (X) & "," & Img (Y) & " land near " & Img (Near)
+                               & " walkable " & Img (Reach) & " rows " & Img (Map_A.Rows));
+                  end if;
+                  exit;
+               end if;
+            end loop;
+         end loop;
+      end Check_Starts;
+      function Bases_Of (S : Integer) return Natural is
+         N : Natural := 0;
+      begin
+         for I in 1 .. AC.Game.Bases (G1) loop
+            if AC.Game.Base_Value (G1, I, AC.Game.B_Faction) = S then
+               N := N + 1;
+            end if;
+         end loop;
+         return N;
+      end Bases_Of;
+   begin
+      AC.Rules.Builtin.Load (Rules);
+      Bad := 0;
+      for Size in 1 .. 3 loop
+         for Sd in 1 .. 10 loop
+            AC.Map.Generate (Map_A, Rules, Sd * 7919 + Size, Size, 1, 1, 1, 1, Res);
+            pragma Assert (Res = AC.Map.Map_OK);
+            for S in 0 .. 6 loop
+               Ids (S) := Lineup (S);
+            end loop;
+            AC.Game.Start (G1, Sd, AC.Setup.Standard_Rules);
+            AC.Game.Land (G1, Map_A, Rules, 0, Ids, 7, R);
+            pragma Assert (R = AC.OK);
+            Check_Starts ("size " & Img (Size) & " seed " & Img (Sd), 7);
+         end loop;
+      end loop;
+      Put_Line ("S starts maps=30 sides=7 bad=" & Img (Bad));
+      --  Robert's report: map 1158275666, start 1812968606, behaviour 1505846035, size 2, level 5, player slot 1
+      AC.Map.Generate (Map_A, Rules, 1158275666, 2, 1, 1, 1, 1, Res);
+      pragma Assert (Res = AC.Map.Map_OK);
+      AC.Game.Start (G1, 1505846035, AC.Setup.Standard_Rules);
+      AC.Game.Set_Start_Seed (G1, 1812968606);
+      AC.Game.Land (G1, Map_A, Rules, 1, Ids, 7, R);
+      pragma Assert (R = AC.OK);
+      AC.Game.Set_Difficulty (G1, 5);
+      Check_Starts ("report", 7);
+      while AC.Game.Turn (G1) < 240 and then not AC.Game.Over (G1) loop
+         AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+         AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+         pragma Assert (R = AC.OK);
+      end loop;
+      Sea := 0;
+      for I in 1 .. AC.Game.Bases (G1) loop
+         if not Land (AC.Game.Base_Value (G1, I, AC.Game.B_X), AC.Game.Base_Value (G1, I, AC.Game.B_Y)) then
+            Sea := Sea + 1;
+         end if;
+      end loop;
+      for S in 0 .. 6 loop
+         if Bases_Of (S) <= 2 then
+            Bad := Bad + 1;
+            Put_Line ("X report side " & Img (S) & " holds " & Img (Bases_Of (S)) & " bases at turn " & Img (AC.Game.Turn (G1)));
+         end if;
+         if AC.Game.War (G1, S, AC.Game.W_Joined) > AC.Game.Bases (G1) and then AC.Game.War (G1, S, AC.Game.W_Joined) > Bases_Of (S) then
+            Bad := Bad + 1;
+            Put_Line ("X report side " & Img (S) & " pods joined " & Img (AC.Game.War (G1, S, AC.Game.W_Joined)) & " times, bases " & Img (Bases_Of (S)));
+         end if;
+      end loop;
+      if Sea = 0 then
+         Bad := Bad + 1;
+         Put_Line ("X report no sea base at turn " & Img (AC.Game.Turn (G1)));
+      end if;
+      Put_Line ("S report turn=" & Img (AC.Game.Turn (G1)) & " bases=" & Img (AC.Game.Bases (G1)) & " sea=" & Img (Sea)
+                & " hash=" & Hex (AC.Game.Hash (G1)) & " bad=" & Img (Bad));
+      if Bad > 0 then
+         raise Program_Error with "starts and spread: " & Img (Bad);
+      end if;
+   end Spread_Lines;
+
    --  v0.29.5: every generated landmark lies where its kind belongs. Per map: the label sits on its landmark's first tile
    --  (landmark bit and feature set); the crater is a flat floor on low or middle ground ringed by eight rocky tiles at
    --  least 500 m higher; the jungle is rainy lowland (0 to 1100 m, not rocky, no fungus, at least 6 tiles); uranium and dunes
@@ -6585,6 +6779,10 @@ begin
      and then Ada.Command_Line.Argument (1) = "batch"
    then
       Batch_Lines;
+   elsif Ada.Command_Line.Argument_Count = 1
+     and then Ada.Command_Line.Argument (1) = "spread"
+   then
+      Spread_Lines;
    elsif Ada.Command_Line.Argument_Count = 1
      and then Ada.Command_Line.Argument (1) = "landmarks"
    then

@@ -126,6 +126,13 @@ if ! cmp -s obj/native-offworld.txt tests/fixtures/offworld.expect; then
   exit 1
 fi
 echo "offworld ok: $(grep -c '^O ' obj/native-offworld.txt) seeds x 16 captures (offworld and human either way: size 1 and ceil((size-1)/2) refugee pods next to the base; like sides: no change)"
+./obj/native/ac_check spread > obj/native-spread.txt
+if ! cmp -s obj/native-spread.txt tests/fixtures/spread.expect; then
+  echo "start and spread lines differ from tests/fixtures/spread.expect:" >&2
+  diff tests/fixtures/spread.expect obj/native-spread.txt | head -6 >&2
+  exit 1
+fi
+echo "spread ok: 30 maps x 7 sides land off the poles with room; the reported seeds played to 240: every side over 2 bases, pods found more than they join, sea bases"
 ./obj/native/ac_check landmarks > obj/native-landmarks.txt
 if ! cmp -s obj/native-landmarks.txt tests/fixtures/landmarks.expect; then
   echo "landmark lines differ from tests/fixtures/landmarks.expect:" >&2
