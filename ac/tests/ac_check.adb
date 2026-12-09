@@ -3956,6 +3956,20 @@ procedure AC_Check is
    end Save_Lines;
 
 
+   --  v0.29.9: the side that leads on score (without the win bonus; a tie goes to more citizens, then the lower slot). The core's term end
+   --  crowns nobody, so the batch counts that ask "who is ahead" use this.
+   function Score_Leader (G : AC.Game.State) return Integer is
+      Best : Integer := 0;
+      function Raw (S : Integer) return Integer is (AC.Game.Score (G, S, 0) - AC.Game.Score (G, S, 5));
+   begin
+      for S in 1 .. AC.Game.Factions (G) - 1 loop
+         if Raw (S) > Raw (Best) or else (Raw (S) = Raw (Best) and then AC.Game.Score (G, S, 1) > AC.Game.Score (G, Best, 1)) then
+            Best := S;
+         end if;
+      end loop;
+      return Best;
+   end Score_Leader;
+
    --  v0.28.1 victory and end of term. Term lines: three seeds, a short term (20 years = 20 turns since v0.28.8), Auto plays every side until the game
    --  is over; pinned (and the same in wasm). The game ends on the last turn of the term, the best score wins, nothing is accepted
    --  afterwards, and the end state survives a save and a load.
@@ -4076,8 +4090,8 @@ procedure AC_Check is
    procedure Conquest_Lines is
       Std : constant AC.Setup.Rule_Bits := AC.Setup.Standard_Rules;
       No_Conquest : constant AC.Setup.Rule_Bits := AC.Setup.Toggle (Std, AC.Setup.Rule_Win_Conquest);
-      Only_Conquest : constant AC.Setup.Rule_Bits := 2#100_0010_0010#;   --  Conquest only, and Do Or Die (an unrelated switch)
-      No_Win : constant AC.Setup.Rule_Bits := 2#10_0000#;               --  no win switch, Do Or Die on
+      Only_Conquest : constant AC.Setup.Rule_Bits := 18466;             --  the reported setup: Conquest the only win switch (bits 1, 5, 11, 14)
+      No_Win : constant AC.Setup.Rule_Bits := 2#10_0000#;               --  no win switch on, an unrelated switch (bit 5) on
       Only_Economic : constant AC.Setup.Rule_Bits := 2#1000#;
       type Int_Array is array (Positive range <>) of Integer;
       Sds : constant Int_Array := [7919, 1, 4242];
@@ -5770,7 +5784,11 @@ procedure AC_Check is
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
             pragma Assert (R = AC.OK);
          end loop;
+         --  v0.29.9: the term end crowns nobody; the balance count still asks who led on score (a conquest winner leads)
          W := AC.Game.Winner (G1);
+         if W < 0 then
+            W := Score_Leader (G1);
+         end if;
          Hs := (if AC.Game.Stock (G1, 0, AC.Game.S_Start_Help) > 0 then 0 elsif AC.Game.Stock (G1, 1, AC.Game.S_Start_Help) > 0 then 1 else -1);
          Last := 0;
          Add ("B seed=" & Img (Sd) & " winner=" & Img (W) & " score=" & Img (AC.Game.Score (G1, 0, 0) - AC.Game.Score (G1, 0, 5)) & "/"
@@ -5892,7 +5910,7 @@ procedure AC_Check is
                end loop;
             end if;
          end loop;
-         if AC.Game.Winner (G1) = 0 then
+         if AC.Game.Winner (G1) = 0 or else (AC.Game.Winner (G1) < 0 and then Score_Leader (G1) = 0) then   --  v0.29.9: the term end has no winner: led on score
             Slot0_Wins := Slot0_Wins + 1;
          end if;
          Last := 0;
