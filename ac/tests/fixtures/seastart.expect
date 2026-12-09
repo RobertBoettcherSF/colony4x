@@ -1,0 +1,10 @@
+S seastart maps=30 started=30 nearest_other_side>=8 bad=0
+S machines seed 1 first base turn 1 sea TRUE bases at 60: 3
+S machines seed 2 first base turn 1 sea TRUE bases at 60: 4
+S machines seed 3 first base turn 1 sea TRUE bases at 60: 3
+S machines seed 4 first base turn 1 sea TRUE bases at 60: 3
+S machines seed 5 first base turn 1 sea TRUE bases at 60: 3
+S machines seed 6 first base turn 1 sea TRUE bases at 60: 2
+S machines seed 7 first base turn 1 sea TRUE bases at 60: 3
+S machines seed 8 first base turn 1 sea TRUE bases at 60: 3
+S seastart bad=0

@@ -388,6 +388,13 @@ package AC.API is
    --  Base fields 41 the turn the base was founded, 42 1 when it stands on a sea tile, 43 1 when it may build a sea pod.
    function Sea_Lore (Slot : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_sea_lore";
+   --  v0.30.1 sea start (ABI 12, additive): ac_sea_start (slot) moves the side's start units from its landing to open sea: its settler pods
+   --  become sea pods (unit kind 15), its scout a sea scout (unit kind 16, 2 moves, open sea only, not buildable yet), all on one sea site
+   --  off the polar rows with land near and room round it, far from the other sides; the host calls it once, right after the landing and
+   --  before the first turn, for a faction whose rules make it a sea people (the aquatic rule). 0, Err_Bad_Argument (a bad slot, or the side
+   --  has a base) or Err_Not_Land (no start unit, or no sea site on the map: the land start stays).
+   function Sea_Start (Slot : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_sea_start";
    --  v0.25.3 conflict, per side (AC.Game.W_*): 0 fights won, 1 lost, 2 raids,
    --  3 sides met (bits), 4 + K truce turns left with side K (0 = may
    --  fight, -1 = not met); 12 planet events at its bases (v0.25.4);

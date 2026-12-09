@@ -6462,7 +6462,7 @@ procedure AC_Check is
       Found_By : constant := 4;
       Ids : AC.Game.Faction_Id_Array := [others => 0];
       Res, R, Bad, Games, Units_Before, Units_After, Sea_Pods, Sea_Scouts, X, Y, Near_Sea, Near_Land, Pod_Id, Scout_Id, Bn : Integer;
-      Gap_Min : Integer;
+      Gap_Min, Gap_All : Integer := 1000;
       type Snap_Rec is record
          Id, Kind, X, Y, Slot : Integer := 0;
       end record;
@@ -6491,7 +6491,7 @@ procedure AC_Check is
          if DXX > W - DXX then
             DXX := W - DXX;
          end if;
-         return Integer'Max (DYY, (DXX + DYY) / 2);
+         return (DXX + DYY) / 2;
       end Steps;
       procedure Snap is
       begin
@@ -6582,6 +6582,7 @@ procedure AC_Check is
                Gap_Min := Integer'Min (Gap_Min, Steps (X, Y, Before (K).X, Before (K).Y));
             end if;
          end loop;
+         Gap_All := Integer'Min (Gap_All, Gap_Min);
          Check (Gap_Min >= 6, Tag & " the start is" & Gap_Min'Image & " steps from another side");
          --  every other side as the landing left it
          for K in 1 .. Before_N loop
@@ -6709,6 +6710,7 @@ procedure AC_Check is
          AC.Game.Set_Difficulty (G1, 5);
          AC.Game.Sea_Start (G1, Sea_Slot, R);
          Check (R = AC.OK, "machine game Sea_Start" & R'Image);
+         AC.Game.Grant_Advance (G1, Sea_Slot, AC.Game.Adv_Hull);   --  what the page does for a sea people (ac_sea_lore)
          while AC.Game.Turn (G1) < 60 and then not AC.Game.Over (G1) loop
             AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
             AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
@@ -6741,7 +6743,7 @@ procedure AC_Check is
             One_Map ("size " & Img (Size) & " seed " & Img (Sd), Size, Sd);
          end loop;
       end loop;
-      Put_Line ("S seastart maps=30 started=" & Img (Games) & " bad=" & Img (Bad));
+      Put_Line ("S seastart maps=30 started=" & Img (Games) & " nearest_other_side>=" & Img (Gap_All) & " bad=" & Img (Bad));
       Player_Game;
       for Sd in 1 .. 8 loop
          Machine_Game (Sd);

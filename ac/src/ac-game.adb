@@ -45,9 +45,11 @@ package body AC.Game is
    --  v0.29.6 sea expansion: open sea is a sea tile without native growth; a sea base stands on a sea tile
    function Sea_Open (G : State; X, Y : Integer) return Boolean is
      (Tile (G, X, Y) >= 0 and then not G.Is_Land (Tile (G, X, Y)) and then not G.Fungus (Tile (G, X, Y)));
-   --  a tile a unit of this kind may stand on: a sea pod on open sea or a base, any other unit on land
+   --  v0.30.1: the units on a sea hull (a sea pod, a sea scout)
+   function Sea_Hull (K : Integer) return Boolean is (K = Kind_Sea_Pod or else K = Kind_Sea_Scout);
+   --  a tile a unit of this kind may stand on: a sea hull on open sea or a base, any other unit on land
    function Kind_Ground (G : State; K : Integer; X, Y : Integer) return Boolean is
-     (if K = Kind_Sea_Pod then Sea_Open (G, X, Y) or else (Tile (G, X, Y) >= 0 and then G.Base_At (Tile (G, X, Y)) /= 0)
+     (if Sea_Hull (K) then Sea_Open (G, X, Y) or else (Tile (G, X, Y) >= 0 and then G.Base_At (Tile (G, X, Y)) /= 0)
       else On_Land (G, X, Y));
    --  open sea beside the tile
    function Coastal (G : State; X, Y : Integer) return Boolean is
@@ -134,7 +136,7 @@ package body AC.Game is
    end Unit_Ix;
 
    --  v0.28.4: a scout or rover is armed; settler pods and workers are not
-   function Armed (K : Integer) return Boolean is (K = Kind_Scout or else K = Kind_Rover);
+   function Armed (K : Integer) return Boolean is (K = Kind_Scout or else K = Kind_Rover or else K = Kind_Sea_Scout);
 
    --  armed units (scouts and rovers) of the base's side standing on the base
    function Armed_Home (G : State; Bi : Base_Index) return Natural is
@@ -1216,7 +1218,7 @@ package body AC.Game is
    --  A new unit takes the first free slot (one whose unit is gone) or a new
    --  one at the end; ids keep counting up, so an id is never used twice.
    --  moves a turn: a rover 2, a sea pod 2 (v0.29.6: a hull is quicker than feet), the rest 1
-   function Kind_Moves (K : Unit_Kind) return Positive is (if K = Kind_Rover or else K = Kind_Sea_Pod then 2 else 1);
+   function Kind_Moves (K : Unit_Kind) return Positive is (if K = Kind_Rover or else Sea_Hull (K) then 2 else 1);
 
    procedure Place_Unit (G : in out State; Slot : Faction_Index;
                          Kind : Unit_Kind; X, Y : Natural; Placed : out Boolean; Home : Natural := 0) is
@@ -3011,7 +3013,7 @@ package body AC.Game is
 
    --  v0.28.2: a step the AI may take: a tile it can enter that no zone of control closes to this unit
    function Can_Step (G : State; Uix : Unit_Index; X, Y : Integer) return Boolean is
-     ((if G.U (Uix).Kind = Kind_Sea_Pod then Sea_Enter (G, G.U (Uix).Faction, X, Y) else Can_Enter (G, G.U (Uix).Faction, X, Y))
+     ((if Sea_Hull (G.U (Uix).Kind) then Sea_Enter (G, G.U (Uix).Faction, X, Y) else Can_Enter (G, G.U (Uix).Faction, X, Y))
       and then not Zone_Blocks (G, Uix, X, Y));
 
    --  The simple AI (v0.24.4): a pod founds once it stands on free ground at
@@ -3246,7 +3248,9 @@ package body AC.Game is
                NOX := OX + DX (K);
                NOY := OY + DY (K);
                if abs NOY <= R and then abs NOX <= 2 * R and then Seen (Cell (NOX, NOY)) = 0
-                 and then Can_Enter (G, Slot, NX + DX (K), NY + DY (K)) and then (Through or else not Growth_At (G, NX + DX (K), NY + DY (K)))
+                 and then (if Sea_Hull (G.U (Uix).Kind) then Sea_Enter (G, Slot, NX + DX (K), NY + DY (K))
+                           else Can_Enter (G, Slot, NX + DX (K), NY + DY (K)))   --  v0.30.1: a sea scout explores over open sea
+                 and then (Through or else not Growth_At (G, NX + DX (K), NY + DY (K)))
                  and then (D > 0 or else not Zone_Blocks (G, Uix, NX + DX (K), NY + DY (K)))
                  and then not G.Stone (Tile (G, NX + DX (K), NY + DY (K)))
                  and then not Beast_Within (G, NX + DX (K), NY + DY (K), Pod_Keep_Off)
@@ -3383,6 +3387,14 @@ package body AC.Game is
    begin
       if G.U (Uix).Moves = 0 then
          return;
+      end if;
+      --  v0.30.1: a side with no base yet founds where its pod stands, when the tile allows it (the sea side's start site was picked for it)
+      if G.Side (G.U (Uix).Faction).Found = 0 then
+         Do_Found (G, Uix, R);
+         if R = OK then
+            Acts := Acts + 1;
+            return;
+         end if;
       end if;
       Sea_Plan (G, Uix, Found, Dir);
       if Found and then Dir < 0 then
@@ -5326,11 +5338,124 @@ package body AC.Game is
       Hurt_Base (G, Bi);
    end Hurt_For_Test;
 
-   --  v0.30.1 sea start: RED STUB (the side keeps its land start)
-   procedure Sea_Start (G : in out State; Slot : Faction_Index; Result : out Result_Code) is
-      pragma Unreferenced (G, Slot);
+   --  v0.30.1 sea start (our own rule). The sea site: open sea off the polar rows with at least Sea_Open_Min open sea tiles within two
+   --  steps and land within Sea_Coast steps (the island its bases will ring); of those the one that scores most: three points for each
+   --  step from the nearest unit or base of another side (at most Sea_Iso_Cap steps count) plus the site rating, the first tile on a tie.
+   --  A first pass wants Sea_Gap_Want steps from every other side; with no such site a second pass takes any.
+   Sea_Pole_Keep : constant := 3;
+   Sea_Open_Min  : constant := 10;
+   Sea_Coast     : constant := 3;
+   Sea_Gap_Want  : constant := 8;
+   Sea_Iso_Cap   : constant := 24;
+
+   function Sea_Site_Ok (G : State; X, Y : Integer) return Boolean is
+      Open : Natural := 0;
+      Shore : Boolean := False;
    begin
-      Result := Err_Not_Land;
+      if not Sea_Open (G, X, Y) or else Y < Sea_Pole_Keep or else Y > G.Rows - 1 - Sea_Pole_Keep then
+         return False;
+      end if;
+      for DY0 in -Sea_Coast .. Sea_Coast loop
+         for DX0 in -2 * Sea_Coast .. 2 * Sea_Coast loop
+            if Dist (G, X, Y, X + DX0, Y + DY0) <= Sea_Coast then
+               if On_Land (G, X + DX0, Y + DY0) then
+                  Shore := True;
+               elsif Dist (G, X, Y, X + DX0, Y + DY0) <= 2 and then Sea_Open (G, X + DX0, Y + DY0) then
+                  Open := Open + 1;
+               end if;
+            end if;
+         end loop;
+      end loop;
+      return Shore and then Open >= Sea_Open_Min;
+   end Sea_Site_Ok;
+
+   --  steps from (X, Y) to the nearest unit or base of a side other than Slot (Sea_Iso_Cap at most)
+   function Sea_Gap (G : State; Slot : Faction_Index; X, Y : Integer) return Natural is
+      Gap : Natural := Sea_Iso_Cap;
+   begin
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Faction /= Slot then
+            Gap := Natural'Min (Gap, Dist (G, X, Y, G.U (I).X, G.U (I).Y));
+         end if;
+      end loop;
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction /= Slot then
+            Gap := Natural'Min (Gap, Dist (G, X, Y, G.B (I).X, G.B (I).Y));
+         end if;
+      end loop;
+      return Gap;
+   end Sea_Gap;
+
+   procedure Sea_Start (G : in out State; Slot : Faction_Index; Result : out Result_Code) is
+      Units : Natural := 0;
+      Best, Score : Integer := -1;
+      Best_X, Best_Y, X, Y, NX, NY : Integer := 0;
+      Gap : Natural;
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot then
+            Result := Err_Bad_Argument;
+            return;
+         end if;
+      end loop;
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Faction = Slot and then G.U (I).Kind in Kind_Pod | Kind_Scout then
+            Units := Units + 1;
+         end if;
+      end loop;
+      if Units = 0 then
+         Result := Err_Not_Land;
+         return;
+      end if;
+      for Pass in 1 .. 2 loop
+         exit when Best >= 0;
+         for T in 0 .. G.Tiles - 1 loop
+            Tile_XY (G, T, X, Y);
+            if Sea_Site_Ok (G, X, Y) then
+               Gap := Sea_Gap (G, Slot, X, Y);
+               if Pass = 2 or else Gap >= Sea_Gap_Want then
+                  Score := 3 * Gap + Site_Rating (G, X, Y);
+                  if Score > Best then
+                     Best := Score;
+                     Best_X := X;
+                     Best_Y := Y;
+                  end if;
+               end if;
+            end if;
+         end loop;
+      end loop;
+      if Best < 0 then
+         Result := Err_Not_Land;
+         return;
+      end if;
+      --  the pods go to the site, the scout to the first open sea tile beside it (the site itself when none)
+      NX := Best_X;
+      NY := Best_Y;
+      for D in 0 .. 7 loop
+         if NX = Best_X and then NY = Best_Y and then Sea_Open (G, Best_X + DX (D), Best_Y + DY (D)) then
+            NX := Wrap_X (G, Best_X + DX (D));
+            NY := Best_Y + DY (D);
+         end if;
+      end loop;
+      for I in 1 .. G.U_N loop
+         if G.U (I).Alive and then G.U (I).Faction = Slot then
+            if G.U (I).Kind = Kind_Pod then
+               G.U (I).Kind := Kind_Sea_Pod;
+               G.U (I).X := Best_X;
+               G.U (I).Y := Best_Y;
+            elsif G.U (I).Kind = Kind_Scout then
+               G.U (I).Kind := Kind_Sea_Scout;
+               G.U (I).X := NX;
+               G.U (I).Y := NY;
+            end if;
+            G.U (I).Moves := Kind_Moves (G.U (I).Kind) * Steps_Per_Move;
+            G.U (I).Max := Kind_Moves (G.U (I).Kind) * Steps_Per_Move;
+         end if;
+      end loop;
+      G.Side (Slot).Start_Rate := Site_Rating (G, Best_X, Best_Y);
+      G.Fog (Slot) := [others => 0];
+      Refresh_Fog (G);
+      Result := OK;
    end Sea_Start;
 
    procedure Grant_Advance (G : in out State; Slot : Faction_Index; A : Advance) is
