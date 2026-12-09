@@ -6193,18 +6193,21 @@ async function loadBaseArt(kindId) {
   if (!e) return null;
   try {
     const cv = decodePcx(await readEntry(await sourceFor(e), e));
-    const img = cv.getContext("2d").getImageData(0, 0, cv.width, cv.height);
-    // v0.29.7: only the framed grid counts (by size, land and sea rows); a file without one keeps our building
-    // cluster. The old fallback took the first base-sized block, which in the expansion files is the emblem.
-    const grid = baseGrid(img);
-    if (!grid) { hlog("art", e.key + " has no base grid: our building cluster"); return null; }
-    const cut = (row) => row.map((c) => ({ cell: c.cell, pic: c.pic, image: c.pic ? cropCanvas(cv, c.pic) : null }));
-    const land = cut(grid.rows[0]), seaRow = grid.rows.length >= 4 && grid.rows[3].length === land.length && grid.rows[3].every((c) => c.pic) ? cut(grid.rows[3]) : null;
-    const big = land[land.length - 1];
-    spriteArt.bases[kindId] = { file: e.key, image: big.image, box: big.pic, grades: { land, sea: seaRow || land, rows: grid.rows.length, cols: land.length, line: grid.line } };
-    hlog("art", e.key + " base grid " + grid.rows.length + "x" + land.length + " (cells " + land.map((c) => c.cell.x + "," + c.cell.y + " " + c.cell.w + "x" + c.cell.h).join(" ") + (seaRow ? ", sea row 4" : ", no sea row") + "), pictures by base size");
+    spriteArt.bases[kindId] = baseArtFrom(cv, e.key);
   } catch (err) { hlog("art", "base " + e.key + ": " + err); }
   return spriteArt.bases[kindId];
+}
+// v0.29.7: a faction file's base art from its framed grid only: the land row (row 1) and the sea row (row 4) by size.
+// A file without a grid gives null, so the base keeps our building cluster. The old fallback took the first
+// base-sized block, which in the expansion files is the emblem, on land and at sea.
+function baseArtFrom(cv, file) {
+  const grid = baseGrid(cv.getContext("2d").getImageData(0, 0, cv.width, cv.height));
+  if (!grid) { hlog("art", file + " has no base grid: our building cluster"); return null; }
+  const cut = (row) => row.map((c) => ({ cell: c.cell, pic: c.pic, image: c.pic ? cropCanvas(cv, c.pic) : null }));
+  const land = cut(grid.rows[0]), r3 = grid.rows[3], sea = r3 && r3.length === land.length && r3.every((c) => c.pic) ? cut(r3) : null;
+  const big = land[land.length - 1];
+  hlog("art", file + " base grid " + grid.rows.length + "x" + land.length + " (land " + land.map((c) => c.pic.x + "," + c.pic.y + " " + c.pic.w + "x" + c.pic.h).join(" ") + (sea ? "; sea " + sea.map((c) => c.pic.x + "," + c.pic.y + " " + c.pic.w + "x" + c.pic.h).join(" ") : "; no sea row") + "), pictures by base size");
+  return { file, image: big.image, box: big.pic, grades: { land, sea: sea || land, has_sea: !!sea, rows: grid.rows.length, cols: land.length, line: grid.line } };
 }
 // The zip's flag, tinted to the faction colour: reddish cloth pixels take
 // the colour at their own brightness; pole and outline stay.
