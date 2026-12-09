@@ -6,7 +6,7 @@ C seed=7919 level=3 cost=1/1/1
 C seed=7919 level=4 cost=1/1/1
 C seed=7919 level=5 cost=1/1/1
 M tiles=968/2888/7200 cost=165/195/264
-R seed=7919 labs20=6 turns_slow=4 turns_fast=3 learned_after=2 next=7
-P seed=7919 t100=7/5/7 t200=13/12/12 t300=13/13/13 over=300 idle=0 hash=9e6c036a
-P seed=1 t100=5/7/5 t200=11/13/13 t300=13/13/13 over=300 idle=0 hash=85a99037
-P seed=4242 t100=5/7/9 t200=13/13/13 t300=13/13/13 over=300 idle=0 hash=d7ba765e
+R seed=7919 labs20=6 turns_slow=4 turns_fast=3 learned_after=2 next=5
+P seed=7919 t100=7/5/6 t200=13/12/13 t300=13/13/13 over=300 idle=0 hash=c6e07f98
+P seed=1 t100=5/8/6 t200=11/13/13 t300=13/13/13 over=300 idle=0 hash=70eab769
+P seed=4242 t100=5/7/8 t200=13/12/13 t300=13/13/13 over=300 idle=0 hash=778b2826

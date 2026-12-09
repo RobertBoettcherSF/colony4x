@@ -1,15 +1,15 @@
-C seed=7919 case=held turn=60 reason=1 winner=0 bonus=170 score=205 hash=d9a58682
-C seed=7919 case=off turn=62 reason=2 winner=0 score=64 hash=885ffa64
+C seed=7919 case=held turn=60 reason=1 winner=0 bonus=170 score=206 hash=25a854f5
+C seed=7919 case=off turn=62 reason=2 winner=0 score=66 hash=343184db
 C seed=7919 case=eliminated turn=1 reason=1 winner=0 bonus=199 hash=a2853a5d
 C seed=7919 case=player-out turn=1 reason=1 winner=1
 C seed=7919 case=none turn=1 reason=3 winner=-1
-C seed=1 case=held turn=60 reason=1 winner=0 bonus=170 score=201 hash=6a1dcfc3
-C seed=1 case=off turn=62 reason=2 winner=0 score=60 hash=b1b98c0e
+C seed=1 case=held turn=60 reason=1 winner=0 bonus=170 score=203 hash=131f4ea8
+C seed=1 case=off turn=62 reason=2 winner=0 score=64 hash=653ae372
 C seed=1 case=eliminated turn=1 reason=1 winner=0 bonus=199 hash=79896dca
 C seed=1 case=player-out turn=1 reason=1 winner=1
 C seed=1 case=none turn=1 reason=3 winner=-1
-C seed=4242 case=held turn=60 reason=1 winner=0 bonus=170 score=203 hash=1894c8e7
-C seed=4242 case=off turn=62 reason=2 winner=0 score=60 hash=8be695e
+C seed=4242 case=held turn=60 reason=1 winner=0 bonus=170 score=216 hash=d0cd38dd
+C seed=4242 case=off turn=62 reason=2 winner=0 score=74 hash=b0aa4e6a
 C seed=4242 case=eliminated turn=1 reason=1 winner=0 bonus=199 hash=69574967
 C seed=4242 case=player-out turn=1 reason=1 winner=1
 C seed=4242 case=none turn=1 reason=3 winner=-1
