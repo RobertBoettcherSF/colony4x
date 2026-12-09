@@ -74,6 +74,9 @@ package AC.Setup with Pure is
    function Has_Rule (B : Rule_Bits; R : Rule_Id) return Boolean is
      ((B / 2 ** R) mod 2 = 1);
 
+   --  v0.29.9 (red stub, the v0.29.8 rule): whether a side may win by conquest under the rule options
+   function Conquest_Active (B : Rule_Bits) return Boolean is (Has_Rule (B, Rule_Win_Conquest));
+
    function Toggle (B : Rule_Bits; R : Rule_Id) return Rule_Bits is
      (if Has_Rule (B, R) then B - 2 ** R else B + 2 ** R)
    with Post => Has_Rule (Toggle'Result, R) = not Has_Rule (B, R);
