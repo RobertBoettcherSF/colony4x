@@ -355,7 +355,7 @@ label.ctl { display: inline-flex; gap: .3rem; align-items: center; }
   <button id="debugBtn" data-i18n="debug"></button>
   <button id="scanBtn" data-i18n="scan"></button>
   <span class="flags" id="flags"></span>
-  <span id="stamp">v0.29.6 b20261209-1503 1b2b72d</span>
+  <span id="stamp">v0.29.6 b20261209-1545 daf2539</span>
 </nav>
 <div id="intro" hidden aria-label="Intro">
   <canvas id="introCanvas" aria-hidden="true"></canvas>
@@ -615,7 +615,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
 <script>
 "use strict";
 const STAMP = document.getElementById("stamp").textContent;
-const COMMIT = "1b2b72d053f9a0842b443d504a96d4a123599c92";
+const COMMIT = "daf2539c95d4f2e99c84836b3056311187ce3efb";
 const T0 = performance.now();
 const hostLog = [];        // logging starts at page open
 const errors = [];
@@ -8825,9 +8825,9 @@ if (!edgeTimer) edgeTimer = setInterval(edgeTick, 32);
 // and its prerequisites (ac_advance). The player picks in the Research window (action 5); with Auto-pick on
 // (localStorage ac.respick = "on", off by default) the page sends action 5 with -1, the AI's own pick, whenever
 // nothing is chosen. Auto (action 4) and the rival sides pick for themselves in the core.
-const ADV_GIVES = { 0: "adv_gives0", 1: "adv_gives1", 6: "adv_gives6", 2: "adv_gives2", 3: "adv_gives3", 4: "adv_gives4", 5: "adv_gives5", 7: "adv_gives7", 8: "adv_gives8", 9: "adv_gives9", 10: "adv_gives10", 11: "adv_gives11" };
+const ADV_GIVES = { 0: "adv_gives0", 1: "adv_gives1", 6: "adv_gives6", 2: "adv_gives2", 3: "adv_gives3", 4: "adv_gives4", 5: "adv_gives5", 7: "adv_gives7", 8: "adv_gives8", 9: "adv_gives9", 10: "adv_gives10", 11: "adv_gives11", 12: "adv_gives12" };
 var resPicks = 0;
-function advName(k) { return k >= 0 && k < 12 ? t("adv" + k) : "–"; }
+function advName(k) { return k >= 0 && k < 13 ? t("adv" + k) : "–"; }   // v0.29.6: 13 advances
 function advCount() { return ada && ada.ac_advance_count ? ada.ac_advance_count() : 0; }
 function knownAdvances(slot) { const out = []; if (!ada || !ada.ac_research || !ada.ac_landed()) return out; const bits = ada.ac_research(slot, 0); for (let k = 0; k < advCount(); k++) if ((bits >> k) & 1) out.push(k); return out; }
 function resPickOn() { try { return localStorage.getItem("ac.respick") === "on"; } catch (e) { return false; } }
