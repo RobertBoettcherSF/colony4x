@@ -4,6 +4,52 @@ Newest first. Only the `ac/` edition (the Ada core) is listed here; older
 steps are in the git history (`git log --oneline -- ac`). Everything is our own
 wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 
+## ac v0.30.1 - a sea people starts on the water (2026-12-09)
+
+- **Two-way** (revert the commits): no existing fixture, hash or test limit changed; a save written by v0.29.9 loads (the save layout is
+  unchanged, a unit kind 16 is one more value of the same field). ABI 12, one added export (`ac_sea_start`). Robert asked whether the
+  sea people start at sea; in the original they do, and until now ours landed on dry ground.
+  - **What the wiki says the original gives a sea faction** (our words): the aquatic rule makes a faction start in the ocean, with a
+    gun-armed foil in place of the scout patrol and a sea escape pod in place of the colony pod; it also gives +1 minerals on shelf
+    squares and sea terraforming on ocean and trench squares after the engineering advance. The faction's strategy page adds that it
+    begins in total isolation (nobody can reach it before the fleet doctrine) and rings an island with its first bases. Our sea pod is
+    that foil colony pod (v0.29.6); the sea scout below is the gun foil.
+  - **Sea start** (`AC.Game.Sea_Start`, `ac_sea_start`): the page calls it right after the landing for every faction whose file has
+    the aquatic rule (the same rule that gives Float Craft from turn 1). The side's start units leave their land site: each settler pod
+    becomes a sea pod and the scout a **sea scout** (new unit kind 16: armed like a scout, 2 moves, open sea and its own side's bases only; it
+    explores over the sea with the scout's own AI; not buildable yet), all on one sea site: off the polar rows (3 at either edge), at
+    least 10 open sea tiles within 2 steps, land within 3 steps (the island to ring), food for a base (the land pod's own test), and as
+    far from the units of every other side as the map allows (3 points a step, 24 at most, plus the site rating; at least 8 steps
+    when any such site exists). Nothing random is drawn, so no other side's landing moves. The side's fog is reset to the new site.
+    When the map has no such site the land start stays (`Err_Not_Land`); a side that already has a base is refused.
+  - **First base at sea**: the page's start rule founds the first base from the sea pod, as for a land pod (the page took only kind 0
+    before; the found key, the unit box and the start now take a sea pod too, so a player's sea pod from a base can be founded with the key). The machines found it on turn 1: a sea pod of a side with no base yet founds where it stands.
+  - **Machines at sea**: a side whose bases all stand at sea (no land to settle) keeps up to 1 + bases / 2 sea pods out or on order
+    (was 1 + bases / 8 for every side; a side with a land base keeps the old cap).
+  - **Page**: sea scout drawing and name (English, German, Spanish, French), sea pod in the unit box with the found hint, F9
+    `base_list` gets `sea_start` (side, result, the pod's tile) and `sea_scouts_by_side`.
+  - Tests (red first): `ac_check seastart`: 30 maps x 7 sides (slot 3 the sea side): its units are sea pods and one sea scout, none on
+    land, all on open sea off the polar rows with 10 or more open sea tiles near and land within 3 steps, the unit count kept, at least 8 steps
+    from every other side's unit (the checked floor is 6), the old landing out of sight, every other side's units unchanged (id, kind,
+    tile); the pod founds a sea base on turn 1; the sea scout steps on open sea and a step onto land is refused; Sea_Start with a base
+    is refused; 8 games played by the machines: the sea side's first base is a sea base on turn 1 and it holds 2 bases or more at turn 60;
+    a game with sea units is saved and loaded and plays on the same; native = wasm over 6 games (`W` lines in `build.sh`). Browser
+    (`zip_look`, a made-up faction file with the aquatic rule): the first base stands on the sea, the units are sea units only, F9
+    names the start, the names read "Sea Pod" and "Sea Scout"; games without the rule name no sea start. Red on the v0.29.9 page and
+    core (stubs), green now.
+  - **F9 check**: the report of a sea-people game lists `custom.base_list.sea_start` with the side's start tile and result 0, and its
+    first base in `bases` with ground "sea" and founded turn 1.
+  - **Batch, 48 seven-side games, level 5, played to turn 240, the sea side is slot 3 with the sea advance** (before = the land start of v0.29.9,
+    after = this build), the sea side's bases (mean over games): turn 100 before 8.3, after 5.8; turn 240 before 13.9 (6.9 sea + 6.9
+    land), after 9.6 (all sea); standing at turn 240 48 of 48 before and after; with 2 bases or fewer at turn 240 0 and 0; first base on turn
+    1 in both; the six other sides' bases at turn 240 12.1 before, 12.2 after, all six alive in every game both times. A first try without the food rule for the site and the
+    larger sea-pod cap gave 4.0 and 6.5 (and 2 of 48 games stuck on one base that never grew). The sea people expand slower than the
+    land start did, because their pods cannot reach land yet (transports are SEA-04); the land half of the old count came from
+    settling the shore.
+  - Not in yet: transports and sea-to-land settling (SEA-04), the +1 mineral on shelf squares and sea terraforming on ocean and trench
+    squares (SEA-03), a buildable sea scout, and the original's "total isolation" as a separate rule (our site only keeps 8 steps).
+    The land sides' starts are as before.
+
 ## ac v0.29.9 - the retirement year crowns nobody (2026-12-09)
 
 - **Core behaviour change, tagged one-way for the pinned lines only** (the hashes of every game that runs to the term end changed
