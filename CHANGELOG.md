@@ -89,9 +89,19 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
       one game on 40 seeds, 200 seeds take hours and were not run.
     - `brain`: the pick must be allowed -> the field-works fallback is accepted when nothing at all is allowed (a base whose facilities the
       income cannot carry has nothing to build: once in the three games, base 23, turn 111, seed 7919); then every kind scores the same.
+    - Browser checks: `research_test` (the player's side may wait for its pick on turn 2: its first advance costs 1 or 2 labs and was
+      learned at the end of turn 1; the rival sides must still study); `study_test` (the cost scale 30 .. 400 -> 5 .. 100 per cent: the
+      level is in the base figure now and the scale holds our 18 per cent; 15 to 17 here); `works_test` (`?pace=10` for the first two
+      turns so Soil Lore is still unknown on turn 2, then back to 100); `wave_test` (`?pace=400`: at the standard rate the six advances
+      come at turn 86, when the base pays most of its production in unit support, the Forge had 32 of 60 after 200 turns); `food_test`
+      (a field-worked centre tile gives its +1; and see the Timber Belt fix below).
     - Fixtures re-pinned (the same seeds give other games: research timing): auto, brain, budget, calm, conquest, economy, facilities,
       play, research, save, seeds, spread, start, terrain, unrest, victory, workers, balance. Not moved: the workers limit (the player
       builds a worker in each game, 11 / 6 / 11 on seeds 7919 / 1 / 4242) and the none-sold limit.
+  - **Also fixed**: the page showed a Timber Belt tile's nutrients and minerals as 0 where the core counts 1 (the base view and the
+    food figures were 1 short; found by `food_test` once the workers of the new pace planted belts on worked tiles). A new game resets
+    the discovery rate to 100 (wasm starts from zeroed memory: native and wasm hashes differed before the fix). `?pace=N` sets the
+    discovery rate for tests when the rules give none.
   - Tests: `ac_check cost` (22 pinned cases made by an independent model, 5 state checks), the batch line `X research` (advances at
     turns 100 and 240, labs, longest wait), a browser check for the greyed map seed (`seeds_test`, four languages).
   - **Loose ends**: riot turns per base are up a third at the new pace (balancing the calm advance and the mood budget is open); one
