@@ -34,6 +34,7 @@ table.stand { border-collapse: collapse; margin: .5rem 0; font-size: .85rem; wid
 table.stand th, table.stand td { padding: 2px 6px; text-align: right; border-bottom: 1px solid #2a4a3a; }
 table.stand th:first-child, table.stand td:first-child { text-align: left; }
 table.stand tr.you td { color: #ffe08a; }
+#hlpDlg { max-width: 38rem; width: 96vw; max-height: calc(100vh - 2.5rem); overflow-y: auto; }
 #ovDlg { max-width: 46rem; width: 96vw; max-height: calc(100vh - 2.5rem); overflow-y: auto; }
 table.ov th, table.ov td { text-align: left; white-space: nowrap; }
 table.ov th button { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
@@ -454,6 +455,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     <dl>
       <dt data-i18n="turn"></dt><dd id="turn"></dd>
       <dt data-i18n="year"></dt><dd id="year"></dd>
+      <dt data-i18n="rank_h"></dt><dd id="rankLine"></dd>
       <dt data-i18n="setup"></dt><dd id="setupInfo"></dd>
       <dt data-i18n="seed"></dt><dd id="seed"></dd>
       <dt data-i18n="hash"></dt><dd id="hash"></dd>
@@ -584,6 +586,12 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
   <ul id="commsList"></ul>
   <table id="standTable" class="stand"></table>
   <div class="row"><button id="commsClose" data-i18n="close"></button></div>
+</dialog>
+
+<dialog id="hlpDlg">
+  <h3 id="hlpTitle"></h3>
+  <div id="hlpBody"></div>
+  <div class="row"><button id="hlpClose" data-i18n="close"></button></div>
 </dialog>
 
 <dialog id="ovDlg">
@@ -1377,6 +1385,36 @@ const L51 = {   // v0.29.6 sea expansion: a sea pod founds a base on the open se
   es: { unit_seapod: "Cápsula marina", adv12: "Arte de flotación", adv_gives12: "las bases costeras construyen cápsulas marinas, que fundan bases en mar abierto", auto_ev_built15: "{a} botó una cápsula marina" },
   fr: { unit_seapod: "Capsule marine", adv12: "Art de la flottaison", adv_gives12: "les bases côtières construisent des capsules marines, qui fondent des bases en haute mer", auto_ev_built15: "{a} a lancé une capsule marine" },
 };
+const L54 = {   // v0.30.1 rank and years-left line, one help page (our own words)
+  en: { rank_h: "Standing", rank_line: "Rank {a} of {b} · {c} years left", rank_line1: "Rank {a} of {b} · last year", rank_over: "Rank {a} of {b} · term over",
+    help_title: "Basic ideas", help_p1: "Aim: grow your bases, learn advances and keep the best score until the term ends. The console shows your rank and the years left.",
+    help_p2: "Move a unit: click it, then click a tile next to it. Click a far land tile, or press G and then a tile, for a go-to order: the unit walks one step each turn and stops when it arrives, when a rival comes near or when no way is left.",
+    help_p3: "Sentry: press H (or L) to let a unit wait. It wakes when a rival comes next to it. The console counts the units still waiting for orders; End Turn can follow at once when none is left.",
+    help_p4: "Tab or the full stop jumps to the next unit that waits for orders. Esc drops a go-to you have armed.",
+    help_p5: "F4 opens the base overview: all your bases in one table. Click a heading to sort, click a base to show it on the map.",
+    help_p6: "Go-to orders and sentries are not kept in saves; load a game and give them again." },
+  de: { rank_h: "Stand", rank_line: "Rang {a} von {b} · noch {c} Jahre", rank_line1: "Rang {a} von {b} · letztes Jahr", rank_over: "Rang {a} von {b} · Amtszeit vorbei",
+    help_title: "Grundbegriffe", help_p1: "Ziel: Deine Basen wachsen lassen, Fortschritte lernen und bis zum Ende der Amtszeit die beste Wertung halten. Die Konsole zeigt deinen Rang und die verbleibenden Jahre.",
+    help_p2: "Eine Einheit bewegen: anklicken, dann ein Feld daneben anklicken. Ein fernes Landfeld anklicken, oder G und dann ein Feld drücken, gibt einen Gehe-zu-Befehl: Die Einheit geht jede Runde einen Schritt und hält an, wenn sie ankommt, ein Rivale in die Nähe kommt oder kein Weg mehr bleibt.",
+    help_p3: "Wache: H (oder L) drücken, damit eine Einheit wartet. Sie wacht auf, wenn ein Rivale neben sie tritt. Die Konsole zählt die Einheiten, die noch auf Befehle warten; Runde beenden geht sofort, wenn keine mehr wartet.",
+    help_p4: "Tab oder der Punkt springt zur nächsten Einheit, die auf Befehle wartet. Esc nimmt einen scharf gestellten Gehe-zu-Befehl zurück.",
+    help_p5: "F4 öffnet die Basenübersicht: alle deine Basen in einer Tabelle. Eine Überschrift anklicken sortiert, eine Basis anklicken zeigt sie auf der Karte.",
+    help_p6: "Gehe-zu-Befehle und Wachen werden nicht gespeichert; nach dem Laden gib sie neu." },
+  es: { rank_h: "Posición", rank_line: "Puesto {a} de {b} · quedan {c} años", rank_line1: "Puesto {a} de {b} · último año", rank_over: "Puesto {a} de {b} · mandato terminado",
+    help_title: "Ideas básicas", help_p1: "Meta: haz crecer tus bases, aprende avances y mantén la mejor puntuación hasta que acabe el mandato. La consola muestra tu puesto y los años que quedan.",
+    help_p2: "Mover una unidad: haz clic en ella y luego en una casilla vecina. Un clic en una casilla de tierra lejana, o G y luego una casilla, da una orden de ir a: la unidad avanza un paso por turno y se detiene al llegar, cuando un rival se acerca o cuando no queda camino.",
+    help_p3: "Centinela: pulsa H (o L) para que una unidad espere. Despierta cuando un rival se pone a su lado. La consola cuenta las unidades que aún esperan órdenes; Terminar turno puede seguir de inmediato cuando no queda ninguna.",
+    help_p4: "Tab o el punto saltan a la siguiente unidad que espera órdenes. Esc anula una orden de ir a que hayas preparado.",
+    help_p5: "F4 abre el resumen de bases: todas tus bases en una tabla. Un clic en un encabezado ordena; un clic en una base la muestra en el mapa.",
+    help_p6: "Las órdenes de ir a y los centinelas no se guardan en las partidas; al cargar, vuelve a darlas." },
+  fr: { rank_h: "Classement", rank_line: "Rang {a} sur {b} · {c} ans restants", rank_line1: "Rang {a} sur {b} · dernière année", rank_over: "Rang {a} sur {b} · mandat terminé",
+    help_title: "Notions de base", help_p1: "But : faire grandir vos bases, apprendre des avancées et garder le meilleur score jusqu'à la fin du mandat. La console montre votre rang et les années restantes.",
+    help_p2: "Déplacer une unité : cliquez dessus, puis sur une case voisine. Un clic sur une case de terre lointaine, ou G puis une case, donne un ordre d'aller à : l'unité fait un pas par tour et s'arrête à l'arrivée, quand un rival approche ou quand il n'y a plus de chemin.",
+    help_p3: "Sentinelle : appuyez sur H (ou L) pour qu'une unité attende. Elle se réveille quand un rival vient à côté. La console compte les unités qui attendent encore des ordres ; Fin du tour peut suivre aussitôt quand il n'en reste aucune.",
+    help_p4: "Tab ou le point passent à l'unité suivante qui attend des ordres. Échap annule un ordre d'aller à que vous avez préparé.",
+    help_p5: "F4 ouvre la vue des bases : toutes vos bases dans un tableau. Un clic sur un titre trie ; un clic sur une base l'affiche sur la carte.",
+    help_p6: "Les ordres d'aller à et les sentinelles ne sont pas gardés dans les sauvegardes ; après un chargement, donnez-les de nouveau." },
+};
 const L53 = {   // v0.30.1 base overview (F4): one table of your bases (our own words)
   en: { ov_title: "Base overview", ov_base: "Base", ov_size: "Size", ov_build: "Building", ov_turns: "Turns", ov_food: "Food", ov_unrest: "Mood", ov_none: "You have no base yet.", ov_calm: "calm", ov_restless: "{a} restless", ov_riot: "riot", ov_hint: "Click a base to show it on the map. Click a heading to sort." },
   de: { ov_title: "Basenübersicht", ov_base: "Basis", ov_size: "Größe", ov_build: "Baut", ov_turns: "Runden", ov_food: "Nahrung", ov_unrest: "Stimmung", ov_none: "Du hast noch keine Basis.", ov_calm: "ruhig", ov_restless: "{a} unruhig", ov_riot: "Aufruhr", ov_hint: "Eine Basis anklicken, um sie auf der Karte zu zeigen. Eine Überschrift anklicken, um zu sortieren." },
@@ -1393,7 +1431,7 @@ const L52 = {   // v0.30.1 orders: go-to, sentry and the units waiting (our own 
   fr: { goto_pick: "Aller à : cliquez sur la case cible (Échap annule)", goto_none: "Pas de chemin : pas de terre, une autre masse de terre ou à plus de 16 pas", on_goto: "En route vers ({a}, {b})", units_waiting: "{a} attendent des ordres", units_waiting_none: "aucune unité n'attend",
     note_goto_arrived: "{a} est arrivé", note_goto_rival: "{a} s'est arrêté : un rival est proche", note_goto_blocked: "{a} s'est arrêté : le chemin est barré", note_goto_none: "{a} ne trouve pas de chemin vers son but", note_woke: "{a} en sentinelle s'est réveillé : un rival est proche" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k], L49[k], L50[k], L51[k], L52[k], L53[k]);
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k], L49[k], L50[k], L51[k], L52[k], L53[k], L54[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1706,6 +1744,7 @@ function refresh() {
   if (!ada) return;
   document.getElementById("turn").textContent = ada.ac_turn();
   document.getElementById("year").textContent = t("my", { a: ada.ac_year() });
+  { const rk = rankReport(); document.getElementById("rankLine").textContent = rk ? rk.text : ""; }
   document.getElementById("setupInfo").textContent = setupInfo ? mapWords(setupInfo) + " · " + diffName(setupInfo.difficulty) + " · " + rulesWords(setupInfo) + ", " + optsWords(setupInfo) + " · " + displayFaction(setupInfo.faction) : "–";
   document.getElementById("seed").textContent = seed;
   document.getElementById("hash").textContent = hex(ada.ac_hash());
@@ -7806,6 +7845,22 @@ document.getElementById("conStack").addEventListener("click", (e) => {
 // Hold (Zzz): a unit the player puts on hold (H) until it is ordered again.
 // Host-side only; the engine has no sleep order yet.
 const unitHold = new Set();
+// ---------- v0.30.1 rank and years-left line, one help page (page side only: reads the standings and the core's term) ----------
+function rankReport() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
+  const rows = standings(), me = rows.find((r) => r.you); if (!me) return null;
+  const left = Math.max(0, ada.ac_term_year() - ada.ac_year());
+  const key = ada.ac_over() === 1 || left === 0 ? "rank_over" : left === 1 ? "rank_line1" : "rank_line";
+  return { rank: me.rank, of: rows.length, years_left: left, text: t(key, { a: me.rank, b: rows.length, c: left }) };
+}
+function openHelpBasics() {
+  const d = document.getElementById("hlpDlg"); hlog("ui", "help: basic ideas");
+  document.getElementById("hlpTitle").textContent = t("help_title");
+  const body = document.getElementById("hlpBody"); body.textContent = "";
+  for (let i = 1; i <= 6; i++) { const p = document.createElement("p"); p.textContent = t("help_p" + i); body.appendChild(p); }
+  if (!d.open) d.showModal();
+}
+document.getElementById("hlpClose").onclick = () => document.getElementById("hlpDlg").close();
 // ---------- v0.30.1 base overview (F4, HQ > Base Overview): one table of your bases; page side only, reads what the console reads ----------
 let ovSort = { key: "id", dir: 1 };
 function overviewRows() {
@@ -8693,7 +8748,7 @@ const MENU_ROWS = {
     ["editoronly", "Ctrl+Shift+F10", null, "Editor Only Mode", "Nur-Editor-Modus", "Modo solo editor", "Mode éditeur seul"]],
   help: [
     ["index", "", null, "Index", "Index", "Índice", "Index"],
-    ["basics", "", null, "Basic Ideas", "Grundbegriffe", "Ideas básicas", "Notions de base"],
+    ["basics", "", "basics", "Basic Ideas", "Grundbegriffe", "Ideas básicas", "Notions de base"],
     ["more", "", null, "Advanced Ideas", "Fortgeschrittenes", "Ideas avanzadas", "Notions avancées"],
     ["advances", "", null, "Advances", "Fortschritte", "Avances", "Avancées"],
     ["facilities", "", null, "Facilities", "Einrichtungen", "Instalaciones", "Installations"],
@@ -8781,6 +8836,7 @@ const MENU_DO = {
   }),
   center: () => { const u = unitById(selUnit); if (u) menuCenter(u.x, u.y); else if (mapData && mapSel >= 0) menuCenter(mapData.x[mapSel], mapData.y[mapSel]); },
   bases: () => openOverview(),
+  basics: () => openHelpBasics(),
   gotoPick: () => { if (ada && ada.ac_landed && ada.ac_landed()) armGoto(); },
   found: () => { foundBase(); refresh(); }, hold: () => { if (selUnit && ada && ada.ac_landed && ada.ac_landed()) toggleHold(selUnit); }, clean: () => cleanBlight(),
   wkField: clickId("wkField"), wkMine: clickId("wkMine"), wkTimber: clickId("wkTimber"), wkRoad: clickId("wkRoad"), wkMast: clickId("wkMast"), wkClear: clickId("wkClear"), wkStop: clickId("wkStop"),
@@ -9251,6 +9307,7 @@ function buildReport(exp, reason) {
       start_rules: startRules,
       auto_end_turn: autoEndReport(),
       goto: ordersReport(),
+      rank: rankReport(),
       autoplay: autoReport(),
       report_opened_turn: reportOpenedTurn,
       research: researchInfo(),

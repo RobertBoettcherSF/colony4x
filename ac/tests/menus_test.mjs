@@ -29,7 +29,7 @@ const WANT = {
   terra: "*plot enrich *stone sun *timber *road track bunker airstrip *mast *cleargrowth plantgrowth condenser mirror bore water raise lower level combosun combostone roadto trackto autoroads autotrack automasts autoclear improvehome autoworker *stop",
   scen: "editor seeall mkunit edunit grant edadv sides level reserve year remside reside remunits replay films resetadv resetall diplo persona strategy custrules scrules params victory undo redo loadsc savesc",
   edit: "savemap loadmap heights rocks rivers specials pods works cover placelm remlm minorlm placeat removeat paint brush round climate slowgen fastgen growth randrocks randres togres clear poles clearbases clearworks editoronly",
-  help: "index basics more advances facilities hprojects hsociety hsides units frames arms armor power abilities tourui tourland tourbase toursoc tourshop unrest *report *scan *about *version"
+  help: "index *basics more advances facilities hprojects hsociety hsides units frames arms armor power abilities tourui tourland tourbase toursoc tourshop unrest *report *scan *about *version"
 };
 const HEADS = ["game", "hq", "net", "map", "act", "terra", "scen", "edit", "help"];
 const HEAD_EN = "Game|HQ|Network|Map|Action|Terraform|Scenario|Edit Map|Help";

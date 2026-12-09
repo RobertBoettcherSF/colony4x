@@ -151,3 +151,4 @@ Terms the rule tables of `docs/DESIGN-TARGET.md` use. "Planned" means not built 
 | sentry | a unit that is not waited for and wakes when a rival comes next to it (MOV-11); the hold flag | page `unitHold`, `sentryTick` |
 | units waiting | the count of your units with a move left, no sentry and no go-to order | page `waitingUnits` |
 | base overview | the F4 window: your bases in one sortable table, a click shows a base on the map | page `openOverview`, `overviewRows` |
+| standing line | the console line "Rank a of b · c years left", from the standings and the core term | page `rankReport` |
