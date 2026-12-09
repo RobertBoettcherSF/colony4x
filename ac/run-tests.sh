@@ -132,7 +132,7 @@ if ! cmp -s obj/native-spread.txt tests/fixtures/spread.expect; then
   diff tests/fixtures/spread.expect obj/native-spread.txt | head -6 >&2
   exit 1
 fi
-echo "spread ok: 30 maps x 7 sides land off the poles with room; the reported seeds played to 240: every side over 2 bases, pods found more than they join, sea bases"
+echo "spread ok: 30 maps x 7 sides land off the poles with room; the reported seeds played to 240: every side over 2 bases, pods found more than they join, sea bases, the same hash when replayed; a sea pod step by step"
 ./obj/native/ac_check landmarks > obj/native-landmarks.txt
 if ! cmp -s obj/native-landmarks.txt tests/fixtures/landmarks.expect; then
   echo "landmark lines differ from tests/fixtures/landmarks.expect:" >&2
@@ -147,7 +147,7 @@ if ! cmp -s obj/native-seeds.txt tests/fixtures/seeds.expect; then
   exit 1
 fi
 echo "seeds ok: $(grep -c '^Q ' obj/native-seeds.txt) seed triples (map, start and behaviour seeds each move only their own part; the same three replay the same game)"
-# v0.29.4: a save of v0.29.3 still loads (the state grew at its end); the blob is a fixture written by that build
+# v0.29.6 (one-way): a save of v0.29.3 is refused by its layout; the blob is a fixture written by that build
 gunzip -c tests/fixtures/save-v0.29.3.bin.gz > obj/save-v0.29.3.bin
 ./obj/native/ac_check legacysave obj/save-v0.29.3.bin > obj/native-legacysave.txt
 if ! cmp -s obj/native-legacysave.txt tests/fixtures/legacysave.expect; then

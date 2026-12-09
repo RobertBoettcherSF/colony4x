@@ -3818,7 +3818,7 @@ procedure AC_Check is
             end loop;
             pragma Assert (Hit_Sum <= Raided and then (Taken > 0 or else Hit_Sum = Raided));   --  v0.26.1: a taken base starts with no hits
             pragma Assert (Max_Hits <= 6);
-            pragma Assert (AC.Game.Bases (G1) <= (if Stop = 200 then 60 else 80));
+            pragma Assert (AC.Game.Bases (G1) <= (if Stop = 200 then 75 else 100));   --  v0.29.6: was 60 / 80; sea bases are new room (seed 4242: 63 / 80), still well under Max_Bases
             pragma Assert (AC.Game.Bases (G1) >= (if Stop = 200 then 25 else 35));
             pragma Assert (AC.Game.Units (G1) < AC.Game.Max_Units);
             Put_Line ("L seed=" & Img (Sd) & " turn=" & Img (AC.Game.Turn (G1))
@@ -4957,6 +4957,7 @@ procedure AC_Check is
       declare
          Idle_Max, Total_Built, Total_Tasks, Total_Roads, Mine_Built : Integer;
          All_Built, All_Tasks, All_Roads : Integer := 0;
+         Over_Before : array (0 .. 2) of Boolean := [others => False];
          Line : String (1 .. 220);
          Last : Natural;
          procedure Add (Text : String) is
@@ -4968,6 +4969,7 @@ procedure AC_Check is
          for Sd of Sds loop
             Fresh_Game (G1, Sd, AC.Setup.Standard_Rules);
             Idle_Max := 0;
+            Over_Before := [others => False];
             for T in 1 .. 150 loop
                Step_Turn (G1);
                --  v0.29.4: a worker may wait without a job only while its side keeps it (Workers_Keep); a side with more stands them down
@@ -4983,8 +4985,13 @@ procedure AC_Check is
                            Idle_S := Idle_S + 1;
                         end if;
                      end loop;
-                     pragma Assert (Idle_S = 0 or else AC.Game.Stock (G1, S, AC.Game.S_Workers) <= AC.Game.Workers_Keep (G1, S),
-                                    "a worker the side does not keep waited too long");
+                     --  v0.29.6: the keep can drop by one in the turn (a base lost), so an idle surplus worker is tolerated for one turn, not two
+                     declare
+                        Over : constant Boolean := Idle_S > 0 and then AC.Game.Stock (G1, S, AC.Game.S_Workers) > AC.Game.Workers_Keep (G1, S);
+                     begin
+                        pragma Assert (not (Over and then Over_Before (S)), "a worker the side does not keep waited too long");
+                        Over_Before (S) := Over;
+                     end;
                   end;
                end loop;
                for I in 1 .. AC.Game.Units (G1) loop
@@ -6057,7 +6064,9 @@ procedure AC_Check is
    procedure Calm_Lines is
       Seeds : constant array (1 .. 3) of Integer := [7919, 4242, 1];
       Stops : constant array (1 .. 3) of Integer := [100, 200, 300];
-      Riot_Cap : constant := 6500;   --  v0.29.4: was 6000; the kept workers improve more land and the bases grow (popsum +10 % at turn 300
+      Riot_Cap : constant := 7500;   --  v0.29.6: was 6500; the sea adds about a fifth more bases (3 games: 393 against 386 bases at turns 100 and 200, 4297 against 3515
+                                     --  over 48 games at turn 240) and riots per base did not rise (48 games: 2623 against 2217 riot turns per game on 22 per cent more bases); 6685 here
+                                     --  v0.29.4: was 6000; the kept workers improve more land and the bases grow (popsum +10 % at turn 300
                                      --  in the auto games), 6330 here; over 48 seven-side games riots per game fell (2289 to 2227)
       Want_Floor : constant := 25;
       Alive_Floor : constant := 25;   --  v0.29.4: one worker for four bases at turns 100, 200 and 300 (was 6 at turns 100 and 200)
@@ -6267,6 +6276,107 @@ procedure AC_Check is
       end if;
       Put_Line ("S report turn=" & Img (AC.Game.Turn (G1)) & " bases=" & Img (AC.Game.Bases (G1)) & " sea=" & Img (Sea)
                 & " hash=" & Hex (AC.Game.Hash (G1)) & " bad=" & Img (Bad));
+      --  v0.29.6 replay: the report's seeds and setup played again give the same game (the same hash at turn 240)
+      Replay : declare
+         First_Hash : constant AC.U32 := AC.Game.Hash (G1);
+      begin
+         AC.Game.Start (G1, 1505846035, AC.Setup.Standard_Rules);
+         AC.Game.Set_Start_Seed (G1, 1812968606);
+         AC.Game.Land (G1, Map_A, Rules, 1, Ids, 7, R);
+         AC.Game.Set_Difficulty (G1, 5);
+         while AC.Game.Turn (G1) < 240 and then not AC.Game.Over (G1) loop
+            AC.Game.Act (G1, AC.Act_Auto_Side, 0, 0, 0, R);
+            AC.Game.Act (G1, AC.Act_End_Turn, 0, 0, 0, R);
+         end loop;
+         if AC.Game.Hash (G1) /= First_Hash then
+            Bad := Bad + 1;
+            Put_Line ("X report replay hash " & Hex (AC.Game.Hash (G1)) & " /= " & Hex (First_Hash));
+         else
+            Put_Line ("S report replay same hash");
+         end if;
+      end Replay;
+      --  v0.29.6 sea pods, step by step, on the same map: a fresh landing, the player (slot 1) gets pods put on open sea
+      Sea_Steps : declare
+         Placed : Boolean;
+         Sx, Sy, Pod_Id, Bn, Bi, Base_Id : Integer := -1;
+         Free : Boolean;
+         procedure Check (Ok : Boolean; What : String) is
+         begin
+            if not Ok then
+               Bad := Bad + 1;
+               Put_Line ("X sea " & What);
+            end if;
+         end Check;
+         function Last_Of (Kind : Integer) return Integer is
+            Id : Integer := -1;
+         begin
+            for U in 1 .. AC.Game.Units (G1) loop
+               if AC.Game.Unit_Value (G1, U, AC.Game.U_Alive) = 1 and then AC.Game.Unit_Value (G1, U, AC.Game.U_Kind) = Kind then
+                  Id := AC.Game.Unit_Value (G1, U, AC.Game.U_Id);
+               end if;
+            end loop;
+            return Id;
+         end Last_Of;
+      begin
+         AC.Game.Start (G1, 1505846035, AC.Setup.Standard_Rules);
+         AC.Game.Set_Start_Seed (G1, 1812968606);
+         AC.Game.Land (G1, Map_A, Rules, 1, Ids, 7, R);
+         --  an open sea tile whose 8 neighbours are open sea too, 4 or more steps from every unit
+         for T in 0 .. Map_A.Count - 1 loop
+            X := AC.Map.X_Of (Map_A, T);
+            Y := AC.Map.Y_Of (Map_A, T);
+            Free := Sx < 0 and then Y in 4 .. Map_A.Rows - 5;
+            for K in DX'Range loop
+               Free := Free and then not Land (X + DX (K), Y + DY (K)) and then not AC.Game.Growth_At (G1, X + DX (K), Y + DY (K));
+            end loop;
+            Free := Free and then not Land (X, Y) and then not AC.Game.Growth_At (G1, X, Y);
+            for U in 1 .. AC.Game.Units (G1) loop
+               Free := Free and then abs (AC.Game.Unit_Value (G1, U, AC.Game.U_X) - X) + abs (AC.Game.Unit_Value (G1, U, AC.Game.U_Y) - Y) >= 16;
+            end loop;
+            if Free then
+               Sx := X;
+               Sy := Y;
+            end if;
+         end loop;
+         Check (Sx >= 0, "no open sea for the steps");
+         if Sx >= 0 then
+            AC.Game.Place_For_Test (G1, 1, Sx, Sy, Placed, AC.Kind_Pod);
+            Pod_Id := Last_Of (AC.Kind_Pod);
+            AC.Game.Act (G1, AC.Act_Found, Pod_Id, 0, 0, R);
+            Check (R /= AC.OK, "a land pod founded on the sea");
+            AC.Game.Kill_Unit_For_Test (G1, Pod_Id);
+            AC.Game.Place_For_Test (G1, 1, Sx, Sy, Placed, AC.Kind_Sea_Pod);
+            Pod_Id := Last_Of (AC.Kind_Sea_Pod);
+            Check (Placed and then Pod_Id > 0, "sea pod not placed");
+            for U in 1 .. AC.Game.Units (G1) loop
+               if AC.Game.Unit_Value (G1, U, AC.Game.U_Id) = Pod_Id then
+                  Check (AC.Game.Unit_Value (G1, U, AC.Game.U_Moves) = 2, "sea pod moves");
+               end if;
+            end loop;
+            AC.Game.Act (G1, AC.Act_Move, Pod_Id, Sx + 2, Sy, R);
+            Check (R = AC.OK, "sea pod step on open sea:" & R'Image);
+            AC.Game.Act (G1, AC.Act_Move, Pod_Id, Sx, Sy, R);
+            Check (R = AC.OK, "sea pod step back:" & R'Image);
+            Bn := AC.Game.Bases (G1);
+            AC.Game.Act (G1, AC.Act_Found, Pod_Id, 0, 0, R);
+            Check (R = AC.OK and then AC.Game.Bases (G1) = Bn + 1, "sea pod did not found:" & R'Image);
+            Bi := AC.Game.Bases (G1);
+            Check (AC.Game.Base_Value (G1, Bi, AC.Game.B_Sea) = 1, "base field sea");
+            Check (AC.Game.Base_Value (G1, Bi, AC.Game.B_Founded) = AC.Game.Turn (G1), "base field founded");
+            Base_Id := AC.Game.Base_Value (G1, Bi, AC.Game.B_Id);
+            AC.Game.Act (G1, AC.Act_Build, Base_Id, AC.Kind_Sea_Pod, 0, R);
+            Check (R /= AC.OK, "sea pod build without the advance");
+            AC.Game.Grant_Advance (G1, 1, AC.Game.Adv_Hull);
+            Check (AC.Game.Knows (G1, 1, AC.Game.Adv_Hull), "advance not granted");
+            AC.Game.Act (G1, AC.Act_Build, Base_Id, AC.Kind_Sea_Pod, 0, R);
+            Check (R = AC.OK, "sea pod build at a sea base");
+            AC.Game.Act (G1, AC.Act_Build, Base_Id, AC.Kind_Scout, 0, R);
+            Check (R /= AC.OK, "a land unit built at a sea base");
+            AC.Game.Act (G1, AC.Act_Build, Base_Id, AC.Kind_Pod, 0, R);
+            Check (R /= AC.OK, "a land pod built at a sea base");
+            Put_Line ("S sea steps at " & Img (Sx) & "," & Img (Sy) & " base " & Img (Base_Id) & " bad=" & Img (Bad));
+         end if;
+      end Sea_Steps;
       if Bad > 0 then
          raise Program_Error with "starts and spread: " & Img (Bad);
       end if;
@@ -6473,58 +6583,28 @@ procedure AC_Check is
    --  start seed (Set_Start_Seed before Land; it is the game seed unless the host sets it) and everything after the landing from the game
    --  (behaviour) seed. Same three seeds: the same landing and the same game. Another behaviour seed: the same map and landing, another
    --  game. Another start seed: the same map, another landing. The start seed is part of the state hash, so a save carries it.
-   --  v0.29.4 a save of v0.29.3 still loads (SAV-03 grew the state at its end): the blob in tests/fixtures/save-v0.29.3.bin.gz (turn 150 of
-   --  seed 7919, level 2, three sides, written by the v0.29.3 build; run-tests.sh unpacks it) is checked and read; the state hash is the
-   --  one the old build wrote, the start seed is the game seed, no side is offworld, and the game plays on 20 turns and saves again in the
-   --  new layout. Prints one L line; wasm_check legacysave prints the same.
+   --  v0.29.4 a save of v0.29.3 loaded (SAV-03 grew the state at its end). v0.29.6 is a one-way step: the blob in
+   --  tests/fixtures/save-v0.29.3.bin.gz (turn 150 of seed 7919, level 2, three sides, written by the v0.29.3 build; run-tests.sh unpacks it)
+   --  is now refused by its layout (Save_Layout). Prints one L line; wasm_check legacysave prints the same.
    procedure Legacy_Save_Lines (Path : String) is
       use Save_Objs;
-      use type AC.U8;
       F : Ada.Streams.Stream_IO.File_Type;
       Got : Ada.Streams.Stream_Element_Array (1 .. 1_700_000);
       Last : Ada.Streams.Stream_Element_Offset;
-      Len, R, Code : Integer;
-      H_Old, H_After : AC.U32;
-      Seed_Old, Start_Old : Integer;
+      Len, Code : Integer;
    begin
       AC.Rules.Builtin.Load (Rules);
       Ada.Streams.Stream_IO.Open (F, Ada.Streams.Stream_IO.In_File, Path);
       Ada.Streams.Stream_IO.Read (F, Got, Last);
       Ada.Streams.Stream_IO.Close (F);
       Len := Integer (Last);
-      pragma Assert (Len = AC.Save.Needed - AC.Game.Legacy_Tail_Bytes, "the fixture is not a v0.29.3 blob: " & Img (Len) & " bytes, a new one takes " & Img (AC.Save.Needed));
       for K in 1 .. Len loop
          Blob (K - 1) := AC.U8 (Got (Ada.Streams.Stream_Element_Offset (K)));
       end loop;
-      pragma Assert (AC.Save.Check (Blob, Len) = AC.Save.Save_OK, "a v0.29.3 save is refused: code" & Integer'Image (AC.Save.Check (Blob, Len)));
-      AC.Save.Read (Blob, Len, G_B, Map_L, Rules_L, Fac_L, Flow_L, Lineup_L, Code);
-      pragma Assert (Code = AC.Save.Save_OK);
-      H_Old := AC.Game.Hash (G_B);
-      Seed_Old := AC.Game.Seed_Of (G_B);
-      Start_Old := AC.Game.Start_Seed_Of (G_B);
-      pragma Assert (AC.Game.Turn (G_B) = 150 and then H_Old = 16#f9d3ab43#, "the loaded state is not the saved one: turn" & Integer'Image (AC.Game.Turn (G_B)) & " hash " & Hex (H_Old));
-      pragma Assert (Start_Old = Seed_Old, "the start seed of an old save is its game seed");
-      for S in 0 .. AC.Game.Factions (G_B) - 1 loop
-         pragma Assert (not AC.Game.Offworld (G_B, S), "an old save has no offworld side");
-      end loop;
-      --  the old file with a changed byte is still refused, and a cut one too
-      Blob (AC.Save.Header_Size + 1000) := Blob (AC.Save.Header_Size + 1000) xor 16#40#;
-      pragma Assert (AC.Save.Check (Blob, Len) = AC.Save.Save_Checksum, "a changed byte in an old save");
-      Blob (AC.Save.Header_Size + 1000) := Blob (AC.Save.Header_Size + 1000) xor 16#40#;
-      pragma Assert (AC.Save.Check (Blob, Len - 10) = AC.Save.Save_Short, "a cut old save");
-      for T in 1 .. 20 loop
-         AC.Game.Act (G_B, AC.Act_Auto_Side, 0, 0, 0, R);
-         pragma Assert (R = AC.OK);
-         AC.Game.Act (G_B, AC.Act_End_Turn, 0, 0, 0, R);
-         pragma Assert (R = AC.OK);
-      end loop;
-      H_After := AC.Game.Hash (G_B);
-      --  saved again, the game is in the new layout and reads back to the same hash
-      AC.Save.Write (G_B, Map_L, Rules_L, Fac_L, Flow_L, Lineup_L, Blob, Len);
-      pragma Assert (Len = AC.Save.Needed and then AC.Save.Check (Blob, Len) = AC.Save.Save_OK);
-      AC.Save.Read (Blob, Len, G1, Map_L, Rules_L, Fac_L, Flow_L, Lineup_L, Code);
-      pragma Assert (Code = AC.Save.Save_OK and then AC.Game.Hash (G1) = H_After);
-      Put_Line ("L old=v0.29.3 turn=150 hash=" & Hex (H_Old) & " seed=" & Img (Seed_Old) & " start=" & Img (Start_Old) & " after20=" & Hex (H_After) & " turn=" & Img (AC.Game.Turn (G_B)));
+      --  v0.29.6 (one-way): the layout grew (a base keeps its founding turn, a 13th advance); the v0.29.3 blob is refused, by its layout, and not read
+      Code := AC.Save.Check (Blob, Len);
+      pragma Assert (Code = AC.Save.Save_Layout, "an old save is not refused by its layout: code" & Integer'Image (Code));
+      Put_Line ("L old=v0.29.3 refused code=" & Img (Code) & " bytes=" & Img (Len));
    end Legacy_Save_Lines;
 
    procedure Seed_Lines is

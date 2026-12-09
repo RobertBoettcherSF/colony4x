@@ -318,18 +318,13 @@ if (mode === "oracle") {
   }
   console.error("save blob: largest " + big + " bytes of " + x.ac_save_capacity());
 } else if (mode === "legacysave") {
-  // v0.29.4: the same L line as `ac_check legacysave FILE`: a blob written by v0.29.3 loads, plays on 20 turns and saves again in the new layout
+  // v0.29.6 (one-way): the same L line as `ac_check legacysave FILE`: the blob written by v0.29.3 is refused by its layout
   const raw = readFileSync(textFile), len = raw.length;
   if (len > x.ac_save_capacity()) throw new Error("legacy blob too long");
   new Uint8Array(x.memory.buffer, x.ac_save_buffer(), len).set(raw);
-  if (x.ac_save_check(len) !== 0 || x.ac_load(len) !== 0) throw new Error("a v0.29.3 save is refused");
-  const hOld = x.ac_hash() >>> 0, seedOld = x.ac_seed(), startOld = x.ac_start_seed();
-  if (x.ac_turn() !== 150) throw new Error("legacy turn");
-  for (let s = 0; s < x.ac_faction_count(); s++) if (x.ac_offworld(s) !== 0) throw new Error("legacy offworld");
-  for (let t = 0; t < 20; t++) { if (x.ac_act(4, 0, 0, 0) !== 0 || x.ac_act(1, 0, 0, 0) !== 0) throw new Error("legacy play refused"); }
-  const hAfter = x.ac_hash() >>> 0, turn = x.ac_turn(), n2 = x.ac_save();
-  if (n2 !== len + 8 || x.ac_save_check(n2) !== 0 || x.ac_load(n2) !== 0 || (x.ac_hash() >>> 0) !== hAfter) throw new Error("legacy save again");
-  out.push(`L old=v0.29.3 turn=150 hash=${hex(hOld)} seed=${seedOld} start=${startOld} after20=${hex(hAfter)} turn=${turn}`);
+  const code = x.ac_save_check(len);
+  if (code !== 23) throw new Error("an old save is not refused by its layout: " + code);
+  out.push(`L old=v0.29.3 refused code=${code} bytes=${len}`);
 } else if (mode === "victory") {
   // v0.28.1: the same T lines as `ac_check victory`: a 20-year term, Auto plays every side until the game is over; the end is the last turn of
   // the term, the best score wins, every action is refused afterwards, and the finished game survives a save and a load
