@@ -1343,6 +1343,38 @@ package body AC.Game is
       Rates, Levels : Nat_Array := [others => 0];
       Start_Rng : AC.Random.Generator;
       Spare : Natural;
+      --  v0.29.6: a start with room. No side lands on the polar rows (Pole_Keep rows at either edge), and its landing tile has at
+      --  least Start_Near land tiles within two steps and lies on land of at least Start_Mass tiles, so it has room for several
+      --  bases. When fewer such tiles than sides exist, any free land tile is taken as before.
+      Pole_Keep  : constant := 3;
+      Start_Near : constant := 12;
+      Start_Mass : constant := 36;
+      type Tile_Nat is array (0 .. AC.Map.Max_Tiles - 1) of Natural;
+      Mass_N : Tile_Nat := [others => 0];
+      Strict : Boolean := False;
+      Good_N : Natural := 0;
+      function Land_Near (I : Integer) return Natural is
+         X0, Y0 : Integer;
+         N : Natural := 0;
+         J : Integer;
+      begin
+         Tile_XY (G, I, X0, Y0);
+         for DYY in -2 .. 2 loop
+            for DXX in -4 .. 4 loop
+               if (abs DXX + abs DYY) / 2 <= 2 and then (DXX + DYY) mod 2 = 0 then
+                  J := Tile (G, X0 + DXX, Y0 + DYY);
+                  if J >= 0 and then G.Is_Land (J) then
+                     N := N + 1;
+                  end if;
+               end if;
+            end loop;
+         end loop;
+         return N;
+      end Land_Near;
+      function Roomy (I : Integer) return Boolean is
+        (Start_Free (I) and then I / (G.Width / 2) in Pole_Keep .. G.Rows - 1 - Pole_Keep
+         and then G.Mass (I) >= 0 and then Mass_N (G.Mass (I)) >= Start_Mass and then Land_Near (I) >= Start_Near);
+      function Cand (I : Integer) return Boolean is (if Strict then Roomy (I) else Start_Free (I));
    begin
       if G.Ready or else Count = 0 or else Player >= Count
         or else M.Count = 0 or else not AC.Map.Valid (M)
@@ -1402,14 +1434,38 @@ package body AC.Game is
          Big := -2;
          Big_N := N_Land;
       end if;
+      for I in 0 .. Tiles - 1 loop
+         if G.Is_Land (I) and then G.Mass (I) >= 0 then
+            Mass_N (G.Mass (I)) := Mass_N (G.Mass (I)) + 1;
+         end if;
+      end loop;
+      for I in 0 .. Tiles - 1 loop
+         if Roomy (I) then
+            Good_N := Good_N + 1;
+         end if;
+      end loop;
+      Strict := Good_N >= Count;
       --  First landing: a uniform pick among those tiles. Later landings
       --  go to the one farthest from those already chosen.
       --  v0.29.4: the landing draws from the start seed; the game's generator still takes its one draw here (thrown away), so with the
       --  start seed left at the game seed a game plays as it did before the start seed was split off
       AC.Random.Reset (Start_Rng, G.Start_Seed);
-      AC.Random.Below (Start_Rng, Big_N, Pick);
+      AC.Random.Below (Start_Rng, (if Strict then Good_N else Big_N), Pick);
       AC.Random.Below (G.Rng, Big_N, Spare);
       Seen := 0;
+      if Strict then
+         for I in 0 .. Tiles - 1 loop
+            if Roomy (I) then
+               if Seen = Pick then
+                  Tile_XY (G, I, CX, CY);
+                  Starts (0).X := CX;
+                  Starts (0).Y := CY;
+                  exit;
+               end if;
+               Seen := Seen + 1;
+            end if;
+         end loop;
+      else
       for I in 0 .. Tiles - 1 loop
          if Start_Ok (I) then
             if Pending or else Seen = Pick then
@@ -1436,6 +1492,7 @@ package body AC.Game is
             end if;
          end loop;
       end if;
+      end if;
       Have := 1;
       for S in 1 .. Count - 1 loop
          Best_D := -1;
@@ -1443,7 +1500,7 @@ package body AC.Game is
          SX := Starts (0).X;
          SY := Starts (0).Y;
          for I in 0 .. Tiles - 1 loop
-            if Start_Free (I) then
+            if Cand (I) then
                CX := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
                CY := I / (G.Width / 2);
                D := 10_000;
@@ -1466,7 +1523,7 @@ package body AC.Game is
          end loop;
          --  Walk again to take the first tile at Best_D (stable).
          for I in 0 .. Tiles - 1 loop
-            if Start_Free (I) then
+            if Cand (I) then
                CX := 2 * (I mod (G.Width / 2)) + (I / (G.Width / 2)) mod 2;
                CY := I / (G.Width / 2);
                D := 10_000;
@@ -1495,7 +1552,7 @@ package body AC.Game is
          for DY0 in -2 .. 2 loop
             for DX0 in -4 .. 4 loop
                T := Tile (G, Starts (S).X + DX0, Starts (S).Y + DY0);
-               if T >= 0 and then Start_Free (T) and then not G.Fungus (T)
+               if T >= 0 and then Cand (T) and then not G.Fungus (T)
                  and then Dist (G, Starts (S).X, Starts (S).Y, Starts (S).X + DX0, Starts (S).Y + DY0) <= 2
                  and then Site_Food (G, Starts (S).X + DX0, Starts (S).Y + DY0) > Best_D
                then
@@ -2952,7 +3009,7 @@ package body AC.Game is
    --  beasts) for the best legal site within Pod_Reach steps and founds there; else for blight within Pod_Blight_Reach steps to clear;
    --  else for the nearest own base with room (below its size limit) to join. With none of the three it roams on, and stands down
    --  once it is Pod_Stand_Turns old. TESTING BASELINE, retune before release.
-   Pod_Reach        : constant := 8;
+   Pod_Reach        : constant := 16;   --  v0.29.6: a pod looks for a site as far as it would walk to join a base (Pod_Join_Reach; was 8)
    Pod_Join_Turns   : constant := Pod_Patience_Turns + 3;   --  a pod that found no site to found or clean first roams on, then joins a base
    Pod_Blight_Reach : constant := 8;
    Pod_Join_Reach   : constant := 16;
