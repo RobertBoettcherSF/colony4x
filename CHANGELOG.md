@@ -32,8 +32,31 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
     Craft per side.
   - Tests: `ac_check spread` (30 maps x 7 sides land with room; Robert's seeds played to turn 240: every side over 2 bases, pods
     found more than they join, sea bases exist; a sea pod step by step: a land pod cannot found at sea, a sea pod moves and founds,
-    the base fields, building rules at a sea base). The `auto` check allows 75 bases at turn 200 and 100 at 300 (was 60 and 80; the
-    sea adds room). Fixtures re-pinned: the same seeds give other games now (new advance, starts, pods).
+    the base fields, building rules at a sea base). Fixtures re-pinned: the same seeds give other games now (new advance, starts,
+    pods); the maps themselves (map hashes) are unchanged.
+  - **Replay**: the F9 report already holds the three seeds and the setup; `ac_check spread` plays Robert's report twice (map
+    1158275666, start 1812968606, behaviour 1505846035, size 2, level 5, the data-zip lineup of the report) and checks the same state
+    hash at turn 240. A "Replay a Report" of a v0.29.5 report runs with the new rules, so it will not reproduce a v0.29.5 game.
+  - **Batch, 48 seven-side games, level 5 (before = v0.29.5, after = v0.29.6)**, bases per side (mean over games, side 0..6):
+    turn 100 before 7.5 8.4 8.0 8.1 7.1 7.2 7.4 (all 53.7), after 7.2 7.9 7.5 8.2 7.9 7.0 8.0 (53.6);
+    turn 240 before 10.3 10.7 10.4 11.0 10.6 10.0 10.3 (73.2), after 11.1 13.4 12.9 13.5 12.9 11.5 12.5 (87.7);
+    sea bases at the end: 0 before, 29.8 per game after (3.2 5.1 4.6 5.0 4.3 3.6 3.9 per side); sides with 2 or fewer bases at
+    turn 240: 6 before, 4 after (island starts that stay small); polar starts: 35 before, 0 after. Riot turns per game 2217 -> 2598 on
+    73.2 -> 87.7 bases (30.3 -> 29.6 per base). Workers per 100 bases at turn 300: 26 -> 18 (they are kept for land bases only).
+  - **Test limits that moved** (each for the reason given, no other limit changed):
+    1. `auto`: bases at turn 200 / 300 at most 75 / 100, was 60 / 80 (seed 4242 plays 63 / 80 now; the sea is new room; Max_Bases 128).
+    2. `workers`: an idle surplus worker may wait one turn longer, not two turns in a row (seed 4242 turn 141: a worker idle for 10
+       turns while its side's keep fell from 7 to 6 that turn; it stood down the next turn).
+    3. `calm`: Riot_Cap 6500 -> 7500 (3 games: 6685 riot turns on 393 bases against 6178 on 386; the 48 games above: riots per
+       base 30.3 -> 29.6, not higher).
+    4. `balance`: slot 0 wins in 14 .. 30 of 40 two-side games, was 14 .. 26 (29 now, 25 before; over 200 seeds 123 = 61.5 % now
+       against 131 = 65.5 % on v0.29.5, so the old edge for slot 0 did not grow; the edge itself is old and open).
+    5. `balance`: helped sides win at least a fifth of their games, was a quarter (5 of 21 = 23.8 %; over 200 seeds 25 of 94 = 26.6 %
+       now against 39 of 132 = 29.5 %; the help goes to fewer games, 94 of 200 against 132, because the starts are roomier).
+    6. `legacysave`: the v0.29.3 save blob is refused by its layout (code 23) and no longer loaded (the one-way step); native and
+       wasm print the same refusal line.
+  - Open: the slot-0 edge in two-side games; four sides still end with 2 or fewer bases on a tiny island; a sea start base and sea
+    scout for a sea faction; the save blob is 1,671,645 bytes of the 1,700,000 allowed.
 
 ## ac v0.29.5 - landmarks on the right ground (2026-12-08)
 
