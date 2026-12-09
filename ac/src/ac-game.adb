@@ -3641,7 +3641,8 @@ package body AC.Game is
 
    --  v0.29.4 the walk: a breadth-first search from the worker over the tiles within Worker_Reach (a window round it; the map wraps east
    --  to west) that it may enter on its own land mass: no standing stone, no beast within Pod_Keep_Off, no foreign base, and no armed unit
-   --  of a side at war with it within Worker_Foe_Keep (its own bases excepted: there it shelters)
+   --  of a side at war with it within Worker_Foe_Keep (its own bases excepted: there it shelters). v0.30.1: Avoid_Growth (the go-to of a
+   --  unit; the workers keep the default) also leaves out native growth
    Worker_Foe_Keep : constant := 2;   --  (TESTING BASELINE)
    Foe_Max : constant := 32;          --  the armed foes near a worker it keeps track of
    type Foe_Array is array (1 .. Foe_Max) of Integer;
@@ -3688,7 +3689,7 @@ package body AC.Game is
       return (DY0 + Walk_R) * Walk_W + (DX0 + 2 * Walk_R);
    end Walk_Ix;
 
-   procedure Walk_From (G : State; Uix : Unit_Index; W : out Walk_Rec) is
+   procedure Walk_From (G : State; Uix : Unit_Index; W : out Walk_Rec; Avoid_Growth : Boolean := False) is
       type Queue_Array is array (Walk_Index) of Walk_Index;
       Q : Queue_Array := [others => 0];
       Head, Tail : Natural := 0;
@@ -3724,7 +3725,7 @@ package body AC.Game is
             Nt := Tile (G, Nx, Ny);
             Ni := Walk_Ix (G, W, Nx, Ny);
             if Nt >= 0 and then Ni >= 0 and then W.Steps (Ni) = Unwalked and then G.Is_Land (Nt) and then G.Mass (Nt) = G.Mass (Me)
-              and then not G.Stone (Nt) and then Can_Enter (G, G.U (Uix).Faction, Nx, Ny) and then not Beast_Within (G, Nx, Ny, Pod_Keep_Off)
+              and then not G.Stone (Nt) and then not (Avoid_Growth and then G.Fungus (Nt)) and then Can_Enter (G, G.U (Uix).Faction, Nx, Ny) and then not Beast_Within (G, Nx, Ny, Pod_Keep_Off)
               and then (Own_Base_At (G, G.U (Uix).Faction, Nt) or else not Foe_Near (G, W, Nx, Ny, Worker_Foe_Keep))
               and then Tail <= Walk_Index'Last
             then
@@ -3772,7 +3773,7 @@ package body AC.Game is
       if K = 0 or else T < 0 or else G.U (K).Kind = Kind_Sea_Pod or else not G.Is_Land (T) then
          return;
       end if;
-      Walk_From (G, K, W);
+      Walk_From (G, K, W, Avoid_Growth => True);   --  native growth bites and wakes creatures: a unit's walk goes round it
       D := Walk_To (G, W, T);
       if D /= Unwalked and then D <= Worker_Reach then
          Steps := D;
