@@ -32,11 +32,11 @@ for (const name of names) {
   const kinds = () => page.evaluate(() => Array.from(document.querySelectorAll("#baseBuild button")).map((b) => +b.dataset.kind));
   let achieved = "";
   try {
-    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=3");
+    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=2");   // v0.29.6: was autocap=3; the first advance now completes on turn 3
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
     await page.evaluate(() => { speedIx = 2; refreshButtons(); });
     await page.click("#autoBtn");
-    await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 3, null, { timeout: 60000 });
+    await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 2, null, { timeout: 60000 });
     const id = await page.evaluate(() => listBases().find((b) => b.faction === ada.ac_player_slot()).id);
     const before = await page.evaluate((id) => { openBaseView(id); return { known: ada.ac_research(ada.ac_player_slot(), 0) & 1, works: baseInfo(baseIndexById(id)).works, r: act(6, id, 5, 0, "test") }; }, id);
     need(!before.known && before.works === -1 && before.r !== 0 && !(await kinds()).includes(5), "field works before Soil Lore: " + JSON.stringify(before));
@@ -66,6 +66,8 @@ for (const name of names) {
     const ai = await page.evaluate(() => { while (ada.ac_turn() < 200) { act(4, 0, 0, 0, "test"); act(1, 0, 0, 0, "test"); } let n = 0; for (let i = 0; i < mapData.n; i++) if (ada.ac_farmed(i) === 1) n++; return n; });
     need(ai >= 5, "few improved tiles by turn 200: " + ai);
     // v0.26.0 mine works: after Deep Survey an improved tile can be mined once (+1 minerals), only on improved tiles
+    // v0.29.6: Float Craft (the sea advance) sits fourth in the AI's study order, so Deep Survey comes about 40 turns later: play on to turn 260 (was 200)
+    await page.evaluate(() => { while (ada.ac_turn() < 260) { act(4, 0, 0, 0, "test"); act(1, 0, 0, 0, "test"); } });
     const mine = await page.evaluate(() => {
       let n = 0, bad = 0, first = -1, yok = true;   // v0.27.6: blight halves a tile, so a blighted tile is not checked for the +1; v0.27.7: the mine mark is checked on the first mined tile that has been seen
       for (let i = 0; i < mapData.n; i++) if (ada.ac_mined(i) === 1) { n++; if (ada.ac_farmed(i) !== 1) bad++; if (first < 0 && fogAt(i) !== 0) first = i; if (ada.ac_blight(i) !== 1 && tileYield(i, 1) !== Math.min(9, ada.ac_map_yield(i, 1)) + 1) yok = false; }
@@ -73,11 +75,11 @@ for (const name of names) {
       const gives = researchInfo().list.find((a) => a.k === 8).gives;
       return { n, bad, yok, marks: minesDrawn, gives, off: ada.ac_mined(-1), offEnd: ada.ac_mined(mapData.n) };
     });
-    need(mine.n >= 1 && mine.bad === 0 && mine.yok, "mine works by turn 200: " + JSON.stringify(mine));
+    need(mine.n >= 1 && mine.bad === 0 && mine.yok, "mine works by turn 260: " + JSON.stringify(mine));
     need(mine.marks >= 1, "no shaft mark drawn on a mined tile");
     need(/\+1 minerals/.test(mine.gives || "") && mine.off === -1 && mine.offEnd === -1, "Deep Survey gives / ac_mined off the map: " + JSON.stringify(mine));
     need(errs.length === 0, "page errors " + errs.join("; "));
-    achieved = `Soil Lore at turn ${learned.turn}, tile ${w} improved by turn ${done.turn} (nutrients ${done.map} -> ${done.now}); ${ai} improved tiles and ${mine.n} mined by turn 200`;
+    achieved = `Soil Lore at turn ${learned.turn}, tile ${w} improved by turn ${done.turn} (nutrients ${done.map} -> ${done.now}); ${ai} improved tiles and ${mine.n} mined by turn 260`;
   } catch (e) { bad.push("exception: " + String(e.message || e).split("\n")[0]); }
   if (bad.length) { failed++; console.error(`${name} works: FAIL\n  ${bad.join("\n  ")}`); }
   else console.log(`${name} works: ok (${checks} checks: refused before Soil Lore, offered after, cost 20, tile improved, turn note, furrows, base view, 4 languages, AI works, mine works)\n  ${name} ${achieved}`);

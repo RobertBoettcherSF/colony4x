@@ -18,7 +18,7 @@ const exe = { webkit: process.env.PW_WEBKIT, firefox: process.env.PW_FIREFOX, ch
 const names = process.argv.slice(2).length ? process.argv.slice(2) : ["webkit", "firefox", "chromium"];
 const pageNoise = /raw\.githubusercontent|jsdelivr|Failed to load resource|ERR_|NS_ERROR|network|access control|Not allowed to request resource|loadMusic|assets\/music|Cannot load blob:/i;
 
-const SEEDS = [1, 4, 6, 7919];
+const SEEDS = [13, 18, 24, 25];   // v0.29.6: was [1, 4, 6, 7919]; the roomier starts leave no weak start on those (0 helped sides), these four give 2 pods of help each
 const SC = { LANDING: 10, GAME: 11 };
 const TXT = { en: ["Weak start site: you begin with 1 extra settler pod", "began with 2 extra settler pods (weak start site)"], de: ["Schwacher Startplatz: Du beginnst mit 1 zusätzlichen Siedlerkapsel", "begann mit 2 zusätzlichen Siedlerkapseln"],
   es: ["Lugar de inicio débil: empiezas con 1 cápsula de colonos extra", "empezó con 2 cápsulas de colonos extra"], fr: ["Site de départ faible : vous commencez avec 1 capsule de colons en plus", "a commencé avec 2 capsules de colons en plus"] };

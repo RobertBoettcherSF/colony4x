@@ -74,15 +74,15 @@ for (const name of names) {
   let seedA = 0, seedB = 0;
   try {
     // ---------- open land around the scout (v0.25.6: landings moved, so the first seed of a list that has it) ----------
-    const landAround = (u) => page.evaluate((u) => [[0, -2], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1]].map(([dx, dy]) => { const i = ada_index(u.x + dx, u.y + dy); return i >= 0 && mapData.level[i] >= 0; }), u);
+    const landAround = (u) => page.evaluate((u) => [[0, -2], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1]].map(([dx, dy]) => { const i = ada_index(u.x + dx, u.y + dy); return i >= 0 && mapData.level[i] >= 0 && ada.ac_growth(i) !== 1 && ada.ac_terrain(mapData.x[i], mapData.y[i]) === 0; }), u);   // v0.29.6: and plain ground, no growth, rock, river or road (the new landings are not on such ground by luck: a step must cost one move)
     let s;
-    for (const sd of [7919, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12]) {
+    for (const sd of [7919, 1, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30]) {   // v0.29.6: more seeds to try, the new landings are rarely on plain ground all round
       await start(sd); s = await mine();
       if ((await landAround(s.units.find((u) => u.kind === 1))).every(Boolean)) { seedA = sd; break; }
     }
     const pod0 = s.units.find((u) => u.kind === 0), sc0 = s.units.find((u) => u.kind === 1);
     need(pod0 && sc0 && pod0.moves === 1 && sc0.moves === 1, "start units " + JSON.stringify(s.units));
-    const around = await page.evaluate((u) => [[0, -2], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1]].map(([dx, dy]) => { const i = ada_index(u.x + dx, u.y + dy); return i >= 0 && mapData.level[i] >= 0; }), sc0);
+    const around = await page.evaluate((u) => [[0, -2], [1, -1], [2, 0], [1, 1], [0, 2], [-1, 1], [-2, 0], [-1, -1]].map(([dx, dy]) => { const i = ada_index(u.x + dx, u.y + dy); return i >= 0 && mapData.level[i] >= 0 && ada.ac_growth(i) !== 1 && ada.ac_terrain(mapData.x[i], mapData.y[i]) === 0; }), sc0);
     need(around.every(Boolean), "the scout is not surrounded by land: " + JSON.stringify(around));
     // select the scout by a real click on its tile
     let [cx, cy] = await centreOf(sc0.x, sc0.y);

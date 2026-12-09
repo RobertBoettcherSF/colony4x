@@ -49,7 +49,7 @@ const pageNoise = /raw\.githubusercontent|jsdelivr|Failed to load resource|ERR_|
 const SHORE_X = [742, 799, 856, 913];
 let failed = 0;
 async function start(page, zip) {
-  await page.goto(base + "?mapseed=7919");
+  await page.goto(base + "?mapseed=" + 1 /* v0.29.6: was 7919, whose new landing shows almost no shore on screen (21 sand px) */);
   await page.waitForFunction(() => typeof ada !== "undefined" && ada && document.querySelectorAll("#menuItems button").length === 7, null, { timeout: 30000 });
   if (zip) {
     await page.setInputFiles("#zipInput", zipPath);

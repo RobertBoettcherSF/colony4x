@@ -36,22 +36,22 @@ for (const name of names) {
   const res = () => page.evaluate(() => acPlay().research);
   let achieved = "";
   try {
-    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=3");
+    await page.goto(base + "?mapseed=7919&menudelay=20&autocap=2");
     await page.waitForFunction(() => typeof window.acReport === "function" && ada && document.querySelectorAll("#menuItems button").length === 7);
     need(await page.evaluate(() => document.getElementById("researchBtn").hidden), "Research button shows before a game");
     // into a game the quickest way: Auto with a cap of 3 turns walks the menus and stops by itself
     await page.evaluate(() => { speedIx = 2; refreshButtons(); });
     await page.click("#autoBtn");
-    await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 3, null, { timeout: 30000 });
+    await page.waitForFunction(() => ada.ac_landed && ada.ac_landed() && !autoOn && !autoTimer && ada.ac_turn() === 2, null, { timeout: 30000 });
     let r = await res();
-    need(r && r.list.length === 12 && new Set(r.list.map((a) => a.name)).size === 12, "twelve named advances: " + JSON.stringify(r && r.list.map((a) => a.name)));
-    need(r.list.filter((a) => a.gives).length === 12, "twelve advances say what they give");   // v0.25.8 Soil Lore, v0.26.0 Deep Survey, v0.27.4 Commons Charter, v0.28.6 Signal Craft and Grid Logic
+    need(r && r.list.length === 13 && new Set(r.list.map((a) => a.name)).size === 13, "thirteen named advances: " + JSON.stringify(r && r.list.map((a) => a.name)));
+    need(r.list.filter((a) => a.gives).length === 13, "thirteen advances say what they give");   // v0.29.6 Float Craft   // v0.25.8 Soil Lore, v0.26.0 Deep Survey, v0.27.4 Commons Charter, v0.28.6 Signal Craft and Grid Logic
     need(r.player.current >= 0 && r.sides.every((s) => s.current >= 0), "Auto and the rival sides picked: " + JSON.stringify(r.sides.map((s) => s.current)));
     need(r.auto_pick === false, "Auto-pick is off by default");
     // the window: open advances are buttons, locked ones say what they need
     await page.click("#researchBtn");
     const w = await page.evaluate(() => ({ open: document.getElementById("resDlg").open, buttons: Array.from(document.querySelectorAll("#resList button")).map((b) => +b.dataset.adv), items: document.querySelectorAll("#resList li").length, now: document.getElementById("resNow").textContent, locked: Array.from(document.querySelectorAll("#resList li.locked")).map((l) => l.textContent) }));
-    need(w.open && w.items === 12 && w.buttons.length >= 1 && w.buttons.every((k) => r.list[k].open), "window: " + JSON.stringify(w));
+    need(w.open && w.items === 13 && w.buttons.length >= 1 && w.buttons.every((k) => r.list[k].open), "window: " + JSON.stringify(w));
     need(w.locked.length >= 1 && w.locked.every((l) => /needs/.test(l)), "locked advances name what they need: " + JSON.stringify(w.locked));
     need(w.now.includes(String(r.player.cost)), "the window shows the cost: " + w.now);
     // a locked advance is refused by the core; a click on an open one makes it the current study
@@ -84,7 +84,7 @@ for (const name of names) {
     const known1 = r.player.known.length;
     for (let i = 0; i < 80 && (await res()).player.known.length === known1; i++) await page.evaluate(() => act(1, 0, 0, 0, "test"));
     r = await res();
-    need(r.player.known.length === known1 + 1 && (r.player.current >= 0 || r.player.known.length === 12), "Auto-pick did not pick again: " + JSON.stringify(r.player));
+    need(r.player.known.length === known1 + 1 && (r.player.current >= 0 || r.player.known.length === 13), "Auto-pick did not pick again: " + JSON.stringify(r.player));
     // F9
     const f9 = await page.evaluate(() => acReport("", "research").custom.research);
     need(f9 && f9.player && f9.player.known.length === r.player.known.length && f9.sides.length >= 2 && f9.auto_pick === true && f9.picks >= 2, "F9 custom.research " + JSON.stringify(f9 && { k: f9.player.known, s: f9.sides.length, a: f9.auto_pick, p: f9.picks }));

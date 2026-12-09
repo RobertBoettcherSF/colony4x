@@ -43,7 +43,8 @@ for (const name of names) {
   }
   try {
     const WORD = { en: "Size limit", de: "Größengrenze", es: "Límite de tamaño", fr: "Limite de taille" };
-    for (const seed of [7919, 1, 4242]) {
+    // v0.29.6: seed 7 for seed 1 (its roomier start never logs a full base in the 300 turns; seed 7 plays 3 such events, 4 skies)
+    for (const seed of [7919, 7, 4242]) {
       const [ctx, page] = await newGame(seed, false);
       const r = await page.evaluate(() => {
         let over = 0, maxSize = 0, blocks = 0, skies = 0, lim7 = 0, capped = null;
