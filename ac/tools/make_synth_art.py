@@ -682,6 +682,48 @@ def faction_pcx_graded() -> bytes:
     return pcx(w, h, pix, pal_rgb(cols))
 
 
+def faction_pcx_framed_label(variant: str = "label") -> bytes:
+    # v0.29.7: the graded grid of faction_pcx_graded, laid out like a player's expansion file (invented content):
+    # 800 x 660, and right of the grid a wider framed label box (x 405-529, 125 px) with stroke "text" in the
+    # frame colour, so the label cell looks empty; a portrait frame (x 530-695) and, top right, an emblem block
+    # (index 180, 67 x 68 at 703,2) that a "first base-sized block" pick would take. variant "nogrid" leaves out
+    # the grid lines (a file with no base grid: the page must keep its own building cluster, never the emblem).
+    w, h = 800, 660
+    pix = fill(w, h, 255)
+    LINE = 253
+    grid = variant != "nogrid"
+    if grid:
+        for k in range(5):
+            for y in range(0, 457):
+                pix[y * w + k * 101] = LINE
+        for r in range(7):
+            for x in range(0, 700 if r in (0, 6) else 405):
+                pix[r * 76 * w + x] = LINE
+        for x in (530, 695):
+            for y in range(0, 200):
+                pix[y * w + x] = LINE
+        for x in range(530, 696):
+            pix[199 * w + x] = LINE
+    for r in range(6):
+        for c in range(4):
+            bw, bh = 24 + 16 * c, 18 + 12 * c
+            x0, y0 = 1 + 101 * c, 1 + 76 * r
+            rect(pix, w, x0 + 50 - bw // 2, y0 + 66 - bh, bw, bh, (160 if r < 3 else 170) + c)
+        for k in range(5):  # label strokes in the frame colour, beside each row
+            rect(pix, w, 410 + 18 * k, 20 + 76 * r, 12, 3, LINE)
+            rect(pix, w, 410 + 18 * k, 20 + 76 * r, 3, 14, LINE)
+    rect(pix, w, 540, 10, 145, 180, 90)   # a portrait-like block in its frame
+    rect(pix, w, 703, 2, 67, 68, 180)     # the emblem
+    for y in range(470, 560):
+        for x in range(w):
+            if 80 <= x < 189 or 295 <= x < 431:
+                pix[y * w + x] = ((x * 3 + y) % 140) + 1
+    cols = {LINE: (60, 150, 170), 90: (120, 100, 80), 180: (250, 200, 0), 160: (230, 40, 40), 161: (40, 230, 40),
+            162: (40, 40, 230), 163: (230, 230, 140), 170: (200, 90, 20), 171: (20, 200, 90), 172: (90, 20, 200),
+            173: (200, 200, 200)}
+    return pcx(w, h, pix, pal_rgb(cols))
+
+
 def faction_pcx() -> bytes:
     # 448x660 like the existing portrait fixture, plus a 99x75 base square
     # in the upper band (portraits stay in the lower band).

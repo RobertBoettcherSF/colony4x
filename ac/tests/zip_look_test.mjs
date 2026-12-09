@@ -3,6 +3,8 @@
 // texture.pcx lie along every coast on the land side; growth tiles take the sheet's growth cell that matches their
 // growth neighbours (v0.24.6); bases show the faction file's picture for their size (v0.24.7); on a wide window
 // the console's M/I column sits at the right edge of the second status panel (v0.24.8); with the built-in art the map keeps its raised diamonds.
+// v0.29.7: the faction grid is the expansion-file layout (a wider framed label box right of it, an emblem top right); the
+// emblem must never be drawn, and an in-page check reads three invented layouts (no grid: none, the base keeps our cluster).
 // Uses a SYNTHETIC zip only: tools/make_synth_art.py writes made-up sheets in the expected layout (bright yellow
 // invented sand in the shore cells); no third-party bytes. WebKit (GTK MiniBrowser), Firefox, Chromium.
 // usage: node tests/zip_look_test.mjs [webkit|firefox|chromium ...]
@@ -33,8 +35,16 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
         for n in t.namelist():
             if n not in (top + "bases.pcx", top + "firstone.pcx"):
                 z.writestr(n, t.read(n))
-    z.writestr(top + "firstone.pcx", make_synth_art.faction_pcx_graded())
+    # v0.29.7: the grid in the expansion-file layout (a wider framed label box right of it, an emblem top right)
+    z.writestr(top + "firstone.pcx", make_synth_art.faction_pcx_framed_label())
 `]);
+// v0.29.7: the three invented faction layouts for the in-page grid check (base64)
+const fx = JSON.parse(execFileSync("python3", ["-c", `
+import sys, json, base64
+sys.path.insert(0, ${JSON.stringify(path.join(ac, "tools"))})
+import make_synth_art as m
+print(json.dumps({k: base64.b64encode(v).decode() for k, v in {"graded": m.faction_pcx_graded(), "label": m.faction_pcx_framed_label(), "nogrid": m.faction_pcx_framed_label("nogrid")}.items()}))
+`]).toString());
 const server = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/" || u.pathname === "/index.html") { res.writeHead(200, { "content-type": "text/html" }); res.end(readFileSync(path.join(ac, "index.html"))); return; }
@@ -89,7 +99,7 @@ async function start(page, zip) {
     const colour = (rgb) => { let n = 0; for (let k = 0; k < px.length; k += 4) if (Math.abs(px[k] - rgb[0]) + Math.abs(px[k + 1] - rgb[1]) + Math.abs(px[k + 2] - rgb[2]) < 6) n++; return n; };
     const art = spriteArt.bases[factionKind(me)], bs = { look: mine.map((b) => bl[b.id] || null), sizes: mine.map((b) => b.size),
       grades: art && art.grades ? { rows: art.grades.rows, cols: art.grades.cols } : null, steps: typeof baseGrade === "function" ? [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12].map((z) => baseGrade(z, 4)) : null,
-      px: [[230, 40, 40], [40, 230, 40], [40, 40, 230], [230, 230, 140]].map(colour) };
+      px: [[230, 40, 40], [40, 230, 40], [40, 40, 230], [230, 230, 140]].map(colour), emblem: colour([250, 200, 0]) };
     // console (v0.24.8): on a wide window M/I sit at the right edge of the second status panel, and the
     // stretched rail between the bar's centre and right pieces does not cover them
     const ca = typeof consoleArt !== "undefined" && consoleArt ? consoleArt : {}, pn = (n) => (ca.panels || []).find((q) => q.panel === n);
@@ -148,6 +158,20 @@ for (const name of names) {
         }
         const bs = r.bs;
         need(bs.grades && bs.grades.rows >= 4 && bs.grades.cols === 4, "zip: base grid " + JSON.stringify(bs.grades));
+        need(bs.emblem === 0, "zip: the faction emblem is drawn on the map (" + bs.emblem + " px)");
+        // v0.29.7: each invented layout's grid in the page: 4 columns of 100x75 cells, the land row's pictures by size,
+        // never the emblem; a file without a grid gives none (the base keeps our building cluster)
+        const gq = await page.evaluate((fx) => Object.fromEntries(Object.entries(fx).map(([k, b64]) => {
+          const cv = decodePcx(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))), g = baseGrid(cv.getContext("2d").getImageData(0, 0, cv.width, cv.height));
+          return [k, g ? { rows: g.rows.length, cells: g.rows[0].map((c) => c.cell.w + "x" + c.cell.h), land: g.rows[0].map((c) => c.pic && c.pic.w + "x" + c.pic.h), sea: g.rows[3] ? g.rows[3].map((c) => c.pic && c.pic.w + "x" + c.pic.h) : null } : null];
+        })), fx);
+        const sizes = ["24x18", "40x30", "56x42", "72x54"];
+        for (const k of ["graded", "label"]) {
+          const q = gq[k];
+          need(q && q.rows >= 4 && q.cells.join() === "100x75,100x75,100x75,100x75" && q.land.join() === sizes.join() && q.sea && q.sea.join() === sizes.join(), "zip: " + k + " layout grid " + JSON.stringify(q));
+        }
+        need(gq.nogrid === null, "zip: a file without a base grid gave one " + JSON.stringify(gq.nogrid));
+        console.log(`${name}: base grids ${JSON.stringify(gq)}`);
         need(JSON.stringify(bs.steps) === JSON.stringify([0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3]), "zip: base size steps " + JSON.stringify(bs.steps));
         need(bs.look.length === 1 && bs.look[0] && bs.look[0].step === 0 && bs.look[0].size === 1 && !bs.look[0].sea, "zip: first base picture " + JSON.stringify(bs));
         need(bs.px[0] > 30 && bs.px[1] + bs.px[2] + bs.px[3] === 0, "zip: the size-1 picture is not the one on screen " + JSON.stringify(bs.px));
