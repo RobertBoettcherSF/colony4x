@@ -6819,7 +6819,9 @@ async function beginPlay(st) {
   // v0.30.0: the rules' technology discovery rate (row 7 of the rule list in the original layout: one value, per cent of standard) sets
   // how fast every advance comes; our own numbers and the plain mode keep 100
   if (ada.ac_pace_set) {
-    const rate = !clean && ada.ac_rules_source() === 2 && ada.ac_rules_rows(1) > 7 && ada.ac_rules_value(1, 7, 0) === 1 ? ada.ac_rules_value(1, 7, 2) : 100;
+    // ?pace=N (tests): the rate when the rules give none, e.g. 10 to keep the first advance unknown for a few turns
+    const plain = params.has("pace") ? +params.get("pace") | 0 : 100;
+    const rate = !clean && ada.ac_rules_source() === 2 && ada.ac_rules_rows(1) > 7 && ada.ac_rules_value(1, 7, 0) === 1 ? ada.ac_rules_value(1, 7, 2) : plain;
     ada.ac_pace_set(rate >= 10 && rate <= 400 ? rate : 100);
     hlog("game", "discovery rate " + (rate >= 10 && rate <= 400 ? rate : 100));
   }
@@ -7935,7 +7937,9 @@ function baseInfo(bi) {
 }
 // v0.25.8: a tile's yield in play (the map's, capped at 9, +1 nutrients where field works improved it)
 // v0.26.0: +1 minerals where mine works went on an improved tile
-function tileYield(i, k) { const v = ada.ac_map_yield(i, k), on = ada.ac_landed && ada.ac_landed(); if (on && ada.ac_blight && ada.ac_blight(i) === 1) return Math.floor((k === 0 && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v) / 2);   // v0.27.6: blight halves a tile
+// v0.30.0: a Timber Belt lifts a tile's nutrients and minerals to 1 at least, as the core does (the base view and the food figures
+// showed 0 there; seen with the many workers of the new research pace)
+function tileYield(i, k) { const on = ada.ac_landed && ada.ac_landed(), tb = on && ada.ac_terrain && mapData && mapData.x ? ada.ac_terrain(mapData.x[i], mapData.y[i]) : 0, v = tb > 0 && (tb & 8) && k <= 1 ? Math.max(1, ada.ac_map_yield(i, k)) : ada.ac_map_yield(i, k); if (on && ada.ac_blight && ada.ac_blight(i) === 1) return Math.floor((k === 0 && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v) / 2);   // v0.27.6: blight halves a tile
   return k === 0 && on && ada.ac_farmed(i) === 1 ? Math.min(9, v) + 1 : k === 1 && on && ada.ac_mined && ada.ac_mined(i) === 1 ? Math.min(9, v) + 1 : v; }
 // v0.25.8: improved tiles carry three short furrows (seen tiles only)
 // v0.26.6: unsearched ruins on seen tiles: three grey standing stones
