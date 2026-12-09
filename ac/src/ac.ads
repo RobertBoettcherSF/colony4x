@@ -112,7 +112,10 @@ package AC with Pure is
    Kind_Scout : constant := 1;
    Kind_Rover : constant := 2;  --  v0.24.9: a fast scout (two moves), after advance 4
    Kind_Worker : constant := 10;  --  v0.28.4: does tile jobs (roads, plots, stone cut, clearing, Timber Belts, Beacon Masts); unarmed, 1 move
-   subtype Unit_Kind is Integer range Kind_Pod .. Kind_Worker;
+   --  v0.29.6: a settler pod on a sea hull: moves on sea, founds a base on a sea tile (after advance 12, Float Craft); a land
+   --  pod founds on land only
+   Kind_Sea_Pod : constant := 15;
+   subtype Unit_Kind is Integer range Kind_Pod .. Kind_Sea_Pod;
    --  v0.25.2 facilities: built once per base like a unit, then kept
    Fac_Greenhouse : constant := 3;  --  +2 food in its base, after advance 2 (Tide Reading)
    Fac_Study_Hall : constant := 4;  --  +2 study in its base, after advance 3 (Field Optics)
@@ -131,6 +134,6 @@ package AC with Pure is
    Fac_Forge       : constant := 12;  --  Forge: the base's gross production plus a quarter and 1 (after advance 7, Foundry Work)
    Fac_Bulwark     : constant := 13;  --  Bulwark: defenders on the base twice as strong; a raid or a beast costs no size (after advance 4, Light Frames)
    Fac_Drill       : constant := 14;  --  Drill Yard: every armed unit the base builds starts as a veteran (after advance 6, Grid Logic)
-   subtype Build_Kind is Integer range Kind_Pod .. Fac_Drill;
+   subtype Build_Kind is Integer range Kind_Pod .. Kind_Sea_Pod;
 
 end AC;

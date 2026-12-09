@@ -124,7 +124,10 @@ package AC.Game is
    B_Mood_Insp : constant := 38;  --  v0.28.3: content citizens its mood energy made inspired
    B_Trade     : constant := 39;  --  v0.28.6: the energy a turn its Trade Exchange adds to the reserve (0 without one or without a coin share)
    B_Forge     : constant := 40;  --  v0.28.6: the minerals a turn its Forge adds (0 without one)
-   subtype Base_Field is Integer range B_Id .. B_Forge;
+   B_Founded   : constant := 41;  --  v0.29.6: the turn it was founded
+   B_Sea       : constant := 42;  --  v0.29.6: 1 when it stands on a sea tile
+   B_Sea_Pod   : constant := 43;  --  v0.29.6: 1 when it may build a sea pod (its side knows Float Craft, open sea beside it)
+   subtype Base_Field is Integer range B_Id .. B_Sea_Pod;
 
    --  Stock fields: energy, econ, psych, labs.
    S_Energy : constant := 0;
@@ -153,13 +156,13 @@ package AC.Game is
    --  player's side under Auto or with -1) pick the first open advance in list
    --  order. Effects: 4 lets bases build rovers, 5 adds one food and 7 one
    --  production per base per turn.
-   Advance_Count : constant := 12;   --  v0.26.9: 10 Stacked Housing, 11 Terrace Craft
+   Advance_Count : constant := 13;   --  v0.26.9: 10 Stacked Housing, 11 Terrace Craft; v0.29.6: 12 Float Craft
    subtype Advance is Integer range 0 .. Advance_Count - 1;
    type Advance_Prereqs is array (Advance, 1 .. 2) of Integer;
    Prereq : constant Advance_Prereqs :=
      [0 => [-1, -1], 1 => [-1, -1], 2 => [0, -1], 3 => [1, -1], 4 => [0, 1],
       5 => [2, -1], 6 => [3, -1], 7 => [4, -1], 8 => [6, -1], 9 => [5, 7],
-      10 => [4, 6], 11 => [10, 8]];
+      10 => [4, 6], 11 => [10, 8], 12 => [2, 4]];
    Adv_Rover : constant := 4;
    Adv_Food  : constant := 5;
    Adv_Prod  : constant := 7;
@@ -170,6 +173,7 @@ package AC.Game is
    Adv_Ring      : constant := 10;  --  v0.26.9: Stacked Housing (Dwelling Ring)
    Adv_Hall      : constant := 9;   --  v0.27.4: Commons Charter (Lantern Hall)
    Adv_Terraces        : constant := 11;  --  v0.26.9: Terrace Craft (High Terraces)
+   Adv_Hull            : constant := 12;  --  v0.29.6: Float Craft (sea pods and sea bases)
    --  v0.28.6 the first wave of facilities: Signal Craft (Trade Exchange), Foundry Work (Forge), Light Frames (Bulwark), Grid Logic (Drill Yard)
    Adv_Exchange : constant := 1;
    Adv_Forge    : constant := 7;
@@ -554,6 +558,9 @@ package AC.Game is
    function Sees_Beast (G : State; Slot : Faction_Index; X, Y : Integer; R : Natural) return Boolean
    with Pre => Slot < Factions (G);   --  a creature within R of (X, Y) on a tile the side sees now
 
+   --  v0.29.6: the side knows advance A from now on (a faction that starts with it); its study moves on if it was on A
+   procedure Grant_Advance (G : in out State; Slot : Faction_Index; A : Advance)
+   with Pre => Slot < Factions (G);
    procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural)
    with Pre => Slot < Factions (G) and then Known < 2 ** Advance_Count;
    procedure Duel_For_Test (G : in out State; AX, AY, DX, DY : Natural; Att_Won : out Boolean);
@@ -631,6 +638,7 @@ private
       Spec    : Natural := 0;   --  v0.27.4: citizens taken off the tiles
       Rioting : Boolean := False;   --  v0.27.4: it rioted at the last turn
       Riot_Run : Natural := 0;  --  v0.27.4: turns it has rioted in a row
+      Founded  : Natural := 0;  --  v0.29.6: the turn it was founded
    end record;
    type Base_Array is array (Base_Index) of Base_Rec;
 

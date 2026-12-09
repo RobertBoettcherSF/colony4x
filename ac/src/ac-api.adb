@@ -718,6 +718,15 @@ package body AC.API is
       return OK;
    end Study_Set;
 
+   function Sea_Lore (Slot : Integer) return Integer is
+   begin
+      if Slot < 0 or else Slot >= AC.Game.Factions (The_Game) then
+         return Err_Bad_Argument;
+      end if;
+      AC.Game.Grant_Advance (The_Game, Slot, AC.Game.Adv_Hull);
+      return OK;
+   end Sea_Lore;
+
    function Blight (Tile : Integer) return Integer is
      (if not AC.Game.Landed (The_Game) or else Tile not in 0 .. The_Map.Count - 1 then -1
       else Boolean'Pos (AC.Game.Blight_At (The_Game, Tile)));

@@ -42,6 +42,17 @@ package body AC.Game is
       return I >= 0 and then G.Is_Land (I);
    end On_Land;
 
+   --  v0.29.6 sea expansion: open sea is a sea tile without native growth; a sea base stands on a sea tile
+   function Sea_Open (G : State; X, Y : Integer) return Boolean is
+     (Tile (G, X, Y) >= 0 and then not G.Is_Land (Tile (G, X, Y)) and then not G.Fungus (Tile (G, X, Y)));
+   --  a tile a unit of this kind may stand on: a sea pod on open sea or a base, any other unit on land
+   function Kind_Ground (G : State; K : Integer; X, Y : Integer) return Boolean is
+     (if K = Kind_Sea_Pod then Sea_Open (G, X, Y) or else (Tile (G, X, Y) >= 0 and then G.Base_At (Tile (G, X, Y)) /= 0)
+      else On_Land (G, X, Y));
+   --  open sea beside the tile
+   function Coastal (G : State; X, Y : Integer) return Boolean is
+     (for some D in 0 .. 7 => Sea_Open (G, X + DX (D), Y + DY (D)));
+
    function Dist (G : State; X1, Y1, X2, Y2 : Integer) return Natural is
       W  : constant Integer := Integer'Max (1, G.Width);
       AX : constant Integer := Wrap_X (G, X1);
@@ -264,7 +275,7 @@ package body AC.Game is
 
    --  The AI's pick: the first open advance in its order of preference
    --  (the rover and the production advances first), -1 when none is left.
-   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 7, 3, 6, 10, 2, 5, 9, 8, 11];
+   AI_Order : constant array (1 .. Advance_Count) of Advance := [0, 1, 4, 12, 7, 3, 6, 10, 2, 5, 9, 8, 11];
 
    --  v0.27.2: a side whose bases hold fewer citizens (Ring_First) goes for the advance of the Dwelling Ring
    --  (and the ones it needs) before anything else
@@ -537,7 +548,7 @@ package body AC.Game is
                 when Fac_Greenhouse | Fac_Study_Hall => Facility_Cost, when Fac_Ring => Ring_Cost,
                 when Fac_Terraces => Terraces_Cost, when Fac_Hall => Hall_Cost, when Fac_Marsh => Marsh_Cost, when Kind_Works => Works_Cost,
                 when Kind_Worker => Worker_Cost, when Fac_Exchange => Exchange_Cost, when Fac_Forge => Forge_Cost,
-                when Fac_Bulwark => Bulwark_Cost, when Fac_Drill => Drill_Cost);
+                when Fac_Bulwark => Bulwark_Cost, when Fac_Drill => Drill_Cost, when Kind_Sea_Pod => Pod_Cost);
    --  v0.25.5 late-game pace, our own rule: each further settler pod costs
    --  more as its side's base count grows (Pod_Free bases at the plain price,
    --  then Pod_Step times the square of each base beyond), so the map never
@@ -556,8 +567,24 @@ package body AC.Game is
    end Own_Bases;
    function Pod_Price (G : State; Slot : Faction_Index) return Natural is
      (Pod_Cost + Pod_Step * Integer'Max (0, Own_Bases (G, Slot) - Pod_Free) ** 2);
+   --  v0.29.6: a sea pod's price climbs the same way with the side's sea bases only (the sea is new room: the land bases a side
+   --  already holds do not price it out of the sea)
+   function Sea_Bases (G : State; Slot : Faction_Index) return Natural is
+      N : Natural := 0;
+   begin
+      for I in 1 .. G.B_N loop
+         if G.B (I).Faction = Slot and then not On_Land (G, G.B (I).X, G.B (I).Y) then
+            N := N + 1;
+         end if;
+      end loop;
+      return N;
+   end Sea_Bases;
+   function Sea_Pod_Price (G : State; Slot : Faction_Index) return Natural is
+     (Pod_Cost + Pod_Step * Integer'Max (0, Sea_Bases (G, Slot) - Pod_Free) ** 2);
    function Cost_Of (G : State; Bi : Base_Index) return Natural is
-     (if G.B (Bi).Build = Kind_Pod then Pod_Price (G, G.B (Bi).Faction) else Build_Cost (G.B (Bi).Build));
+     (if G.B (Bi).Build = Kind_Pod then Pod_Price (G, G.B (Bi).Faction)
+      elsif G.B (Bi).Build = Kind_Sea_Pod then Sea_Pod_Price (G, G.B (Bi).Faction)
+      else Build_Cost (G.B (Bi).Build));
    function Fac_Adv (K : Build_Kind) return Advance is
      (case K is when Fac_Greenhouse => Adv_Greenhouse, when Fac_Study_Hall => Adv_Study_Hall,
                 when Fac_Ring => Adv_Ring, when Fac_Terraces => Adv_Terraces, when Fac_Marsh => Adv_Food,
@@ -569,6 +596,15 @@ package body AC.Game is
      (Bit_Set (G.Side (G.B (Bi).Faction).Known, Fac_Adv (K)) and then not Has_Fac (G.B (Bi), K)
       and then (K /= Fac_Terraces or else Has_Fac (G.B (Bi), Fac_Ring)))
    with Pre => Is_Fac (K);
+
+   --  v0.29.6: what a base may build at all: a sea pod needs Float Craft and open sea beside the base (or a sea base); a sea base
+   --  makes no land units (they could not leave it)
+   function Sea_Base (G : State; Bi : Base_Index) return Boolean is (not On_Land (G, G.B (Bi).X, G.B (Bi).Y));
+   function Base_Can_Make (G : State; Bi : Base_Index; K : Build_Kind) return Boolean is
+     (if K = Kind_Sea_Pod then Bit_Set (G.Side (G.B (Bi).Faction).Known, Adv_Hull)
+                               and then (Sea_Base (G, Bi) or else Coastal (G, G.B (Bi).X, G.B (Bi).Y))
+      elsif K in Kind_Pod | Kind_Scout | Kind_Rover | Kind_Worker then not Sea_Base (G, Bi)
+      else True);
 
    --  v0.26.9 size limit: 7; +7 with a Dwelling Ring; a High Terraces lifts it to the bound. A base at its limit grows no more and its
    --  food store stops at the next growth.
@@ -689,7 +725,7 @@ package body AC.Game is
    --  missing production point; never a settler pod (base growth stays paced)
    Buy_Per_Point : constant := 2;
    function Buy_Price (G : State; Bi : Base_Index) return Integer is
-     (if G.B (Bi).Build = Kind_Pod or else G.B (Bi).Prod >= Cost_Of (G, Bi) then -1
+     (if G.B (Bi).Build in Kind_Pod | Kind_Sea_Pod or else G.B (Bi).Prod >= Cost_Of (G, Bi) then -1
       else Buy_Per_Point * (Cost_Of (G, Bi) - G.B (Bi).Prod));
 
    function Fac_Upkeep (Kind : Integer) return Natural is
@@ -1179,6 +1215,9 @@ package body AC.Game is
 
    --  A new unit takes the first free slot (one whose unit is gone) or a new
    --  one at the end; ids keep counting up, so an id is never used twice.
+   --  moves a turn: a rover 2, a sea pod 2 (v0.29.6: a hull is quicker than feet), the rest 1
+   function Kind_Moves (K : Unit_Kind) return Positive is (if K = Kind_Rover or else K = Kind_Sea_Pod then 2 else 1);
+
    procedure Place_Unit (G : in out State; Slot : Faction_Index;
                          Kind : Unit_Kind; X, Y : Natural; Placed : out Boolean; Home : Natural := 0) is
       Ix : Natural := 0;
@@ -1199,7 +1238,7 @@ package body AC.Game is
       end if;
       G.U (Ix) :=
         (Id => G.Next_Id, Faction => Slot, Kind => Kind, X => X, Y => Y,
-         Moves => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Max => (if Kind = Kind_Rover then 2 else 1) * Steps_Per_Move, Alive => True, Wins => 0, Home => Home, Age => 0, Job => 0, Left => 0, Rest => 0);
+         Moves => Kind_Moves (Kind) * Steps_Per_Move, Max => Kind_Moves (Kind) * Steps_Per_Move, Alive => True, Wins => 0, Home => Home, Age => 0, Job => 0, Left => 0, Rest => 0);
       G.Next_Id := G.Next_Id + 1;
       Placed := True;
    end Place_Unit;
@@ -1765,6 +1804,8 @@ package body AC.Game is
       return False;
    end Land_To_Improve;
 
+   --  v0.29.6: only land bases count: a worker has nothing to do at a base on the sea
+   function Land_Bases (G : State; Slot : Faction_Index) return Natural is (Own_Bases (G, Slot) - Sea_Bases (G, Slot));
    --  v0.29.2 the worker share (was one in four bases, at most three): one worker for two bases, and no more than the bases with land to improve
    function Workers_Wanted (G : State; Slot : Faction_Index) return Natural is
       Land : Natural := 0;
@@ -1773,11 +1814,11 @@ package body AC.Game is
          return 0;
       end if;
       for I in 1 .. G.B_N loop
-         if G.B (I).Faction = Slot and then Land_To_Improve (G, I) then
+         if G.B (I).Faction = Slot and then On_Land (G, G.B (I).X, G.B (I).Y) and then Land_To_Improve (G, I) then
             Land := Land + 1;
          end if;
       end loop;
-      return Natural'Min (Own_Bases (G, Slot) / 2, Land);
+      return Natural'Min (Land_Bases (G, Slot) / 2, Land);
    end Workers_Wanted;
 
    --  v0.29.4: the workers a side keeps even with no job: the ones it wants, and one for each four bases it holds or part of four (so a
@@ -1785,9 +1826,9 @@ package body AC.Game is
    --  (TESTING BASELINE)
    Worker_Keep_Per : constant := 4;
    function Workers_Keep (G : State; Slot : Faction_Index) return Natural is
-     (Natural'Max (Workers_Wanted (G, Slot), (Own_Bases (G, Slot) + Worker_Keep_Per - 1) / Worker_Keep_Per));
+     (Natural'Max (Workers_Wanted (G, Slot), (Land_Bases (G, Slot) + Worker_Keep_Per - 1) / Worker_Keep_Per));
    function Workers_Target (G : State; Slot : Faction_Index) return Natural is
-     (Natural'Max (Workers_Wanted (G, Slot), Own_Bases (G, Slot) / Worker_Keep_Per));
+     (Natural'Max (Workers_Wanted (G, Slot), Land_Bases (G, Slot) / Worker_Keep_Per));
 
    function Workers_Building (G : State; Slot : Faction_Index; Skip : Base_Index) return Natural is
       N : Natural := 0;
@@ -1867,12 +1908,13 @@ package body AC.Game is
          Result := Err_No_Unit;
          return;
       end if;
-      if U.Kind /= Kind_Pod then
+      if U.Kind /= Kind_Pod and then U.Kind /= Kind_Sea_Pod then
          Result := Err_Not_Pod;
          return;
       end if;
       I := Tile (G, U.X, U.Y);
-      if I < 0 or else not G.Is_Land (I) then
+      --  v0.29.6: a land pod founds on land, a sea pod on open sea
+      if I < 0 or else (if U.Kind = Kind_Sea_Pod then not Sea_Open (G, U.X, U.Y) else not G.Is_Land (I)) then
          Result := Err_Not_Land;
          return;
       end if;
@@ -1901,7 +1943,7 @@ package body AC.Game is
       G.B (G.B_N) :=
         (Id => G.B_N, Faction => Slot, X => U.X, Y => U.Y,
          Name => G.Side (Slot).Found, Size => 1, Food => 0, Prod => 0,
-         Build => Kind_Pod, Chosen => False, Facs => 0, Cap_Seen => 0, Wild_At => 0, Raided => 0, Hits => 0, Spec => 0, Rioting => False, Riot_Run => 0);
+         Build => Kind_Pod, Chosen => False, Facs => 0, Cap_Seen => 0, Wild_At => 0, Raided => 0, Hits => 0, Spec => 0, Rioting => False, Riot_Run => 0, Founded => G.Turn);
       G.Base_At (I) := G.B_N;
       G.Blight (I) := False;   --  v0.27.6
       U.Alive := False;
@@ -2763,7 +2805,7 @@ package body AC.Game is
          Result := Err_Not_Reachable;
          return;
       end if;
-      if not On_Land (G, X, TY) then
+      if not Kind_Ground (G, U.Kind, X, TY) then
          Result := Err_Not_Land;
          return;
       end if;
@@ -2950,6 +2992,15 @@ package body AC.Game is
       end if;
    end Pod_Score;
 
+   --  v0.29.6: where a sea pod may step: open sea, or a base of its own side, with no beast on it
+   function Sea_Enter (G : State; Slot : Faction_Index; X, Y : Integer) return Boolean is
+      I : constant Integer := Tile (G, X, Y);
+   begin
+      return I >= 0
+        and then (if G.Base_At (I) /= 0 then G.B (G.Base_At (I)).Faction = Slot else Sea_Open (G, X, Y))
+        and then Beast_At (G, X, Y) = 0;
+   end Sea_Enter;
+
    function Can_Enter (G : State; Slot : Faction_Index; X, Y : Integer) return Boolean is
       I : constant Integer := Tile (G, X, Y);
    begin
@@ -2960,7 +3011,8 @@ package body AC.Game is
 
    --  v0.28.2: a step the AI may take: a tile it can enter that no zone of control closes to this unit
    function Can_Step (G : State; Uix : Unit_Index; X, Y : Integer) return Boolean is
-     (Can_Enter (G, G.U (Uix).Faction, X, Y) and then not Zone_Blocks (G, Uix, X, Y));
+     ((if G.U (Uix).Kind = Kind_Sea_Pod then Sea_Enter (G, G.U (Uix).Faction, X, Y) else Can_Enter (G, G.U (Uix).Faction, X, Y))
+      and then not Zone_Blocks (G, Uix, X, Y));
 
    --  The simple AI (v0.24.4): a pod founds once it stands on free ground at
    --  least Spacing from every base, else it steps to the neighbour farthest
@@ -3256,6 +3308,98 @@ package body AC.Game is
       Push_Event (G, Ev_Pod_Join, (if Near = 0 then 0 else G.B (Near).Id), 0);
    end Do_Stand;
 
+   --  v0.29.6 a sea pod's turn (our own rule): it looks over open sea within Sea_Reach steps for the best free site (at least
+   --  Spacing from every base, scored like a land pod's site) and steps towards it, founding once it stands on it; with
+   --  nowhere to go it waits, and stands down at Pod_Stand_Turns
+   Sea_Reach : constant := 12;
+   procedure Sea_Plan (G : State; Uix : Unit_Index; Found : out Boolean; Dir : out Integer) is
+      Slot : constant Faction_Index := G.U (Uix).Faction;
+      X0 : constant Integer := G.U (Uix).X;
+      Y0 : constant Integer := G.U (Uix).Y;
+      R : constant := Sea_Reach;
+      Cols : constant := 4 * R + 1;
+      Rows : constant := 2 * R + 1;
+      type Depth_T is range 0 .. 2 * R + 2;
+      type Dir_T is range -1 .. 7;
+      type Seen_Array is array (0 .. Rows * Cols - 1) of Depth_T;
+      type Dir_Array is array (0 .. Rows * Cols - 1) of Dir_T;
+      type Queue_Array is array (1 .. Rows * Cols) of Natural;
+      Seen : Seen_Array := [others => 0];
+      First : Dir_Array := [others => -1];
+      Queue : Queue_Array := [others => 0];
+      Head : Positive := 1;
+      Tail : Positive := 1;
+      Best : Integer := Integer'First;
+      Q, OX, OY, NOX, NOY, D, T, NX, NY, Score : Integer;
+      function Cell (OX, OY : Integer) return Natural is (Natural ((OY + R) * Cols + (OX + 2 * R)))
+      with Pre => abs OX <= 2 * R and then abs OY <= R;
+   begin
+      Found := False;
+      Dir := -1;
+      Queue (1) := Cell (0, 0);
+      Seen (Cell (0, 0)) := 1;
+      while Head <= Tail loop
+         Q := Queue (Head);
+         Head := Head + 1;
+         OX := Q mod Cols - 2 * R;
+         OY := Q / Cols - R;
+         D := Integer (Seen (Q)) - 1;
+         NX := X0 + OX;
+         NY := Y0 + OY;
+         T := Tile (G, NX, NY);
+         if T >= 0 and then G.Sites_Open and then G.B_N < Max_Bases and then G.Base_At (T) = 0 and then Sea_Open (G, NX, NY)
+           and then Min_Base_Dist (G, NX, NY) >= Spacing and then not Beast_Within (G, NX, NY, Pod_Keep_Off)
+         then
+            Score := Site_Food (G, NX, NY) / 2 - 8 * D;
+            if Score > Best then
+               Best := Score;
+               Found := True;
+               Dir := Integer (First (Q));
+            end if;
+         end if;
+         if D < R then
+            for K in 0 .. 7 loop
+               NOX := OX + DX (K);
+               NOY := OY + DY (K);
+               if abs NOY <= R and then abs NOX <= 2 * R and then Seen (Cell (NOX, NOY)) = 0
+                 and then Sea_Enter (G, Slot, NX + DX (K), NY + DY (K))
+                 and then (D > 0 or else not Zone_Blocks (G, Uix, NX + DX (K), NY + DY (K)))
+                 and then not Beast_Within (G, NX + DX (K), NY + DY (K), Pod_Keep_Off)
+               then
+                  Seen (Cell (NOX, NOY)) := Depth_T (D + 2);
+                  First (Cell (NOX, NOY)) := (if D = 0 then Dir_T (K) else First (Q));
+                  Tail := Tail + 1;
+                  Queue (Tail) := Cell (NOX, NOY);
+               end if;
+            end loop;
+         end if;
+      end loop;
+   end Sea_Plan;
+
+   procedure Sea_Pod_Turn (G : in out State; Uix : Unit_Index; Acts : in out Natural) is
+      Found : Boolean;
+      Dir : Integer;
+      R : Result_Code := OK;
+   begin
+      if G.U (Uix).Moves = 0 then
+         return;
+      end if;
+      Sea_Plan (G, Uix, Found, Dir);
+      if Found and then Dir < 0 then
+         Do_Found (G, Uix, R);
+      elsif Found then
+         Do_Move (G, Uix, G.U (Uix).X + DX (Dir), G.U (Uix).Y + DY (Dir), R, Quiet => True);
+      else
+         R := Err_No_Moves;
+      end if;
+      if R = OK then
+         Acts := Acts + 1;
+      elsif G.U (Uix).Age >= Pod_Stand_Turns then
+         Do_Stand (G, Uix);
+         Acts := Acts + 1;
+      end if;
+   end Sea_Pod_Turn;
+
    --  v0.28.3 the AI and Auto budget (our own rule). Citizens a base's calming cannot hold, with its mood as it is now (specialists not counted:
    --  they are the last resort). A side raises mood while that helps (the first level that leaves the fewest bases needing calm, up to
    --  its cap), takes a step of mood back when nobody needs it, and otherwise nudges coin up when its reserve is low and study up when it is high.
@@ -3369,6 +3513,30 @@ package body AC.Game is
    --  another worker of the side stands on the tile
    --  v0.29.1 the machine brain (our own design, section 22 of the design doc): one chooser for Auto, every machine side, a base's own
    --  pick and Pick for me. Options are scored (see ac-game-brain.adb); the best score wins and a tie goes to the lower option.
+   --  v0.29.6: a free site at least Spacing from every base within Site_Look steps of X, Y: on open sea (Sea) or on land of the
+   --  same land mass as X, Y
+   Site_Look : constant := 6;
+   function Site_Within (G : State; X, Y : Integer; Sea : Boolean) return Boolean is
+      Home : constant Integer := Tile (G, X, Y);
+      T : Integer;
+   begin
+      for DY0 in -Site_Look .. Site_Look loop
+         for DX0 in -2 * Site_Look .. 2 * Site_Look loop
+            if (DX0 + DY0) mod 2 = 0 and then Dist (G, X, Y, X + DX0, Y + DY0) <= Site_Look then
+               T := Tile (G, X + DX0, Y + DY0);
+               if T >= 0 and then G.Base_At (T) = 0
+                 and then (if Sea then Sea_Open (G, X + DX0, Y + DY0)
+                           else G.Is_Land (T) and then not G.Stone (T) and then Home >= 0 and then G.Mass (T) = G.Mass (Home))
+                 and then Min_Base_Dist (G, X + DX0, Y + DY0) >= Spacing
+               then
+                  return True;
+               end if;
+            end if;
+         end loop;
+      end loop;
+      return False;
+   end Site_Within;
+
    package Brain is
       type Build_Table is array (Build_Kind) of Integer;
       type Adv_Table is array (Advance) of Integer;
@@ -3383,7 +3551,7 @@ package body AC.Game is
 
    function Best_Build (G : State; Bi : Base_Index) return Build_Kind is
       T : constant Brain.Build_Table := Brain.Build_Table_Of (G, Bi);
-      Best : Build_Kind := Kind_Pod;
+      Best : Build_Kind := (if Base_Can_Make (G, Bi, Kind_Pod) then Kind_Pod else Kind_Works);   --  v0.29.6: a sea base falls back on field works
    begin
       for K in Build_Kind loop
          if T (K) > T (Best) then
@@ -3885,7 +4053,9 @@ package body AC.Game is
                   Pod_Plan (G, I, Goal, Plan_Dir);   --  v0.27.8
                end if;
             end if;
-            if G.U (I).Kind = Kind_Pod and then T >= 0 and then G.Blight (T) and then G.U (I).Moves > 0
+            if G.U (I).Kind = Kind_Sea_Pod then
+               Sea_Pod_Turn (G, I, Acts);   --  v0.29.6
+            elsif G.U (I).Kind = Kind_Pod and then T >= 0 and then G.Blight (T) and then G.U (I).Moves > 0
               and then Min_Base_Dist (G, G.U (I).X, G.U (I).Y) < Spacing
             then
                Do_Cleanse (G, I, R);   --  v0.27.6: a pod on blight in a base's reach clears it first
@@ -4291,10 +4461,12 @@ package body AC.Game is
             G.B (I).Chosen := False;
             G.B (I).Build := Best_Build (G, I);
          elsif G.B (I).Prod = Cost
-           and then (Kind /= Kind_Pod
+           and then ((Kind /= Kind_Pod and then Kind /= Kind_Sea_Pod)
                      or else (G.B (I).Size >= 2 and then G.B_N < Max_Bases
                               --  v0.27.4: a base nobody told to build settlers holds the pod back once its side is well past the sprawl limit
-                              and then (G.B (I).Chosen or else Sprawl_Excess (G, G.B (I).Faction) < Sprawl_Brake)))
+                              --  (v0.29.6: not a sea pod: the sea is new room, and the pod price rises with every base anyway)
+                              and then (G.B (I).Chosen or else Kind = Kind_Sea_Pod
+                                        or else Sprawl_Excess (G, G.B (I).Faction) < Sprawl_Brake)))
          then
             Place_Unit (G, G.B (I).Faction, Kind, G.B (I).X, G.B (I).Y, Placed, G.B (I).Id);
             if Placed then
@@ -4306,7 +4478,7 @@ package body AC.Game is
                   end loop;
                end if;
                G.B (I).Prod := 0;
-               if Kind = Kind_Pod then
+               if Kind = Kind_Pod or else Kind = Kind_Sea_Pod then
                   G.B (I).Size := G.B (I).Size - 1;
                elsif Kind = Kind_Worker then
                   G.Side (G.B (I).Faction).Wk_Built := G.Side (G.B (I).Faction).Wk_Built + 1;
@@ -4743,7 +4915,8 @@ package body AC.Game is
                if not G.Ready then
                   Result := Err_Not_Ready;
                elsif C /= 0 or else Bi = 0 or else G.B (Bi).Faction /= G.Player
-                 or else B < -1 or else B > Fac_Drill
+                 or else B < -1 or else B > Kind_Sea_Pod
+                 or else (B >= 0 and then not Base_Can_Make (G, Bi, B))
                  or else (B = Kind_Worker and then not Bit_Set (G.Side (G.Player).Known, Adv_Works))
                  or else (B = Kind_Rover and then not Bit_Set (G.Side (G.Player).Known, Adv_Rover))
                  or else (Is_Fac (B) and then not Can_Fac (G, Bi, B))
@@ -5160,6 +5333,16 @@ package body AC.Game is
       Hurt_Base (G, Bi);
    end Hurt_For_Test;
 
+   procedure Grant_Advance (G : in out State; Slot : Faction_Index; A : Advance) is
+   begin
+      if not Bit_Set (G.Side (Slot).Known, A) then
+         G.Side (Slot).Known := G.Side (Slot).Known + 2 ** A;
+      end if;
+      if G.Side (Slot).Current = A then
+         G.Side (Slot).Current := (if Slot /= G.Player then Best_Research (G, Slot) else -1);
+      end if;
+   end Grant_Advance;
+
    procedure Set_Known_For_Test (G : in out State; Slot : Faction_Index; Known : Natural) is
    begin
       G.Side (Slot).Known := Known;
@@ -5366,6 +5549,9 @@ package body AC.Game is
          when B_Coin_E    => return Coin_E_Of (G, I);
          when B_Trade     => return Trade_Of (G, I);
          when B_Forge     => return Forge_Of (G, I);
+         when B_Founded   => return B.Founded;
+         when B_Sea_Pod   => return Boolean'Pos (Base_Can_Make (G, I, Kind_Sea_Pod));
+         when B_Sea       => return (if Tile (G, B.X, B.Y) >= 0 and then not G.Is_Land (Tile (G, B.X, B.Y)) then 1 else 0);
          when B_Mood_E    => return Mood_E_Of (G, I);
          when B_Study_E   => return Study_E_Of (G, I);
          when B_Mood_Calm => return Mood_Calm_Of (G, I);

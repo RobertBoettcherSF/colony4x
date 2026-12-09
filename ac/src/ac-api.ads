@@ -382,6 +382,12 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_research";
    function Study_Set (Slot, Value : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_study_set";
+   --  v0.29.6 sea expansion (ABI 12, additive): ac_sea_lore (slot) gives the side advance 12, Float Craft, which lets its coastal
+   --  bases build sea pods (unit kind 15, build 15; moves 2 on open sea, founds a base on a sea tile); the host calls it before the
+   --  first turn for a faction whose rules start it with the sea hull's advance or make it a sea people. 0 or Err_Bad_Argument.
+   --  Base fields 41 the turn the base was founded, 42 1 when it stands on a sea tile, 43 1 when it may build a sea pod.
+   function Sea_Lore (Slot : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_sea_lore";
    --  v0.25.3 conflict, per side (AC.Game.W_*): 0 fights won, 1 lost, 2 raids,
    --  3 sides met (bits), 4 + K truce turns left with side K (0 = may
    --  fight, -1 = not met); 12 planet events at its bases (v0.25.4);

@@ -51,7 +51,8 @@ package body Brain is
    function Build_Table_Of (G : State; Bi : Base_Index) return Build_Table is
       T : Build_Table := [others => Integer'First];
       Slot : constant Faction_Index := G.B (Bi).Faction;
-      Scouts, Own, Pods : Natural := 0;
+      Scouts, Own, Pods, Sea_Pods, Sea_Own : Natural := 0;
+      Sea_Want : Boolean;
       Gear : constant Boolean := Workers_Alive (G, Slot) > 0;   --  v0.28.4: workers do the field works
       Rover : constant Boolean := Bit_Set (G.Side (Slot).Known, Adv_Rover);
       Scout_Kind : constant Build_Kind := (if Rover then Kind_Rover else Kind_Scout);
@@ -87,6 +88,9 @@ package body Brain is
                Scouts := Scouts + 1;
             elsif G.U (I).Kind = Kind_Pod then
                Pods := Pods + 1;
+            elsif G.U (I).Kind = Kind_Sea_Pod then
+               Pods := Pods + 1;
+               Sea_Pods := Sea_Pods + 1;
             end if;
          end if;
       end loop;
@@ -182,12 +186,46 @@ package body Brain is
       end if;
       --  20 otherwise a settler pod
       Propose (Kind_Pod, 20);
+      --  21 v0.29.6 sea expansion: a base that may launch a sea pod and sees a free sea site near it wants one while its side has
+      --  fewer than 1 + Own / 8 sea pods out or on order. A sea base sends sea pods where it would send pods and makes no land units;
+      --  a coastal land base sends a sea pod instead of a pod when no free land site is near it or when fewer than a third of its
+      --  side's bases stand at sea
+      for B in 1 .. G.B_N loop
+         if G.B (B).Faction = Slot then
+            if Sea_Base (G, B) then
+               Sea_Own := Sea_Own + 1;
+            end if;
+            if B /= Bi and then G.B (B).Build = Kind_Sea_Pod then
+               Sea_Pods := Sea_Pods + 1;
+            end if;
+         end if;
+      end loop;
+      Sea_Want := Base_Can_Make (G, Bi, Kind_Sea_Pod) and then Sea_Pods < 1 + Own / 8
+        and then T (Kind_Pod) > Integer'First and then T (Kind_Pod) < Integer'Last
+        and then Site_Within (G, G.B (Bi).X, G.B (Bi).Y, Sea => True);
+      if Sea_Base (G, Bi) then
+         T (Kind_Sea_Pod) := (if Sea_Want then T (Kind_Pod) else Integer'First);
+         T (Kind_Pod) := Integer'First;
+         T (Kind_Scout) := Integer'First;
+         T (Kind_Rover) := Integer'First;
+         T (Kind_Worker) := Integer'First;
+      elsif Sea_Want
+        and then (not Site_Within (G, G.B (Bi).X, G.B (Bi).Y, Sea => False) or else 3 * Sea_Own < Own)
+      then
+         T (Kind_Sea_Pod) := T (Kind_Pod) + 1;
+      end if;
       return T;
    end Build_Table_Of;
 
    --  advances: the rules in their order; every open advance is a candidate in the AI's own order (v0.26 on), the Dwelling Ring
    --  chain of a side whose bases hold fewer citizens comes first (v0.27.2), the Lantern Hall advance of a side with rioting bases (or
    --  from the calm level) before that (v0.28.5)
+   --  v0.29.6: a base of the side stands on the coast with a free sea site near it
+   function Sea_Room (G : State; Slot : Faction_Index) return Boolean is
+     (for some B in 1 .. G.B_N =>
+        G.B (B).Faction = Slot and then Coastal (G, G.B (B).X, G.B (B).Y)
+        and then Site_Within (G, G.B (B).X, G.B (B).Y, Sea => True));
+
    function Adv_Table_Of (G : State; Slot : Faction_Index) return Adv_Table is
       T : Adv_Table := [others => Integer'First];
       Bits : constant Natural := G.Side (Slot).Known;
@@ -209,6 +247,11 @@ package body Brain is
                exit;
             end if;
          end loop;
+      end if;
+      --  v0.29.6: a side with a coastal base and open sea near it wants Float Craft as soon as it is open (ahead of the Dwelling
+      --  Ring chain, after the calm advance)
+      if Is_Open (Bits, Adv_Hull) and then Sea_Room (G, Slot) then
+         T (Adv_Hull) := Integer'Max (T (Adv_Hull), Weight (2) + 1);
       end if;
       if Calm >= 0 then
          T (Calm) := Integer'Max (T (Calm), Weight (1));
