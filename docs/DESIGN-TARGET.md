@@ -62,7 +62,7 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | ECL | 9 | Pollution and planet backlash | 10 | 4 | 4 | 2 | 0 | 3 |
 | MOV | 10 | Terrain movement and zones of control | 13 | 4 | 4 | 5 | 0 | 3 |
 | TFM | 11 | Terrain improvement | 24 | 7 | 3 | 14 | 0 | 5 |
-| RES | 12 | Research | 13 | 5 | 5 | 3 | 0 | 4 |
+| RES | 12 | Research | 13 | 6 | 4 | 3 | 0 | 3 |
 | FAC | 13 | Facilities | 48 | 7 | 5 | 35 | 1 | 11 |
 | PRJ | 14 | Great projects | 42 | 0 | 0 | 42 | 0 | 9 |
 | UDS | 15 | Units and unit design | 46 | 1 | 3 | 38 | 4 | 12 |
@@ -85,7 +85,7 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | CAP | 29 | Base capture and loss | 10 | 3 | 3 | 3 | 1 | 3 |
 | HAU | 30 | Hauler and convoys | 9 | 0 | 0 | 9 | 0 | 7 |
 | OFW | 31 | Offworld sides | 7 | 1 | 0 | 6 | 0 | 0 |
-| **all** | | | **491** | **100** | **81** | **302** | **8** | **158** |
+| **all** | | | **491** | **101** | **80** | **302** | **8** | **157** |
 
 <!-- /coverage -->
 
