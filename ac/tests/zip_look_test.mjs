@@ -38,13 +38,14 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
     # v0.29.7: the grid in the expansion-file layout (a wider framed label box right of it, an emblem top right)
     z.writestr(top + "firstone.pcx", make_synth_art.faction_pcx_framed_label())
 `]);
-// v0.29.7: the three invented faction layouts for the in-page grid check (base64)
+// v0.29.7: fourteen invented faction files (seven plain grids, seven with the expansion-style label box) and one
+// without a grid, for the in-page land and sea check (base64)
 const fx = JSON.parse(execFileSync("python3", ["-c", `
 import sys, json, base64
 sys.path.insert(0, ${JSON.stringify(path.join(ac, "tools"))})
 import make_synth_art as m
-print(json.dumps({k: base64.b64encode(v).decode() for k, v in {"graded": m.faction_pcx_graded(), "label": m.faction_pcx_framed_label(), "nogrid": m.faction_pcx_framed_label("nogrid")}.items()}))
-`]).toString());
+print(json.dumps({k: base64.b64encode(v).decode() for k, v in m.faction_set().items()}))
+`], { maxBuffer: 64 << 20 }).toString());
 const server = createServer((req, res) => {
   const u = new URL(req.url, "http://x");
   if (u.pathname === "/" || u.pathname === "/index.html") { res.writeHead(200, { "content-type": "text/html" }); res.end(readFileSync(path.join(ac, "index.html"))); return; }
@@ -159,18 +160,36 @@ for (const name of names) {
         const bs = r.bs;
         need(bs.grades && bs.grades.rows >= 4 && bs.grades.cols === 4, "zip: base grid " + JSON.stringify(bs.grades));
         need(bs.emblem === 0, "zip: the faction emblem is drawn on the map (" + bs.emblem + " px)");
-        // v0.29.7: each invented layout's grid in the page: 4 columns of 100x75 cells, the land row's pictures by size,
-        // never the emblem; a file without a grid gives none (the base keeps our building cluster)
+        // v0.29.7: the page's base art for each of the fourteen invented faction files: 4 columns, the land row's
+        // pictures by size in the land colours and the sea row's in the sea colours, never the emblem; a file without
+        // a grid gives none (the base keeps our building cluster)
         const gq = await page.evaluate((fx) => Object.fromEntries(Object.entries(fx).map(([k, b64]) => {
-          const cv = decodePcx(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))), g = baseGrid(cv.getContext("2d").getImageData(0, 0, cv.width, cv.height));
-          return [k, g ? { rows: g.rows.length, cells: g.rows[0].map((c) => c.cell.w + "x" + c.cell.h), land: g.rows[0].map((c) => c.pic && c.pic.w + "x" + c.pic.h), sea: g.rows[3] ? g.rows[3].map((c) => c.pic && c.pic.w + "x" + c.pic.h) : null } : null];
+          if (typeof baseArtFrom !== "function") return [k, "no baseArtFrom"];
+          const a = baseArtFrom(decodePcx(Uint8Array.from(atob(b64), (c) => c.charCodeAt(0))), k + ".pcx");
+          if (!a) return [k, null];
+          const mid = (im) => { const d = im.getContext("2d").getImageData(im.width >> 1, im.height >> 1, 1, 1).data; return [d[0], d[1], d[2]].join(","); };
+          const row = (set) => set.map((c) => c.pic.w + "x" + c.pic.h + "@" + mid(c.image));
+          return [k, { cols: a.grades.cols, has_sea: a.grades.has_sea, land: row(a.grades.land), sea: row(a.grades.sea) }];
         })), fx);
-        const sizes = ["24x18", "40x30", "56x42", "72x54"];
-        for (const k of ["graded", "label"]) {
-          const q = gq[k];
-          need(q && q.rows >= 4 && q.cells.join() === "100x75,100x75,100x75,100x75" && q.land.join() === sizes.join() && q.sea && q.sea.join() === sizes.join(), "zip: " + k + " layout grid " + JSON.stringify(q));
+        const LAND = ["230,40,40", "40,230,40", "40,40,230", "230,230,140"], SEA = ["200,90,20", "20,200,90", "90,20,200", "200,200,200"];
+        for (const k of Object.keys(gq).filter((n) => n !== "nogrid")) {
+          const q = gq[k], f = +k.slice(-1), want = (cs) => [0, 1, 2, 3].map((c) => (24 + 16 * c + 2 * f) + "x" + (18 + 12 * c + f) + "@" + cs[c]).join();
+          need(q && q.cols === 4 && q.has_sea && q.land.join() === want(LAND) && q.sea.join() === want(SEA), "zip: faction " + k + " land and sea pictures " + JSON.stringify(q));
         }
-        need(gq.nogrid === null, "zip: a file without a base grid gave one " + JSON.stringify(gq.nogrid));
+        need(Object.keys(gq).length === 15, "zip: " + Object.keys(gq).length + " invented faction files read, want 15");
+        need(gq.nogrid === null, "zip: a file without a base grid gave base art " + JSON.stringify(gq.nogrid));
+        // the drawn base on a sea tile: the sea row's size-1 picture, no land picture, no emblem
+        const sea = await page.evaluate(() => {
+          const me = ada.ac_player_slot(), b = listBases().find((q) => q.faction === me), i = ada_index(b.x, b.y), was = mapData.level[i];
+          mapData.level[i] = -1; paint();
+          const c = document.getElementById("mapCanvas"), px = c.getContext("2d").getImageData(0, 0, c.width, c.height).data;
+          const colour = (rgb) => { let n = 0; for (let k = 0; k < px.length; k += 4) if (Math.abs(px[k] - rgb[0]) + Math.abs(px[k + 1] - rgb[1]) + Math.abs(px[k + 2] - rgb[2]) < 6) n++; return n; };
+          const look = (acPlay().base_look || {})[b.id] || null;
+          mapData.level[i] = was; paint();
+          return { look, sea1: colour([200, 90, 20]), land1: colour([230, 40, 40]), emblem: colour([250, 200, 0]) };
+        });
+        need(sea.look && sea.look.sea && sea.look.step === 0 && sea.sea1 > 30 && sea.land1 === 0 && sea.emblem === 0, "zip: a base at sea does not show the sea row's picture " + JSON.stringify(sea));
+        console.log(`${name}: sea base ${JSON.stringify(sea)}`);
         console.log(`${name}: base grids ${JSON.stringify(gq)}`);
         need(JSON.stringify(bs.steps) === JSON.stringify([0, 0, 1, 1, 1, 2, 2, 2, 2, 3, 3, 3]), "zip: base size steps " + JSON.stringify(bs.steps));
         need(bs.look.length === 1 && bs.look[0] && bs.look[0].step === 0 && bs.look[0].size === 1 && !bs.look[0].sea, "zip: first base picture " + JSON.stringify(bs));

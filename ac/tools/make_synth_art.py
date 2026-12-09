@@ -682,46 +682,60 @@ def faction_pcx_graded() -> bytes:
     return pcx(w, h, pix, pal_rgb(cols))
 
 
-def faction_pcx_framed_label(variant: str = "label") -> bytes:
-    # v0.29.7: the graded grid of faction_pcx_graded, laid out like a player's expansion file (invented content):
-    # 800 x 660, and right of the grid a wider framed label box (x 405-529, 125 px) with stroke "text" in the
-    # frame colour, so the label cell looks empty; a portrait frame (x 530-695) and, top right, an emblem block
-    # (index 180, 67 x 68 at 703,2) that a "first base-sized block" pick would take. variant "nogrid" leaves out
-    # the grid lines (a file with no base grid: the page must keep its own building cluster, never the emblem).
-    w, h = 800, 660
+def faction_pcx_framed_label(variant: str = "label", k: int = 0, w: int = 800, h: int = 660) -> bytes:
+    # v0.29.7: a faction file with its base pictures in a framed grid (invented content): 4 columns x 6 rows of 100x75
+    # cells between 1 px teal lines (index 253, also the top left pixel); land rows 0-2, sea rows 3-5. Column c holds a
+    # plain block (24 + 16c + 2k) x (18 + 12c + k) in its own colour (160-163 on land, 170-173 at sea), so faction k
+    # differs from the others. variant "label" lays it out like a player's expansion file: right of the grid a wider
+    # framed label box (x 405-529, 125 px) with stroke "text" in the frame colour, so the label cell looks empty, and a
+    # portrait frame (x 530-695); "plain" is the grid alone, like the original seven; "nogrid" leaves out the lines
+    # (the page must keep its own building cluster). Every variant has an emblem block (index 180, 67 x 68 at 703,2)
+    # that a "first base-sized block" pick would take.
     pix = fill(w, h, 255)
     LINE = 253
-    grid = variant != "nogrid"
-    if grid:
-        for k in range(5):
+    if variant != "nogrid":
+        for x in range(5):
             for y in range(0, 457):
-                pix[y * w + k * 101] = LINE
+                pix[y * w + x * 101] = LINE
         for r in range(7):
-            for x in range(0, 700 if r in (0, 6) else 405):
+            for x in range(0, 700 if variant == "label" and r in (0, 6) else 405):
                 pix[r * 76 * w + x] = LINE
+    if variant == "label":
         for x in (530, 695):
             for y in range(0, 200):
                 pix[y * w + x] = LINE
         for x in range(530, 696):
             pix[199 * w + x] = LINE
+        for r in range(6):
+            for q in range(5):  # label strokes in the frame colour, beside each row
+                rect(pix, w, 410 + 18 * q, 20 + 76 * r, 12, 3, LINE)
+                rect(pix, w, 410 + 18 * q, 20 + 76 * r, 3, 14, LINE)
+        rect(pix, w, 540, 10, 145, 180, 90)   # a portrait-like block in its frame
     for r in range(6):
         for c in range(4):
-            bw, bh = 24 + 16 * c, 18 + 12 * c
+            bw, bh = 24 + 16 * c + 2 * k, 18 + 12 * c + k
             x0, y0 = 1 + 101 * c, 1 + 76 * r
             rect(pix, w, x0 + 50 - bw // 2, y0 + 66 - bh, bw, bh, (160 if r < 3 else 170) + c)
-        for k in range(5):  # label strokes in the frame colour, beside each row
-            rect(pix, w, 410 + 18 * k, 20 + 76 * r, 12, 3, LINE)
-            rect(pix, w, 410 + 18 * k, 20 + 76 * r, 3, 14, LINE)
-    rect(pix, w, 540, 10, 145, 180, 90)   # a portrait-like block in its frame
     rect(pix, w, 703, 2, 67, 68, 180)     # the emblem
     for y in range(470, 560):
-        for x in range(w):
+        for x in range(min(w, 448)):
             if 80 <= x < 189 or 295 <= x < 431:
                 pix[y * w + x] = ((x * 3 + y) % 140) + 1
     cols = {LINE: (60, 150, 170), 90: (120, 100, 80), 180: (250, 200, 0), 160: (230, 40, 40), 161: (40, 230, 40),
             162: (40, 40, 230), 163: (230, 230, 140), 170: (200, 90, 20), 171: (20, 200, 90), 172: (90, 20, 200),
             173: (200, 200, 200)}
     return pcx(w, h, pix, pal_rgb(cols))
+
+
+def faction_set() -> dict[str, bytes]:
+    # v0.29.7: fourteen invented faction files at 1024 x 768 (all six rows inside the searched band): seven plain
+    # grids like the original factions' files, seven with the label box like the expansion factions' files
+    out = {}
+    for k in range(7):
+        out["plain%d" % k] = faction_pcx_framed_label("plain", k, 1024, 768)
+        out["label%d" % k] = faction_pcx_framed_label("label", k, 1024, 768)
+    out["nogrid"] = faction_pcx_framed_label("nogrid", 0, 1024, 768)
+    return out
 
 
 def faction_pcx() -> bytes:
