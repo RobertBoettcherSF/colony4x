@@ -1461,6 +1461,7 @@ run or Robert decides.
   are just implemented greyed out for now"). Shortcuts are shown as in the baseline; only those that clash with neither our keys
   (B, C, H, Y, F9) nor the browser's (Ctrl+W, Ctrl+Q, Ctrl+Shift+Q, Ctrl+F4, F12) are bound. The start screen opens Resume Game
   (the load window) and Credits; Scenarios and Multiplayer say "Not in yet". F9 has `custom.menus` with the last 50 menu clicks.
+- **Overnight (v0.30.1):** HQ > Base Overview (F4) is enabled: one table of your bases (size, building, turns left, food, mood), sortable, a click shows the base on the map.
 - **Left:** the 164 greyed entries arrive with their systems; the simple/detailed toggle; hiding entries a unit cannot do now.
 - **Tuning after test:** the dropdown look (Robert's side-by-side with the target, `docs/ui-target/README.md`).
 

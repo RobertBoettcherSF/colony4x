@@ -22,7 +22,7 @@ const pageNoise = /raw\.githubusercontent|jsdelivr|Failed to load resource|ERR_|
 // The target's entries per heading (our ids), in order; "*" marks the ones we have (enabled). Ours-only entries: game.rules, game.replayrep (v0.29.4), map.yields, act.clean, terra.stop, help.report, help.scan.
 const WANT = {
   game: "menus prefs *warn adv *autoprefs *av *mapprefs *save *load resign *newgame *quit *rules *replayrep",
-  hq: "society priorities *goal workshop library *labs *energy bases projects orbit military *score milestones fame *comms buyout goals",
+  hq: "society priorities *goal workshop library *labs *energy *bases projects orbit military *score milestones fame *comms buyout goals",
   net: "chat voice pause custom time basemsg bonus *endturn resume",
   map: "view *zin *zout *zstdin *zstdout *zfullin *zfullout flat grid basegrid routes patrols survey *names *yields namelm eraselm *findbase prevpos nextpos *center",
   act: "*found join raze longfire airdrop detonate gate convoy wreck disband automate explore patrol strike airguard *goto groupgo assemble gohome sethome movenow movelater unload upgrade handover defender *sentry alert hold10 *hold skip *clean",

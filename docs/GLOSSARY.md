@@ -150,3 +150,4 @@ Terms the rule tables of `docs/DESIGN-TARGET.md` use. "Planned" means not built 
 | go-to order | one unit's walk to a far land tile, a step each turn, ended by arrival, a near rival or no way (MOV-09) | `Goto_Plan`, `ac_goto`, page `orderGoto` |
 | sentry | a unit that is not waited for and wakes when a rival comes next to it (MOV-11); the hold flag | page `unitHold`, `sentryTick` |
 | units waiting | the count of your units with a move left, no sentry and no go-to order | page `waitingUnits` |
+| base overview | the F4 window: your bases in one sortable table, a click shows a base on the map | page `openOverview`, `overviewRows` |
