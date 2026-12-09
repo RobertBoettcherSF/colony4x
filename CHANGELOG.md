@@ -9,11 +9,11 @@ wording; nothing of another game is copied (see `docs/CLEAN-ROOM-AUDIT.md`).
 - **Two-way** (revert the commits): no existing fixture, hash or test limit changed; a save written by v0.29.9 loads (the save layout is
   unchanged, a unit kind 16 is one more value of the same field). ABI 12, one added export (`ac_sea_start`). Robert asked whether the
   sea people start at sea; in the original they do, and until now ours landed on dry ground.
-  - **What the wiki says the original gives a sea faction** (our words): the aquatic rule makes a faction start in the ocean, with a
-    gun-armed foil in place of the scout patrol and a sea escape pod in place of the colony pod; it also gives +1 minerals on shelf
+  - **What the original's documentation gives a sea faction** (our words): the aquatic rule makes a faction start in the ocean, with a
+    gun-armed hull in place of its basic scout and a sea settler capsule in place of its basic settler pod; it also gives +1 minerals on shelf
     squares and sea terraforming on ocean and trench squares after the engineering advance. The faction's strategy page adds that it
     begins in total isolation (nobody can reach it before the fleet doctrine) and rings an island with its first bases. Our sea pod is
-    that foil colony pod (v0.29.6); the sea scout below is the gun foil.
+    that sea settler capsule (v0.29.6); the sea scout below is the gun-armed hull.
   - **Sea start** (`AC.Game.Sea_Start`, `ac_sea_start`): the page calls it right after the landing for every faction whose file has
     the aquatic rule (the same rule that gives Float Craft from turn 1). The side's start units leave their land site: each settler pod
     becomes a sea pod and the scout a **sea scout** (new unit kind 16: armed like a scout, 2 moves, open sea and its own side's bases only; it
