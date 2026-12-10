@@ -343,6 +343,12 @@ package AC.Game is
    function In_Zone (G : State; Id : Natural) return Boolean;
    --  steps the AI tried that a zone refused (the AI looks first, so this stays 0)
    function Zone_Stops (G : State) return Natural;
+   --  v0.30.1 go-to: the safe walk of the unit with that id to the land tile (X, Y) over its own land mass, as far as Worker_Reach
+   --  steps (the walk of the workers, but round native growth: no standing stone, no foreign base, no creature nearby, and no armed rival at war within 2 tiles
+   --  of a tile it would enter). Steps: the walk's length (0 on the tile itself), -1 when there is none (no such unit or a sea unit, the
+   --  target is not land, is off the map, is another land mass or out of reach, or a rival blocks every way). (NX, NY): the first
+   --  step, or the unit's own tile when there is nothing to step; -1, -1 when Steps is -1. It changes nothing: the move is an ordinary Act_Move.
+   procedure Goto_Plan (G : State; Id : Natural; X, Y : Integer; Steps, NX, NY : out Integer);
 
    procedure Act
      (G : in out State; Code, A, B, C : Integer; Result : out Result_Code)
@@ -559,7 +565,7 @@ package AC.Game is
    function Sees_Beast (G : State; Slot : Faction_Index; X, Y : Integer; R : Natural) return Boolean
    with Pre => Slot < Factions (G);   --  a creature within R of (X, Y) on a tile the side sees now
 
-   --  v0.30.1 sea start (our own rule; the sea people start on the water): Slot's start units, still unmoved on its landing, go to open
+   --  v0.30.2 sea start (our own rule; the sea people start on the water): Slot's start units, still unmoved on its landing, go to open
    --  sea instead: every settler pod becomes a sea pod and the scout a sea scout, all on one sea site that is off the polar rows,
    --  has open sea round it and land within three steps, and is as far from the other sides as the map allows; the side sees only
    --  what is round the new site. OK, or Err_Not_Land when the side has no start unit or the map has no such site (the land start

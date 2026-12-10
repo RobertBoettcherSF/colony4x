@@ -34,6 +34,13 @@ table.stand { border-collapse: collapse; margin: .5rem 0; font-size: .85rem; wid
 table.stand th, table.stand td { padding: 2px 6px; text-align: right; border-bottom: 1px solid #2a4a3a; }
 table.stand th:first-child, table.stand td:first-child { text-align: left; }
 table.stand tr.you td { color: #ffe08a; }
+#hlpDlg { max-width: 38rem; width: 96vw; max-height: calc(100vh - 2.5rem); overflow-y: auto; }
+#ovDlg { max-width: 46rem; width: 96vw; max-height: calc(100vh - 2.5rem); overflow-y: auto; }
+table.ov th, table.ov td { text-align: left; white-space: nowrap; }
+table.ov th button { background: none; border: 0; color: inherit; font: inherit; font-weight: 700; cursor: pointer; padding: 0; }
+table.ov tr.ovrow { cursor: pointer; }
+table.ov tr.ovrow:hover td, table.ov tr.ovrow:focus td { background: #1d3a2b; }
+table.ov td.ovwarn { color: #ffb36a; }
 table.stand caption { caption-side: bottom; font-size: .75rem; opacity: .75; padding-top: 4px; }
 #saveMsg { position: fixed; left: 92px; bottom: 10px; z-index: 40; max-width: 24rem; padding: .35rem .7rem; border-radius: 8px; background: #13201a; border: 1px solid #3c6b52; font-size: 13px; }
 #saveMsg:empty { display: none; }
@@ -448,6 +455,7 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
     <dl>
       <dt data-i18n="turn"></dt><dd id="turn"></dd>
       <dt data-i18n="year"></dt><dd id="year"></dd>
+      <dt data-i18n="rank_h"></dt><dd id="rankLine"></dd>
       <dt data-i18n="setup"></dt><dd id="setupInfo"></dd>
       <dt data-i18n="seed"></dt><dd id="seed"></dd>
       <dt data-i18n="hash"></dt><dd id="hash"></dd>
@@ -578,6 +586,19 @@ try { if (localStorage.getItem("ac.intro") !== "off" && !/[?&](intro=0|autoplay=
   <ul id="commsList"></ul>
   <table id="standTable" class="stand"></table>
   <div class="row"><button id="commsClose" data-i18n="close"></button></div>
+</dialog>
+
+<dialog id="hlpDlg">
+  <h3 id="hlpTitle"></h3>
+  <div id="hlpBody"></div>
+  <div class="row"><button id="hlpClose" data-i18n="close"></button></div>
+</dialog>
+
+<dialog id="ovDlg">
+  <h3 id="ovTitle"></h3>
+  <table id="ovTable" class="stand ov"></table>
+  <p id="ovHint" class="dim"></p>
+  <div class="row"><button id="ovClose" data-i18n="close"></button></div>
 </dialog>
 
 <dialog id="resDlg">
@@ -1364,7 +1385,53 @@ const L51 = {   // v0.29.6 sea expansion: a sea pod founds a base on the open se
   es: { unit_seapod: "Cápsula marina", adv12: "Arte de flotación", adv_gives12: "las bases costeras construyen cápsulas marinas, que fundan bases en mar abierto", auto_ev_built15: "{a} botó una cápsula marina", unit_seascout: "Explorador marino" },
   fr: { unit_seapod: "Capsule marine", adv12: "Art de la flottaison", adv_gives12: "les bases côtières construisent des capsules marines, qui fondent des bases en haute mer", auto_ev_built15: "{a} a lancé une capsule marine", unit_seascout: "Éclaireur marin" },
 };
-for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k], L49[k], L50[k], L51[k]);
+const L54 = {   // v0.30.1 rank and years-left line, one help page (our own words)
+  en: { rank_h: "Standing", rank_line: "Rank {a} of {b} · {c} years left", rank_line1: "Rank {a} of {b} · last year", rank_over: "Rank {a} of {b} · term over",
+    help_title: "Basic ideas", help_p1: "Aim: grow your bases, learn advances and keep the best score until the term ends. The console shows your rank and the years left.",
+    help_p2: "Move a unit: click it, then click a tile next to it. Click a far land tile, or press G and then a tile, for a go-to order: the unit walks one step each turn and stops when it arrives, when a rival comes near or when no way is left.",
+    help_p3: "Sentry: press H (or L) to let a unit wait. It wakes when a rival comes next to it. The console counts the units still waiting for orders; End Turn can follow at once when none is left.",
+    help_p4: "Tab or the full stop jumps to the next unit that waits for orders. Esc drops a go-to you have armed.",
+    help_p5: "F4 opens the base overview: all your bases in one table. Click a heading to sort, click a base to show it on the map.",
+    help_p6: "Go-to orders and sentries are not kept in saves; load a game and give them again." },
+  de: { rank_h: "Stand", rank_line: "Rang {a} von {b} · noch {c} Jahre", rank_line1: "Rang {a} von {b} · letztes Jahr", rank_over: "Rang {a} von {b} · Amtszeit vorbei",
+    help_title: "Grundbegriffe", help_p1: "Ziel: Deine Basen wachsen lassen, Fortschritte lernen und bis zum Ende der Amtszeit die beste Wertung halten. Die Konsole zeigt deinen Rang und die verbleibenden Jahre.",
+    help_p2: "Eine Einheit bewegen: anklicken, dann ein Feld daneben anklicken. Ein fernes Landfeld anklicken, oder G und dann ein Feld drücken, gibt einen Gehe-zu-Befehl: Die Einheit geht jede Runde einen Schritt und hält an, wenn sie ankommt, ein Rivale in die Nähe kommt oder kein Weg mehr bleibt.",
+    help_p3: "Wache: H (oder L) drücken, damit eine Einheit wartet. Sie wacht auf, wenn ein Rivale neben sie tritt. Die Konsole zählt die Einheiten, die noch auf Befehle warten; Runde beenden geht sofort, wenn keine mehr wartet.",
+    help_p4: "Tab oder der Punkt springt zur nächsten Einheit, die auf Befehle wartet. Esc nimmt einen scharf gestellten Gehe-zu-Befehl zurück.",
+    help_p5: "F4 öffnet die Basenübersicht: alle deine Basen in einer Tabelle. Eine Überschrift anklicken sortiert, eine Basis anklicken zeigt sie auf der Karte.",
+    help_p6: "Gehe-zu-Befehle und Wachen werden nicht gespeichert; nach dem Laden gib sie neu." },
+  es: { rank_h: "Posición", rank_line: "Puesto {a} de {b} · quedan {c} años", rank_line1: "Puesto {a} de {b} · último año", rank_over: "Puesto {a} de {b} · mandato terminado",
+    help_title: "Ideas básicas", help_p1: "Meta: haz crecer tus bases, aprende avances y mantén la mejor puntuación hasta que acabe el mandato. La consola muestra tu puesto y los años que quedan.",
+    help_p2: "Mover una unidad: haz clic en ella y luego en una casilla vecina. Un clic en una casilla de tierra lejana, o G y luego una casilla, da una orden de ir a: la unidad avanza un paso por turno y se detiene al llegar, cuando un rival se acerca o cuando no queda camino.",
+    help_p3: "Centinela: pulsa H (o L) para que una unidad espere. Despierta cuando un rival se pone a su lado. La consola cuenta las unidades que aún esperan órdenes; Terminar turno puede seguir de inmediato cuando no queda ninguna.",
+    help_p4: "Tab o el punto saltan a la siguiente unidad que espera órdenes. Esc anula una orden de ir a que hayas preparado.",
+    help_p5: "F4 abre el resumen de bases: todas tus bases en una tabla. Un clic en un encabezado ordena; un clic en una base la muestra en el mapa.",
+    help_p6: "Las órdenes de ir a y los centinelas no se guardan en las partidas; al cargar, vuelve a darlas." },
+  fr: { rank_h: "Classement", rank_line: "Rang {a} sur {b} · {c} ans restants", rank_line1: "Rang {a} sur {b} · dernière année", rank_over: "Rang {a} sur {b} · mandat terminé",
+    help_title: "Notions de base", help_p1: "But : faire grandir vos bases, apprendre des avancées et garder le meilleur score jusqu'à la fin du mandat. La console montre votre rang et les années restantes.",
+    help_p2: "Déplacer une unité : cliquez dessus, puis sur une case voisine. Un clic sur une case de terre lointaine, ou G puis une case, donne un ordre d'aller à : l'unité fait un pas par tour et s'arrête à l'arrivée, quand un rival approche ou quand il n'y a plus de chemin.",
+    help_p3: "Sentinelle : appuyez sur H (ou L) pour qu'une unité attende. Elle se réveille quand un rival vient à côté. La console compte les unités qui attendent encore des ordres ; Fin du tour peut suivre aussitôt quand il n'en reste aucune.",
+    help_p4: "Tab ou le point passent à l'unité suivante qui attend des ordres. Échap annule un ordre d'aller à que vous avez préparé.",
+    help_p5: "F4 ouvre la vue des bases : toutes vos bases dans un tableau. Un clic sur un titre trie ; un clic sur une base l'affiche sur la carte.",
+    help_p6: "Les ordres d'aller à et les sentinelles ne sont pas gardés dans les sauvegardes ; après un chargement, donnez-les de nouveau." },
+};
+const L53 = {   // v0.30.1 base overview (F4): one table of your bases (our own words)
+  en: { ov_title: "Base overview", ov_base: "Base", ov_size: "Size", ov_build: "Building", ov_turns: "Turns", ov_food: "Food", ov_unrest: "Mood", ov_none: "You have no base yet.", ov_calm: "calm", ov_restless: "{a} restless", ov_riot: "riot", ov_hint: "Click a base to show it on the map. Click a heading to sort." },
+  de: { ov_title: "Basenübersicht", ov_base: "Basis", ov_size: "Größe", ov_build: "Baut", ov_turns: "Runden", ov_food: "Nahrung", ov_unrest: "Stimmung", ov_none: "Du hast noch keine Basis.", ov_calm: "ruhig", ov_restless: "{a} unruhig", ov_riot: "Aufruhr", ov_hint: "Eine Basis anklicken, um sie auf der Karte zu zeigen. Eine Überschrift anklicken, um zu sortieren." },
+  es: { ov_title: "Resumen de bases", ov_base: "Base", ov_size: "Tamaño", ov_build: "Construye", ov_turns: "Turnos", ov_food: "Comida", ov_unrest: "Ánimo", ov_none: "Aún no tienes ninguna base.", ov_calm: "tranquila", ov_restless: "{a} inquietos", ov_riot: "disturbios", ov_hint: "Haz clic en una base para verla en el mapa. Haz clic en un encabezado para ordenar." },
+  fr: { ov_title: "Vue des bases", ov_base: "Base", ov_size: "Taille", ov_build: "Construit", ov_turns: "Tours", ov_food: "Vivres", ov_unrest: "Humeur", ov_none: "Vous n'avez pas encore de base.", ov_calm: "calme", ov_restless: "{a} agités", ov_riot: "émeute", ov_hint: "Cliquez sur une base pour la voir sur la carte. Cliquez sur un titre pour trier." },
+};
+const L52 = {   // v0.30.1 orders: go-to, sentry and the units waiting (our own words)
+  en: { goto_pick: "Go to: click the target tile (Esc cancels)", goto_none: "No way there: not land, another land mass, or more than 16 steps away", on_goto: "Going to ({a}, {b})", units_waiting: "{a} waiting for orders", units_waiting_none: "no unit is waiting",
+    note_goto_arrived: "{a} arrived", note_goto_rival: "{a} stopped: a rival is near", note_goto_blocked: "{a} stopped: the way is blocked", note_goto_none: "{a} found no way to its goal", note_woke: "{a} on sentry woke: a rival is near" },
+  de: { goto_pick: "Gehe zu: Zielfeld anklicken (Esc bricht ab)", goto_none: "Kein Weg dorthin: kein Land, eine andere Landmasse oder weiter als 16 Schritte", on_goto: "Unterwegs nach ({a}, {b})", units_waiting: "{a} warten auf Befehle", units_waiting_none: "keine Einheit wartet",
+    note_goto_arrived: "{a} ist angekommen", note_goto_rival: "{a} hält an: ein Rivale ist nah", note_goto_blocked: "{a} hält an: der Weg ist versperrt", note_goto_none: "{a} findet keinen Weg zum Ziel", note_woke: "{a} auf Wache ist aufgewacht: ein Rivale ist nah" },
+  es: { goto_pick: "Ir a: haz clic en la casilla de destino (Esc cancela)", goto_none: "No hay camino: no es tierra, es otra masa de tierra o está a más de 16 pasos", on_goto: "En camino a ({a}, {b})", units_waiting: "{a} esperan órdenes", units_waiting_none: "ninguna unidad espera",
+    note_goto_arrived: "{a} llegó", note_goto_rival: "{a} se detuvo: hay un rival cerca", note_goto_blocked: "{a} se detuvo: el camino está cortado", note_goto_none: "{a} no encontró camino a su meta", note_woke: "{a} de centinela despertó: hay un rival cerca" },
+  fr: { goto_pick: "Aller à : cliquez sur la case cible (Échap annule)", goto_none: "Pas de chemin : pas de terre, une autre masse de terre ou à plus de 16 pas", on_goto: "En route vers ({a}, {b})", units_waiting: "{a} attendent des ordres", units_waiting_none: "aucune unité n'attend",
+    note_goto_arrived: "{a} est arrivé", note_goto_rival: "{a} s'est arrêté : un rival est proche", note_goto_blocked: "{a} s'est arrêté : le chemin est barré", note_goto_none: "{a} ne trouve pas de chemin vers son but", note_woke: "{a} en sentinelle s'est réveillé : un rival est proche" },
+};
+for (const k of Object.keys(L2)) Object.assign(L[k], L2[k], L3[k], L4[k], L5[k], L6[k], L7[k], L8[k], L9[k], L10[k], L11[k], L12[k], L13[k], L14[k], L15[k], L16[k], L17[k], L18[k], L19[k], L20[k], L21[k], L22[k], L23[k], L24[k], L25[k], L26[k], L27[k], L28[k], L40[k], L41[k], L42[k], L43[k], L44[k], L45[k], L46[k], L47[k], L48[k], L49[k], L50[k], L51[k], L52[k], L53[k], L54[k]);
 const FLAGS = [["en", "🇬🇧"], ["de", "🇩🇪"], ["es", "🇪🇸"], ["fr", "🇫🇷"]];
 let lang = localStorage.getItem("ac.lang") || "en";
 if (!L[lang]) lang = "en";
@@ -1560,7 +1627,7 @@ function renderNotes() {
   const running = !!autoRun && !autoRun.done;
   const show = notesOn() && landed;
   panel.hidden = !show; if (!show) return;
-  head.textContent = t("con_notes_head", { a: ada.ac_turn() });
+  { const wn = waitingUnits().length; head.textContent = t("con_notes_head", { a: ada.ac_turn() }) + " · " + (wn ? t("units_waiting", { a: wn }) : t("units_waiting_none")); head.dataset.waiting = String(wn); }
   // during an Auto run the notes of your side are the Auto events of your side (the map's Auto panel has them all)
   const items = running ? autoRun.events.filter((e) => e.mine).slice(-12).map((e) => ({ key: e.key, text: autoEventText(e), x: e.x, y: e.y, auto: true, cat: "info" }))
     : turnNotes.map((n) => ({ key: n.key, text: t(n.key, n.vars), x: n.x, y: n.y, base: n.base, nodlg: n.nodlg, cat: n.cat || "info" }));
@@ -1610,11 +1677,11 @@ function autoSelect(newTurn) {
   if (!ada || !ada.ac_landed || !ada.ac_landed() || !mapData) return;
   const sl = ada.ac_player_slot(), mine = listUnits().filter((u) => u.alive && u.faction === sl), cur = mine.find((u) => u.id === selUnit);
   if (!newTurn && cur && cur.moves > 0) return;
-  const next = mine.find((u) => u.moves > 0 && !unitHold.has(u.id) && !(u.kind === 10 && u.job > 0)) || mine.find((u) => u.moves > 0 && !(u.kind === 10 && u.job > 0));
+  const next = mine.find((u) => u.moves > 0 && !unitHold.has(u.id) && !gotoOrders.has(u.id) && !(u.kind === 10 && u.job > 0)) || mine.find((u) => u.moves > 0 && !gotoOrders.has(u.id) && !(u.kind === 10 && u.job > 0));
   if (!next) { if (!cur && mine.length) selUnit = mine[0].id; return; }
   if (next.id !== selUnit || newTurn) { selUnit = next.id; centreOn(next.x, next.y); hlog("ui", "auto select unit " + next.id); }
 }
-function playerHasMoves() { const sl = ada.ac_player_slot(); return listUnits().some((u) => u.alive && u.faction === sl && u.moves > 0 && !(u.kind === 10 && u.job > 0)); }   // v0.28.4: a worker at its job does not hold the turn
+function playerHasMoves() { return waitingUnits().length > 0; }   // v0.30.1: a unit on sentry or on a go-to order does not hold the turn   // v0.28.4: a worker at its job does not hold the turn
 function autoEndBlocker() {
   if (autoTimer || autoOn) return "autoplay";
   if (moveDrag) return "drag";
@@ -1669,12 +1736,15 @@ function act(code, a = 0, b = 0, c = 0, who = "player") {
   if (r === 0 && who === "player" && (code === 2 || code === 3)) scheduleAutoEnd(code === 2 ? "move" : "found");
   else if (code === 1 && r === 0) { clearTimeout(autoEndTimer); autoEndTimer = 0; }
   if (r === 0 && (code === 1 || code === 3) && who !== "autoplay") autoPickResearch();
+  if (r === 0 && who !== "autoplay" && !ordersBusy) { ordersBusy = true; try { if (code === 1) ordersTick(); else sentryTick(); } finally { ordersBusy = false; } }   // v0.30.1
   return r;
 }
+let ordersBusy = false;
 function refresh() {
   if (!ada) return;
   document.getElementById("turn").textContent = ada.ac_turn();
   document.getElementById("year").textContent = t("my", { a: ada.ac_year() });
+  { const rk = rankReport(); document.getElementById("rankLine").textContent = rk ? rk.text : ""; }
   document.getElementById("setupInfo").textContent = setupInfo ? mapWords(setupInfo) + " · " + diffName(setupInfo.difficulty) + " · " + rulesWords(setupInfo) + ", " + optsWords(setupInfo) + " · " + displayFaction(setupInfo.faction) : "–";
   document.getElementById("seed").textContent = seed;
   document.getElementById("hash").textContent = hex(ada.ac_hash());
@@ -6277,7 +6347,7 @@ function unitImage(kind, col) {
     g.fillStyle = body; g.beginPath(); g.moveTo(16, 42); g.quadraticCurveTo(16, 28, 32, 27); g.quadraticCurveTo(48, 28, 48, 42); g.closePath(); g.fill(); g.stroke();
     const dome = g.createRadialGradient(28, 22, 1, 32, 26, 10); dome.addColorStop(0, "#e8fbff"); dome.addColorStop(0.5, "#6fb6c8"); dome.addColorStop(1, "#1e4c5a");
     g.fillStyle = dome; g.beginPath(); g.ellipse(32, 28, 9, 8, 0, Math.PI, 0); g.closePath(); g.fill(); g.stroke();
-  } else if (kind === 16) {   // v0.30.1: a sea scout: a narrow hull with a mast, a pennant in the faction colour and a bow gun
+  } else if (kind === 16) {   // v0.30.2: a sea scout: a narrow hull with a mast, a pennant in the faction colour and a bow gun
     g.strokeStyle = "#1c2022"; g.lineWidth = 1.5;
     g.fillStyle = "rgba(220,240,255,0.55)"; g.beginPath(); g.ellipse(32, 54, 27, 5, 0, 0, 7); g.fill();
     g.fillStyle = "#3b4246"; g.beginPath(); g.moveTo(4, 44); g.lineTo(60, 44); g.lineTo(50, 54); g.lineTo(12, 54); g.closePath(); g.fill(); g.stroke();   // hull
@@ -6696,7 +6766,11 @@ document.addEventListener("keydown", (e) => {
   if (e.target && (e.target.tagName === "INPUT" || e.target.tagName === "TEXTAREA" || e.target.tagName === "SELECT")) return;
   if (e.key === "b" || e.key === "B") { foundBase(); e.preventDefault(); }
   if ((e.key === "c" || e.key === "C") && !e.ctrlKey && !e.metaKey && !e.altKey) { cleanBlight(); e.preventDefault(); }   // v0.27.6
-  if ((e.key === "h" || e.key === "H") && selUnit && ada && ada.ac_landed && ada.ac_landed()) { toggleHold(selUnit); e.preventDefault(); }
+  if ((e.key === "h" || e.key === "H" || e.key === "l" || e.key === "L") && !e.ctrlKey && !e.metaKey && !e.altKey && selUnit && ada && ada.ac_landed && ada.ac_landed()) { toggleHold(selUnit); e.preventDefault(); }
+  // v0.30.1: G picks a go-to goal, . and Tab jump to the next unit that waits for an order, Esc drops a pick
+  if ((e.key === "g" || e.key === "G") && !e.ctrlKey && !e.metaKey && !e.altKey && !e.shiftKey && ada && ada.ac_landed && ada.ac_landed() && ada.ac_goto) { armGoto(); e.preventDefault(); }
+  if ((e.key === "." || (e.key === "Tab" && !e.shiftKey && (!e.target || e.target === document.body || e.target === mapCanvas))) && !e.ctrlKey && !e.metaKey && !e.altKey && ada && ada.ac_landed && ada.ac_landed() && !document.querySelector("dialog[open]")) { nextUnit(); e.preventDefault(); }
+  if (e.key === "Escape" && gotoArmed) { disarmGoto(); e.preventDefault(); }
 });
 // v0.24.0: numpad 1-9 move the selected unit one tile (8 N, 9 NE, 6 E, 3 SE, 2 S, 1 SW, 4 W, 7 NW; 5 does nothing yet).
 // e.code is used, so Num Lock on or off is the same key; typing in a field, a dialog, a held key and Ctrl/Alt/Meta are ignored.
@@ -6717,9 +6791,10 @@ document.addEventListener("keydown", (e) => {
   showTile(); refreshConsole(); drawMap();
 });
 function toggleHold(id) {
-  if (unitHold.has(id)) unitHold.delete(id); else unitHold.add(id);
+  if (unitHold.has(id)) unitHold.delete(id); else { unitHold.add(id); gotoOrders.delete(id); sentryCalm.set(id, !inZone(id)); }   // v0.30.1: a sentry wakes when a rival comes next to it
   hlog("ui", "unit " + id + (unitHold.has(id) ? " on hold (Zzz)" : " off hold"));
-  refreshConsole(); drawMap();
+  refresh();
+  if (unitHold.has(id)) { if (selUnit === id && waitingUnits().length) nextUnit(); scheduleAutoEnd("sentry"); }   // v0.30.1: the sentry no longer holds the turn; the next unit that waits is selected
 }
 window.addEventListener("resize", () => { if (mapData) { clampCam(); drawMap(); } });
 // v0.24.3: no browser menu (Save image / Copy image) on the map or the console; right-click does nothing for now
@@ -6754,7 +6829,7 @@ function kindName(k) {
   if (k === 5) return t("kind5");   // v0.25.8 field works
   if (k === 10) return t("unit_worker");   // v0.28.4
   if (k === 15) return t("unit_seapod");   // v0.29.6
-  if (k === 16) return t("unit_seascout");   // v0.30.1
+  if (k === 16) return t("unit_seascout");   // v0.30.2
   if (curMode() === "ac" && zipNames && zipNames.rows[11] && k < 3) { const n = zipNames.rows[11][k === 0 ? 0 : 2]; if (n) return n; }
   if (k === 2) return t("unit_rover");
   if (k === 3 || k === 4 || k === 6 || k === 7 || k === 8 || k === 9 || (k >= 11 && k <= 14)) return t("fac" + k);   // v0.25.2 facilities, v0.26.9 Terrace Hall and Sky Dome
@@ -6846,7 +6921,7 @@ async function beginPlay(st) {
       if (info && info.rules && info.rules.some((x) => x.code === 30 || (x.code === 1 && seaTech >= 0 && x.ref === seaTech))) { ada.ac_sea_lore(i); lore.push(i); }
     }
     hlog("game", "sea lore tech=" + seaTech + " sides " + JSON.stringify(lore));
-    // v0.30.1: the aquatic rule (code 30) also starts the faction on the water: its pods become sea pods and its scout a sea scout
+    // v0.30.2: the aquatic rule (code 30) also starts the faction on the water: its pods become sea pods and its scout a sea scout
     // (ac_sea_start; 0 done, the land start stays when the map has no sea site)
     if (ada.ac_sea_start) {
       seaStartLog = [];
@@ -6864,8 +6939,8 @@ async function beginPlay(st) {
   hlog("game", "planet " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_planet(i))));
   hlog("game", "support " + JSON.stringify(Array.from({ length: count }, (_, i) => ada.ac_support(i))));
   hlog("game", "unrest level " + ada.ac_difficulty() + " content " + ada.ac_content_citizens() + " sprawl limit " + ada.ac_sprawl_limit());
-  const pod = listUnits().find((u) => u.faction === player && (u.kind === 0 || u.kind === 15) && u.alive);   // v0.30.1: a sea side's start pod is a sea pod
-  unitHold.clear(); turnVoiceInfo = null; autoRun = null;
+  const pod = listUnits().find((u) => u.faction === player && (u.kind === 0 || u.kind === 15) && u.alive);   // v0.30.2: a sea side's start pod is a sea pod
+  unitHold.clear(); gotoOrders.clear(); sentryCalm.clear(); disarmGoto(); turnVoiceInfo = null; autoRun = null;
   zoomIx = PLAY_ZOOM_IX;
   const byHand = foundByHand();
   startRules = { mode: byHand ? "hand" : "auto", result: null, pod_unit: pod ? pod.id : 0, tile: pod ? [pod.x, pod.y] : null, units_left: null, bases: 0 };
@@ -7013,7 +7088,7 @@ async function saveLoadWrapper(w, from) {
     setupInfo = w.setupInfo || null; mapSettings = Object.assign({ ocean: 1, erosion: 1, life: 1, clouds: 1 }, w.mapSettings || {});
     turnNotes = Array.isArray(w.notes) ? w.notes : []; eventLines = Array.isArray(w.events) ? w.events : []; planetCount = Array.isArray(w.planetCount) ? w.planetCount : [0, 0, 0];
     turnSummaries = Array.isArray(w.turnSummaries) ? w.turnSummaries : []; refusedCount = w.refused | 0; autoTurns = w.autoTurns | 0;
-    unitFace.clear(); unitSeen.clear(); inputMoves.length = 0; moveDrag = null; moveNote = null; unitHold.clear(); turnVoiceInfo = null; if (baseView) closeBaseView();
+    unitFace.clear(); unitSeen.clear(); inputMoves.length = 0; moveDrag = null; moveNote = null; unitHold.clear(); gotoOrders.clear(); sentryCalm.clear(); disarmGoto(); hlog("ui", "orders (go-to, sentry) are not kept in saves: every unit is idle after a load"); turnVoiceInfo = null; if (baseView) closeBaseView();
     rulesText = null; rulesFile = w.rulesFile || ""; rulesInfo = collectRules(); renderRules();
     show("game");
     await loadAtlas();
@@ -7470,6 +7545,11 @@ function handleMapClick(i) {
   const here = unitsAt(x, y);
   const mine = here.find((u) => u.faction === ada.ac_player_slot());
   const sel = unitById(selUnit);
+  // v0.30.1: with G armed any tile is the goal; a tile more than one step away is the goal of the selected unit's go-to order
+  if (sel && sel.alive && sel.faction === ada.ac_player_slot() && (gotoArmed || (!(mine && mine.id !== sel.id) && moveDist(sel.x, sel.y, x, y, mapData.w) > 1))) {
+    const was = gotoArmed; disarmGoto();
+    if (orderGoto(sel, x, y, was ? "G" : "click")) return;
+  }
   // v0.25.0: your own base opens the base view (a second click when one of your units stands on it)
   const ownBase = listBases().find((b) => b.x === x && b.y === y && b.faction === ada.ac_player_slot());
   if (ownBase && (!mine || (sel && sel.x === x && sel.y === y && sel.faction === ada.ac_player_slot()))) { openBaseView(ownBase.id); if (mine && !sel) selUnit = mine.id; return; }
@@ -7533,7 +7613,7 @@ function moveUnit(u, x, y, source) {
     noteFacing(u, x, y);   // it turns that way even when the move is refused
     r = act(2, u.id, x, y);
     n = ada.ac_log_count();
-    if (r === 0) unitHold.delete(u.id);   // an order wakes it
+    if (r === 0) { unitHold.delete(u.id); if (source !== "goto") gotoOrders.delete(u.id); }   // an order wakes it; v0.30.1: a move by hand ends its go-to
   }
   const key = r === 0 ? null : r === -1 ? "mv_no_moves" : moveRefusalKey(r, y, rows);
   inputMoves.push({ action: n || null, turn: ada.ac_turn(), unit: u.id, from, to: [x, y], source, result: r, ok: r === 0, reason: key });
@@ -7635,7 +7715,7 @@ function foundBase() {
   if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
   if (startPending) return;   // v0.24.3: the start founds the first base itself (the key was sent a second order, F9 of v0.24.1)
   let u = unitById(selUnit);
-  if (!u || (u.kind !== 0 && u.kind !== 15)) u = listUnits().find((x) => x.alive && (x.kind === 0 || x.kind === 15) && x.faction === ada.ac_player_slot());   // v0.30.1: a sea pod founds too
+  if (!u || (u.kind !== 0 && u.kind !== 15)) u = listUnits().find((x) => x.alive && (x.kind === 0 || x.kind === 15) && x.faction === ada.ac_player_slot());   // v0.30.2: a sea pod founds too
   if (!u) return;
   selUnit = u.id;
   const r = act(3, u.id);
@@ -7718,9 +7798,9 @@ function refreshConsole() {
       // name and (attack-defence-moves) centred, then the status lines
       const mk = (cls, txt) => { const d = document.createElement("div"); d.className = cls; d.textContent = txt; return d; };
       ut.replaceChildren(mk("uName", kindName(u.kind)), mk("uAdm", "(" + unitAdm(u) + ")"),
-        mk("uStat", t("morale_green") + "\n" + t("unit_indep") + "\n" + t("moves_left", { a: u.moves }) + "\n" + t(unitHold.has(u.id) ? "on_hold" : "no_orders")));
+        mk("uStat", t("morale_green") + "\n" + t("unit_indep") + "\n" + t("moves_left", { a: u.moves }) + "\n" + unitOrderText(u)));
     } else {
-      ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind !== 0 && u.kind !== 10 ? "\n" + t("unit_mk", { a: (u.kind === 2 ? 2 : 1) + (u.vet ? 1 : 0) }) : "") + (u.vet ? "\n" + t("unit_vet") : "") + ((u.kind === 0 || u.kind === 15) ? "\n" + t("found_hint") : "");
+      ut.textContent = kindName(u.kind) + " · " + playName(u.faction, kind) + "\n" + t("moves_left", { a: u.moves }) + (u.kind !== 0 && u.kind !== 10 ? "\n" + t("unit_mk", { a: (u.kind === 2 ? 2 : 1) + (u.vet ? 1 : 0) }) : "") + (u.vet ? "\n" + t("unit_vet") : "") + ((u.kind === 0 || u.kind === 15) ? "\n" + t("found_hint") : "") + (gotoOrders.has(u.id) || unitHold.has(u.id) ? "\n" + unitOrderText(u) : "");
     }
     const em = document.getElementById("unitEmblem");
     em.width = 56; em.height = 56;
@@ -7788,6 +7868,189 @@ document.getElementById("conStack").addEventListener("click", (e) => {
 // Hold (Zzz): a unit the player puts on hold (H) until it is ordered again.
 // Host-side only; the engine has no sleep order yet.
 const unitHold = new Set();
+// ---------- v0.30.1 rank and years-left line, one help page (page side only: reads the standings and the core's term) ----------
+function rankReport() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
+  const rows = standings(), me = rows.find((r) => r.you); if (!me) return null;
+  const left = Math.max(0, ada.ac_term_year() - ada.ac_year());
+  const key = ada.ac_over() === 1 || left === 0 ? "rank_over" : left === 1 ? "rank_line1" : "rank_line";
+  return { rank: me.rank, of: rows.length, years_left: left, text: t(key, { a: me.rank, b: rows.length, c: left }) };
+}
+function openHelpBasics() {
+  const d = document.getElementById("hlpDlg"); hlog("ui", "help: basic ideas");
+  document.getElementById("hlpTitle").textContent = t("help_title");
+  const body = document.getElementById("hlpBody"); body.textContent = "";
+  for (let i = 1; i <= 6; i++) { const p = document.createElement("p"); p.textContent = t("help_p" + i); body.appendChild(p); }
+  if (!d.open) d.showModal();
+}
+document.getElementById("hlpClose").onclick = () => document.getElementById("hlpDlg").close();
+// ---------- v0.30.1 base overview (F4, HQ > Base Overview): one table of your bases; page side only, reads what the console reads ----------
+let ovSort = { key: "id", dir: 1 };
+function overviewRows() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return [];
+  const me = ada.ac_player_slot(), rows = [];
+  for (let bi = 1; bi <= ada.ac_base_count(); bi++) {
+    if (ada.ac_base(bi, 1) !== me) continue;
+    const f = (k) => ada.ac_base(bi, k), left = f(12) - f(7), rate = f(10), restless = f(21), riot = f(23) === 1;
+    rows.push({ id: f(0), x: f(2), y: f(3), name: baseLabel(me, f(4)), size: f(5), build: kindName(f(8)), turns: rate > 0 ? Math.max(0, Math.ceil(left / rate)) : null, food: f(9), restless, riot });
+  }
+  return rows;
+}
+function overviewSorted(rows) {
+  const k = ovSort.key, d = ovSort.dir;
+  const val = (r) => k === "name" ? r.name : k === "build" ? r.build : k === "turns" ? (r.turns === null ? 9999 : r.turns) : k === "unrest" ? (r.riot ? 1000 : 0) + r.restless : r[k];
+  return rows.slice().sort((a, b) => { const x = val(a), y = val(b); return (typeof x === "string" ? x.localeCompare(y) : x - y) * d || a.id - b.id; });
+}
+function renderOverview() {
+  const dlg = document.getElementById("ovDlg"); if (!dlg || !dlg.open) return;
+  document.getElementById("ovTitle").textContent = t("ov_title");
+  document.getElementById("ovHint").textContent = t("ov_hint");
+  const tb = document.getElementById("ovTable"); tb.textContent = "";
+  const rows = overviewSorted(overviewRows());
+  if (!rows.length) { const c = document.createElement("caption"); c.textContent = t("ov_none"); tb.appendChild(c); return; }
+  const head = document.createElement("tr");
+  for (const [key, label] of [["name", "ov_base"], ["size", "ov_size"], ["build", "ov_build"], ["turns", "ov_turns"], ["food", "ov_food"], ["unrest", "ov_unrest"]]) {
+    const th = document.createElement("th"), b = document.createElement("button"); b.type = "button"; b.dataset.key = key;
+    b.textContent = t(label) + (ovSort.key === key ? (ovSort.dir > 0 ? " ▲" : " ▼") : "");
+    b.onclick = () => { ovSort = { key, dir: ovSort.key === key ? -ovSort.dir : 1 }; hlog("ui", "overview sorted by " + key); renderOverview(); };
+    th.appendChild(b); head.appendChild(th);
+  }
+  tb.appendChild(head);
+  for (const r of rows) {
+    const tr = document.createElement("tr"); tr.className = "ovrow"; tr.dataset.base = r.id; tr.tabIndex = 0;
+    const mood = r.riot ? "⚠ " + t("ov_riot") : r.restless > 0 ? t("ov_restless", { a: r.restless }) : t("ov_calm");
+    r.cells = [r.name, String(r.size), r.build, r.turns === null ? "–" : String(r.turns), (r.food > 0 ? "+" : "") + r.food, mood];
+    for (let i = 0; i < r.cells.length; i++) { const td = document.createElement("td"); td.textContent = r.cells[i]; if (i === 5 && (r.riot || r.restless > 0)) td.className = "ovwarn"; tr.appendChild(td); }
+    const go = () => { hlog("ui", "overview: show base " + r.id); document.getElementById("ovDlg").close(); const i = ada_index(r.x, r.y); if (i >= 0) mapSel = i; menuCenter(r.x, r.y); showTile(); refreshConsole(); drawMap(); };
+    tr.onclick = go; tr.onkeydown = (e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+    tb.appendChild(tr);
+  }
+}
+function openOverview() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
+  const d = document.getElementById("ovDlg"); hlog("ui", "base overview");
+  if (!d.open) d.showModal();
+  renderOverview();
+}
+document.getElementById("ovClose").onclick = () => document.getElementById("ovDlg").close();
+// ---------- v0.30.1 orders (MOV-09 go-to, MOV-11 sentry): page side only, never saved ----------
+// A go-to order sends one unit along the core's safe walk (ac_goto: the worker walk for any land unit, up to 16 steps over its own land mass);
+// each step is an ordinary move, so the game's hash and the replay are the game's own. It ends on arrival, when a rival is next to the unit,
+// when the next tile is held by a unit or a zone, or when no walk is left. The hold flag (H, L) is a sentry: the unit is not waited for and
+// wakes when a rival comes next to it (ac_in_zone). Neither is kept in a save: after a load every unit is idle again.
+const gotoOrders = new Map();     // unit id -> { x, y, calm, turn, steps }
+const sentryCalm = new Map();     // unit id -> no rival was next to it when it last looked
+let gotoArmed = false;
+function inZone(id) { return ada.ac_in_zone(id) === 1; }   // a rival unit or creature is on or next to the unit's tile (the core's zone of control)
+const orderStats = { given: 0, arrived: 0, interrupted: 0, refused: 0, woke: 0, steps: 0, last: null, next_unit: 0 };
+function orderNote(key, u, extra) { turnNotes.push(Object.assign({ turn: ada.ac_turn(), key, vars: { a: kindName(u.kind) }, x: u.x, y: u.y, nodlg: true, cat: "warn" }, extra || {})); if (turnNotes.length > 24) turnNotes.shift(); }
+function gotoEnd(id, why) {
+  const o = gotoOrders.get(id); if (!o) return;
+  gotoOrders.delete(id);
+  const u = unitById(id);
+  if (why === "arrived") orderStats.arrived++; else orderStats.interrupted++;
+  orderStats.last = { unit: id, why, turn: ada.ac_turn(), goal: [o.x, o.y] };
+  hlog("act", "go-to of unit " + id + " ends: " + why);
+  if (u) orderNote("note_goto_" + why, u, why === "arrived" ? { cat: "info" } : null);
+}
+// Walks the unit with the moves it has left. Bounded: a unit never has more moves than steps in one turn.
+function gotoRun(id) {
+  const o = gotoOrders.get(id); if (!o) return;
+  for (let n = 0; n < 16; n++) {
+    const u = unitById(id);
+    if (!u) { gotoOrders.delete(id); return; }
+    if (u.x === o.x && u.y === o.y) { gotoEnd(id, "arrived"); return; }
+    if (u.moves <= 0) return;
+    const z = inZone(id);
+    if (z && o.calm) { gotoEnd(id, "rival"); return; }
+    if (!z) o.calm = true;
+    if (ada.ac_goto(id, o.x, o.y, 0) < 0) { gotoEnd(id, "none"); return; }
+    const nx = ada.ac_goto(id, o.x, o.y, 1), ny = ada.ac_goto(id, o.x, o.y, 2);
+    if (ada.ac_step_cost(id, nx, ny) < 0) { gotoEnd(id, ada.ac_step_cost(id, nx, ny) === -2 ? "rival" : "blocked"); return; }
+    if (moveUnit(u, nx, ny, "goto") !== 0) { gotoEnd(id, "blocked"); return; }
+    orderStats.steps++;
+    const v = unitById(id);
+    if (!v) { gotoOrders.delete(id); return; }
+    if (v.x !== nx || v.y !== ny) { gotoEnd(id, "blocked"); return; }   // a creature woke or a fight kept it where it was
+    if (selUnit === id) keepInView(v);
+  }
+}
+function orderGoto(u, x, y, source) {
+  if (!ada || !ada.ac_goto || !u || !u.alive || u.faction !== ada.ac_player_slot()) return false;
+  const st = ada.ac_goto(u.id, x, y, 0);
+  if (st === 0) return false;
+  if (st < 0) { orderStats.refused++; hlog("ui", "go-to of unit " + u.id + " to " + x + "," + y + " has no way (" + source + ")"); showMoveNote(u.id, "goto_none", 0); return true; }
+  gotoOrders.set(u.id, { x, y, calm: !inZone(u.id), turn: ada.ac_turn(), steps: st });
+  unitHold.delete(u.id);
+  orderStats.given++;
+  hlog("act", "go-to order: unit " + u.id + " to " + x + "," + y + " in " + st + " steps (" + source + ")");
+  gotoRun(u.id);
+  refresh();
+  scheduleAutoEnd("order");   // the order may have used the last move, or the unit had none left
+  return true;
+}
+function armGoto() {
+  const u = unitById(selUnit); if (!u || u.faction !== ada.ac_player_slot() || moveDrag) return;
+  gotoArmed = true; mapCanvas.style.cursor = "crosshair"; showMoveNote(u.id, "goto_pick", 0); hlog("ui", "go-to armed for unit " + u.id);
+}
+function disarmGoto() { if (gotoArmed) { gotoArmed = false; mapCanvas.style.cursor = ""; } }
+// the start of a turn: sentries check for a rival that has come near, then the go-to units walk
+function sentryTick() {
+  if (!ada || !ada.ac_in_zone || !ada.ac_landed || !ada.ac_landed()) return;
+  for (const id of Array.from(unitHold)) {
+    const u = unitById(id);
+    if (!u) { unitHold.delete(id); sentryCalm.delete(id); continue; }
+    const z = inZone(id);
+    if (z && sentryCalm.get(id) !== false) { unitHold.delete(id); sentryCalm.delete(id); orderStats.woke++; hlog("act", "sentry unit " + id + " woke: a rival is next to it"); orderNote("note_woke", u); }
+    else if (!z) sentryCalm.set(id, true);
+  }
+}
+function ordersTick() {
+  if (!ada || !ada.ac_goto || !ada.ac_landed || !ada.ac_landed() || autoTimer || autoOn) return;
+  sentryTick();
+  for (const id of Array.from(gotoOrders.keys())) gotoRun(id);
+  autoSelect(true);
+  refresh();
+  if (gotoOrders.size) scheduleAutoEnd("orders");   // units on their way: the turn may end by itself, as after a move by hand
+}
+// units that wait for an order: a move left, no sentry, no go-to, not a worker at its job
+function waitingUnits() {
+  if (!ada || !ada.ac_landed || !ada.ac_landed()) return [];
+  const sl = ada.ac_player_slot();
+  return listUnits().filter((u) => u.alive && u.faction === sl && u.moves > 0 && !unitHold.has(u.id) && !gotoOrders.has(u.id) && !(u.kind === 10 && u.job > 0));
+}
+function nextUnit() {
+  const w = waitingUnits(); orderStats.next_unit++;
+  if (!w.length) { hlog("ui", "next unit: none waiting"); return null; }
+  const i = w.findIndex((u) => u.id === selUnit), u = w[(i + 1) % w.length];
+  selUnit = u.id; mapSel = -1; centreOn(u.x, u.y); hlog("ui", "next unit " + u.id + " of " + w.length + " waiting");
+  showTile(); refreshConsole(); drawMap();
+  return u;
+}
+function unitOrderText(u) {
+  const o = gotoOrders.get(u.id);
+  return o ? t("on_goto", { a: o.x, b: o.y }) : t(unitHold.has(u.id) ? "on_hold" : "no_orders");
+}
+function ordersReport() {
+  return { goto_orders: Array.from(gotoOrders, ([id, o]) => ({ unit: id, goal: [o.x, o.y], since: o.turn, steps_when_given: o.steps })), sentries: Array.from(unitHold),
+    waiting: waitingUnits().length, given: orderStats.given, arrived: orderStats.arrived, interrupted: orderStats.interrupted, refused: orderStats.refused,
+    woke: orderStats.woke, steps: orderStats.steps, last: orderStats.last, next_unit_presses: orderStats.next_unit, note: "page side only: orders are not kept in saves" };
+}
+function drawOrders(g, w, h, vw, vh) {
+  if (!gotoOrders.size || !mapData) return;
+  g.save(); g.lineWidth = 2; g.setLineDash([6, 6]); g.strokeStyle = "rgba(255,229,106,0.55)"; g.fillStyle = "rgba(255,229,106,0.55)";
+  for (const [id, o] of gotoOrders) {
+    const u = unitById(id); if (!u) continue;
+    let dx = o.x - u.x; if (dx > mapData.w / 2) dx -= mapData.w; else if (dx < -mapData.w / 2) dx += mapData.w;
+    for (const k of [-1, 0, 1]) {
+      const ax = (u.x * w) / 2 - camX + k * worldW(), ay = (u.y * h) / 2 - camY, bx = ((u.x + dx) * w) / 2 - camX + k * worldW(), by = (o.y * h) / 2 - camY;
+      if ((ax < -50 && bx < -50) || (ax > vw + 50 && bx > vw + 50)) continue;
+      g.beginPath(); g.moveTo(ax, ay); g.lineTo(bx, by); g.stroke();
+      g.beginPath(); g.arc(bx, by, Math.max(4, w / 8), 0, Math.PI * 2); g.stroke();
+    }
+  }
+  g.restore();
+}
 function unitHealth(u) { return 1; }
 // v0.23.7 the data-mode unit flag: the faction-coloured flag, a health bar
 // standing in its left edge, and the number of units on the tile.
@@ -7901,7 +8164,7 @@ function drawBeasts(g, w, h, vw, vh) {
 // v0.27.8: the settler pods for the F9 report: how many are out, how long the oldest has roamed, and what pods did
 // when no site was left (joined a base, stood down) and how many steps armed units took to cover pods near wild creatures
 // v0.29.6 F9: every base on the map: its tile, side, land or sea, the turn it was founded, size; and the sea pods out per side
-let seaStartLog = [];   // v0.30.1: the sides that started at sea: { side, result (0 done), x, y of the start pod }
+let seaStartLog = [];   // v0.30.2: the sides that started at sea: { side, result (0 done), x, y of the start pod }
 function baseListReport() {
   if (!ada || !ada.ac_landed || !ada.ac_landed()) return null;
   const n = ada.ac_faction_count(), sea = new Array(n).fill(0), pods = new Array(n).fill(0), list = [];
@@ -8186,6 +8449,7 @@ document.addEventListener("keydown", (e) => {
 function drawPieces(g, w, h, vw, vh) {
   if (!ada || !ada.ac_landed || !ada.ac_landed()) return;
   baseLook = {};
+  drawOrders(g, w, h, vw, vh);
   const player = ada.ac_player_slot();
   const fs = Math.max(11, Math.min(16, Math.round(w / 5)));
   for (const b of listBases()) {
@@ -8342,7 +8606,7 @@ const MENU_ROWS = {
     ["library", "F1", null, "Library...", "Bibliothek...", "Biblioteca...", "Bibliothèque..."],
     ["labs", "F2", "research", "Labs Status...", "Laborstatus...", "Estado de laboratorios...", "État des laboratoires..."],
     ["energy", "F3", "budget", "Energy Budget...", "Energiehaushalt...", "Presupuesto de energía...", "Budget d'énergie..."],
-    ["bases", "F4", null, "Base Overview...", "Basenübersicht...", "Resumen de bases...", "Vue des bases..."],
+    ["bases", "F4", "bases", "Base Overview...", "Basenübersicht...", "Resumen de bases...", "Vue des bases..."],
     ["projects", "F5", null, "Great Projects...", "Großprojekte...", "Grandes proyectos...", "Grands projets..."],
     ["orbit", "F6", null, "Orbit Status...", "Orbitstatus...", "Estado orbital...", "État orbital..."],
     ["military", "F7", null, "Military Overview...", "Militärübersicht...", "Resumen militar...", "Vue militaire..."],
@@ -8400,7 +8664,7 @@ const MENU_ROWS = {
     ["patrol", "P", null, "Patrol", "Patrouillieren", "Patrullar", "Patrouiller"],
     ["strike", "B", null, "Strike Run", "Angriffsflug", "Vuelo de ataque", "Raid aérien"],
     ["airguard", "Ctrl+Shift+A", null, "Air Guard", "Luftwache", "Guardia aérea", "Garde aérienne"],
-    ["goto", "G", null, "Go to Base...", "Zur Basis...", "Ir a base...", "Aller à une base..."],
+    ["goto", "G", "gotoPick", "Go to Base...", "Zur Basis...", "Ir a base...", "Aller à une base..."],
     ["groupgo", "J", null, "Group Go To...", "Gruppe schicken...", "Enviar grupo...", "Envoyer le groupe..."],
     ["assemble", "Shift+J", null, "Assemble Group", "Gruppe bilden", "Formar grupo", "Former un groupe"],
     ["gohome", "Shift+G", null, "Go Home", "Heimkehren", "Volver a casa", "Rentrer"],
@@ -8411,7 +8675,7 @@ const MENU_ROWS = {
     ["upgrade", "Ctrl+U", null, "Upgrade Unit", "Einheit aufrüsten", "Mejorar unidad", "Améliorer l'unité"],
     ["handover", "Ctrl+Shift+U", null, "Hand Over Unit", "Einheit abgeben", "Ceder unidad", "Céder l'unité"],
     ["defender", "Ctrl+D", null, "Set Defender", "Verteidiger bestimmen", "Elegir defensor", "Désigner le défenseur"],
-    ["sentry", "L", null, "Sentry", "Wache", "Centinela", "Sentinelle"],
+    ["sentry", "L", "hold", "Sentry", "Wache", "Centinela", "Sentinelle"],
     ["alert", "Shift+L", null, "On Alert", "In Bereitschaft", "En alerta", "En alerte"],
     ["hold10", "Shift+H", null, "Hold 10 Turns", "10 Züge halten", "Esperar 10 turnos", "Attendre 10 tours"],
     ["hold", "H", "hold", "Hold", "Halten", "Esperar", "Attendre"],
@@ -8509,7 +8773,7 @@ const MENU_ROWS = {
     ["editoronly", "Ctrl+Shift+F10", null, "Editor Only Mode", "Nur-Editor-Modus", "Modo solo editor", "Mode éditeur seul"]],
   help: [
     ["index", "", null, "Index", "Index", "Índice", "Index"],
-    ["basics", "", null, "Basic Ideas", "Grundbegriffe", "Ideas básicas", "Notions de base"],
+    ["basics", "", "basics", "Basic Ideas", "Grundbegriffe", "Ideas básicas", "Notions de base"],
     ["more", "", null, "Advanced Ideas", "Fortgeschrittenes", "Ideas avanzadas", "Notions avancées"],
     ["advances", "", null, "Advances", "Fortschritte", "Avances", "Avancées"],
     ["facilities", "", null, "Facilities", "Einrichtungen", "Instalaciones", "Installations"],
@@ -8596,6 +8860,9 @@ const MENU_DO = {
       bt.onclick = () => { document.getElementById("menuDlg").close(); const i = ada_index(b.x, b.y); if (i >= 0) mapSel = i; menuCenter(b.x, b.y); showTile(); refreshConsole(); drawMap(); }; body.appendChild(bt); }
   }),
   center: () => { const u = unitById(selUnit); if (u) menuCenter(u.x, u.y); else if (mapData && mapSel >= 0) menuCenter(mapData.x[mapSel], mapData.y[mapSel]); },
+  bases: () => openOverview(),
+  basics: () => openHelpBasics(),
+  gotoPick: () => { if (ada && ada.ac_landed && ada.ac_landed()) armGoto(); },
   found: () => { foundBase(); refresh(); }, hold: () => { if (selUnit && ada && ada.ac_landed && ada.ac_landed()) toggleHold(selUnit); }, clean: () => cleanBlight(),
   wkField: clickId("wkField"), wkMine: clickId("wkMine"), wkTimber: clickId("wkTimber"), wkRoad: clickId("wkRoad"), wkMast: clickId("wkMast"), wkClear: clickId("wkClear"), wkStop: clickId("wkStop"),
   report: () => openReport(), scan: clickId("scanBtn"),
@@ -8610,7 +8877,7 @@ function menuCenter(x, y) {
 }
 // bound shortcuts (the menu shows the target's keys; these are the ones that act). Ctrl+P only stops the browser's print box.
 const MENU_KEYS = { "Ctrl+S": "game.save", "Ctrl+L": "game.load", "Ctrl+N": "map.names", "Ctrl+A": "game.autoprefs", "Ctrl+I": "game.av", "Ctrl+M": "game.mapprefs",
-  "Ctrl+Enter": "net.endturn", "Shift+R": "hq.goal", "F2": "hq.labs", "F3": "hq.energy", "F8": "hq.score", "Z": "map.zin", "X": "map.zout", "Shift+Z": "map.zstdin", "Shift+X": "map.zstdout",
+  "Ctrl+Enter": "net.endturn", "Shift+R": "hq.goal", "F2": "hq.labs", "F3": "hq.energy", "F4": "hq.bases", "F8": "hq.score", "Z": "map.zin", "X": "map.zout", "Shift+Z": "map.zstdin", "Shift+X": "map.zstdout",
   "Ctrl+Z": "map.zfullin", "Ctrl+X": "map.zfullout", "Ctrl+B": "map.findbase", "Ctrl+Shift+F4": "help.about", "Ctrl+P": "" };
 function menuEntry(path) { const [m, id] = path.split("."); return (MENU_ROWS[m] || []).find((r) => r[0] === id); }
 function menuRun(m, row) {
@@ -9064,6 +9331,8 @@ function buildReport(exp, reason) {
       input_moves: moveReport(),
       start_rules: startRules,
       auto_end_turn: autoEndReport(),
+      goto: ordersReport(),
+      rank: rankReport(),
       autoplay: autoReport(),
       report_opened_turn: reportOpenedTurn,
       research: researchInfo(),

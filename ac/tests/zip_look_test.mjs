@@ -17,7 +17,7 @@ const pw = await import("playwright-core");
 const ac = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 mkdirSync(path.join(ac, "obj"), { recursive: true });
 const zipPath = path.join(ac, "obj", "synthetic-look.zip");
-const seaZipPath = path.join(ac, "obj", "synthetic-sea.zip");   // v0.30.1: the same zip, its faction file made a sea people (the aquatic rule)
+const seaZipPath = path.join(ac, "obj", "synthetic-sea.zip");   // v0.30.2: the same zip, its faction file made a sea people (the aquatic rule)
 execFileSync("python3", ["-c", `
 import sys, zipfile
 sys.path.insert(0, ${JSON.stringify(path.join(ac, "tools"))})
@@ -38,7 +38,7 @@ with zipfile.ZipFile(${JSON.stringify(zipPath)}, "w", zipfile.ZIP_DEFLATED) as z
                 z.writestr(n, t.read(n))
     # v0.29.7: the grid in the expansion-file layout (a wider framed label box right of it, an emblem top right)
     z.writestr(top + "firstone.pcx", make_synth_art.faction_pcx_framed_label())
-# v0.30.1: the same zip with the faction file's rule line ending in the aquatic rule
+# v0.30.2: the same zip with the faction file's rule line ending in the aquatic rule
 src = open(${JSON.stringify(path.join(ac, "tests/fixtures/sample-faction.txt"))}, "rb").read().decode()
 assert "FACILITY, 8, UNIT" in src
 sea_src = src.replace("FACILITY, 8, UNIT", "FACILITY, 8, AQUATIC, 0, UNIT")
@@ -129,7 +129,7 @@ for (const name of names) {
       const page = await ctx.newPage();
       page.on("pageerror", (e) => { if (!pageNoise.test(String(e))) errs.push(String(e)); });
       if (zip === "sea") {
-        // v0.30.1: a sea people (the aquatic rule in the faction file) starts on the water: sea pods and a sea scout, no land unit, the
+        // v0.30.2: a sea people (the aquatic rule in the faction file) starts on the water: sea pods and a sea scout, no land unit, the
         // first base founded at once from the sea pod stands on the sea; F9's base list names the start; a game without the rule has none
         await page.goto(base + "?mapseed=1");
         await page.waitForFunction(() => typeof ada !== "undefined" && ada && document.querySelectorAll("#menuItems button").length === 7, null, { timeout: 30000 });

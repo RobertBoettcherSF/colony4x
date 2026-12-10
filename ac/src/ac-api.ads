@@ -253,6 +253,12 @@ package AC.API is
    function Zone_Stop_Count return Integer
    with Export, Convention => C, External_Name => "ac_zone_stops";
 
+   --  v0.30.1 go-to (ABI 12, additive). ac_goto (unit id, x, y, field): the safe walk of that unit to the land tile (x, y) (see AC.Game.Goto_Plan;
+   --  it changes nothing, the page then sends ordinary ac_act moves). Field 0: the walk's steps (0 on the tile, -1 none), 1: the first step's x,
+   --  2: its y (the unit's own tile when there is nothing to step; -1 for none).
+   function Goto_Of (Id, X, Y, Field : Integer) return Integer
+   with Export, Convention => C, External_Name => "ac_goto";
+
    --  v0.28.4 workers (ABI 12, additive). Unit kind 10 is the worker (built after Soil Lore). ac_act 11 (unit id, job, 0) sets its tile job
    --  where it stands (1 road, 2 field, 3 mine, 4 clear growth, 5 timber belt, 6 beacon mast; 0 stops it; answers 19 when it cannot do that
    --  job there). ac_work_ok (unit id, job): 1 when it could start that job now. ac_work_turns (job): the turns the job takes alone (a group
@@ -392,7 +398,7 @@ package AC.API is
    with Export, Convention => C, External_Name => "ac_pace_set";
    function Sea_Lore (Slot : Integer) return Integer
    with Export, Convention => C, External_Name => "ac_sea_lore";
-   --  v0.30.1 sea start (ABI 12, additive): ac_sea_start (slot) moves the side's start units from its landing to open sea: its settler pods
+   --  v0.30.2 sea start (ABI 12, additive): ac_sea_start (slot) moves the side's start units from its landing to open sea: its settler pods
    --  become sea pods (unit kind 15), its scout a sea scout (unit kind 16, 2 moves, open sea only, not buildable yet), all on one sea site
    --  off the polar rows with land near and room round it, far from the other sides; the host calls it once, right after the landing and
    --  before the first turn, for a faction whose rules make it a sea people (the aquatic rule). 0, Err_Bad_Argument (a bad slot, or the side

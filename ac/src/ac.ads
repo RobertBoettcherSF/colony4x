@@ -115,7 +115,7 @@ package AC with Pure is
    --  v0.29.6: a settler pod on a sea hull: moves on sea, founds a base on a sea tile (after advance 12, Float Craft); a land
    --  pod founds on land only
    Kind_Sea_Pod : constant := 15;
-   --  v0.30.1: a scout on a sea hull (the sea side's start unit): armed like a scout, 2 moves a turn, on open sea only, not built yet
+   --  v0.30.2: a scout on a sea hull (the sea side's start unit): armed like a scout, 2 moves a turn, on open sea only, not built yet
    Kind_Sea_Scout : constant := 16;
    subtype Unit_Kind is Integer range Kind_Pod .. Kind_Sea_Scout;
    --  v0.25.2 facilities: built once per base like a unit, then kept

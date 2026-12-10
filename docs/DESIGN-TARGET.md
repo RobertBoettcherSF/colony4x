@@ -60,7 +60,7 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | UNR | 7 | Unrest | 15 | 4 | 3 | 8 | 0 | 9 |
 | UPK | 8 | Upkeep and unit support | 9 | 5 | 1 | 3 | 0 | 1 |
 | ECL | 9 | Pollution and planet backlash | 10 | 4 | 4 | 2 | 0 | 3 |
-| MOV | 10 | Terrain movement and zones of control | 13 | 4 | 4 | 5 | 0 | 3 |
+| MOV | 10 | Terrain movement and zones of control | 13 | 4 | 5 | 4 | 0 | 3 |
 | TFM | 11 | Terrain improvement | 24 | 7 | 3 | 14 | 0 | 5 |
 | RES | 12 | Research | 13 | 6 | 4 | 3 | 0 | 3 |
 | FAC | 13 | Facilities | 48 | 7 | 5 | 35 | 1 | 11 |
@@ -85,7 +85,7 @@ Counted from the rule tables (2026-12-08, v0.29.3). "Must-have open" counts must
 | CAP | 29 | Base capture and loss | 10 | 3 | 3 | 3 | 1 | 3 |
 | HAU | 30 | Hauler and convoys | 9 | 0 | 0 | 9 | 0 | 7 |
 | OFW | 31 | Offworld sides | 7 | 1 | 0 | 6 | 0 | 0 |
-| **all** | | | **491** | **101** | **80** | **302** | **8** | **157** |
+| **all** | | | **491** | **101** | **81** | **301** | **8** | **157** |
 
 <!-- /coverage -->
 
@@ -550,7 +550,7 @@ run or Robert decides.
 
 <!-- rules:MOV -->
 
-**Rules (MOV):** 13 ids: 4 done, 4 partial, 5 missing, 0 excluded.
+**Rules (MOV):** 13 ids: 4 done, 5 partial, 4 missing, 0 excluded.
 
 | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 |---|---|---|---|---|---|---|
@@ -562,9 +562,9 @@ run or Robert decides.
 | MOV-06 | Zones of control | A land unit next to a non-friendly unit may not step to another tile next to one, unless a friendly unit or base is there. | done | `Zone_Blocks`, `Err_Zone` (v0.28.2) | allies as friendly zones, hidden units | must |
 | MOV-07 | Units that ignore zones | Covert teams, hidden units and the wild side ignore zones of control. | partial | scouts and attacks are exempt (ours) | covert and hidden units | later |
 | MOV-08 | Hover body ignores terrain | A hover body pays flat cost on rough ground. | missing | - | hover body (UDS-02) | later |
-| MOV-09 | Go-to orders and waypoints | A unit can be given a far target with waypoints and walks there over turns. | missing | units step one tile per order | go-to with path finding | must |
+| MOV-09 | Go-to orders and waypoints | A unit can be given a far target with waypoints and walks there over turns. | partial | go-to for one land unit: `G` then a tile, or a click on a tile more than one step away; the core plans the walk (`Goto_Plan`, `ac_goto`, v0.30.1; round native growth, up to 16 steps over its own land mass), the page sends one ordinary move per step each turn and stops on arrival, near a rival or with no way (page functions `orderGoto`, `gotoRun`) | waypoints, targets beyond 16 steps or across water, orders in saves | must |
 | MOV-10 | Patrol orders | A unit can patrol between points and wakes when a rival comes near. | missing | - | patrol order | later |
-| MOV-11 | Sentry, hold, explore | A unit can sleep until a rival comes near, hold its tile, or explore by itself. | partial | Auto explores | the orders for the player | must |
+| MOV-11 | Sentry, hold, explore | A unit can sleep until a rival comes near, hold its tile, or explore by itself. | partial | Auto explores; sentry (`H`, `L` or the Sentry entry): the unit is not waited for and wakes when a rival comes next to it (`sentryTick`, v0.30.1); a counter of units waiting and Next Unit (`.` or Tab) | explore for the player, hold for a number of turns, sentries in saves | must |
 | MOV-12 | Moving onto a transport | Land units board a transport at sea or in a base and land from it. | missing | - | transports (SEA-04) | later |
 | MOV-13 | Heights give sight | Units see farther from high ground; watchtowers and a wide-sight ability widen it. | partial | units and bases see 2 tiles (`Sight_Unit`, `Sight_Base`) | height and radar | later |
 
@@ -1378,8 +1378,8 @@ run or Robert decides.
 
 | Id | Rule | As in the original | Status | Implemented | Missing | Priority |
 |---|---|---|---|---|---|---|
-| SEA-01 | Sea bodies | Ships use light or heavy hulls; they move on sea tiles and enter coastal bases. | partial | the sea pod (unit kind 15) moves 2 a turn on open sea and into its side's bases (v0.29.6); the sea scout (unit kind 16, the sea people's start unit) moves 2 a turn on open sea, explores and fights there (v0.30.1) | ships of other kinds, heavy hulls | later |
-| SEA-02 | Sea bases | A settler pod on a sea body founds a base on the sea after a sea advance. | done | Float Craft (advance 12) lets coastal bases build sea pods, which found sea bases; every side's AI researches it and expands onto sea sites; a faction whose rules start it with the sea hull's advance knows it from the start (v0.29.6); a faction with the aquatic rule starts on the water with sea pods and a sea scout and founds its first base at sea (v0.30.1) | - | later |
+| SEA-01 | Sea bodies | Ships use light or heavy hulls; they move on sea tiles and enter coastal bases. | partial | the sea pod (unit kind 15) moves 2 a turn on open sea and into its side's bases (v0.29.6); the sea scout (unit kind 16, the sea people's start unit) moves 2 a turn on open sea, explores and fights there (v0.30.2) | ships of other kinds, heavy hulls | later |
+| SEA-02 | Sea bases | A settler pod on a sea body founds a base on the sea after a sea advance. | done | Float Craft (advance 12) lets coastal bases build sea pods, which found sea bases; every side's AI researches it and expands onto sea sites; a faction whose rules start it with the sea hull's advance knows it from the start (v0.29.6); a faction with the aquatic rule starts on the water with sea pods and a sea scout and founds its first base at sea (v0.30.2) | - | later |
 | SEA-03 | Sea works | Sea farms, platforms and tide harnesses improve sea tiles. | missing | - | sea works | later |
 | SEA-04 | Transports | A transport carries land units; capacity by power plant. | missing | - | transports | later |
 | SEA-05 | Ships bombard | Ships bombard coasts; ground guns hit back harder. | missing | - | naval fire | later |
@@ -1461,6 +1461,8 @@ run or Robert decides.
   are just implemented greyed out for now"). Shortcuts are shown as in the baseline; only those that clash with neither our keys
   (B, C, H, Y, F9) nor the browser's (Ctrl+W, Ctrl+Q, Ctrl+Shift+Q, Ctrl+F4, F12) are bound. The start screen opens Resume Game
   (the load window) and Credits; Scenarios and Multiplayer say "Not in yet". F9 has `custom.menus` with the last 50 menu clicks.
+- **Overnight (v0.30.1), help:** Help > Basic Ideas is enabled: one page in our own words (aim, go-to, sentry, units waiting, F4, orders not saved). The console has a Standing line: rank among the sides and years left in the term.
+- **Overnight (v0.30.1):** HQ > Base Overview (F4) is enabled: one table of your bases (size, building, turns left, food, mood), sortable, a click shows the base on the map.
 - **Left:** the 164 greyed entries arrive with their systems; the simple/detailed toggle; hiding entries a unit cannot do now.
 - **Tuning after test:** the dropdown look (Robert's side-by-side with the target, `docs/ui-target/README.md`).
 

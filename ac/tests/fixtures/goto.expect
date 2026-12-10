@@ -1,0 +1,6 @@
+P seed=7919 scout=2 target=9,17 steps=12 first=3,33 sea_none=1555 hash=f2533855
+J seed=7919 target=9,17 steps=12 turns=6 sea_none=1555 blocked=0 moves=12 hash=2b83d1cc
+P seed=1 scout=2 target=4,38 steps=9 first=4,54 sea_none=1519 hash=bc3ca640
+J seed=1 target=4,38 steps=9 turns=5 sea_none=1519 blocked=0 moves=9 hash=7c137bfa
+P seed=4242 scout=2 target=40,20 steps=11 first=36,36 sea_none=1614 hash=80cb8ee2
+J seed=4242 target=40,20 steps=11 turns=6 sea_none=1614 blocked=0 moves=11 hash=ec15cf69
